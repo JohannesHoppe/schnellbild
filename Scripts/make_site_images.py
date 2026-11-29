@@ -38,9 +38,10 @@ width:
                                                         sharp RGB→YUV
 
 for the widths in SHOT_WIDTHS below the original's own and the original's own
-width: of the pictures the website shows (HERO_SHOT, GLOBE_SHOT, VIEW_SHOTS,
-FEATURE_SHOTS) in every language that has them, and of every English one (the
-README shows the variant README_WIDTH wide; `shots` writes its links). <hash>
+width, of the pictures the website shows (HERO_SHOT, GLOBE_SHOT, VIEW_SHOTS,
+FEATURE_SHOTS) in every language that has them; of every other English one
+only the original's own width, which the README shows (`shots` writes its
+links; the README draws them 460 to 820 points wide). <hash>
 is the start of the original's SHA-256, so a changed original gets new variants
 and a browser never keeps an old one. Variants that exist are kept; those of
 originals that are gone or changed are deleted. The page offers the variants
@@ -87,9 +88,9 @@ OG_LIMIT = 300_000
 PORT = 8917
 SHOTS = DOCS / "screenshots"
 SIZED = SHOTS / "sized"
-SHOT_WIDTHS = (400, 640, 860, 1200, 1600)
-# The variant the README shows (760 to 820 points wide there, two pixels a point)
-README_WIDTH = 1600
+# (none between 1200 and the original's 2144: scaled to 1600 px a picture gets
+# larger than at its own size, which keeps its pixels' sharp edges)
+SHOT_WIDTHS = (400, 640, 860, 1200)
 # Pixels a point in the originals (screenshots.yml's Retina display): pages lay a
 # screenshot out at its size in points
 SHOT_SCALE = 2
@@ -160,21 +161,26 @@ def kept(name):
     """Whether a screenshot, <motif>-<light|dark>[-<lang>], gets variants: every
     English one (README) and the website's in every language; never the control
     bar's times (bartime-*, which only Scripts/make_video_animation.py reads)."""
-    motif, _, language = re.fullmatch(r"(.+?)-(light|dark)(?:-(.+))?", name).groups()
-    if motif.startswith("bartime-"):
+    _, _, language = re.fullmatch(r"(.+?)-(light|dark)(?:-(.+))?", name).groups()
+    if motif(name).startswith("bartime-"):
         return False
-    return not language or motif in [HERO_SHOT, GLOBE_SHOT, *VIEW_SHOTS, *FEATURE_SHOTS]
+    return not language or on_site(name)
 
 
 def shot_hash(original):
     return hashlib.sha256(original.read_bytes()).hexdigest()[:10]
 
 
+def on_site(name):
+    return motif(name) in [HERO_SHOT, GLOBE_SHOT, *VIEW_SHOTS, *FEATURE_SHOTS]
+
+
 def shot_variants(original):
-    """[(width, path), …] of an original, narrowest first; the last is the original's own width."""
+    """[(width, path), …] of an original, narrowest first; the last is the original's own
+    width (the only one of a picture only the README shows)."""
     width, _ = png_size(original)
     digest = shot_hash(original)
-    widths = [w for w in SHOT_WIDTHS if w < width] + [width]
+    widths = [w for w in SHOT_WIDTHS if w < width and on_site(original.stem)] + [width]
     return [(w, SIZED / f"{original.stem}-{w}.{digest}.webp") for w in widths]
 
 
@@ -211,14 +217,13 @@ def shot_problems():
 
 
 def readme_links():
-    """The README's screenshots: each English motif's variant README_WIDTH wide (or its widest)."""
+    """The README's screenshots: each English picture's widest variant (its original's size)."""
     text = README.read_text()
     def variant(m):
         variants = sized(m.group(1))
         if not variants:
             sys.exit(f"README.md: no variants of {m.group(1)}")
-        width, path = next(((w, p) for w, p in variants if w == README_WIDTH), variants[-1])
-        return path.relative_to(ROOT).as_posix()
+        return variants[-1][1].relative_to(ROOT).as_posix()
     new = re.sub(r"docs/screenshots/(?:sized/)?([a-z0-9-]+?-(?:light|dark))(?:-\d+\.[0-9a-f]{10})?\.webp", variant, text)
     if new != text:
         README.write_text(new)
