@@ -38,6 +38,8 @@ on:
       - '!Scripts/format_names.swift'
       - '!Scripts/build_world_photos.py'
       - '!Scripts/world_photos.env'
+      - '!Scripts/screenshots.env'
+      - '!Scripts/retina_display.m'
       # The privacy policies the About window links (AboutPanelTests)
       - 'docs/privacy/index.html'
       - 'docs/de/datenschutz/index.html'
@@ -77,6 +79,8 @@ on:
       - '!Scripts/format_names.swift'
       - '!Scripts/build_world_photos.py'
       - '!Scripts/world_photos.env'
+      - '!Scripts/screenshots.env'
+      - '!Scripts/retina_display.m'
       # The privacy policies the About window links (AboutPanelTests)
       - 'docs/privacy/index.html'
       - 'docs/de/datenschutz/index.html'

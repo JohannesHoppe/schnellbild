@@ -1,8 +1,8 @@
 // Renders the cover picture for articles and project pages about Schnellbild
 // (1600 × 900, light): the app icon on the left, on the right the window with
 // the grid from the website's screenshot, cut off by the picture's edges.
-// Usage: swift Scripts/make_cover.swift <lang> (en, de, …: the screenshot
-//   docs/screenshots/grid-light[-<lang>].webp)
+// Usage: swift Scripts/make_cover.swift <lang> (en, de, …: the screenshot's
+//   original build/screenshots/<lang>/grid-light[-<lang>].png, Scripts/fetch_screenshots.sh)
 // Result: docs/press/cover-<lang>.webp (lossy, quality 90, by `cwebp`, Homebrew's `webp`)
 import AppKit
 import CoreGraphics
@@ -12,9 +12,10 @@ let W = 1600, H = 900
 let background = CGColor(red: 234 / 255, green: 238 / 255, blue: 244 / 255, alpha: 1)
 // The icon: 380 px, its middle on the picture's middle line
 let iconRect = CGRect(x: 110, y: 260, width: 380, height: 380)
-// The screenshot (window with its shadow, 1072 × 752) at 1.302 times its size,
-// its top left corner here (the window's own edge lies 56 px further in)
-let shotScale: CGFloat = 1.302
+// The screenshot (window with its shadow, 1072 × 752 points at two pixels a
+// point) at 1.302 times its size in points, its top left corner here (the
+// window's own edge lies 56 px further in)
+let shotScale: CGFloat = 1.302 / 2
 let shotOrigin = CGPoint(x: 561, y: 61)
 
 func image(_ path: String) -> CGImage {
@@ -24,7 +25,7 @@ func image(_ path: String) -> CGImage {
 }
 
 let lang = CommandLine.arguments.dropFirst().first ?? "en"
-let shotPath = "docs/screenshots/grid-light\(lang == "en" ? "" : "-\(lang)").webp"
+let shotPath = "build/screenshots/\(lang)/grid-light\(lang == "en" ? "" : "-\(lang)").png"
 let shot = image(shotPath)
 let icon = image("Resources/icon_1024.png")
 

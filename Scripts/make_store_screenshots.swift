@@ -1,5 +1,5 @@
 // Makes the Mac App Store screenshots (2880 × 1800, 16:10, PNG) from the window
-// shots (docs/screenshots/<name>.webp): each shot, with its shadow as captured,
+// shots (the originals, build/screenshots/<lang>/<name>.png): each shot, with its shadow as captured,
 // centred on one flat colour: #f5f5f7 (the website's light page), or
 // #2c2c2e for shots whose name has "-dark" (a little lighter than the
 // website's #1d1d1f, so the window's shadow shows).
@@ -29,10 +29,10 @@ for path in args.dropFirst() {
     context.setFillColor(dark ? CGColor(srgbRed: 0x2c / 255, green: 0x2c / 255, blue: 0x2e / 255, alpha: 1)
                               : CGColor(srgbRed: 0xf5 / 255, green: 0xf5 / 255, blue: 0xf7 / 255, alpha: 1))
     context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-    // The shot as large as fits with a margin, never enlarged past twice its size
+    // The shot as large as fits with a margin, never enlarged (it has two pixels a point already)
     let margin = 0.06
     let scale = min(Double(width) * (1 - 2 * margin) / Double(shot.width),
-                    Double(height) * (1 - 2 * margin) / Double(shot.height), 2)
+                    Double(height) * (1 - 2 * margin) / Double(shot.height), 1)
     let w = Double(shot.width) * scale, h = Double(shot.height) * scale
     context.interpolationQuality = .high
     context.draw(shot, in: CGRect(x: (Double(width) - w) / 2, y: (Double(height) - h) / 2, width: w, height: h))
