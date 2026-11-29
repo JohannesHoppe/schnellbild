@@ -157,6 +157,18 @@ jobs:
       - name: Build the window photographer
         run: swiftc -O Scripts/shoot_window.swift -o build/shoot_window
 
+      # The runners' display has 1x modes only: a virtual Retina display of the
+      # same 1024 × 768 points at two pixels a point takes its place, so the
+      # pictures are as sharp as on a Mac's own screen (2144 × 1504 a window)
+      - name: A Retina display
+        run: |
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics Scripts/retina_display.m -o build/retina_display
+          nohup build/retina_display > retina.log 2> retina.err &
+          for i in $(seq 1 30); do grep -q ready retina.log && break; sleep 1; done
+          cat retina.log retina.err
+          grep -q ready retina.log
+          swift -e 'import AppKit; for s in NSScreen.screens { print(s.localizedName, s.frame, s.backingScaleFactor) }'
+
       - name: Hide the Dock
         run: ./Scripts/hide_dock.sh
 
