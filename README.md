@@ -19,8 +19,8 @@
 -->
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/grid-dark.webp">
-  <img src="docs/screenshots/grid-light.webp" width="820" alt="Schnellbild: folders with previews and photo thumbnails">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/grid-dark-2144.4047f2d082.webp">
+  <img src="docs/screenshots/sized/grid-light-2144.cdac713356.webp" width="820" alt="Schnellbild: folders with previews and photo thumbnails">
 </picture></p>
 
 One free app for the pictures and videos in your folders. Open a folder, see thumbnails, look at one picture large, page through with the keyboard. Videos play right there, too, even AVI, MKV and WebM. No library to import into, no waiting: it opens what you point it at and stays quick on big folders and network shares.
@@ -96,8 +96,8 @@ The keys are written as macOS's menus draw them: <kbd>⌘</kbd> Command, <kbd>�
 ### List view
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/list-dark.webp">
-  <img src="docs/screenshots/list-light.webp" width="760" alt="A folder as a list: preview, name, kind, dates and size in columns">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/list-dark-2144.4877a44fcd.webp">
+  <img src="docs/screenshots/sized/list-light-2144.9837ce46a3.webp" width="760" alt="A folder as a list: preview, name, kind, dates and size in columns">
 </picture></p>
 
 <kbd>L</kbd> (or the switch in the status bar) shows the folder as a list: a small preview (for a folder, its first pictures fanned out as on its tile), the whole name, kind, date modified, date taken and size in columns, and while sorting by distance how far away each one was taken. A click on a column's header sorts by it, another reverses it, the same sort as the sort menu. Everything else works as in the grid: clicking, marking, dragging, opening.
@@ -105,8 +105,8 @@ The keys are written as macOS's menus draw them: <kbd>⌘</kbd> Command, <kbd>�
 ### Atlas: your photos on the map and the globe
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/atlas-dark.webp">
-  <img src="docs/screenshots/atlas-light.webp" width="760" alt="The Atlas view: the photos of a trip through Norway on the map where they were taken, the timeline below">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/atlas-dark-2144.bb27ac030f.webp">
+  <img src="docs/screenshots/sized/atlas-light-2144.b9f970bc65.webp" width="760" alt="The Atlas view: the photos of a trip through Norway on the map where they were taken, the timeline below">
 </picture></p>
 
 <kbd>L</kbd> after the list (or the map in the status bar's switch, or View → as Atlas) shows the folder's photos and videos where they were taken, on the map inside Schnellbild: a thumbnail at each place, and where several lie close together one tile with their number, which parts as you zoom in.
@@ -120,8 +120,8 @@ The keys are written as macOS's menus draw them: <kbd>⌘</kbd> Command, <kbd>�
 - **Without a location:** photos and videos without one wait in a strip under the map ("No location, 12"), to select and open like the others; none gets a made-up place.
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/atlas-globe-near-dark.webp">
-  <img src="docs/screenshots/atlas-globe-near-light.webp" width="760" alt="The globe tilted over Norway's fjords, the relief exaggerated, the trip's photos on the coast">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/atlas-globe-near-dark-2144.afcafff354.webp">
+  <img src="docs/screenshots/sized/atlas-globe-near-light-2144.065306c0f8.webp" width="760" alt="The globe tilted over Norway's fjords, the relief exaggerated, the trip's photos on the coast">
 </picture></p>
 
 The **timeline** at the bottom lays everything out by the time it was taken, a bar for each stretch of time with a thumbnail now and then. Drag across it, or move one of its handles, and the map and the strip show only that part of the trip; Show All brings back the whole span. A click on the timeline selects the photo taken nearest that moment. Times are those of the clock where each photo was taken, also when your Mac is in another time zone, and a video whose file only knows the time in UTC gets the offset of the photos around it.
@@ -129,8 +129,8 @@ The **timeline** at the bottom lays everything out by the time it was taken, a b
 The **tour** (<kbd>T</kbd>, the Tour button over the map, or View → Play Tour) plays the trip back in full screen: the photos and videos are grouped into places (the same day, within about a kilometre), the map glides from one to the next in the order of time, the route grows on the map in the accent colour (along a GoPro's or DJI drone's GPS track where a video has one), and at each place its photos show large one after another while a video (also an MKV or another format only VLC plays) plays a few seconds without sound. The day, the place's name and "Place 3 of 8" show along. It keeps to the part of the timeline you chose. With Reduce motion on, the map cuts from place to place.
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tour-dark.webp">
-  <img src="docs/screenshots/tour-light.webp" width="760" alt="The tour: a photo of Geiranger shown large over the map, the route so far drawn">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/tour-dark-2048.38f816bfb0.webp">
+  <img src="docs/screenshots/sized/tour-light-2048.57eab223d5.webp" width="760" alt="The tour: a photo of Geiranger shown large over the map, the route so far drawn">
 </picture></p>
 
 **Where the places come from:** the same sources as sorting by date taken and by distance (EXIF, a phone's video, a GoPro's telemetry, a DJI flight log, a Sony clip file, XMP sidecars, GPX tracks in the folder; see [File info](#file-info)), read in the background; with tens of thousands of photos the map fills in while they are read, one photo of every folder first, so every place shows early, then the folders you are looking at. The map is OpenStreetMap data inside the app: nothing is uploaded, no location leaves your Mac, and Schnellbild doesn't go online for it.
@@ -151,8 +151,8 @@ The **tour** (<kbd>T</kbd>, the Tour button over the map, or View → Play Tour)
 ### Sort
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sort-dark.webp">
-  <img src="docs/screenshots/sort-light.webp" width="760" alt="The sort menu in the toolbar">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/sort-dark-2144.9060b757f1.webp">
+  <img src="docs/screenshots/sized/sort-light-2144.3f1acd1d49.webp" width="760" alt="The sort menu in the toolbar">
 </picture></p>
 
 By name, kind, date modified, date taken, size or distance, from the toolbar's sort menu (with Ascending / Descending) or with one key. The same key again reverses the order. Date taken reads the camera's capture date (EXIF with its offset from UTC, an XMP sidecar, the video's creation date, a GoPro's GPS time, a DJI drone's flight log, a Sony camera's clip file), so copied photos still line up in the order they were shot. Dates and sizes start newest and largest first, like Finder. Schnellbild remembers the order.
@@ -160,8 +160,8 @@ By name, kind, date modified, date taken, size or distance, from the toolbar's s
 **By distance:** the photos and videos taken nearest to a place come first, those without a location last. The place is a photo's own (right-click it: Sort by Distance from Here, or the button in its file info), or coordinates you paste: `48.137, 11.575`, `48.137° N 11.575° E`, `48°8′14″N 11°34′27″E`, or a link from Apple Maps, Google Maps or OpenStreetMap (Sort → Distance from Coordinates or Map Link…). The sheet shows what it read and the town nearby; a click on its map picks a place, and **Use My Location** takes where your Mac is: macOS asks you the first time, Schnellbild asks for the position only on that click, once, and it never leaves your Mac. It works in a folder and in search results from all its subfolders; the locations are read once and kept while a file and the files beside it stay the same, with a progress count in the status bar for many files. Choosing another sort stops it. The list view shows each distance, a tile its tooltip, in kilometres or miles as your region uses them.
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/distance-dark.webp">
-  <img src="docs/screenshots/distance-light.webp" width="760" alt="The place to sort by distance from: coordinates typed, the town nearby and the spot on the map">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/distance-dark-2144.59e21ef8b8.webp">
+  <img src="docs/screenshots/sized/distance-light-2144.7795c4e455.webp" width="760" alt="The place to sort by distance from: coordinates typed, the town nearby and the spot on the map">
 </picture></p>
 
 | Key | Action |
@@ -171,8 +171,8 @@ By name, kind, date modified, date taken, size or distance, from the toolbar's s
 ### Search, including subfolders
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/search-dark.webp">
-  <img src="docs/screenshots/search-light.webp" width="760" alt="Search results from the folder and its subfolders">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/search-dark-2144.8098ff60b4.webp">
+  <img src="docs/screenshots/sized/search-light-2144.bc5d6abc62.webp" width="760" alt="Search results from the folder and its subfolders">
 </picture></p>
 
 - **Always there:** the search field matches the names of folders, archives, pictures and videos in the current folder and everything below it. Results stream in while it searches, even on a slow network share, and show where they live; the stop button keeps what was found.
@@ -190,8 +190,8 @@ By name, kind, date modified, date taken, size or distance, from the toolbar's s
 ### Full view
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full-dark.webp">
-  <img src="docs/screenshots/full-light.webp" width="760" alt="A photo in the full view">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/full-dark-2144.aa25add537.webp">
+  <img src="docs/screenshots/sized/full-light-2144.487e9e2f2e.webp" width="760" alt="A photo in the full view">
 </picture></p>
 
 One picture, as large as the window allows, with its position in the folder. The full image is sampled to screen size, the thumbnail shows instantly until it's there, and in full screen it is read again sharper. Animated GIFs, PNGs and WebPs play, and zoom, turn and take the enhance filter like any photo. SVGs are drawn sharp at every zoom.
@@ -210,8 +210,8 @@ One picture, as large as the window allows, with its position in the folder. The
 ### Zoom and rotate
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/zoom-dark.webp">
-  <img src="docs/screenshots/zoom-light.webp" width="760" alt="A photo zoomed in">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/zoom-dark-2144.425d9359ec.webp">
+  <img src="docs/screenshots/sized/zoom-light-2144.61e1e5302b.webp" width="760" alt="A photo zoomed in">
 </picture></p>
 
 Zoom with the keyboard or a trackpad pinch, drag to pan, rotate in steps of 90°, for photos and videos alike, also in the slideshow. Zooming keeps the middle of the view where it is, and a zoomed-in picture is read again at the sharper size. Only the view changes; Schnellbild never modifies your files.
@@ -225,8 +225,8 @@ Zoom with the keyboard or a trackpad pinch, drag to pan, rotate in steps of 90°
 ### Slideshow
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/slideshow-dark.webp">
-  <img src="docs/screenshots/slideshow-light.webp" width="760" alt="The slideshow">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/slideshow-dark-2048.b42099a496.webp">
+  <img src="docs/screenshots/sized/slideshow-light-2048.433605409a.webp" width="760" alt="The slideshow">
 </picture></p>
 
 Schnellbild has two ways of looking at a folder: **browse** it in the grid, or sit back and watch a **slideshow** of everything in it. The slideshow plays every photo and video in the folder **and all its subfolders** (archives included), in full screen, folder by folder in the sort order you chose. The sort order applies within each folder and to the order of the subfolders: sorted by name, folders like `Day 1`, `Day 2` … play one after the other; sorted by date taken, the pictures in each folder play in the order they were shot. Pictures stay three seconds (Settings, <kbd>⌘</kbd> + <kbd>,</kbd> sets 1 to 60), videos play to their end, then it moves on. It starts at once, while the subfolders are still being read; until then the count at the top says "so far" ("3 / 57 so far").
@@ -242,8 +242,8 @@ It starts where you are: from the full view at the picture you're looking at; in
 **A playlist on the fly.** There are no playlists to build: whatever the slideshow plays (the folder and its subfolders, the search results, an archive) is the playlist. Press <kbd>P</kbd> during the show and its list slides in from the right, every photo and video in the order it plays, each with its preview and name, the one on screen marked. Drag an item to where it should play, click one to jump to it, or take one out with <kbd>⌫</kbd> or its right-click menu (after a click in the list; the file stays where it is). While the subfolders are still being read, what they bring keeps coming in, and what you moved or took out stays that way. The list lies over the picture; the pin at its top right gives it a place of its own beside the picture, and its left edge drags it wider or narrower (a double-click: the standard width). Schnellbild remembers the pin and the width; the list itself ends with the show. <kbd>⎋</kbd> closes the playlist first, then the show.
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/playlist-dark.webp">
-  <img src="docs/screenshots/playlist-light.webp" width="760" alt="The slideshow with its playlist open">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/playlist-dark-2048.34fff9db94.webp">
+  <img src="docs/screenshots/sized/playlist-light-2048.a00c170e2f.webp" width="760" alt="The slideshow with its playlist open">
 </picture></p>
 
 | Key | Action |
@@ -263,8 +263,8 @@ It starts where you are: from the full view at the picture you're looking at; in
 ### Videos
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/video-dark.webp">
-  <img src="docs/screenshots/video-light.webp" width="760" alt="A video in the full view with its control bar">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/video-dark-2144.e2a4edfa15.webp">
+  <img src="docs/screenshots/sized/video-light-2144.1db591f1d6.webp" width="760" alt="A video in the full view with its control bar">
 </picture></p>
 
 - **Everything plays:** MP4 and MOV, and what macOS can't play itself (AVI, MKV, WebM, DVD's VOB …). Media Extensions you turned on in System Settings are used too.
@@ -294,8 +294,8 @@ It starts where you are: from the full view at the picture you're looking at; in
 | <kbd>⌘</kbd> + <kbd>\\</kbd> | normal speed |
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/volume-dark.webp">
-  <img src="docs/screenshots/volume-light.webp" width="760" alt="The volume shown while it changes, over a paused video">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/volume-dark-2144.d2b5d1ac36.webp">
+  <img src="docs/screenshots/sized/volume-light-2144.2620bfc2f5.webp" width="760" alt="The volume shown while it changes, over a paused video">
 </picture></p>
 
 ### Finder previews for more videos
@@ -321,8 +321,8 @@ Night shots and dark videos, or washed-out, overexposed ones: press <kbd>E</kbd>
 - **Sharpness:** crisper edges, like an unsharp mask.
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/adjust-dark.webp">
-  <img src="docs/screenshots/adjust-light.webp" width="760" alt="The sliders for exposure, contrast, saturation and sharpness over a photo">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/adjust-dark-2144.8bc723b181.webp">
+  <img src="docs/screenshots/sized/adjust-light-2144.bedc266215.webp" width="760" alt="The sliders for exposure, contrast, saturation and sharpness over a photo">
 </picture></p>
 
 Press <kbd>A</kbd> (or the sliders button next to the wand) to see these values. With auto enhance on, the sliders show what it sets for each photo, and for videos they move with the scenes. Videos are measured once a second, and the values glide instead of jumping, so a dark intro or a cut doesn't throw them and nothing flickers. After you skip, they're measured again at once.
@@ -339,8 +339,8 @@ It's a filter on the screen only: your files stay as they are. Photos and videos
 ### File info
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/inspector-dark.webp">
-  <img src="docs/screenshots/inspector-light.webp" width="760" alt="The file info beside a photo">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/inspector-dark-2144.1da16a3ccc.webp">
+  <img src="docs/screenshots/sized/inspector-light-2144.7e026499a0.webp" width="760" alt="The file info beside a photo">
 </picture></p>
 
 A sidebar with everything a file says about itself, for the item selected in the grid or list, or the one on screen in the full view and the slideshow (<kbd>I</kbd>, <kbd>⌘</kbd> + <kbd>I</kbd>, Actions → Get Info, or Get Info in an item's right-click menu):
@@ -362,8 +362,8 @@ A file whose extension names another format than its content (a recording named 
 ### Rename, reveal, trash, sort into folders
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/rename-dark.webp">
-  <img src="docs/screenshots/rename-light.webp" width="760" alt="Renaming a folder">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/rename-dark-2144.b932b541e6.webp">
+  <img src="docs/screenshots/sized/rename-light-2144.de6ef42361.webp" width="760" alt="Renaming a folder">
 </picture></p>
 
 - **Rename** with <kbd>↩</kbd> or <kbd>F2</kbd> (as in the Finder), also from the full view, the Actions menu or a right-click. The folder you're in is renamed by clicking its name in the title bar. A file keeps an extension Schnellbild shows.
@@ -383,15 +383,15 @@ A file whose extension names another format than its content (a recording named 
 | <kbd>⌘</kbd> + <kbd>Z</kbd> / <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>Z</kbd> | undo / redo renaming, trashing, moving, copying, a new folder |
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/newfolder-dark.webp">
-  <img src="docs/screenshots/newfolder-light.webp" width="760" alt="Making a new folder">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/newfolder-dark-2144.de13cba033.webp">
+  <img src="docs/screenshots/sized/newfolder-light-2144.e3cc5c5f4d.webp" width="760" alt="Making a new folder">
 </picture></p>
 
 ### Dual pane: sort your holiday photos
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dualpane-dark.webp">
-  <img src="docs/screenshots/dualpane-light.webp" width="760" alt="Two panes side by side: the library on the left with two photos marked, a trip's folder on the right">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/dualpane-dark-2144.b87dabde06.webp">
+  <img src="docs/screenshots/sized/dualpane-light-2144.c03ea96266.webp" width="760" alt="Two panes side by side: the library on the left with two photos marked, a trip's folder on the right">
 </picture></p>
 
 **Dual Pane** in the toolbar (or <kbd>D</kbd>) splits the window in two, like the classic two-panel file managers:
@@ -433,18 +433,18 @@ ZIP, RAR and 7z archives (comic books as .cbz, .cbr and .cb7 too) open like fold
 > **Schnellbild remembers every archive password you type, permanently, and tries all of them on every protected archive**, without tying a password to a file. That's on purpose: type a password once, and every archive with it opens by itself from then on. They are kept in your login keychain (entry "Schnellbild archive passwords"); Settings → General → Forget Saved Passwords… forgets them all.
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/archives-dark.webp">
-  <img src="docs/screenshots/archives-light.webp" width="760" alt="Archives next to folders, and the files the app doesn't show listed below">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/archives-dark-2144.946091269b.webp">
+  <img src="docs/screenshots/sized/archives-light-2144.721d01ec56.webp" width="760" alt="Archives next to folders, and the files the app doesn't show listed below">
 </picture></p>
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/archive-inside-dark.webp">
-  <img src="docs/screenshots/archive-inside-light.webp" width="760" alt="Inside a ZIP archive: its pictures like a folder's">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/archive-inside-dark-2144.28bffc34a7.webp">
+  <img src="docs/screenshots/sized/archive-inside-light-2144.29edb67b64.webp" width="760" alt="Inside a ZIP archive: its pictures like a folder's">
 </picture></p>
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/password-dark.webp">
-  <img src="docs/screenshots/password-light.webp" width="760" alt="The password asked for a protected archive">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/password-dark-2144.716df008f7.webp">
+  <img src="docs/screenshots/sized/password-light-2144.47a12adfe2.webp" width="760" alt="The password asked for a protected archive">
 </picture></p>
 
 ### Boss key
@@ -459,22 +459,22 @@ ZIP, RAR and 7z archives (comic books as .cbz, .cbr and .cb7 too) open like fold
 ### All keys at hand
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/help-dark.webp">
-  <img src="docs/screenshots/help-light.webp" width="760" alt="The keyboard cheat sheet">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/help-dark-2144.49c52db327.webp">
+  <img src="docs/screenshots/sized/help-light-2144.00f9796001.webp" width="760" alt="The keyboard cheat sheet">
 </picture></p>
 
 <kbd>F1</kbd> (or <kbd>⌘</kbd> + <kbd>?</kbd>, or Help → Schnellbild Help) shows a cheat sheet of the keys, each key its own cap as on the keyboard; Print… (<kbd>⌘</kbd> + <kbd>P</kbd>) in it prints it on one page, or saves it as a PDF. <kbd>K</kbd> (or View → Mini Keyboard, or the keyboard switch in the status bar) slides up the **mini keyboard** under the window: the keys that work on what's on screen right now (the grid, the Atlas and its tour, a picture, a PDF, a video, the slideshow and its playlist), each with what it does. It is a cheat sheet you can click, handy with only a trackpad; a key you press on the real keyboard lights up on it, so you see what just happened. In a slideshow it shows while you move the mouse. The action buttons (Dual Pane, Auto Enhance, Adjust, Slideshow, Grid) show their key on the button; the others name it in their tooltip. <kbd>F9</kbd> opens the menus inside the window.
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/keyboard-dark.webp">
-  <img src="docs/screenshots/keyboard-light.webp" width="760" alt="The mini keyboard under the grid">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/keyboard-dark-2144.bc08359dde.webp">
+  <img src="docs/screenshots/sized/keyboard-light-2144.bfed442f71.webp" width="760" alt="The mini keyboard under the grid">
 </picture></p>
 
 ### Your own keys
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/shortcuts-dark.webp">
-  <img src="docs/screenshots/shortcuts-light.webp" width="560" alt="Settings, Keyboard: every action with its keys, the presets and the search field">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/shortcuts-dark-1544.58c5f8adda.webp">
+  <img src="docs/screenshots/sized/shortcuts-light-1544.87705cd7db.webp" width="560" alt="Settings, Keyboard: every action with its keys, the presets and the search field">
 </picture></p>
 
 Every action that has a key can get other keys, or more than one, in Settings → Keyboard (free, like everything else). The actions are grouped as in the cheat sheet, and the search field finds one by its name or its key (“rename”, “⌘R”, “cmd shift r”); click a key and type the new one, `+` adds another, a right-click removes one. A key another action already has moves over after asking, and that action loses it. Each action can go back to its preset's keys, or all at once.
@@ -486,8 +486,8 @@ The cheat sheet (also printed), the mini keyboard, the menus, the tooltips and t
 ### Settings
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark.webp">
-  <img src="docs/screenshots/settings-light.webp" width="460" alt="Settings: appearance, hidden files, how long a picture stays in the slideshow, the video formats for macOS, folder access and the saved archive passwords">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sized/settings-dark-1094.4e0df44665.webp">
+  <img src="docs/screenshots/sized/settings-light-1094.19eb88a75b.webp" width="460" alt="Settings: appearance, hidden files, how long a picture stays in the slideshow, the video formats for macOS, folder access and the saved archive passwords">
 </picture></p>
 
 Schnellbild → Settings (<kbd>⌘</kbd> + <kbd>,</kbd>) has two tabs. Keyboard holds [your own keys](#your-own-keys). General has seven things: light or dark (as the system, or always light or always dark, whatever the system's setting), whether folders and archives show previews on their icon, whether hidden files and folders show, how long a picture stays in the slideshow (1 to 60 seconds), whether macOS reads MKV and AVCHD itself (the media extension, with a button to System Settings), the folders you opened to Schnellbild (to forget them), and the archive passwords Schnellbild has saved, which you can forget all at once. Everything else it remembers by itself: the folder, the sort order, the view (grid, list or Atlas), the search mode, the dual pane and where its line lies, the mini keyboard, the volume, the subtitles and the languages chosen, the control bar's place, the bookmarks, the Atlas's "Include subfolders", the slideshow playlist's pin and width, the keys.

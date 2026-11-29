@@ -54,12 +54,13 @@ CI runs both on every push to `main` that changes something the build or the tes
 
 ## Screenshots
 
-The README pictures come from the workflow **Screenshots** (`gh workflow run screenshots.yml`). On a clean GitHub runner it draws a sample library of photos and videos (`Scripts/make_sample_media.swift`, the same on every run), drives the app through its views (`UITests/ReadmeScreenshots.swift`) and photographs the window with its shadow, in light and dark mode. `-f language=<lang>` takes one of the app's languages (`en`, `de`, `pt-BR`, `zh-Hans` …), `-f language=all` every one; each language's PNGs land in the artifact `screenshots-<lang>`. The repository keeps screenshots only as WebP:
+The README pictures come from the workflow **Screenshots** (`gh workflow run screenshots.yml`). On a clean GitHub runner it draws a sample library of photos and videos (`Scripts/make_sample_media.swift`, the same on every run), drives the app through its views (`UITests/ReadmeScreenshots.swift`) and photographs the window with its shadow, in light and dark mode. `-f language=<lang>` takes one of the app's languages (`en`, `de`, `pt-BR`, `zh-Hans` …), `-f language=all` every one; each language's PNGs land in the artifact `screenshots-<lang>`. The pictures have two pixels a point (a virtual Retina display on the runner). The originals live in a pre-release, the repository keeps only the WebP sizes the website and README load:
 
 ```bash
 gh run download <run id> -n screenshots-en -D shots/en       # one folder per language
-python3 Scripts/make_site_images.py import shots/*          # lossless WebP masters into docs/screenshots/
-python3 Scripts/make_site_images.py shots                   # the sizes the website loads
+python3 Scripts/make_site_images.py publish shots/*         # originals into the pre-release screenshots-<date> and build/screenshots/
+python3 Scripts/make_site_images.py shots                   # the sizes the website and README load
+Scripts/fetch_screenshots.sh                                # elsewhere: the originals into build/screenshots/
 python3 Scripts/build_site.py --check
 ```
 

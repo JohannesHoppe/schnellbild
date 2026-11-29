@@ -400,11 +400,11 @@ func storeScreenshots(_ language: String) throws -> URL {
     if let folder = madeStoreShots[language] { return folder }
     let folder = storeShotsFolder.appendingPathComponent(language)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let masters = storeShots.map { root.appendingPathComponent("build/screenshots/\(language)/\($0)-light\(language == "en" ? "" : "-\(language)").png").path }
-    for master in masters where !FileManager.default.fileExists(atPath: master) { fail("\(master) is missing") }
+    let originals = storeShots.map { root.appendingPathComponent("build/screenshots/\(language)/\($0)-light\(language == "en" ? "" : "-\(language)").png").path }
+    for original in originals where !FileManager.default.fileExists(atPath: original) { fail("\(original) is missing (Scripts/fetch_screenshots.sh)") }
     let make = Process()
     make.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    make.arguments = ["swift", root.appendingPathComponent("Scripts/make_store_screenshots.swift").path, folder.path] + masters
+    make.arguments = ["swift", root.appendingPathComponent("Scripts/make_store_screenshots.swift").path, folder.path] + originals
     make.standardOutput = FileHandle.nullDevice
     try make.run()
     make.waitUntilExit()

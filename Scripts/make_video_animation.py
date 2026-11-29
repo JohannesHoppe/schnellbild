@@ -349,7 +349,9 @@ def bar_frames(still, bartimes, box):
         slider = Slider(picture)
         if (slider.left, slider.right, slider.track) != (ref.left, ref.right, ref.track):
             sys.exit(f"bartime-{second}: the slider lies elsewhere than in the still")
+        points.append(((second - 0.5) / SECONDS, slider.centre))
         times[second] = (picture.crop((x0, y0, ref.left - 1, y1)), picture.crop((ref.right + 2, y0, x1, y1)))
+    offset, slope = line(points, "the knob's places")
 
     def draw(t):
         """The part at the video's time t (seconds, never a whole one)."""
@@ -428,7 +430,8 @@ def line(points, what):
     slope = sum((p - mp) * (c - mc) for p, c in points) / sum((p - mp) ** 2 for p, _ in points)
     offset = mc - slope * mp
     fit = max(abs(offset + slope * p - c) for p, c in points)
-    if fit > SHOT_SCALE:   # half a point
+    # three points: the bartime pictures are taken somewhere within their second, not at its middle
+    if fit > 3 * SHOT_SCALE:
         sys.exit(f"{what} don't lie on a line ({fit:.1f} px off)")
     return offset, slope
 

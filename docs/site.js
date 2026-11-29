@@ -272,6 +272,9 @@ const motion = (() => {
     const shot = shots[index];
     large.src = widest(shot);
     large.alt = shot.alt;
+    // At most its size in points (the page's width attribute), so a picture of
+    // two pixels a point stays sharp and as large as the window it shows
+    large.style.setProperty("--w", `${shot.getAttribute("width") || 4000}px`);
     source = shot.closest(".playing")?.querySelector("video.motion") || null;
     moving.hidden = !source || motion.still();
     if (moving.hidden) {
