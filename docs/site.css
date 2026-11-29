@@ -414,6 +414,7 @@ h1, h2, h3, .tagline, .lead, .intro { text-wrap: balance; }
 .playing { position: relative; display: block; width: fit-content; margin-inline: auto; }
 .playing video.motion { position: absolute; display: block; max-width: none; max-height: none; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
 .playing video.motion.on { opacity: 1; }
+.playing video.motion[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .playing video.motion { display: none; } }
 /* Settings in light and in dark, in turn (build_site.py theme_loop): 4 s each, a
    soft change of half a second between them: the picture going out blurs slightly as it fades
