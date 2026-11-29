@@ -276,6 +276,7 @@ const motion = (() => {
     moving.hidden = !source || motion.still();
     if (moving.hidden) {
       moving.pause();
+      moving.classList.remove("on");
       return;
     }
     moving.style.cssText = source.style.cssText;
