@@ -13,13 +13,21 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Modes
-        run: swift Scripts/display_modes.swift
-      - name: Switch
-        run: swift Scripts/display_modes.swift set || true
-      - name: After
+      - name: Virtual Retina display
         run: |
+          mkdir -p build
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics Scripts/retina_display.m -o build/retina_display
+          nohup build/retina_display > retina.log 2> retina.err &
+          for i in $(seq 1 30); do grep -q ready retina.log && break; sleep 1; done
+          cat retina.log retina.err
           sleep 3
           swift Scripts/display_modes.swift
+          swift -e 'import AppKit; for s in NSScreen.screens { print(s.localizedName, s.frame, s.backingScaleFactor) }; print("main", CGMainDisplayID())'
           screencapture -x shot.png
           sips -g pixelWidth -g pixelHeight shot.png
+          open -a TextEdit; sleep 4
+          screencapture -x shot2.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hidpi-${{ matrix.os }}
+          path: shot*.png
