@@ -121,6 +121,9 @@ jobs:
       - name: Select Xcode
         run: Scripts/select_xcode.sh
 
+      - name: The screenshots' originals
+        run: ./Scripts/fetch_screenshots.sh
+
       - name: Texts, screenshots, URLs, categories, review notes${{ inputs.upload && ', build' || '' }}
         env:
           # An App Manager key if there is one, else the notarization key.

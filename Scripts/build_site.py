@@ -20,8 +20,8 @@ seoDescription), canonical and hreflang, Open Graph and Twitter tags with the
 language's preview image docs/og/<lang>.jpg, and schema.org data (the app on
 the home page, breadcrumbs on the privacy policy). The icons, preview images
 and the screenshots' WebP variants come from Scripts/make_site_images.py;
---check fails when a screenshot the pages show has no variants for its master
-as it is now.
+--check fails when a screenshot the pages show has no variants in
+docs/screenshots/sized.
 """
 import html
 import datetime
@@ -34,7 +34,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # no __pycache__ in Scripts/ from the imports below
 from site_alternatives import Alternatives, breadcrumb_list, merge_translation, strings  # noqa: E402
 from site_formats import Formats, differences, readme_missing, unwanted  # noqa: E402
-from make_site_images import FEATURE_SHOTS, HERO_SHOT, VIEW_SHOTS, png_size, shot_variants  # noqa: E402
+from make_site_images import FEATURE_SHOTS, HERO_SHOT, SHOT_SCALE, VIEW_SHOTS, png_size, sized  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 I18N = ROOT / "site" / "i18n"
@@ -133,31 +133,42 @@ def privacy_path(code, t):
     return "/" + folder(code) + t["privacySlug"] + "/"
 
 
-def srcset(master):
+def srcset(name):
     """The WebP variants of a screenshot as a srcset value (make_site_images.py shots)."""
-    variants = shot_variants(master)
-    for _, path in variants:
-        if not path.exists():
-            problems.append(f"{path.relative_to(ROOT)} is missing (python3 Scripts/make_site_images.py shots)")
-    return ", ".join(f"/{path.relative_to(DOCS)} {width}w" for width, path in variants)
+    return ", ".join(f"/{path.relative_to(DOCS)} {width}w" for width, path in sized(name))
+
+
+def widest(name):
+    """A screenshot's widest variant (its original's size) and its size in points."""
+    variants = sized(name)
+    if not variants:
+        problems.append(f"docs/screenshots/sized has no {name} (python3 Scripts/make_site_images.py shots)")
+        return None, (0, 0)
+    path = variants[-1][1]
+    return path, tuple(n // SHOT_SCALE for n in png_size(path))
+
+
+def own(name, code):
+    """The tag of the language's own screenshot of that name, else English's ("")."""
+    return f"-{code}" if code != "en" and sized(f"{name}-light-{code}") else ""
 
 
 def shot(name, code, alt, extra="", first=False, sizes=None):
     """A screenshot, light or dark as the page is (the media query of its dark
     source; site.js sets it when the visitor picked one): the language's own
     where there is one, else English. WebP variants as wide as the place needs
-    (sizes: the hero's or a feature's unless given), the lossless master as the
-    img's src. The hero (or the picture a page shows `first`) loads first, the
+    (sizes: the hero's or a feature's unless given), the widest as the img's src,
+    laid out at its size in points. The hero (or the picture a page shows `first`) loads first, the
     others (also a picture given its own sizes) when they come near."""
-    tag = f"-{code}" if code != "en" and (DOCS / "screenshots" / f"{name}-light-{code}.webp").exists() else ""
-    light, dark = DOCS / "screenshots" / f"{name}-light{tag}.webp", DOCS / "screenshots" / f"{name}-dark{tag}.webp"
-    width, height = png_size(light)
+    tag = own(name, code)
+    light, dark = f"{name}-light{tag}", f"{name}-dark{tag}"
+    path, (width, height) = widest(light)
     hero = first or (name == HERO_SHOT and not sizes)
     sizes = sizes or (HERO_SIZES if hero else FEATURE_SIZES)
     size = f' width="{width}" height="{height}"' + (' fetchpriority="high"' if hero else ' loading="lazy" decoding="async"')
-    img = f'<img src="/screenshots/{light.name}"{size} alt="{esc(alt)}"{extra}>'
+    img = f'<img src="/{path.relative_to(DOCS) if path else ""}"{size} alt="{esc(alt)}"{extra}>'
     sources = []
-    if dark.exists():
+    if sized(dark):
         sources.append(f'<source type="image/webp" media="(prefers-color-scheme: dark)" srcset="{srcset(dark)}" sizes="{sizes}">')
     sources.append(f'<source type="image/webp" srcset="{srcset(light)}" sizes="{sizes}">')
     picture = "<picture>" + "".join(sources) + img + "</picture>"
@@ -172,9 +183,9 @@ def icon(name, size, alt="", attributes=""):
 
 
 MOTION = ROOT / "site" / "video-motion.json"
-# The moving video's codecs (Scripts/make_video_animation.py: 960 x 540 at 30 fps,
-# AV1 Main 8 bit at level 3.0, H.264 High at level 3.1)
-MOTION_TYPES = {"webm": "video/webm; codecs=av01.0.04M.08", "mp4": "video/mp4; codecs=avc1.64001f"}
+# The moving video's codecs (Scripts/make_video_animation.py: 1920 x 1080 at 30 fps,
+# AV1 Main 8 bit at level 4.0, H.264 High at level 4.0)
+MOTION_TYPES = {"webm": "video/webm; codecs=av01.0.08M.08", "mp4": "video/mp4; codecs=avc1.640028"}
 
 
 def motion(name):
@@ -219,12 +230,11 @@ def theme_loop(name, code, alt):
     the page's theme stands as any screenshot does (the lightbox opens it); over it
     the light and the dark one, loaded and cross-faded only once site.js starts
     them (not with "reduce motion", not without script)."""
-    tag = f"-{code}" if code != "en" and (DOCS / "screenshots" / f"{name}-light-{code}.webp").exists() else ""
+    tag = own(name, code)
     def twin(mode):
-        master = DOCS / "screenshots" / f"{name}-{mode}{tag}.webp"
-        width, height = png_size(master)
-        return (f'<picture class="{mode}"><source type="image/webp" srcset="{srcset(master)}" sizes="{FEATURE_SIZES}">'
-                f'<img class="twin" src="/screenshots/{master.name}" width="{width}" height="{height}" alt="" '
+        path, (width, height) = widest(f"{name}-{mode}{tag}")
+        return (f'<picture class="{mode}"><source type="image/webp" srcset="{srcset(f"{name}-{mode}{tag}")}" sizes="{FEATURE_SIZES}">'
+                f'<img class="twin" src="/{path.relative_to(DOCS) if path else ""}" width="{width}" height="{height}" alt="" '
                 f'loading="lazy" decoding="async"></picture>')
     return f'<span class="themeloop">{shot(name, code, alt)}{twin("light")}{twin("dark")}</span>'
 
@@ -266,8 +276,8 @@ ORGANIZATION = {"@type": "Organization", "@id": SITE + "/#organization", "name":
 
 
 def hero_shot_url(code):
-    own = DOCS / "screenshots" / f"{HERO_SHOT}-light-{code}.webp"
-    return f"{SITE}/screenshots/{own.name if code != 'en' and own.exists() else HERO_SHOT + '-light.webp'}"
+    path, _ = widest(f"{HERO_SHOT}-light{own(HERO_SHOT, code)}")
+    return f"{SITE}/{path.relative_to(DOCS).as_posix() if path else ''}"
 
 
 def json_ld(data):
@@ -471,7 +481,7 @@ def home(code, t):
         for i, (title, text) in enumerate(t["why"]))
     def feature(name, f):
         text = f"""<div class="text" data-reveal><h3>{esc(f['title'])}</h3>{formats.links(code, f['text'])}</div>"""
-        if not (DOCS / "screenshots" / f"{name}-light.webp").exists():
+        if not sized(f"{name}-light"):
             return f"""
     <div class="feature text-only">
       {text}

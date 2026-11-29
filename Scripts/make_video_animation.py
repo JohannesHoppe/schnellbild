@@ -7,20 +7,26 @@ position and times and the badge's line and time left move along. One video
 per theme serves every language: the video has no words, the bar none but its
 times, and the window's layout is the same in all of them.
 
-    python3 Scripts/make_video_animation.py <folder> [<Sunset Timelapse.mp4>]
+    python3 Scripts/make_video_animation.py <folder> … [<Sunset Timelapse.mp4>]
 
-<folder> holds screenshots.yml's English pictures (the artifact
-screenshots-en): bartime-<n>-light.png / -dark.png, the paused bar in the
-middle of the video's n-th second, give the times. Without a video it draws
-the sample media into a temporary folder. Needs ffmpeg (libsvtav1, libx264)
+The folders hold screenshots.yml's pictures as taken, one per language (the
+artifacts screenshots-<lang>, or the zips of the pre-release
+screenshots-<date>, `make_site_images.py originals`): the stills
+video-light[-<lang>].png / video-dark[-<lang>].png of every folder, and in
+the English one bartime-<n>-light.png / -dark.png, the paused bar in the
+middle of the video's n-th second, which give the times. Without a video it
+draws the sample media into a temporary folder. Needs ffmpeg (libsvtav1, libx264)
 and Pillow. Writes
 
     docs/screenshots/video-motion-<light|dark>.webm   AV1
     docs/screenshots/video-motion-<light|dark>.mp4    H.264, for browsers without AV1
     site/video-motion.json   where the video lies in the stills (pixels of the
-                             1072 x 752 shot) and the files, for Scripts/build_site.py
+                             2144 x 1504 shot) and the files, for Scripts/build_site.py
 
-Where the video lies is read from the stills in docs/screenshots (the black
+The stills and bartime pictures have two pixels a point (SHOT_SCALE), and so
+has the video (960 x 540 points: 1920 x 1080 pixels).
+
+Where the video lies is read from the stills (the black
 letterbox around it), and so are the colours: AVKit shows the untagged video
 brighter than ffmpeg decodes it (BT.601), so each channel gets the power curve
 that matches the stills best, and the result is tagged BT.709, as a browser
@@ -53,6 +59,9 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageFilter, ImageStat
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from make_site_images import SHOT_SCALE  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "docs" / "screenshots"
 GEOMETRY = ROOT / "site" / "video-motion.json"
@@ -60,15 +69,21 @@ VIDEO_NAME = "Sunset Timelapse.mp4"
 SECONDS = 6        # the sample video's length: the bartime pictures cover each second
 THEMES = ("light", "dark")
 DIFFERS = 40       # a pixel differing this much from the frame is the app's, not the video's
-PAD = 2            # around each overlay's rectangle, where the drawn parts look for their ground
-MARGIN = 3         # around the bar's and the badge's parts drawn here
-# The overlays' corner radii in points (1 px in the shots): the badge's
-# RoundedRectangle(cornerRadius: 14) in ContentView.positionBadge, the bar's
-# 12 in VideoControlBar
-CORNERS = {"badge": 14, "bar": 12}
+EDGE = 12          # a line along an overlay's side differing this much on average is still its edge
+EDGE_REACH = 100 * SHOT_SCALE   # how far beyond the solid part the edge may lie (where the video is as light as the bar)
+PAD = 2 * SHOT_SCALE   # around each overlay's rectangle, where the drawn parts look for their ground
+MARGIN = 3 * SHOT_SCALE   # around the bar's and the badge's parts drawn here
+# The overlays' corner radii in pixels of the shots (SHOT_SCALE a point): the
+# badge's RoundedRectangle(cornerRadius: 14) in ContentView.positionBadge, the
+# bar's 12 in VideoControlBar
+CORNERS = {"badge": 14 * SHOT_SCALE, "bar": 12 * SHOT_SCALE}
 # Still and video differ by this much at most where only the video is (the
 # screenshot's and ffmpeg's decoding): more, and the overlay doesn't fit
 FITS = 24
+
+
+def shot(path, mode):
+    return Image.open(path).convert(mode)
 
 
 def run(*args, **kw):
@@ -81,10 +96,11 @@ def sample_video(tmp):
     return folder / VIDEO_NAME
 
 
-def stills():
-    found = sorted(p for p in SHOTS.glob("video-*.webp") if p.name.startswith(("video-light", "video-dark")))
+def stills(folders):
+    found = sorted((p for folder in folders for p in folder.glob("video-*.png")
+                    if p.name.startswith(("video-light", "video-dark"))), key=lambda p: p.name)
     if not found:
-        sys.exit("no video stills in docs/screenshots")
+        sys.exit("no video stills in " + ", ".join(map(str, folders)))
     return found
 
 
@@ -96,7 +112,7 @@ def video_area(still):
     x = width // 3
     column = [image.getpixel((x, y)) for y in range(height)]
     black = [max(c) < 8 for c in column]
-    top = next(y for y in range(height) if black[y] and y > 60)        # the bar above the video
+    top = next(y for y in range(height) if black[y] and y > 60 * SHOT_SCALE)        # the bar above the video
     top = next(y for y in range(top, height) if not black[y])
     bottom = next(y for y in range(top, height) if black[y])
     alpha = still.getchannel("A")
@@ -147,8 +163,27 @@ def overlay(still, frame, w, h, top):
     mask = ImageChops.difference(still, frame).convert("L").point(lambda v: 255 if v > DIFFERS else 0)
     y0, y1 = (0, h // 3) if top else (h * 2 // 3, h)
     box = mask.filter(ImageFilter.MinFilter(9)).crop((0, y0, w, y1)).getbbox()
+    if not box:
+        return None
     # the filter takes 4 px off each side
-    return box and [box[0] - 4, box[1] + y0 - 4, box[2] + 4, box[3] + y0 + 4]
+    box = [box[0] - 4, box[1] + y0 - 4, box[2] + 4, box[3] + y0 + 4]
+    # Its edge, a faint line (the bar's border) differing less than DIFFERS:
+    # each side moved out while the line beyond it, along its middle half,
+    # still differs from the video
+    diff = ImageChops.difference(still, frame).convert("L")
+    def beyond(side):
+        x0, y0, x1, y1 = box
+        qx, qy = (x1 - x0) // 4, (y1 - y0) // 4
+        line = {0: (x0 - 1, y0 + qy, x0, y1 - qy), 1: (x0 + qx, y0 - 1, x1 - qx, y0),
+                2: (x1, y0 + qy, x1 + 1, y1 - qy), 3: (x0 + qx, y1, x1 - qx, y1 + 1)}[side]
+        inside = 0 <= line[0] and 0 <= line[1] and line[2] <= w and line[3] <= h
+        return inside and ImageStat.Stat(diff.crop(line)).mean[0] > EDGE
+    for side in range(4):
+        for _ in range(EDGE_REACH):
+            if not beyond(side):
+                break
+            box[side] += 1 if side >= 2 else -1
+    return box
 
 
 def coverage(box, radius):
@@ -192,7 +227,7 @@ def encode(pictures, out, kind):
     if kind == "webm":
         run(*common, "-c:v", "libsvtav1", "-preset", "4", "-crf", "26", "-g", "180", str(out))
     else:
-        run(*common, "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-profile:v", "high", "-level:v", "3.1",
+        run(*common, "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-profile:v", "high", "-level:v", "4.0",
             "-movflags", "+faststart", str(out))
 
 
@@ -223,14 +258,18 @@ class Slider:
         self.left = blue[0]
         # The knob: from the end of the filled part to where the empty track's colour comes back
         filled_end = next(x for x in range(self.left, w) if not is_blue(px[x, y]))
-        # the empty track's colour: the most common colour on the row right of the knob, other than the ground
+        # the empty track's colour: the most common colour on the row right of the knob, other than the
+        # ground and the knob's own (inside it, 8 points on: with little of the track left, the knob
+        # may have more pixels of its one colour than the track of its)
+        knob_colour = px[filled_end + 8 * SHOT_SCALE, y]
         colours = {}
         for x in range(filled_end, w):
-            if px[x, y] != self.ground and not is_blue(px[x, y]):
+            if px[x, y] != self.ground and px[x, y] != knob_colour and not is_blue(px[x, y]):
                 colours[px[x, y]] = colours.get(px[x, y], 0) + 1
         empty = max(colours, key=colours.get)
         # the knob ends where the empty track runs on (a few pixels of its colour in a row)
-        knob_end = next(x for x in range(filled_end, w - 6) if all(px[x + i, y] == empty for i in range(6)))
+        run = 6 * SHOT_SCALE
+        knob_end = next(x for x in range(filled_end, w - run) if all(px[x + i, y] == empty for i in range(run)))
         self.knob = (filled_end, knob_end)
         self.centre = (filled_end + knob_end) / 2
         # the track's right end: the last column of its run of the empty colour (and the cap after it)
@@ -266,7 +305,7 @@ class Slider:
         px = self.bar.load()
         x0 = self.played[0] - min(MARGIN, (self.played[0] - self.before[1]) // 2)
         x1 = self.remaining[1] + min(MARGIN, (self.after[0] - self.remaining[1]) // 2)
-        near = range(max(self.track[0] - 12, 0), min(self.track[1] + 12, self.bar.height))
+        near = range(max(self.track[0] - 12 * SHOT_SCALE, 0), min(self.track[1] + 12 * SHOT_SCALE, self.bar.height))
         rows = [y for y in near if any(px[x, y] != self.ground for x in range(x0, x1))]
         return [x0, rows[0] - MARGIN, x1, rows[-1] + 1 + MARGIN]
 
@@ -310,9 +349,7 @@ def bar_frames(still, bartimes, box):
         slider = Slider(picture)
         if (slider.left, slider.right, slider.track) != (ref.left, ref.right, ref.track):
             sys.exit(f"bartime-{second}: the slider lies elsewhere than in the still")
-        points.append(((second - 0.5) / SECONDS, slider.centre))
         times[second] = (picture.crop((x0, y0, ref.left - 1, y1)), picture.crop((ref.right + 2, y0, x1, y1)))
-    offset, slope = line(points, "the knob's places")
 
     def draw(t):
         """The part at the video's time t (seconds, never a whole one)."""
@@ -379,7 +416,7 @@ class Line:
         """The line and the time with a margin, the rows of anything drawn in those columns."""
         px = self.badge.load()
         x0, x1 = self.left - MARGIN, self.time[1] + MARGIN
-        near = range(max(self.track[0] - 8, 0), min(self.track[1] + 8, self.badge.height))
+        near = range(max(self.track[0] - 8 * SHOT_SCALE, 0), min(self.track[1] + 8 * SHOT_SCALE, self.badge.height))
         rows = [y for y in near if any(px[x, y] != self.ground for x in range(x0, x1))]
         return [x0, rows[0] - MARGIN, x1, rows[-1] + 1 + MARGIN]
 
@@ -391,7 +428,7 @@ def line(points, what):
     slope = sum((p - mp) * (c - mc) for p, c in points) / sum((p - mp) ** 2 for p, _ in points)
     offset = mc - slope * mp
     fit = max(abs(offset + slope * p - c) for p, c in points)
-    if fit > 1:
+    if fit > SHOT_SCALE:   # half a point
         sys.exit(f"{what} don't lie on a line ({fit:.1f} px off)")
     return offset, slope
 
@@ -443,22 +480,28 @@ def badge_frames(still, bartimes, box):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    folder = Path(sys.argv[1])
+    folders = [Path(a) for a in sys.argv[1:] if Path(a).is_dir()]
+    videos = [Path(a) for a in sys.argv[1:] if not Path(a).is_dir()]
+    # the English pictures: the one folder with the bartime pictures
+    english = [f for f in folders if (f / "bartime-1-light.png").exists()]
+    if len(english) != 1:
+        sys.exit("one folder must hold the English pictures (bartime-1-light.png …)")
+    folder = english[0]
     with tempfile.TemporaryDirectory() as name:
         tmp = Path(name)
-        video = Path(sys.argv[2]) if len(sys.argv) > 2 else sample_video(tmp)
-        all_stills = stills()
-        first = Image.open(all_stills[0]).convert("RGBA")
+        video = videos[0] if videos else sample_video(tmp)
+        all_stills = stills(folders)
+        first = shot(all_stills[0], "RGBA")
         x, y, w, h = video_area(first)
         for path in all_stills:
-            image = Image.open(path).convert("RGBA")
+            image = shot(path, "RGBA")
             if image.size != first.size or video_area(image) != (x, y, w, h):
                 sys.exit(f"{path.name}: the video lies elsewhere than in {all_stills[0].name}")
 
         # Colours: the curve that matches the first still, from a plain decode
         plain = frames(video, w, h, tmp / "plain")
         decoded = [Image.open(p).convert("RGB") for p in plain]
-        crop = lambda p: Image.open(p).convert("RGB").crop((x, y, x + w, y + h))
+        crop = lambda p: shot(p, "RGB").crop((x, y, x + w, y + h))
         reference = crop(all_stills[0])
         gamma = fit_gamma(reference, closest(reference, decoded, h), h)
         decoded = [f.point(sum((curve(g) for g in gamma), [])) for f in decoded]
@@ -515,7 +558,7 @@ def main():
         # font in Chinese and Japanese) stays the still's own: a rectangle on the
         # flat ground around it, where the page lets the still show through
         def differing(theme):
-            reference, reference_frame = matched[SHOTS / f"video-{theme}.webp"]
+            reference, reference_frame = matched[folder / f"video-{theme}.png"]
             for path, (still, frame) in matched.items():
                 if path.name.startswith(f"video-{theme}"):
                     laid = lay(reference, reference_frame, frame)
@@ -545,7 +588,7 @@ def main():
 
         files = {}
         for theme in THEMES:
-            reference, reference_frame = matched[SHOTS / f"video-{theme}.webp"]
+            reference, reference_frame = matched[folder / f"video-{theme}.png"]
             # Every still of the theme laid over its own frame from the English one: itself
             off = 0
             for path, laid, still in differing(theme):

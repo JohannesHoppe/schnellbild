@@ -380,9 +380,10 @@ if let excluded = app["unavailableTerritories"] as? [String] {
 // Description, keywords, promotional text, URLs, What's New; then the screenshots.
 let versionLocalizations = items(try await api("GET", "/v1/appStoreVersions/\(versionID)/appStoreVersionLocalizations"))
 // Screenshots: app.json names the motifs and, per Store locale, the language of the
-// light masters docs/screenshots/<motif>-light[-<lang>].webp; the PNGs App Store
-// Connect takes are made from them here (Scripts/make_store_screenshots.swift),
-// once per language, in a temporary folder.
+// light originals build/screenshots/<lang>/<motif>-light[-<lang>].png
+// (Scripts/fetch_screenshots.sh); the PNGs App Store Connect takes are made from
+// them here (Scripts/make_store_screenshots.swift), once per language, in a
+// temporary folder.
 let screenshotPlan = app["screenshots"] as? [String: Any] ?? [:]
 let storeShots = screenshotPlan["shots"] as? [String] ?? []
 let shotLanguages = screenshotPlan["languages"] as? [String: String] ?? [:]
@@ -399,7 +400,7 @@ func storeScreenshots(_ language: String) throws -> URL {
     if let folder = madeStoreShots[language] { return folder }
     let folder = storeShotsFolder.appendingPathComponent(language)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let masters = storeShots.map { root.appendingPathComponent("docs/screenshots/\($0)-light\(language == "en" ? "" : "-\(language)").webp").path }
+    let masters = storeShots.map { root.appendingPathComponent("build/screenshots/\(language)/\($0)-light\(language == "en" ? "" : "-\(language)").png").path }
     for master in masters where !FileManager.default.fileExists(atPath: master) { fail("\(master) is missing") }
     let make = Process()
     make.executableURL = URL(fileURLWithPath: "/usr/bin/env")

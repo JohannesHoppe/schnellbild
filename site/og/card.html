@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- The link preview image (Open Graph, 1200 × 630) of one language:
-     card.html?lang=<code>&shot=<screenshot file>. Served from the repository root,
+     card.html?lang=<code>&shot=<screenshot variant under docs/, screenshots/sized/…>. Served from the repository root,
      screenshotted at 1200 × 630; steps: python3 Scripts/make_site_images.py og -->
 <html>
 <head>
@@ -41,7 +41,7 @@
   // inset=1: one empty column on the left, for a renderer that crops from x = 1 (sips can't crop from 0, 0)
   if (query.get("inset")) document.documentElement.style.marginLeft = query.get("inset") + "px";
   document.documentElement.lang = lang;
-  document.getElementById("shot").src = "/docs/screenshots/" + (query.get("shot") || "grid-light.webp");
+  document.getElementById("shot").src = "/docs/" + query.get("shot");
   fetch("/site/i18n/" + lang + ".json").then(r => r.json()).then(async t => {
     const tagline = document.getElementById("tagline");
     tagline.textContent = t.tagline;

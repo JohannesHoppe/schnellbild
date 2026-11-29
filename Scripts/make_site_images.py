@@ -15,36 +15,40 @@ Icons, from Resources/icon_1024.png with macOS's `sips` (no other tools):
     docs/icon.webp              256 px for the home page (docs/icon.png the fallback)
     Resources/icon-256.png      256 px for the README
 
-Screenshots live in the repository only as WebP, never as PNG. The masters,
-docs/screenshots/<name>.webp (1072 × 752, 1x with the window shadow on
-transparent ground), are lossless WebP made from the PNGs screenshots.yml
-uploads (one artifact per language, unpacked into a folder each):
+Screenshots. The originals are the PNGs screenshots.yml takes (2144 × 1504
+with the window's shadow on transparent ground, two pixels a point as on a
+Retina display: SHOT_SCALE). They stay out of the repository: each round of
+screenshots is a pre-release screenshots-<date> with one zip per language
+(screenshots-<lang>.zip, the artifact's PNGs as taken), named with its SHA-256
+in Scripts/screenshots.env, and lies unpacked in build/screenshots/<lang>/:
 
-    python3 Scripts/make_site_images.py import <folder> …
+    python3 Scripts/make_site_images.py publish <folder> …   the artifacts' folders
+                                   (screenshots-<lang> or <lang>): the pre-release,
+                                   Scripts/screenshots.env and build/screenshots
+    Scripts/fetch_screenshots.sh   build/screenshots from the pre-release
+                                   Scripts/screenshots.env names
 
-    docs/screenshots/<name>.webp   cwebp -lossless -z 9: English all of them (README),
-                                   every other language only those the website shows
-                                   (HERO_SHOT, GLOBE_SHOT, VIEW_SHOTS, FEATURE_SHOTS) and the
-                                   light ones the App Store shows (STORE_SHOTS); never the
-                                   control bar's times (bartime-*, which only
-                                   Scripts/make_video_animation.py reads, from the artifact)
-
-The variants of those the website shows (HERO_SHOT, GLOBE_SHOT, VIEW_SHOTS,
-FEATURE_SHOTS), so a phone loads a small file and a large screen the full width:
+The repository holds what the website and the README show, WebP variants made
+from the originals, so a phone loads a small file and a Retina screen the full
+width:
 
     python3 Scripts/make_site_images.py shots
 
     docs/screenshots/sized/<name>-<width>.<hash>.webp   cwebp, quality 90, lossless alpha,
                                                         sharp RGB→YUV
 
-for the widths in SHOT_WIDTHS below the master's own and the master's own width.
-<hash> is the start of the master's SHA-256, so a changed master needs new
-variants (the build's --check says so) and a browser never keeps an old one.
-Variants that exist are kept; those of masters that are gone or changed are
-deleted. The page offers the variants through picture, srcset and sizes
-(Scripts/build_site.py), the master as the img's src; the lightbox loads the
-widest variant. docs/screenshots/video-motion-*.webm / .mp4 (the video playing,
-Scripts/make_video_animation.py) are no masters.
+for the widths in SHOT_WIDTHS below the original's own and the original's own
+width: of the pictures the website shows (HERO_SHOT, GLOBE_SHOT, VIEW_SHOTS,
+FEATURE_SHOTS) in every language that has them, and of every English one (the
+README shows the variant README_WIDTH wide; `shots` writes its links). <hash>
+is the start of the original's SHA-256, so a changed original gets new variants
+and a browser never keeps an old one. Variants that exist are kept; those of
+originals that are gone or changed are deleted. The page offers the variants
+through picture, srcset and sizes (Scripts/build_site.py), the widest as the
+img's src; the lightbox loads the widest too. The App Store's pictures
+(Scripts/appstore_connect.swift), the cover (Scripts/make_cover.swift) and the
+moving video (Scripts/make_video_animation.py) are made from the originals.
+docs/screenshots/video-motion-*.webm / .mp4 are that video.
 
 Link preview images (Open Graph, 1200 × 630, one per language: docs/og/<lang>.jpg).
 A browser draws them from site/og/card.html; the script prints the steps:
@@ -78,16 +82,20 @@ VIEW_SHOTS = ["grid", "list", "atlas", "atlas-globe-near"]
 # The website's feature pictures, in the order of the features (site/i18n); a feature
 # whose picture has no master in docs/screenshots yet is shown as text alone
 FEATURE_SHOTS = ["full", "atlas", "video", "archives", "dualpane", "search", "adjust", "inspector", "help", "settings-theme"]
-# The App Store's pictures (light), in their order there (by name)
-STORE_SHOTS = ["archive-inside", "atlas", "dualpane", "full", "grid", "inspector", "video"]
-# Pictures in German for the Schnellbild page of haushoppe-its.de, beyond those above
-PARTNER_SHOTS = {"de": ["zoom", "slideshow", "atlas-globe"]}
 OG_SIZE = (1200, 630)
 OG_LIMIT = 300_000
 PORT = 8917
 SHOTS = DOCS / "screenshots"
 SIZED = SHOTS / "sized"
-SHOT_WIDTHS = (400, 640, 860)
+SHOT_WIDTHS = (400, 640, 860, 1200, 1600)
+# The variant the README shows (760 to 820 points wide there, two pixels a point)
+README_WIDTH = 1600
+# Pixels a point in the originals (screenshots.yml's Retina display): pages lay a
+# screenshot out at its size in points
+SHOT_SCALE = 2
+ORIGINALS = ROOT / "build" / "screenshots"
+ORIGINALS_ENV = ROOT / "Scripts" / "screenshots.env"
+README = ROOT / "README.md"
 
 
 def sips(*args):
@@ -141,74 +149,147 @@ def motif(name):
     return re.fullmatch(r"(.+?)-(light|dark)(?:-(.+))?", name).group(1)
 
 
-def masters():
-    """The screenshot masters the website shows (HERO_SHOT, GLOBE_SHOT, VIEW_SHOTS,
-    FEATURE_SHOTS), which get sized variants; the README's and the App Store's
-    others take the master itself."""
-    site = {HERO_SHOT, GLOBE_SHOT, *VIEW_SHOTS, *FEATURE_SHOTS}
-    return sorted(p for p in SHOTS.glob("*.webp") if motif(p.stem) in site)
-
-
-def shot_hash(master):
-    return hashlib.sha256(master.read_bytes()).hexdigest()[:10]
-
-
-def shot_variants(master):
-    """[(width, path), …] of a screenshot master, narrowest first; the last is the master's own width."""
-    width, _ = png_size(master)
-    digest = shot_hash(master)
-    widths = [w for w in SHOT_WIDTHS if w < width] + [width]
-    return [(w, SIZED / f"{master.stem}-{w}.{digest}.webp") for w in widths]
-
-
-def shot_problems():
-    """What is missing in docs/screenshots/sized, and what lies there without a master."""
-    wanted = {path for master in masters() for _, path in shot_variants(master)}
-    problems = [f"{path.relative_to(ROOT)} is missing" for path in sorted(wanted) if not path.exists()]
-    problems += [f"{path.relative_to(ROOT)} belongs to no master" for path in sorted(SIZED.glob("*")) if path not in wanted]
-    problems += [f"{path.relative_to(ROOT)}: screenshots only as WebP" for path in sorted(SHOTS.glob("*.png"))]
-    return problems
-
-
-def shots():
-    SIZED.mkdir(exist_ok=True)
-    wanted, todo = set(), []
-    for master in masters():
-        for width, path in shot_variants(master):
-            wanted.add(path)
-            if not path.exists():
-                todo.append((master, path, width))
-    with ThreadPoolExecutor() as pool:
-        list(pool.map(lambda job: webp(job[0], job[1], "-resize", job[2], 0), todo))
-    for path in SIZED.glob("*"):
-        if path not in wanted:
-            path.unlink()
-            print("deleted", path.relative_to(ROOT))
-    print(f"{len(todo)} screenshot variants written, {len(wanted)} in docs/screenshots/sized")
+def originals():
+    """The originals that get variants (`kept`), from build/screenshots."""
+    if not any(ORIGINALS.glob("*/*.png")):
+        sys.exit("build/screenshots is empty: Scripts/fetch_screenshots.sh")
+    return sorted((p for p in ORIGINALS.glob("*/*.png") if kept(p.stem)), key=lambda p: p.name)
 
 
 def kept(name):
-    """Whether a screenshot, <motif>-<light|dark>[-<lang>], goes into docs/screenshots."""
-    motif, mode, language = re.fullmatch(r"(.+?)-(light|dark)(?:-(.+))?", name).groups()
+    """Whether a screenshot, <motif>-<light|dark>[-<lang>], gets variants: every
+    English one (README) and the website's in every language; never the control
+    bar's times (bartime-*, which only Scripts/make_video_animation.py reads)."""
+    motif, _, language = re.fullmatch(r"(.+?)-(light|dark)(?:-(.+))?", name).groups()
     if motif.startswith("bartime-"):
         return False
-    return not language or motif in [HERO_SHOT, GLOBE_SHOT, *VIEW_SHOTS, *FEATURE_SHOTS] or (motif in STORE_SHOTS and mode == "light") \
-        or motif in PARTNER_SHOTS.get(language, [])
+    return not language or motif in [HERO_SHOT, GLOBE_SHOT, *VIEW_SHOTS, *FEATURE_SHOTS]
 
 
-def import_shots(folders):
-    """Lossless WebP masters from the PNGs of screenshots.yml's artifacts."""
-    cwebp = shutil.which("cwebp") or sys.exit("cwebp is missing (Homebrew's webp)")
-    pngs = [p for folder in folders for p in sorted(Path(folder).glob("*.png")) if kept(p.stem)]
-    if not pngs:
-        sys.exit("no screenshots in " + ", ".join(folders))
+def shot_hash(original):
+    return hashlib.sha256(original.read_bytes()).hexdigest()[:10]
 
-    def convert(png):
-        subprocess.run([cwebp, "-quiet", "-lossless", "-z", "9", "-metadata", "none", png, "-o", SHOTS / f"{png.stem}.webp"],
-                       check=True)
+
+def shot_variants(original):
+    """[(width, path), …] of an original, narrowest first; the last is the original's own width."""
+    width, _ = png_size(original)
+    digest = shot_hash(original)
+    widths = [w for w in SHOT_WIDTHS if w < width] + [width]
+    return [(w, SIZED / f"{original.stem}-{w}.{digest}.webp") for w in widths]
+
+
+def sized(name):
+    """[(width, path), …] of the variants of the screenshot `name` in docs/screenshots/sized,
+    narrowest first (what the pages show; empty when there are none)."""
+    found = []
+    for path in SIZED.glob(f"{name}-*.webp"):
+        m = re.fullmatch(re.escape(name) + r"-(\d+)\.[0-9a-f]{10}", path.stem)
+        if m:
+            found.append((int(m.group(1)), path))
+    return sorted(found)
+
+
+def shot_problems():
+    """What is missing in docs/screenshots/sized and what lies there without an original
+    (with build/screenshots there), and per screenshot one set of variants."""
+    problems = []
+    names = {}
+    for path in SIZED.glob("*.webp"):
+        m = re.fullmatch(r"(.+)-\d+\.([0-9a-f]{10})", path.stem)
+        if not m:
+            problems.append(f"{path.relative_to(ROOT)} is no variant")
+            continue
+        names.setdefault(m.group(1), set()).add(m.group(2))
+    problems += [f"docs/screenshots/sized: {name} has variants of {len(h)} originals" for name, h in sorted(names.items()) if len(h) > 1]
+    problems += [f"{path.relative_to(ROOT)}: screenshots only as variants in docs/screenshots/sized"
+                 for path in sorted(SHOTS.glob("*")) if path.is_file() and not path.name.startswith("video-motion-")]
+    if any(ORIGINALS.glob("*/*.png")):
+        wanted = {path for original in originals() for _, path in shot_variants(original)}
+        problems += [f"{path.relative_to(ROOT)} is missing" for path in sorted(wanted) if not path.exists()]
+        problems += [f"{path.relative_to(ROOT)} belongs to no original" for path in sorted(SIZED.glob("*")) if path not in wanted]
+    return problems
+
+
+def readme_links():
+    """The README's screenshots: each English motif's variant README_WIDTH wide (or its widest)."""
+    text = README.read_text()
+    def variant(m):
+        variants = sized(m.group(1))
+        if not variants:
+            sys.exit(f"README.md: no variants of {m.group(1)}")
+        width, path = next(((w, p) for w, p in variants if w == README_WIDTH), variants[-1])
+        return path.relative_to(ROOT).as_posix()
+    new = re.sub(r"docs/screenshots/(?:sized/)?([a-z0-9-]+?-(?:light|dark))(?:-\d+\.[0-9a-f]{10})?\.webp", variant, text)
+    if new != text:
+        README.write_text(new)
+        print("README.md: links to the variants written")
+
+
+def shots():
+    SIZED.mkdir(parents=True, exist_ok=True)
+    wanted, todo = set(), []
+    for original in originals():
+        for width, path in shot_variants(original):
+            wanted.add(path)
+            if not path.exists():
+                todo.append((original, path, width))
     with ThreadPoolExecutor() as pool:
-        list(pool.map(convert, pngs))
-    print(f"{len(pngs)} masters written to docs/screenshots; next: shots, then build_site.py")
+        list(pool.map(lambda job: webp(job[0], job[1], *(("-resize", job[2], 0) if job[2] != png_size(job[0])[0] else ())), todo))
+    for path in SIZED.glob("*"):
+        if path not in wanted:
+            path.unlink()
+    print(f"{len(todo)} screenshot variants written, {len(wanted)} in docs/screenshots/sized")
+    readme_links()
+
+
+def publish(folders):
+    """The artifacts' PNGs as the pre-release screenshots-<date>: a zip per language,
+    Scripts/screenshots.env with their SHA-256, and the folders in build/screenshots."""
+    import datetime, zipfile
+    tag = "screenshots-" + datetime.date.today().strftime("%Y%m%d")
+    languages = {}
+    for folder in map(Path, folders):
+        code = folder.name.removeprefix("screenshots-")
+        if code not in LANGUAGES or not any(folder.glob("*.png")):
+            sys.exit(f"{folder}: no screenshots of a language (screenshots-<lang> or <lang>)")
+        languages[code] = folder
+    with tempfile.TemporaryDirectory() as tmp:
+        zips = []
+        for code, folder in sorted(languages.items()):
+            out = Path(tmp) / f"screenshots-{code}.zip"
+            # stored, not deflated (PNGs are compressed), names and times fixed: the same
+            # pictures give the same zip
+            with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
+                for png in sorted(folder.glob("*.png")):
+                    info = zipfile.ZipInfo(png.name, date_time=(1980, 1, 1, 0, 0, 0))
+                    info.external_attr = 0o644 << 16
+                    z.writestr(info, png.read_bytes())
+            zips.append(out)
+        exists = subprocess.run(["gh", "release", "view", tag], capture_output=True).returncode == 0
+        if not exists:
+            subprocess.run(["gh", "release", "create", tag, "--prerelease", "--latest=false",
+                            "--title", f"Screenshots {tag.removeprefix('screenshots-')} (originals)",
+                            "--notes", "The app's screenshots as screenshots.yml takes them (PNG, two pixels a point), "
+                                       "one zip per language. Scripts/fetch_screenshots.sh downloads them, "
+                                       "Scripts/make_site_images.py makes the website's variants from them."],
+                           check=True)
+        subprocess.run(["gh", "release", "upload", tag, "--clobber", *map(str, zips)], check=True)
+        lines = {}
+        if exists and ORIGINALS_ENV.exists() and ORIGINALS_ENV.read_text().startswith(f"RELEASE_TAG={tag}\n"):
+            lines = dict(l.split(" ", 1) for l in ORIGINALS_ENV.read_text().splitlines()[1:] if " " in l and not l.startswith("#"))
+        for z in zips:
+            lines[z.name] = hashlib.sha256(z.read_bytes()).hexdigest()
+        header = ("# The screenshots' originals (Scripts/make_site_images.py publish makes the pre-release,\n"
+                  "# Scripts/fetch_screenshots.sh downloads it): a zip of PNGs per language and its SHA-256.\n"
+                  "# Plain \"name sha256\" lines after RELEASE_TAG.\n")
+        ORIGINALS_ENV.write_text(header + f"RELEASE_TAG={tag}\n" + "".join(f"{n} {h}\n" for n, h in sorted(lines.items())))
+        for code, folder in languages.items():
+            dest = ORIGINALS / code
+            shutil.rmtree(dest, ignore_errors=True)
+            dest.mkdir(parents=True)
+            for png in folder.glob("*.png"):
+                shutil.copy2(png, dest / png.name)
+    print(f"{len(zips)} languages in the pre-release {tag}, Scripts/screenshots.env written; next: shots, then build_site.py")
 
 
 def icons():
@@ -241,13 +322,16 @@ def icons():
 
 
 def card_shot(code, motif=None):
-    """The screenshot on a language's card: the home page's hero (the grid, or `motif`),
-    the language's own where there is one, light."""
-    for name in [motif or HERO_SHOT]:
-        own = DOCS / "screenshots" / (f"{name}-light.webp" if code == "en" else f"{name}-light-{code}.webp")
-        if own.exists():
-            return own.name
-    return f"{HERO_SHOT}-light.webp"
+    """The screenshot on a language's card (its path under docs/): the home page's hero
+    (the grid, or `motif`), the language's own where there is one, light; its variant
+    1200 px wide (the card draws it 900 px wide)."""
+    name = motif or HERO_SHOT
+    variants = sized(f"{name}-light-{code}") if code != "en" else []
+    variants = variants or sized(f"{name}-light")
+    if not variants:
+        sys.exit(f"no variants of {name}-light: python3 Scripts/make_site_images.py shots")
+    width, path = next(((w, p) for w, p in variants if w >= 1200), variants[-1])
+    return path.relative_to(DOCS).as_posix()
 
 
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -337,8 +421,8 @@ def check():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["import"] and len(sys.argv) > 2:
-        import_shots(sys.argv[2:])
+    if sys.argv[1:2] == ["publish"] and len(sys.argv) > 2:
+        publish(sys.argv[2:])
     elif sys.argv[1:3] == ["og", "render"]:
         og_render(sys.argv[3:] or LANGUAGES)
     else:

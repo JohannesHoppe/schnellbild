@@ -7,9 +7,9 @@
 # zh-Hans …) or "all", one job per language side by side. English pictures
 # are named <name>-light / -dark (README), the others <name>-light-<lang> /
 # -dark-<lang> (website); each language's PNGs land in the artifact
-# "screenshots-<lang>". `python3 Scripts/make_site_images.py import <folders>`
-# puts them into docs/screenshots as lossless WebP (the repository holds no
-# screenshot PNGs).
+# "screenshots-<lang>". `python3 Scripts/make_site_images.py publish <folders>`
+# puts them into the pre-release screenshots-<date> (the repository holds no
+# originals), `shots` makes the website's and the README's WebP variants.
 name: Screenshots
 
 on:
