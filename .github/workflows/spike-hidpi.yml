@@ -1,0 +1,25 @@
+name: Spike HiDPI
+on:
+  push:
+    branches: [spike-hidpi]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Modes
+        run: swift Scripts/display_modes.swift
+      - name: Switch
+        run: swift Scripts/display_modes.swift set || true
+      - name: After
+        run: |
+          sleep 3
+          swift Scripts/display_modes.swift
+          screencapture -x shot.png
+          sips -g pixelWidth -g pixelHeight shot.png
