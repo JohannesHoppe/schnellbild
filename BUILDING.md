@@ -66,4 +66,4 @@ python3 Scripts/build_site.py --check
 
 ## Releases
 
-Tagging `vX.Y.Z` first checks that the tag is the version in `Resources/Info.plist` and `project.yml` (`Scripts/check_release_version.sh`; bump both before tagging), then builds the app, signs it with the Developer ID, packs the DMG and submits it to Apple for notarization; once Apple accepts it, the DMG is attached to the GitHub Release (`release.yml`, `mac-release.yml`). The workflow **DMG preview** photographs the DMG window in Finder.
+Tagging `vX.Y.Z` first checks that the tag is the version in `Resources/Info.plist` and `project.yml` (`Scripts/check_release_version.sh`; `Scripts/release.sh <x.y.z>` sets the version in both, builds the website, commits, pushes and tags), then builds the app, signs it with the Developer ID, packs the DMG and submits it to Apple for notarization; once Apple accepts it, the DMG is attached to the GitHub Release (`release.yml`, `mac-release.yml`). The workflow **DMG preview** photographs the DMG window in Finder.

@@ -155,4 +155,30 @@ final class BuildScriptsTests: XCTestCase {
         XCTAssertEqual(staleBuild.status, 1)
         XCTAssertTrue(staleBuild.output.contains("CURRENT_PROJECT_VERSION"), staleBuild.output)
     }
+
+    /// Scripts/release.sh sets the version everywhere it is written, the
+    /// build one higher, so release.yml's check passes (a version bumped in
+    /// Info.plist alone once failed the release).
+    func testTheReleaseScriptSetsTheVersionEverywhere() throws {
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: copy) }
+        try FileManager.default.createDirectory(at: copy.appendingPathComponent("Resources"), withIntermediateDirectories: true)
+        for file in ["Resources/Info.plist", "project.yml", "CLAUDE.md"] {
+            try FileManager.default.copyItem(at: repository.appendingPathComponent(file), to: copy.appendingPathComponent(file))
+        }
+        let before = try XCTUnwrap(NSDictionary(contentsOf: copy.appendingPathComponent("Resources/Info.plist")))
+        let build = try XCTUnwrap(Int(try XCTUnwrap(before["CFBundleVersion"] as? String)))
+
+        let result = try run(["Scripts/release.sh", "--bump-only", "9.8.7", copy.path])
+        XCTAssertEqual(result.status, 0, result.output)
+        let after = try XCTUnwrap(NSDictionary(contentsOf: copy.appendingPathComponent("Resources/Info.plist")))
+        XCTAssertEqual(after["CFBundleShortVersionString"] as? String, "9.8.7")
+        XCTAssertEqual(after["CFBundleVersion"] as? String, String(build + 1))
+        let project = try String(contentsOf: copy.appendingPathComponent("project.yml"), encoding: .utf8)
+        XCTAssertTrue(project.contains("MARKETING_VERSION: \"9.8.7\""), "project.yml's version")
+        XCTAssertTrue(project.contains("CURRENT_PROJECT_VERSION: \"\(build + 1)\""), "project.yml's build")
+        let guide = try String(contentsOf: copy.appendingPathComponent("CLAUDE.md"), encoding: .utf8)
+        XCTAssertTrue(guide.contains("Current version: **9.8.7**"), "CLAUDE.md's version")
+        XCTAssertEqual(try run(["Scripts/check_release_version.sh", "v9.8.7", copy.path]).status, 0)
+    }
 }
