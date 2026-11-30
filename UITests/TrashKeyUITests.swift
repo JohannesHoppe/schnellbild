@@ -106,6 +106,8 @@ final class TrashKeyUITests: SchnellbildUITestCase {
         check("the full view", click: false)
         app.typeKey(.escape, modifierFlags: [])
 
+        let log = (try? String(contentsOf: testLog("app.log"), encoding: .utf8)) ?? ""
+        print("window focus log:\n" + log.split(separator: "\n").filter { $0.contains("window focus") }.joined(separator: "\n"))
         XCTAssertTrue(failed.isEmpty, "⌘⌫ asked nothing after: \(failed.joined(separator: "; "))")
     }
 }
