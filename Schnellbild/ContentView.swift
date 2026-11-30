@@ -72,10 +72,9 @@ private struct WindowView: View {
                 slideshowKeysShown = false
             }
         }
-        // (a picture alone in full screen keeps the toolbar, hidden with the
-        // menu bar and shown with it at the screen's top edge: `FullScreenBars`)
-        .toolbar(model.presenting ? .hidden : .visible, for: .windowToolbar)
-        .onChange(of: window.pictureAlone, initial: true) { _, alone in FullScreenBars.hideToolbar(alone) }
+        // (a picture alone in full screen: the toolbar while the pointer is at the top edge)
+        .toolbar(model.presenting || (window.pictureAlone && !window.toolbarRevealed) ? .hidden : .visible, for: .windowToolbar)
+        .onChange(of: window.pictureAlone, initial: true) { _, alone in window.watchPointer(alone) }
         // Leaving the full view ends the full screen F began there
         .onChange(of: model.mode) { _, mode in
             if mode != .detail, window.fullScreenForPicture {

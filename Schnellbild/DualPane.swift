@@ -28,6 +28,39 @@ final class WindowModel: ObservableObject {
     /// Full screen began in the full view (F, the toolbar's button): leaving
     /// the full view (Esc, back to the grid) ends it too.
     var fullScreenForPicture = false
+    /// A picture alone: the pointer at the screen's top edge brings the
+    /// toolbar (macOS brings the menu bar there itself); it goes when the
+    /// pointer goes down past both.
+    @Published private(set) var toolbarRevealed = false
+    private var pointerWatch: Timer?
+
+    /// Watches the pointer while a picture shows alone (ten times a second;
+    /// no mouse events reach the app over the menu bar and the toolbar).
+    func watchPointer(_ on: Bool) {
+        pointerWatch?.invalidate()
+        pointerWatch = nil
+        if toolbarRevealed { toolbarRevealed = false }
+        guard on else { return }
+        pointerWatch = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pointerMoved() }
+        }
+    }
+
+    private func pointerMoved() {
+        guard let frame = nsWindow?.screen?.frame ?? nsWindow?.frame else { return }
+        let y = NSEvent.mouseLocation.y
+        let inside = NSEvent.mouseLocation.x >= frame.minX && NSEvent.mouseLocation.x <= frame.maxX
+        if !toolbarRevealed, inside, y >= frame.maxY - Self.revealEdge {
+            toolbarRevealed = true
+        } else if toolbarRevealed, !inside || y < frame.maxY - Self.keepBand {
+            toolbarRevealed = false
+        }
+    }
+
+    /// The band at the top that brings the toolbar, and the one it stays
+    /// in (the menu bar and the toolbar, about 24 and 52 pt, with room).
+    static let revealEdge: CGFloat = 4
+    static let keepBand: CGFloat = 110
     /// A folder or file from the Finder dragged over the window: the zone
     /// under the pointer (left half browses, right half plays).
     @Published var dropZone: DropZone?
@@ -467,8 +500,6 @@ struct WindowAttach: NSViewRepresentable {
                     MainActor.assumeIsolated {
                         if model.inFullScreen != on { model.inFullScreen = on }
                         if !on { model.fullScreenForPicture = false }
-                        // (AppKit takes the toolbar's option only once the window is in full screen)
-                        if name == NSWindow.didEnterFullScreenNotification { FullScreenBars.hideToolbar(model.pictureAlone) }
                     }
                 }
             }
@@ -482,21 +513,5 @@ struct WindowAttach: NSViewRepresentable {
             if let closing { NotificationCenter.default.removeObserver(closing) }
             for observer in fullScreen { NotificationCenter.default.removeObserver(observer) }
         }
-    }
-}
-
-
-/// The toolbar of a picture alone in full screen: hidden with the menu bar
-/// and shown with it when the pointer reaches the screen's top edge, as in
-/// Preview (AppKit's `autoHideToolbar`, valid only together with full screen).
-@MainActor
-enum FullScreenBars {
-    static func hideToolbar(_ hide: Bool) {
-        var options = NSApp.presentationOptions
-        guard options.contains(.fullScreen) || !hide else { return }
-        if hide { options.insert(.autoHideToolbar) } else { options.remove(.autoHideToolbar) }
-        guard options != NSApp.presentationOptions else { return }
-        BrowserModel.testLog("full screen: toolbar \(hide ? "hidden with the menu bar" : "shown")")
-        NSApp.presentationOptions = options
     }
 }
