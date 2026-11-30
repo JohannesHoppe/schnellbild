@@ -35,6 +35,9 @@ struct FullImageView: View {
     /// The longest side the picture was decoded at: screen size first, the
     /// full size once the user zooms in (a sharp picture where it matters).
     @State private var decodedSide = 0
+    /// The longest side the pictures ← → go to are decoded at ahead (the
+    /// view's size; 0 until the picture on screen is decoded).
+    @State private var aheadSide = 0
     /// The animation's frame on screen (with the look), and which one.
     @State private var frame: (image: NSImage, index: Int, count: Int)?
     /// The animation's frames as decoded, kept while the look changes (a
@@ -124,7 +127,15 @@ struct FullImageView: View {
                 if anotherFile, let ready = ahead.decoded(url, modified: modified, side: maxPixel) {
                     // Decoded ahead (paged to from its neighbour): sharp at once
                     show((ready.image, ready.native, ready.picture, ready.opened), page: 0, sharper: false)
-                    MainThreadWatch.log("full view \(url.lastPathComponent): decoded ahead at \(decodedSide) px")
+                    // its look too, worked out ahead: shown with it from its first frame
+                    if let looked = ahead.looked(url, modified: modified, side: maxPixel) {
+                        autoLook = looked.auto
+                        if let rendered = looked.rendered, rendered.look == shownLook, rendered.side == decodedSide {
+                            enhanced = rendered
+                        }
+                    }
+                    MainThreadWatch.log("full view \(url.lastPathComponent): decoded ahead at \(decodedSide) px"
+                                        + (enhanced != nil ? " with its look" : ""))
                 } else if anotherFile {
                     await loadAnotherFile(maxPixel: maxPixel)
                     MainThreadWatch.log("full view \(url.lastPathComponent): decoded at \(decodedSide) px")
@@ -136,9 +147,9 @@ struct FullImageView: View {
                 }
                 updateActualSizeFactor(in: geo.size)
                 // The pictures ← → go to next, decoded while this one is looked at
-                if !Task.isCancelled, let image, let picture, let nativeSize, drawn?.url == url, !PDFPages.isPDF(url) {
-                    ahead.prepare(current: (url, modified, (image, nativeSize, picture, opened)),
-                                  neighbours: model.pictureNeighbours, side: maxPixel)
+                if !Task.isCancelled {
+                    aheadSide = maxPixel
+                    prepareAhead()
                 }
             }
             .task(id: SharpnessJob(shown: shown, side: wantedSide(in: geo.size), ready: picture != nil)) {
@@ -496,6 +507,17 @@ struct FullImageView: View {
         }.value
         guard !Task.isCancelled, let result else { return }
         enhanced = (look, side, NSImage(pixels: result))
+        // the neighbours with the look as well (E pressed, a slider moved)
+        prepareAhead()
+    }
+
+    /// Hands the picture on screen and its look to `PicturesAhead` and has
+    /// the pictures ← → go to next decoded and given the look shown, while
+    /// this one is looked at.
+    private func prepareAhead() {
+        guard aheadSide > 0, let image, let picture, let nativeSize, drawn?.url == url, !PDFPages.isPDF(url) else { return }
+        model.picturesAhead.prepare(current: (url, modified, (image, nativeSize, picture, opened), (autoLook, enhanced)),
+                                    neighbours: model.pictureNeighbours, side: aheadSide, enhancement: model.enhancement)
     }
 }
 
@@ -699,10 +721,16 @@ enum VectorPicture {
 /// Pictures decoded ahead at the full view's size, one set per pane
 /// (`BrowserModel.picturesAhead`): the items ← → and the slideshow go to
 /// next, so paging shows them sharp from their first frame, not the tile
-/// scaled up until the decode arrives. Holds the picture on screen and
-/// its neighbours, nothing else (at the view's size a few tens of MB each).
+/// scaled up until the decode arrives. With enhance or adjustments on, each
+/// one's auto look and the picture rendered with the look are made ahead
+/// too, so it comes up with the look, not as it is first. Holds the picture
+/// on screen and its neighbours, nothing else (at the view's size a few
+/// tens of MB each, twice that with a look).
 @MainActor final class PicturesAhead {
     typealias Decoded = (image: NSImage, native: CGSize, picture: CGImage, opened: OpenedPicture?)
+    /// A picture's look: auto enhance's for it (nil until measured) and the
+    /// picture rendered with the look shown (nil until rendered).
+    typealias Looked = (auto: Look?, rendered: (look: Look, side: Int, image: NSImage)?)
 
     private struct Key: Hashable {
         let url: URL
@@ -711,6 +739,7 @@ enum VectorPicture {
     }
 
     private var kept: [Key: Decoded] = [:]
+    private var looks: [Key: Looked] = [:]
     private var work: Task<Void, Never>?
 
     /// The picture of `url` decoded ahead with `side` as its longest side
@@ -719,30 +748,78 @@ enum VectorPicture {
         kept[Key(url: url, modified: modified, side: side)]
     }
 
-    /// Keeps the picture on screen (`current`) and decodes `neighbours`
-    /// one after the other, off the main thread; everything else goes. A
-    /// call before they are done stops the decodes still to come.
-    func prepare(current: (url: URL, modified: Date?, decoded: Decoded), neighbours: [GridEntry], side: Int) {
+    /// The look worked out ahead for the picture `decoded` gave.
+    func looked(_ url: URL, modified: Date?, side: Int) -> Looked? {
+        looks[Key(url: url, modified: modified, side: side)]
+    }
+
+    /// Keeps the picture on screen (`current`, with its look as far as it
+    /// is known) and decodes `neighbours` one after the other, off the main
+    /// thread, each then measured and rendered with the look `enhancement`
+    /// gives it; everything else goes. A call before they are done stops
+    /// the work still to come.
+    func prepare(current: (url: URL, modified: Date?, decoded: Decoded, looked: Looked),
+                 neighbours: [GridEntry], side: Int, enhancement: Enhancement) {
         work?.cancel()
         let shown = Key(url: current.url, modified: current.modified, side: side)
         // (a PDF is drawn page by page through its open document)
         let wanted = neighbours.filter { !PDFPages.isPDF($0.url) }
             .map { Key(url: $0.url, modified: $0.previewDate, side: side) }
         kept = kept.filter { wanted.contains($0.key) }
+        looks = looks.filter { wanted.contains($0.key) }
         kept[shown] = current.decoded
-        let missing = wanted.filter { kept[$0] == nil }
+        looks[shown] = current.looked
+        let missing = wanted.filter { kept[$0] == nil || needsLook($0, enhancement) }
         guard !missing.isEmpty else { return }
         work = Task { [weak self] in
             for key in missing {
-                let outcome = await detachedCancellable(priority: .utility) {
-                    await FullImageView.decode(key.url, pages: nil, page: 0, maxPixel: key.side, kept: nil)
+                guard let self else { return }
+                var decoded = self.kept[key]
+                if decoded == nil {
+                    let outcome = await detachedCancellable(priority: .utility) {
+                        await FullImageView.decode(key.url, pages: nil, page: 0, maxPixel: key.side, kept: nil)
+                    }
+                    guard !Task.isCancelled else { return }
+                    if case .success(let loaded)? = outcome {
+                        decoded = (loaded.0, loaded.1, loaded.2, loaded.3)
+                        self.kept[key] = decoded
+                    }
                 }
-                guard !Task.isCancelled, let self else { return }
-                if case .success(let loaded)? = outcome {
-                    self.kept[key] = (loaded.0, loaded.1, loaded.2, loaded.3)
+                guard let picture = decoded?.picture, self.needsLook(key, enhancement) else { continue }
+                var looked = self.looks[key] ?? (nil, nil)
+                if enhancement == .auto, looked.auto == nil {
+                    let measured = await detachedCancellable(priority: .utility) {
+                        PictureStats.of(CIImage(cgImage: picture)).map(Look.auto(for:))
+                    }
+                    guard !Task.isCancelled else { return }
+                    looked.auto = measured ?? .neutral
                 }
+                guard let look = Self.look(enhancement, auto: looked.auto) else { continue }
+                let rendered = await detachedCancellable(priority: .utility) { Look.render(picture, with: look) }
+                guard !Task.isCancelled else { return }
+                if let image = rendered {
+                    looked.rendered = (look, max(picture.width, picture.height), NSImage(pixels: image))
+                }
+                self.looks[key] = looked
             }
         }
+    }
+
+    /// The look `enhancement` shows for a picture whose auto look is `auto`.
+    static func look(_ enhancement: Enhancement, auto: Look?) -> Look? {
+        switch enhancement {
+        case .off: return nil
+        case .auto: return auto
+        case .manual(let look): return look
+        }
+    }
+
+    /// Whether the picture of `key` still lacks the look `enhancement` shows.
+    private func needsLook(_ key: Key, _ enhancement: Enhancement) -> Bool {
+        guard enhancement != .off else { return false }
+        let looked = looks[key]
+        guard let look = Self.look(enhancement, auto: looked?.auto) else { return true }   // auto, not measured yet
+        return looked?.rendered?.look != look
     }
 
     /// The full view closed: nothing kept.
@@ -750,5 +827,6 @@ enum VectorPicture {
         work?.cancel()
         work = nil
         kept = [:]
+        looks = [:]
     }
 }

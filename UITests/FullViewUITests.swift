@@ -345,4 +345,27 @@ final class FullViewUITests: SchnellbildUITestCase {
         app.typeKey("f", modifierFlags: [])
         eventually("window leaves full screen", timeout: 10) { window.frame.size == before }
     }
+
+    /// With auto enhance on, the pictures ← → go to come up with their look
+    /// at once (measured and rendered ahead), not as they are first.
+    func testEnhancedPicturesComeUpEnhancedWhenPaging() {
+        launch(open: tempDir.path, extra: ["--watch-main-thread"])
+        XCTAssertTrue(app.staticTexts["a.jpg"].waitForExistence(timeout: 15))
+        openInFullView("a.jpg")
+        let image = element("fullImage")
+        app.typeKey("e", modifierFlags: [])
+        eventually("a.jpg enhanced", timeout: 15) { self.text(of: image).contains(", enhanced") }
+        let log = testLog("app.log")
+        func line(of name: String) -> String? {
+            ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n")
+                .last { $0.contains("full view \(name): decoded") }.map(String.init)
+        }
+        for name in ["b.jpg", "c.jpg"] {
+            RunLoop.current.run(until: Date().addingTimeInterval(2))   // the neighbours prepared
+            app.typeKey(.rightArrow, modifierFlags: [])
+            eventually("\(name) shown", timeout: 15) { line(of: name) != nil }
+            XCTAssertTrue(line(of: name)?.hasSuffix("with its look") == true, "\(name) came up with its look: \(line(of: name) ?? "")")
+            eventually("\(name) enhanced", timeout: 15) { self.text(of: image).contains(", enhanced") }
+        }
+    }
 }
