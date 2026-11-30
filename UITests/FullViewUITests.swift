@@ -302,4 +302,27 @@ final class FullViewUITests: SchnellbildUITestCase {
             return (Int(label[range.upperBound...].prefix { $0.isNumber }) ?? 0) > 150
         }
     }
+    /// Full screen in the full view shows the picture alone: no toolbar, no
+    /// search field, as in a slideshow; back in the grid both come back
+    /// (still in full screen), and F leaves it.
+    func testFullScreenShowsThePictureAlone() {
+        launchOnTempDir()
+        let window = app.windows.firstMatch
+        let before = window.frame.size
+        openInFullView("b.jpg")
+        XCTAssertTrue(toolbarButton("slideshowButton").exists, "the toolbar in the window")
+        XCTAssertTrue(searchField.exists, "the search field in the window")
+        app.typeKey("f", modifierFlags: [])
+        eventually("window enters full screen", timeout: 10) {
+            window.frame.width > before.width || window.frame.height > before.height
+        }
+        eventually("no toolbar in full screen") { !self.toolbarButton("slideshowButton").exists }
+        eventually("no search field in full screen") { !self.searchField.exists }
+        XCTAssertTrue(element("fullImage").exists, "the picture")
+        app.typeKey(.escape, modifierFlags: [])
+        eventually("the grid with its search field") { self.searchField.exists && self.tile("b.jpg").exists }
+        XCTAssertTrue(toolbarButton("slideshowButton").waitForExistence(timeout: 5), "the toolbar in the grid")
+        app.typeKey("f", modifierFlags: [])
+        eventually("window leaves full screen", timeout: 10) { window.frame.size == before }
+    }
 }

@@ -19,6 +19,12 @@ final class WindowModel: ObservableObject {
     @Published private(set) var right: BrowserModel?
     @Published private(set) var dual = false
     @Published private(set) var rightIsActive = false
+    /// The window is in full screen or going there (`WindowAttach`).
+    @Published var inFullScreen = false
+    /// Full screen with a picture or video in the full view of a single
+    /// pane: the picture alone, without toolbar and search bar, as in a
+    /// slideshow (the grid, the list, the Atlas and the dual pane keep them).
+    var pictureAlone: Bool { inFullScreen && !dual && active.mode == .detail && !active.presenting }
     /// A folder or file from the Finder dragged over the window: the zone
     /// under the pointer (left half browses, right half plays).
     @Published var dropZone: DropZone?
@@ -449,10 +455,25 @@ struct WindowAttach: NSViewRepresentable {
             closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [model] _ in
                 MainActor.assumeIsolated { model.windowClosed() }
             }
+            // Full screen as the window goes in (from its start) and out (from
+            // its start too: the bars come back while it animates)
+            for observer in fullScreen { NotificationCenter.default.removeObserver(observer) }
+            fullScreen = [(NSWindow.willEnterFullScreenNotification, true), (NSWindow.didEnterFullScreenNotification, true),
+                          (NSWindow.willExitFullScreenNotification, false), (NSWindow.didExitFullScreenNotification, false)].map { name, on in
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [model] _ in
+                    MainActor.assumeIsolated { if model.inFullScreen != on { model.inFullScreen = on } }
+                }
+            }
+            model.inFullScreen = window.styleMask.contains(.fullScreen)
             WindowFocus.shared.update()
         }
 
-        deinit { if let closing { NotificationCenter.default.removeObserver(closing) } }
+        private var fullScreen: [NSObjectProtocol] = []
+
+        deinit {
+            if let closing { NotificationCenter.default.removeObserver(closing) }
+            for observer in fullScreen { NotificationCenter.default.removeObserver(observer) }
+        }
     }
 }
 

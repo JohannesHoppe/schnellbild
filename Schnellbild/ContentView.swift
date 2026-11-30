@@ -72,11 +72,11 @@ private struct WindowView: View {
                 slideshowKeysShown = false
             }
         }
-        .toolbar(model.presenting ? .hidden : .visible, for: .windowToolbar)
-        // The slideshow fills the whole screen, also where the (hidden) title
-        // bar would be.
-        .background(model.slideshow == nil ? Color.clear : Color.black)
-        .ignoresSafeArea(.container, edges: model.presenting ? .all : [])
+        .toolbar(model.presenting || window.pictureAlone ? .hidden : .visible, for: .windowToolbar)
+        // The slideshow, and a picture alone in full screen, fill the whole
+        // screen, also where the (hidden) title bar would be.
+        .background(model.slideshow == nil && !window.pictureAlone ? Color.clear : Color.black)
+        .ignoresSafeArea(.container, edges: model.presenting || window.pictureAlone ? .all : [])
         .onAppear {
             if !launched {
                 launched = true
@@ -478,6 +478,8 @@ extension ContentView {
 /// The window shows one, or two side by side (the dual pane).
 struct PaneView: View {
     @EnvironmentObject var model: BrowserModel
+    /// Whether a picture shows alone in full screen (no search bar).
+    @EnvironmentObject var window: WindowModel
     /// The keys the status bar names (Settings → Keyboard).
     @ObservedObject private var shortcuts = Shortcuts.shared
 
@@ -556,7 +558,7 @@ struct PaneView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             // One identity per pane, so the field is kept across updates
-            if !model.presenting {
+            if !model.presenting, !window.pictureAlone {
                 searchBar.id(ObjectIdentifier(model))
                     .modifier(CoversTiles(pane: ObjectIdentifier(model), view: "searchBar"))
             }
