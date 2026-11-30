@@ -257,6 +257,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         // Windows, no tabs: a tab of its own is a new window anyway (⌘N)
         NSWindow.allowsAutomaticWindowTabbing = false
+        // The Finder's "Open in Schnellbild" on a folder (Info.plist's NSServices)
+        NSApp.servicesProvider = self
+    }
+
+    /// The service "Open in Schnellbild" (Info.plist's NSServices): the
+    /// folders the Finder hands over, opened as a drop onto the window.
+    @objc func openInSchnellbild(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        BrowserModel.testLog("service: open \(urls.map(\.lastPathComponent))")
+        MainActor.assumeIsolated { OpenedFiles.open(urls) }
     }
 
     /// Files opened with Schnellbild from the Finder (Open With, a double

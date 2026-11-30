@@ -1,0 +1,2 @@
+/* The service a folder in the Finder offers (right click, Quick Actions or Services): Info.plist's NSServices, looked up by its English title */
+"Open in Schnellbild" = "Öppna i Schnellbild";

@@ -92,7 +92,7 @@ final class LocalizationTests: XCTestCase {
     /// Korean keeps its 가운뎃점 between the words of a list.
     func testNoTextHasADashOrAMiddleDot() throws {
         for language in languages {
-            for file in ["Localizable.strings", "Localizable.stringsdict", "InfoPlist.strings"] {
+            for file in ["Localizable.strings", "Localizable.stringsdict", "InfoPlist.strings", "ServicesMenu.strings"] {
                 let url = root.appendingPathComponent("\(language).lproj/\(file)")
                 guard FileManager.default.fileExists(atPath: url.path) else { continue }
                 let text = try String(contentsOf: url, encoding: .utf8)
@@ -453,6 +453,23 @@ final class LocalizationTests: XCTestCase {
             let translated = try table(language, "InfoPlist.strings")[description] as? String
             XCTAssertNotNil(translated, "\(language): \(description)")
             if language != "en" { XCTAssertNotEqual(translated, description, "\(language): translated") }
+        }
+    }
+
+    /// The Finder's service on a folder ("Open in Schnellbild", Info.plist's
+    /// NSServices) is named in every language, in ServicesMenu.strings,
+    /// where macOS looks the title up by its English text.
+    func testTheServiceIsNamedInEveryLanguage() throws {
+        let plist = root.deletingLastPathComponent().appendingPathComponent("Info.plist")
+        let info = try XCTUnwrap(NSDictionary(contentsOf: plist) as? [String: Any])
+        let services = try XCTUnwrap(info["NSServices"] as? [[String: Any]])
+        for service in services {
+            let title = try XCTUnwrap((service["NSMenuItem"] as? [String: String])?["default"])
+            for language in languages {
+                let translated = try table(language, "ServicesMenu.strings")[title] as? String
+                XCTAssertNotNil(translated, "\(language): \(title)")
+                if !["en", "nl"].contains(language) { XCTAssertNotEqual(translated, title, "\(language): translated") }
+            }
         }
     }
 

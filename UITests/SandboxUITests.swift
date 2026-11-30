@@ -171,6 +171,44 @@ final class SandboxUITests: SchnellbildUITestCase {
         waitForBadge(containing: "one.jpg")
     }
 
+    /// A folder handed over from the Finder, outside every grant: through
+    /// Open With (the folder document type) and through the service "Open in
+    /// Schnellbild" (NSServices, the Finder's right click on a folder). Both
+    /// open it in the window with its pictures readable (the sandbox opens
+    /// the folder to the app).
+    func testAFolderOpenedWithSchnellbildFromTheFinder() throws {
+        guard let path = ProcessInfo.processInfo.environment["SCHNELLBILD_APP"], !path.isEmpty else {
+            throw XCTSkip("needs the app bundle build_app.sh made (SCHNELLBILD_APP)")
+        }
+        try put("nogeo.jpg", at: "Trip/photo.jpg")
+        try put("sample.jpg", at: "Holiday/beach.jpg")
+        launch(grants: .nothing)
+        XCTAssertTrue(app.staticTexts["No folder open"].waitForExistence(timeout: 15))
+
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        NSWorkspace.shared.open([tempDir.appendingPathComponent("Trip")], withApplicationAt: URL(fileURLWithPath: path),
+                                configuration: configuration) { _, error in
+            if let error { print("open with Schnellbild: \(error)") }
+        }
+        XCTAssertTrue(tile("photo.jpg").waitForExistence(timeout: 15), "Open With: the folder's photo")
+        XCTAssertFalse(element("allowAccess").exists, "readable without asking")
+
+        // The service, as the Finder calls it: its file URL on a pasteboard
+        NSUpdateDynamicServices()
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("schnellbild-service-test"))
+        pasteboard.clearContents()
+        pasteboard.writeObjects([tempDir.appendingPathComponent("Holiday") as NSURL])
+        var performed = false
+        for _ in 0..<10 where !performed {
+            performed = NSPerformService("Open in Schnellbild", pasteboard)
+            if !performed { RunLoop.current.run(until: Date().addingTimeInterval(2)) }
+        }
+        XCTAssertTrue(performed, "the service is registered")
+        XCTAssertTrue(tile("beach.jpg").waitForExistence(timeout: 15), "the service: the folder's photo")
+        XCTAssertFalse(element("allowAccess").exists, "readable without asking")
+    }
+
     /// An archive split by bytes (`Trip.zip.001`, `.002`), its first part
     /// dropped alone: the second part has its name with another extension,
     /// so the sandbox opens it too (a related item), and the archive shows whole.
