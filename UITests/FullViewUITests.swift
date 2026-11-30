@@ -302,26 +302,46 @@ final class FullViewUITests: SchnellbildUITestCase {
             return (Int(label[range.upperBound...].prefix { $0.isNumber }) ?? 0) > 150
         }
     }
-    /// Full screen in the full view shows the picture alone: no toolbar, no
-    /// search field, as in a slideshow; back in the grid both come back
-    /// (still in full screen), and F leaves it.
+    /// Full screen in the full view (the toolbar's button, or F) shows the
+    /// picture alone: no search field, the toolbar hidden with the menu bar
+    /// and shown with it at the screen's top edge. Leaving the full view
+    /// (Esc) ends that full screen too.
     func testFullScreenShowsThePictureAlone() {
         launchOnTempDir()
         let window = app.windows.firstMatch
         let before = window.frame.size
         openInFullView("b.jpg")
-        XCTAssertTrue(toolbarButton("slideshowButton").exists, "the toolbar in the window")
         XCTAssertTrue(searchField.exists, "the search field in the window")
-        app.typeKey("f", modifierFlags: [])
+        let button = toolbarButton("fullScreenButton")
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "the full screen button in the full view")
+        button.click()
         eventually("window enters full screen", timeout: 10) {
             window.frame.width > before.width || window.frame.height > before.height
         }
-        eventually("no toolbar in full screen") { !self.toolbarButton("slideshowButton").exists }
+        let slideshow = toolbarButton("slideshowButton")
+        eventually("the toolbar hidden in full screen") { !(slideshow.exists && slideshow.isHittable) }
         eventually("no search field in full screen") { !self.searchField.exists }
         XCTAssertTrue(element("fullImage").exists, "the picture")
+        // the pointer at the screen's top edge: the menu bar and the toolbar come down
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).hover()
+        eventually("the toolbar at the top edge", timeout: 8) { slideshow.exists && slideshow.isHittable }
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).hover()
         app.typeKey(.escape, modifierFlags: [])
-        eventually("the grid with its search field") { self.searchField.exists && self.tile("b.jpg").exists }
-        XCTAssertTrue(toolbarButton("slideshowButton").waitForExistence(timeout: 5), "the toolbar in the grid")
+        eventually("Esc: the grid, out of full screen", timeout: 10) {
+            window.frame.size == before && self.searchField.exists && self.tile("b.jpg").exists
+        }
+
+        // F from the grid: full screen with the grid's bars, kept when a picture is opened and closed
+        app.typeKey("f", modifierFlags: [])
+        eventually("window enters full screen from the grid", timeout: 10) {
+            window.frame.width > before.width || window.frame.height > before.height
+        }
+        XCTAssertTrue(searchField.exists, "the grid keeps its search field in full screen")
+        openInFullView("b.jpg")
+        eventually("the picture alone") { !self.searchField.exists }
+        app.typeKey(.escape, modifierFlags: [])
+        eventually("the grid, still in full screen") { self.searchField.exists }
+        XCTAssertNotEqual(window.frame.size, before, "still in full screen")
         app.typeKey("f", modifierFlags: [])
         eventually("window leaves full screen", timeout: 10) { window.frame.size == before }
     }

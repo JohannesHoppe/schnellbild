@@ -25,6 +25,9 @@ final class WindowModel: ObservableObject {
     /// pane: the picture alone, without toolbar and search bar, as in a
     /// slideshow (the grid, the list, the Atlas and the dual pane keep them).
     var pictureAlone: Bool { inFullScreen && !dual && active.mode == .detail && !active.presenting }
+    /// Full screen began in the full view (F, the toolbar's button): leaving
+    /// the full view (Esc, back to the grid) ends it too.
+    var fullScreenForPicture = false
     /// A folder or file from the Finder dragged over the window: the zone
     /// under the pointer (left half browses, right half plays).
     @Published var dropZone: DropZone?
@@ -461,7 +464,12 @@ struct WindowAttach: NSViewRepresentable {
             fullScreen = [(NSWindow.willEnterFullScreenNotification, true), (NSWindow.didEnterFullScreenNotification, true),
                           (NSWindow.willExitFullScreenNotification, false), (NSWindow.didExitFullScreenNotification, false)].map { name, on in
                 NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [model] _ in
-                    MainActor.assumeIsolated { if model.inFullScreen != on { model.inFullScreen = on } }
+                    MainActor.assumeIsolated {
+                        if model.inFullScreen != on { model.inFullScreen = on }
+                        if !on { model.fullScreenForPicture = false }
+                        // (AppKit takes the toolbar's option only once the window is in full screen)
+                        if name == NSWindow.didEnterFullScreenNotification { FullScreenBars.hideToolbar(model.pictureAlone) }
+                    }
                 }
             }
             model.inFullScreen = window.styleMask.contains(.fullScreen)
@@ -477,3 +485,18 @@ struct WindowAttach: NSViewRepresentable {
     }
 }
 
+
+/// The toolbar of a picture alone in full screen: hidden with the menu bar
+/// and shown with it when the pointer reaches the screen's top edge, as in
+/// Preview (AppKit's `autoHideToolbar`, valid only together with full screen).
+@MainActor
+enum FullScreenBars {
+    static func hideToolbar(_ hide: Bool) {
+        var options = NSApp.presentationOptions
+        guard options.contains(.fullScreen) || !hide else { return }
+        if hide { options.insert(.autoHideToolbar) } else { options.remove(.autoHideToolbar) }
+        guard options != NSApp.presentationOptions else { return }
+        BrowserModel.testLog("full screen: toolbar \(hide ? "hidden with the menu bar" : "shown")")
+        NSApp.presentationOptions = options
+    }
+}

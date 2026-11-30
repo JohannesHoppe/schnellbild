@@ -6971,7 +6971,10 @@ final class BrowserModel: ObservableObject {
 
     func toggleFullScreen() {
         guard let window = hostWindow else { return }
-        _ = FullScreenSwitch.shared.set(!FullScreenSwitch.shared.isOrBecomesFullScreen(window), window: window)
+        let entering = !FullScreenSwitch.shared.isOrBecomesFullScreen(window)
+        // From the full view: the picture's full screen, which leaving the full view ends
+        WindowModel.of(window)?.fullScreenForPicture = entering && mode == .detail && !presenting
+        _ = FullScreenSwitch.shared.set(entering, window: window)
     }
 }
 

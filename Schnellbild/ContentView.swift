@@ -72,7 +72,17 @@ private struct WindowView: View {
                 slideshowKeysShown = false
             }
         }
-        .toolbar(model.presenting || window.pictureAlone ? .hidden : .visible, for: .windowToolbar)
+        // (a picture alone in full screen keeps the toolbar, hidden with the
+        // menu bar and shown with it at the screen's top edge: `FullScreenBars`)
+        .toolbar(model.presenting ? .hidden : .visible, for: .windowToolbar)
+        .onChange(of: window.pictureAlone, initial: true) { _, alone in FullScreenBars.hideToolbar(alone) }
+        // Leaving the full view ends the full screen F began there
+        .onChange(of: model.mode) { _, mode in
+            if mode != .detail, window.fullScreenForPicture {
+                window.fullScreenForPicture = false
+                if window.inFullScreen { model.toggleFullScreen() }
+            }
+        }
         // The slideshow, and a picture alone in full screen, fill the whole
         // screen, also where the (hidden) title bar would be.
         .background(model.slideshow == nil && !window.pictureAlone ? Color.clear : Color.black)
@@ -228,6 +238,19 @@ private struct WindowView: View {
             .popover(isPresented: Binding(get: { model.showAdjustments && model.slideshow == nil },
                                           set: { model.showAdjustments = $0 }), arrowEdge: .bottom) {
                 AdjustmentsView().environmentObject(model)
+            }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            // Full screen with the picture alone, beside the slideshow: one
+            // picture large, the other the pictures one after the other
+            if model.mode == .detail {
+                Button { model.toggleFullScreen() } label: {
+                    ShortcutLabel("Full Screen", systemImage: window.inFullScreen ? "arrow.down.right.and.arrow.up.left"
+                                                                                  : "arrow.up.left.and.arrow.down.right",
+                                  action: .fullScreen)
+                }
+                .help(shortcuts.tip(String(localized: "Full screen on or off"), .fullScreen))
+                .accessibilityIdentifier("fullScreenButton")
             }
         }
         ToolbarItem(placement: .primaryAction) {
