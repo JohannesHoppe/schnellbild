@@ -78,7 +78,7 @@ final class TrashKeyUITests: SchnellbildUITestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         check("the rename sheet cancelled")
 
-        app.typeKey(.F8, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey(rawValue: "\u{F70B}"), modifierFlags: [])   // F8 (NSF8FunctionKey)
         let question = app.buttons["Move to Trash"].firstMatch
         if question.waitForExistence(timeout: 4) {
             app.typeKey(.escape, modifierFlags: [])
