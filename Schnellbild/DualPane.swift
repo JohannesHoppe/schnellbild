@@ -446,15 +446,23 @@ final class WindowFocus: ObservableObject {
     private var observers: [NSObjectProtocol] = []
 
     private init() {
-        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification, NSWindow.willCloseNotification] {
-            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { WindowFocus.shared.update() }
+        // The app coming back from another one, and a window losing the keys,
+        // count too: the windows' own notifications alone left the menus
+        // disabled after another app had been in front (⌘⌫ did nothing)
+        let names = [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didBecomeMainNotification,
+                     NSWindow.willCloseNotification, NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification]
+        for name in names {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { note in
+                MainActor.assumeIsolated { WindowFocus.shared.update(after: note.name.rawValue) }
             })
         }
     }
 
-    func update() {
+    func update(after reason: String = "") {
         let front = WindowModel.inFront != nil
+        BrowserModel.testLog("window focus after \(reason): browser in front \(front), key window "
+                             + (NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "none")
+                             + ", main window " + (NSApp.mainWindow.map { String(describing: type(of: $0)) } ?? "none"))
         if front != browserInFront { browserInFront = front }
         let now = WindowModel.current
         guard now !== current else { return }
