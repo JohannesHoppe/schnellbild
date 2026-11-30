@@ -8,6 +8,9 @@
 # the tag v<x.y.z>, which starts release.yml (build, notarization, the DMG).
 #   Scripts/release.sh <x.y.z>
 #   Scripts/release.sh --bump-only <x.y.z> [<repository folder>]   (the files only: no site, git or tag)
+# It stops before changing anything when main has changes, isn't origin/main or
+# the tag exists. Stopped after its commit (the push failed): finish by hand with
+#   git push origin main && git tag v<x.y.z> && git push origin v<x.y.z>
 set -euo pipefail
 
 bump() {

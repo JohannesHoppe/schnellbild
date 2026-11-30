@@ -66,4 +66,10 @@ python3 Scripts/build_site.py --check
 
 ## Releases
 
-Tagging `vX.Y.Z` first checks that the tag is the version in `Resources/Info.plist` and `project.yml` (`Scripts/check_release_version.sh`; `Scripts/release.sh <x.y.z>` sets the version in both, builds the website, commits, pushes and tags), then builds the app, signs it with the Developer ID, packs the DMG and submits it to Apple for notarization; once Apple accepts it, the DMG is attached to the GitHub Release (`release.yml`, `mac-release.yml`). The workflow **DMG preview** photographs the DMG window in Finder.
+```sh
+Scripts/release.sh 1.2.3   # on a clean main that is origin/main
+```
+
+It sets the version in `Resources/Info.plist` (the build number one higher), `project.yml` and `CLAUDE.md`, builds the website (its pages name the version), checks all of it with `Scripts/check_release_version.sh`, commits "Version 1.2.3 (build)", pushes `main` and pushes the tag `v1.2.3`. It stops before changing anything when `main` has changes, isn't `origin/main` or the tag exists. Stopped after the commit (the push failed): `git push origin main && git tag v1.2.3 && git push origin v1.2.3` finishes it by hand.
+
+The tag `vX.Y.Z` first checks that it is the version in `Resources/Info.plist` and `project.yml` (`Scripts/check_release_version.sh`), then builds the app, signs it with the Developer ID, packs the DMG and submits it to Apple for notarization; once Apple accepts it, the DMG is attached to the GitHub Release (`release.yml`, `mac-release.yml`). The workflow **DMG preview** photographs the DMG window in Finder.
