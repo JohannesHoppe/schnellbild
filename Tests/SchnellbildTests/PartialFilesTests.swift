@@ -22,6 +22,8 @@ final class PartialFilesTests: XCTestCase {
             ("film.avi.!ut", "film.avi"), ("film.avi.!bt", "film.avi"), ("photos.rar.part", "photos.rar"),
             ("notes.part", "notes"), ("film.mp4", "film.mp4"), ("x.part1.rar", "x.part1.rar"),
             ("x.part1.rar.part", "x.part1.rar"), (".part", ".part"),
+            // JDownloader's ending twice; endings of two tools one after the other
+            ("film.mp4.part.part", "film.mp4"), ("film.mkv.crdownload.part", "film.mkv"), (".part.part", ".part"),
         ]
         for (name, final) in cases {
             XCTAssertEqual(DownloadName.finalName(of: name), final, name)
@@ -35,6 +37,7 @@ final class PartialFilesTests: XCTestCase {
     func testADownloadCountsAsWhatItWillBe() {
         func kind(_ name: String) -> GridEntry.Kind? { BrowserModel.mediaKind(of: URL(fileURLWithPath: "/nowhere/\(name)")) }
         XCTAssertEqual(kind("film.mp4.part"), .video)
+        XCTAssertEqual(kind("film.mp4.part.part"), .video)
         XCTAssertEqual(kind("film.mkv.crdownload"), .video)
         XCTAssertEqual(kind("film.webm.!qB"), .video)
         XCTAssertEqual(kind("photo.jpg.part"), .image)

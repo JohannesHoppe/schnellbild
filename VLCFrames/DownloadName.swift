@@ -13,12 +13,13 @@ public enum DownloadName {
     /// BitTorrent ".!ut" / ".!bt", ".download".
     public static let suffixes = ["part", "partial", "crdownload", "opdownload", "!qb", "!ut", "!bt", "download"]
 
-    /// The name without a download's in-progress ending ("film.mp4.part" →
-    /// "film.mp4"); the name itself when it has none.
+    /// The name without a download's in-progress endings ("film.mp4.part" →
+    /// "film.mp4"; JDownloader's "film.mp4.part.part" → "film.mp4"); the
+    /// name itself when it has none.
     public static func finalName(of name: String) -> String {
-        let lower = name.lowercased()
-        for suffix in suffixes where lower.hasSuffix("." + suffix) && lower.count > suffix.count + 1 {
-            return String(name.dropLast(suffix.count + 1))
+        var name = name
+        while let suffix = suffixes.first(where: { name.lowercased().hasSuffix("." + $0) && name.count > $0.count + 1 }) {
+            name = String(name.dropLast(suffix.count + 1))
         }
         return name
     }
