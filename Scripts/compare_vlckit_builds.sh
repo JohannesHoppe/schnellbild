@@ -17,7 +17,9 @@ source "$ROOT/Scripts/fetch_verified.sh"
 A="$(cd "${1:?usage: compare_vlckit_builds.sh <build A> <build B>}" && pwd)"
 B="$(cd "${2:?usage: compare_vlckit_builds.sh <build A> <build B>}" && pwd)"
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+# bash 3.2 reports an aborted expansion (an unset variable) as success once an
+# EXIT trap runs: the trap fails unless the script got to its end.
+trap 'rm -rf "$TMP"; [ -n "${finished:-}" ] || exit 1' EXIT
 
 same=1
 for side in A B; do
@@ -60,7 +62,8 @@ done < "$TMP/files"
 
 if [ "$same" = 1 ]; then
     echo "==> Byte for byte the same"
-    exit 0
+else
+    echo "==> The builds differ" >&2
 fi
-echo "==> The builds differ" >&2
-exit 1
+finished=1
+[ "$same" = 1 ]
