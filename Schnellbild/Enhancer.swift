@@ -35,12 +35,7 @@ struct Look: Equatable, Sendable {
     func apply(to image: CIImage) -> CIImage {
         guard !isNeutral else { return image }
         var out = image.applyingFilter("CILinearToSRGBToneCurve")
-        if abs(gammaPower - 1) > 0.001 {
-            let gamma = CIFilter.gammaAdjust()
-            gamma.inputImage = out
-            gamma.power = Float(gammaPower)
-            out = gamma.outputImage ?? out
-        }
+        if abs(gammaPower - 1) > 0.001 { out = Look.exposed(out, power: gammaPower) }
         if contrast != 0 || saturation != 0 {
             let colour = CIFilter.colorControls()
             colour.inputImage = out
@@ -59,6 +54,60 @@ struct Look: Equatable, Sendable {
         return out.applyingFilter("CISRGBToneCurveToLinear").cropped(to: image.extent)
     }
 
+    /// How much of darkening keeps each pixel's colour (its channels scaled
+    /// by one factor, from its luminance) rather than bending each channel
+    /// on its own: the curve on each channel spreads the channels of a light
+    /// pixel apart, which turns a pale sky deep blue. (0.85 came out best on
+    /// a test bench of 54 photos, over- and underexposed, compared with the
+    /// photos in CIELAB.)
+    static let darkeningKeepsColour = 0.85
+
+    /// The gamma curve on sRGB-encoded values. Brightening bends each
+    /// channel; darkening mostly scales a pixel by `luminance^(power − 1)`,
+    /// which is the curve on its luminance with its hue and saturation kept.
+    /// Worked on opaque values, the picture's own alpha put back after (a
+    /// multiply composites with the alpha otherwise).
+    static func exposed(_ image: CIImage, power: Double) -> CIImage {
+        func curve(_ input: CIImage, _ power: Double) -> CIImage {
+            let gamma = CIFilter.gammaAdjust()
+            gamma.inputImage = input
+            gamma.power = Float(power)
+            return gamma.outputImage ?? input
+        }
+        guard power > 1 else { return curve(image, power) }
+        let opaque = image.unpremultiplyingAlpha().settingAlphaOne(in: image.extent)
+        let luminance = CIFilter.colorMatrix()
+        luminance.inputImage = opaque
+        let weights = CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0)
+        luminance.rVector = weights
+        luminance.gVector = weights
+        luminance.bVector = weights
+        luminance.aVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+        luminance.biasVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+        guard let grey = luminance.outputImage else { return curve(image, power) }
+        // (multiply compositing keeps values above 1, an HDR picture's light)
+        let scaled = CIFilter.multiplyCompositing()
+        scaled.inputImage = opaque
+        scaled.backgroundImage = curve(grey, power - 1)
+        let mixed = CIFilter.dissolveTransition()
+        mixed.inputImage = curve(opaque, power)
+        mixed.targetImage = scaled.outputImage
+        mixed.time = Float(darkeningKeepsColour)
+        let alpha = CIFilter.blendWithAlphaMask()
+        alpha.inputImage = mixed.outputImage
+        alpha.backgroundImage = CIImage.empty()
+        alpha.maskImage = image
+        return alpha.outputImage ?? curve(image, power)
+    }
+
+    /// A pixel's largest and smallest channel after the exposure (sRGB
+    /// encoded), as `exposed` makes them; for auto's look at the colours.
+    static func exposed(top: Double, bottom: Double, luminance: Double, power: Double) -> (top: Double, bottom: Double) {
+        guard power > 1 else { return (pow(top, power), pow(bottom, power)) }
+        let scale = pow(max(luminance, 0), power - 1), keep = darkeningKeepsColour
+        return (pow(top, power) * (1 - keep) + top * scale * keep, pow(bottom, power) * (1 - keep) + bottom * scale * keep)
+    }
+
     /// Part of the way to `target` (0 … 1).
     func glided(towards target: Look, rate: Double) -> Look {
         func step(_ a: Double, _ b: Double) -> Double { a + (b - a) * rate }
@@ -72,7 +121,8 @@ struct Look: Equatable, Sendable {
     ///   darkened towards about 0.55; in between it stays as is.
     /// - Contrast: a flat picture (its darkest and brightest 2 % close
     ///   together) is stretched, a harsh one softened a little.
-    /// - Saturation: washed-out colours are lifted, garish ones calmed;
+    /// - Saturation, from the colours as the exposure and contrast leave
+    ///   them: washed-out colours are lifted, garish ones calmed;
     ///   black and white stays black and white.
     /// - A moderate unsharp mask.
     static func auto(for stats: PictureStats) -> Look {
@@ -83,10 +133,9 @@ struct Look: Equatable, Sendable {
         if spread > 0.01 {
             look.contrast = min(max((0.8 / spread - 1) / 0.6, -0.15), 1)
         }
-        // Contrast spreads the colours as well
-        let chroma = stats.chroma * look.contrastFactor
         if stats.chroma > 0.03 {
-            look.saturation = min(max((0.2 / chroma - 1) * 0.5, -0.3), 0.35)
+            let chroma = stats.chroma(afterPower: power) * look.contrastFactor
+            look.saturation = min(max((0.2 / max(chroma, 0.001) - 1) * 0.5, -0.3), 0.35)
         }
         return look
     }
@@ -125,12 +174,26 @@ struct Look: Equatable, Sendable {
 
 /// What auto enhance measures in a picture (all 0 … 1): mean luminance, the
 /// luminance below which the darkest 2 % lie and above which the brightest
-/// 2 %, and the mean colourfulness (largest minus smallest channel).
+/// 2 %, and the mean colourfulness (largest minus smallest channel). With
+/// up to 1 024 of its pixels (largest channel, smallest, luminance), so auto
+/// sees the colours as its exposure leaves them.
 struct PictureStats: Equatable, Sendable {
     var mean: Double
     var low: Double
     var high: Double
     var chroma: Double
+    var pixels: [SIMD3<Float>] = []
+
+    /// The mean colourfulness after a gamma correction (`Look.exposed`);
+    /// without pixels the colourfulness as it is.
+    func chroma(afterPower power: Double) -> Double {
+        guard !pixels.isEmpty, abs(power - 1) > 0.001 else { return chroma }
+        let sum = pixels.reduce(0.0) { sum, pixel in
+            let exposed = Look.exposed(top: Double(pixel.x), bottom: Double(pixel.y), luminance: Double(pixel.z), power: power)
+            return sum + exposed.top - exposed.bottom
+        }
+        return sum / Double(pixels.count)
+    }
 
     /// Measured on a copy at most 128 pixels wide.
     static func of(_ image: CIImage) -> PictureStats? {
@@ -146,6 +209,8 @@ struct PictureStats: Equatable, Sendable {
                             format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
         var histogram = [Int](repeating: 0, count: 256)
         var sum = 0.0, chroma = 0.0, count = 0
+        var pixels: [SIMD3<Float>] = []
+        let every = max(width * height / 1024, 1)
         for i in stride(from: 0, to: rgba.count, by: 4) {
             // Only what the picture draws: transparent pixels (a logo's
             // background) are left out, half transparent ones counted with
@@ -159,6 +224,9 @@ struct PictureStats: Equatable, Sendable {
             sum += y
             histogram[min(Int(y.rounded()), 255)] += 1
             chroma += max(r, g, b) - min(r, g, b)
+            if (i / 4) % every == 0, pixels.count < 1024 {
+                pixels.append(SIMD3(Float(max(r, g, b) / 255), Float(min(r, g, b) / 255), Float(y / 255)))
+            }
             count += 1
         }
         guard count > 0 else { return nil }
@@ -172,7 +240,7 @@ struct PictureStats: Equatable, Sendable {
             return 1
         }
         return PictureStats(mean: sum / Double(count) / 255, low: percentile(0.02), high: percentile(0.98),
-                            chroma: chroma / Double(count) / 255)
+                            chroma: chroma / Double(count) / 255, pixels: pixels)
     }
 }
 
