@@ -5857,15 +5857,28 @@ final class BrowserModel: ObservableObject {
         let target = Self.canonicalPath(folder)
         let shown = folderPath
         // By their paths alone (no file system): what can go at all
-        let sourcePaths = sources.map(Self.canonicalPath)
+        let sourcePaths = Set(sources.map(Self.canonicalPath))
+        // Not inside another item that goes along: its folders looked up
+        let insideAnother: (String) -> Bool = { path in
+            var folder = (path as NSString).deletingLastPathComponent
+            while folder != "/", !folder.isEmpty {
+                if sourcePaths.contains(folder) { return true }
+                folder = (folder as NSString).deletingLastPathComponent
+            }
+            return false
+        }
         let candidates = sources.filter { source in
             let path = Self.canonicalPath(source)
+            let parent = source.deletingLastPathComponent()
             return !ArchivePath.isInside(source) && !Self.isDrive(source) && path != target && !target.hasPrefix(path + "/")
-                // Not inside another item that goes along
-                && !sourcePaths.contains(where: { path.hasPrefix($0 + "/") })
+                && !insideAnother(path)
                 // Never the folder shown or one around it
                 && (shown.map { $0 != path && !$0.hasPrefix(path + "/") } ?? true)
-                && Self.canonicalPath(source.deletingLastPathComponent()) != target
+                && Self.canonicalPath(parent) != target
+                // Only from folders opened to the app: a drag names its
+                // items by path, and only the app's own drags are taken
+                // (`TileDrag.current`), which never carry others
+                && FolderAccess.shared.mayChange(in: parent)
         }
         guard !candidates.isEmpty else { return false }
         transfersRunning += 1
@@ -5873,7 +5886,12 @@ final class BrowserModel: ObservableObject {
         // thread (a share answers slowly, item by item)
         let conflicts = fileActions.runsOffMain ? nil : fileActions.conflicts
         let look: @Sendable () -> [TransferProbe] = {
-            candidates.map { source in
+            // The target folder and every folder around it, by what the file
+            // system says they are: a path through a link, a firmlink
+            // (/System/Volumes/Data/Users) or in another case is the same
+            // folder, and an item can't go into itself or where it is
+            let around = Self.identities(upFrom: folder)
+            return candidates.map { source in
                 let taken: (URL, URL) -> Bool = { target, source in
                     if let conflicts { return MainActor.assumeIsolated { conflicts(target, source) } }
                     return LiveFiles.conflicts(target, source)
@@ -5901,7 +5919,9 @@ final class BrowserModel: ObservableObject {
                 // F6 hand over the marked items without a drag, and those
                 // may be gone meanwhile (the Finder, another Mac on a share)
                 let gone = (try? FileManager.default.attributesOfItem(atPath: source.path)) == nil
-                return TransferProbe(source: source, gone: gone, isFolder: isFolder, files: files,
+                let stays = !gone && (around.first.map { Self.identity(of: source.deletingLastPathComponent())?.isEqual($0) == true } == true
+                    || (isFolder && Self.identity(of: source).map { id in around.contains { $0.isEqual(id) } } == true))
+                return TransferProbe(source: source, gone: gone || stays, isFolder: isFolder, files: files,
                                      destinationTaken: destinationTaken, freeNames: free,
                                      partTaken: files.dropFirst().contains { taken(folder.appendingPathComponent($0.lastPathComponent), $0) })
             }
@@ -5925,10 +5945,28 @@ final class BrowserModel: ObservableObject {
         return true
     }
 
+    /// The file system's identity of an item (device and file number).
+    nonisolated static func identity(of url: URL) -> NSObject? {
+        (try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier as? NSObject
+    }
+
+    /// The identities of `folder` and of every folder around it, nearest first.
+    nonisolated static func identities(upFrom folder: URL) -> [NSObject] {
+        var ids: [NSObject] = []
+        var url = folder.resolvingSymlinksInPath()
+        while true {
+            if let id = identity(of: url) { ids.append(id) }
+            guard url.path != "/", !url.path.isEmpty else { return ids }
+            url = url.deletingLastPathComponent()
+        }
+    }
+
     /// What a source of a move is, and what is taken in the target folder.
     struct TransferProbe: Sendable {
         let source: URL
-        /// Not there any more (lstat finds nothing).
+        /// Nothing to move: not there any more (lstat finds nothing), or
+        /// already in the target folder, or the target lies inside it
+        /// (by identity: through a link, a firmlink or in another case).
         let gone: Bool
         let isFolder: Bool
         let files: [URL]

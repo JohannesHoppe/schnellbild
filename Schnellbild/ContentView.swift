@@ -1076,7 +1076,7 @@ struct DropZoneDelegate: DropDelegate {
 
     /// Not for a tile dragged inside the app: that goes onto a folder tile.
     func validateDrop(info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: [.fileURL]) && !info.hasItemsConforming(to: [TileDrag.type])
+        FinderDrop.isFromFinder(info)
     }
     func dropEntered(info: DropInfo) {
         BrowserModel.testLog("\(Date().timeIntervalSince1970) window drop entered at \(info.location)")
@@ -1464,11 +1464,11 @@ private struct PaneDrop: DropDelegate {
     /// Not into an archive (only read), as a tile there refuses it too.
     private var target: URL? { pane.paneDropFolder }
     func validateDrop(info: DropInfo) -> Bool {
-        FinderDrop.isFromFinder(info) || (target != nil && info.hasItemsConforming(to: [TileDrag.type]))
+        FinderDrop.isFromFinder(info) || (target != nil && TileDrag.isOwn(info))
     }
     func dropEntered(info: DropInfo) {
         if FinderDrop.isFromFinder(info) { FinderDrop.update(window); return }
-        pane.dropIntoFolderTargeted = target != nil
+        pane.dropIntoFolderTargeted = TileDrag.movesInto(target)
     }
     func dropExited(info: DropInfo) {
         if FinderDrop.isFromFinder(info) { window.dropZone = nil; return }
@@ -1568,7 +1568,7 @@ private struct BookmarksButton: View {
 @MainActor
 enum FinderDrop {
     static func isFromFinder(_ info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: [.fileURL]) && !info.hasItemsConforming(to: [TileDrag.type])
+        info.hasItemsConforming(to: [.fileURL]) && !TileDrag.isOwn(info)
     }
 
     /// The zone under the pointer in the window.

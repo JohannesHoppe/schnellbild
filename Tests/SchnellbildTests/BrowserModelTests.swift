@@ -1807,6 +1807,49 @@ final class FileActionTests: XCTestCase {
         XCTAssertEqual(spy.moved.count, before, "nothing goes into an archive")
     }
 
+    /// "Not into itself" and "already there" by what the file system
+    /// says: a target reached through a link, or the source's own folder
+    /// in another case, moves and copies nothing.
+    func testNothingGoesIntoItselfOrWhereItIsThroughALink() async throws {
+        let tree = try TempTree(self)
+        let pictures = try tree.folder("Pictures")
+        try tree.folder("Pictures/Sub")
+        let a = try tree.file("Pictures/a.jpg")
+        let link = tree.root.appendingPathComponent("Linked")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: pictures)
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root)
+        m.move([pictures], into: link.appendingPathComponent("Sub"), how: .copy)
+        await waitUntil { m.transfersRunning == 0 }
+        m.move([a], into: link, how: .copy)
+        await waitUntil { m.transfersRunning == 0 }
+        m.move([a], into: link, how: .move)
+        await waitUntil { m.transfersRunning == 0 }
+        XCTAssertTrue(spy.copied.isEmpty, "\(spy.copied)")
+        XCTAssertTrue(spy.moved.isEmpty, "\(spy.moved)")
+        XCTAssertTrue(spy.reported.isEmpty, "\(spy.reported)")
+        XCTAssertEqual(m.undoHistory.undoSteps.count, 0)
+    }
+
+    /// Many items moved at once: each is checked against the others by its
+    /// folders, not against every other item.
+    func testManyItemsGoTogetherAndOneInsideAnotherGoesWithIt() async throws {
+        let tree = try TempTree(self)
+        let sorted = try tree.folder("Sorted")
+        try tree.folder("Trip")
+        let inside = try tree.file("Trip/x.jpg")
+        var sources = [tree.root.appendingPathComponent("Trip"), inside]
+        for i in 0..<300 { sources.append(try tree.file("f\(i).jpg")) }
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root)
+        m.move(sources, into: sorted, how: .move)
+        await waitUntil { m.transfersRunning == 0 }
+        XCTAssertEqual(spy.moved.count, 301, "x.jpg goes with its folder")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sorted.appendingPathComponent("Trip/x.jpg").path))
+    }
+
     func testTrashCancelledKeepsFile() async throws {
         let tree = try TempTree(self)
         try tree.file("a.jpg")
@@ -4883,5 +4926,35 @@ final class ChangeLogTests: XCTestCase {
         m.moveSelectionToTrash()
         await waitUntil { m.names == ["..", "b.jpg", "d.jpg", "e.jpg"] }
         XCTAssertEqual(m.selectedEntry?.name, "d.jpg")
+    }
+}
+
+/// Drops move only what the app's own tile drag carries: another app can
+/// offer data of the tile type, never the token of the drag under way.
+@MainActor
+final class TileDragTests: XCTestCase {
+    func testOnlyTheAppsOwnTileDragIsTaken() async throws {
+        func foreign(_ data: Data) -> NSItemProvider {
+            let provider = NSItemProvider()
+            provider.registerDataRepresentation(forTypeIdentifier: TileDrag.type.identifier, visibility: .all) { done in
+                done(data, nil)
+                return nil
+            }
+            return provider
+        }
+        var taken: [[URL]] = []
+        let a = URL(fileURLWithPath: "/tmp/a.jpg")
+        TileDrag.loadURLs([foreign(try PropertyListEncoder().encode(["/etc/hosts"]))]) { taken.append($0) }
+        let own = TileDrag.ownProvider(file: a, paths: [a.path])
+        TileDrag.loadURLs([foreign(Data(UUID().uuidString.utf8))]) { taken.append($0) }
+        TileDrag.loadURLs([own]) { taken.append($0) }
+        await waitUntil { !taken.isEmpty }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(taken, [[a]])
+        // Dropped once: the same drag's data takes nothing more
+        TileDrag.loadURLs([own]) { taken.append($0) }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(taken, [[a]])
+        XCTAssertNil(TileDrag.current)
     }
 }

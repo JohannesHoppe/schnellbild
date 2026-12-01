@@ -628,7 +628,8 @@ struct OtherFileInteractions: ViewModifier {
                 let url = file.url
                 openable = await Blocking.run(.utility) { LiveFiles.canOpenOtherFile(url) }
             }
-            .onDrag { TileDrag.provider(file: file.url, paths: changeable ? [file.url.path] : nil) }
+            // Inside an archive there is no file to hand over: the drag carries nothing
+            .onDrag { changeable ? TileDrag.provider(file: file.url, paths: [file.url.path]) : NSItemProvider() }
             // Opened like a document in the Finder, but only documents (no apps, no scripts)
             .modifier(Clicks(single: {}, double: { model.open(file) }))
             .contextMenu {
@@ -694,7 +695,10 @@ struct TileDrag: ViewModifier {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged]) { event in
             let dragging = event.type == .leftMouseDragged
+            let pressed = event.type == .leftMouseDown
             let leftOut = MainActor.assumeIsolated { () -> Bool in
+                // A new press: no tile drag of the app's is under way
+                if pressed { current = nil }
                 guard dragging else { dragStarted = false; return false }
                 guard dragStarted, !byTheUser else { return false }
                 BrowserModel.testLog("\(Date().timeIntervalSince1970) drag event after the drop left out")
@@ -708,27 +712,60 @@ struct TileDrag: ViewModifier {
     /// (every item it carries) for the app's own drop targets (nil: none
     /// of them takes it).
     static func provider(file: URL, paths: [String]?) -> NSItemProvider {
-        provider {
-            let provider = NSItemProvider(object: file as NSURL)
-            if let paths {
-                provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .ownProcess) { done in
-                    done(try? PropertyListEncoder().encode(paths), nil)
-                    return nil
-                }
+        provider { ownProvider(file: file, paths: paths) }
+    }
+
+    /// The provider of a drag of the app's: `paths` kept here with a new
+    /// token (`current`), the token on the drag.
+    static func ownProvider(file: URL, paths: [String]?) -> NSItemProvider {
+        let provider = NSItemProvider(object: file as NSURL)
+        if let paths {
+            let token = UUID().uuidString
+            current = (token, paths)
+            provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .ownProcess) { done in
+                done(Data(token.utf8), nil)
+                return nil
             }
-            return provider
         }
+        return provider
+    }
+
+    /// The tile drag of the app's under way: its token and the paths it
+    /// carries. Another app can offer data of the tile type on its own
+    /// drag, never this token: what a drop moves comes from here.
+    private(set) static var current: (token: String, paths: [String])?
+
+    /// Whether a drag is the app's own tile drag (by its type, while one of
+    /// the app's is under way): only these move; any other drag carrying
+    /// files goes to the window's drop zones, which only open.
+    static func isOwn(_ info: DropInfo) -> Bool {
+        current != nil && info.hasItemsConforming(to: [type])
+    }
+
+    /// Whether the tile drag under way carries an item that isn't in
+    /// `folder` already: dropped there, something moves (the pane's "Into"
+    /// hint shows only then).
+    static func movesInto(_ folder: URL?) -> Bool {
+        guard let folder, let current else { return false }
+        let target = BrowserModel.canonicalPath(folder)
+        return current.paths.contains { BrowserModel.canonicalPath(URL(fileURLWithPath: $0).deletingLastPathComponent()) != target }
     }
 
     /// The files of a tile drag (every marked item it carries). Only drags
-    /// from the app's own tiles are taken this way: a drop from the Finder
-    /// goes to the window's drop zones (browse / slideshow), never moves.
+    /// from the app's own tiles are taken this way (their token matches
+    /// `current`); a drop from the Finder or another app goes to the
+    /// window's drop zones (browse / slideshow), never moves.
     static func loadURLs(_ providers: [NSItemProvider], then use: @escaping @MainActor ([URL]) -> Void) {
         guard let own = providers.first(where: { $0.hasItemConformingToTypeIdentifier(type.identifier) }) else { return }
         own.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in
-            let paths = data.flatMap { try? PropertyListDecoder().decode([String].self, from: $0) } ?? []
-            let urls = paths.map { URL(fileURLWithPath: $0) }
-            DispatchQueue.main.async { MainActor.assumeIsolated { use(urls) } }
+            let token = data.flatMap { String(data: $0, encoding: .utf8) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let token, let current, current.token == token else { return }
+                    Self.current = nil
+                    use(current.paths.map { URL(fileURLWithPath: $0) })
+                }
+            }
         }
     }
 
@@ -904,12 +941,12 @@ private struct TileDropDelegate: DropDelegate {
             targeted = on
             if on { model.dropIntoFolderTargeted = false }
         } else {
-            model.dropIntoFolderTargeted = on && model.paneDropFolder != nil
+            model.dropIntoFolderTargeted = on && TileDrag.movesInto(model.paneDropFolder)
         }
     }
 
     func validateDrop(info: DropInfo) -> Bool {
-        FinderDrop.isFromFinder(info) || info.hasItemsConforming(to: [TileDrag.type])
+        FinderDrop.isFromFinder(info) || TileDrag.isOwn(info)
     }
     func dropEntered(info: DropInfo) {
         if FinderDrop.isFromFinder(info) { FinderDrop.update(window) } else { over(true) }
