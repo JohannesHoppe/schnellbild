@@ -18,6 +18,8 @@ open build/Schnellbild.app  # starts the app
 
 Video formats macOS can't play natively (AVI, MKV, WebM …) are handled by a vendored **VLCKit**: our build of VideoLAN's source without VLC's GPL modules and without its network modules (`Scripts/build_vlckit_lgpl.sh`, published as a pre-release of this repository), fetched and SHA-256-verified by `Scripts/fetch_vlckit.sh` (gitignored). Native formats stay on AVKit.
 
+The VLCKit build is reproducible: run in a work folder of the same path with the same Xcode, it gives the same bytes every time (fixed build date, no archive dates, fixed compiler user and host names, source paths relative to VLCKit's tree; the zip and tar packed by `Scripts/pack_tree.py`). To check it, start `vlckit-lgpl.yml` with the input `twice` (`gh workflow run vlckit-lgpl.yml -f twice=true -f publish=false`): it builds VLCKit on two runners and its job `compare` (`Scripts/compare_vlckit_builds.sh`) compares the framework, its zip, the published sources and every static library and object file, and fails on any difference. A build of the same commit can be compared with a published release by the tree SHA-256 in the release's notes (`tree_sha256` in `Scripts/fetch_verified.sh`).
+
 ## App bundle and DMG
 
 ```bash
