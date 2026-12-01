@@ -256,6 +256,28 @@ final class ArchiveTests: XCTestCase {
         XCTAssertEqual(data.count, 5000)
     }
 
+    /// A protected ZIP still downloading whose probe entry hasn't arrived
+    /// (zeros where its data will be): no password can be told right or
+    /// wrong, so the right one isn't turned down.
+    func testAProtectedZipStillDownloadingDoesNotRefuseTheRightPassword() async throws {
+        let tree = try TempTree(self)
+        try Data(repeating: 7, count: 5000).write(to: try tree.file("src/a.jpg"))
+        try zip(["-P", "secret", "-r", "../locked.zip", "."], in: tree.root.appendingPathComponent("src"))
+        var bytes = try Data(contentsOf: tree.root.appendingPathComponent("locked.zip"))
+        // The entry's encryption header and data, after its local header
+        let start = 30 + Int(bytes[26]) + Int(bytes[27]) << 8 + Int(bytes[28]) + Int(bytes[29]) << 8
+        bytes.replaceSubrange(start..<(start + 5012), with: Data(count: 5012))
+        let loading = tree.root.appendingPathComponent("loading.zip.crdownload")
+        try bytes.write(to: loading)
+        do {
+            _ = try await ArchiveStore.shared.index(of: loading, trying: "secret")
+            XCTFail("its data isn't there")
+        } catch ArchiveError.incomplete {
+        } catch {
+            XCTFail("\(error)")
+        }
+    }
+
     /// Split ("x.z01", "x.z02" … "x.zip") and unfinished ("x.zip.crdownload").
     func testSplitAndUnfinishedZip() async throws {
         let tree = try TempTree(self)

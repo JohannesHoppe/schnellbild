@@ -1031,7 +1031,17 @@ final class ArchiveStore: @unchecked Sendable {
             if let probe = filled.first(where: \.passwordChecked)
                 ?? (solid ? filled.first : filled.min(by: { $0.size < $1.size })) ?? protected.first {
                 let tries: [String] = candidate.map { [$0] } ?? remembered
-                guard let working = tries.first(where: { Self.opens(reader, probe, with: $0) }) else {
+                var cutOff = false
+                guard let working = tries.first(where: {
+                    let result = Self.probe(reader, probe, with: $0)
+                    if result == .cutOff { cutOff = true }
+                    return result == .opens
+                }) else {
+                    // Read only in part (still downloading, a volume
+                    // missing): the probe's data may not be there, which
+                    // fails the right password as it fails a wrong one. Not
+                    // kept as failed: read again once more of it is there
+                    if cutOff || (!complete && !capped) { throw ArchiveError.incomplete }
                     if candidate == nil {   // all were tried
                         lock.lock(); archive.failed = (version, remembered); lock.unlock()
                         throw ArchiveError.needsPassword
@@ -1082,9 +1092,27 @@ final class ArchiveStore: @unchecked Sendable {
     /// Whether `password` unpacks `probe`: its first bytes when the
     /// password is checked before the data, else all of it.
     static func opens(_ reader: ArchiveReader, _ probe: ArchiveItem, with password: String?) -> Bool {
-        guard let password else { return false }
-        do { return try reader.readEntry(probe.path, password: password, sink: { _ in !probe.passwordChecked }) == nil }
-        catch { return false }
+        Self.probe(reader, probe, with: password) == .opens
+    }
+
+    enum ProbeResult { case opens, refused, cutOff }
+
+    /// What unpacking `probe` with `password` says: it opens, it is refused,
+    /// or the data ends first (a download, a missing volume), which tells
+    /// nothing about the password.
+    static func probe(_ reader: ArchiveReader, _ probe: ArchiveItem, with password: String?) -> ProbeResult {
+        guard let password else { return .refused }
+        do {
+            switch try reader.readEntry(probe.path, password: password, sink: { _ in !probe.passwordChecked }) {
+            case nil: return .opens
+            case .incomplete?: return .cutOff
+            default: return .refused
+            }
+        } catch ArchiveError.incomplete {
+            return .cutOff
+        } catch {
+            return .refused
+        }
     }
 
     // MARK: Reading
