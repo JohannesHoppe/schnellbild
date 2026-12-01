@@ -33,7 +33,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # no __pycache__ in Scripts/ from the imports below
 from site_alternatives import Alternatives, breadcrumb_list, merge_translation, strings  # noqa: E402
-from site_formats import Formats, differences, readme_missing, unwanted  # noqa: E402
+from site_formats import Formats, differences, markup_problems, readme_missing, unwanted  # noqa: E402
 from make_site_images import FEATURE_SHOTS, HERO_SHOT, SHOT_SCALE, VIEW_SHOTS, png_size, sized  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -93,12 +93,28 @@ def esc(text):
     return html.escape(text, quote=True)
 
 
+def exists(path):
+    """Whether a file is there under exactly this name: GitHub Pages tells
+    case apart, a Mac's disk doesn't (docs/og/pt-br.jpg for /og/pt-BR.jpg)."""
+    path = Path(path)
+    if not path.exists():
+        return False
+    relative = path.resolve().relative_to(ROOT)
+    folder = ROOT
+    for part in relative.parts:
+        if part not in {child.name for child in folder.iterdir()}:
+            return False
+        folder = folder / part
+    return True
+
+
 def head_text(text):
     """The title and the meta tags' texts with as few character references
     as HTML allows: a link preview (Slack's) shows "&amp;" as it stands, so
-    "&" stays a plain "&" unless it would start a reference, and "'" stays
+    "&" stays a plain "&" unless it could start a reference (also one of the
+    legacy ones a browser reads without ";", such as "&copy"), and "'" stays
     as it is (the attributes are in double quotes)."""
-    text = re.sub(r"&(?=[A-Za-z0-9#]+;)", "&amp;", text)
+    text = re.sub(r"&(?=[A-Za-z0-9#])", "&amp;", text)
     return text.replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
 
 
@@ -195,7 +211,7 @@ def motion(name):
     still. site.js gives it the theme's sources and plays it while it is on
     screen (not with "reduce motion"); until it plays, and without script, the
     still shows."""
-    if name != "video" or not MOTION.exists():
+    if name != "video" or not exists(MOTION):
         return ""
     m = json.loads(MOTION.read_text())
     (shot_w, shot_h), (x, y, w, h) = m["shot"], m["area"]
@@ -203,7 +219,7 @@ def motion(name):
         return f"{100 * value / of:.3f}".rstrip("0").rstrip(".") + "%"
     for theme in ("light", "dark"):
         for file in m["files"][theme].values():
-            if not (DOCS / "screenshots" / file).exists():
+            if not exists(DOCS / "screenshots" / file):
                 problems.append(f"docs/screenshots/{file} is missing (Scripts/make_video_animation.py)")
     data = " ".join(f'data-{theme}="{esc(",".join(f"/screenshots/{file}|{MOTION_TYPES[kind]}" for kind, file in m["files"][theme].items()))}"'
                     for theme in ("light", "dark"))
@@ -254,7 +270,7 @@ def demo(label):
     script."""
     for name in ("demo-short-960.webm", "demo-short-960.mp4", "demo-short-1280.webm",
                  "demo-short-1280.mp4", "demo-poster-1280.webp"):
-        if not (DEMO / name).exists():
+        if not exists(DEMO / name):
             problems.append(f"docs/demo/{name} is missing")
     # AV1 Main, 8 bit, at the files' levels (3.0 and 3.1), so a browser that has
     # WebM but no AV1 decoder takes the MP4
@@ -434,7 +450,7 @@ def globe_band():
     alt text; it loads when it comes near."""
     for theme in ("light", "dark"):
         for name in ("1600", "3200", "phone"):
-            if not (HERO / f"globe-{theme}-{name}.webp").exists():
+            if not exists(HERO / f"globe-{theme}-{name}.webp"):
                 problems.append(f"docs/hero/globe-{theme}-{name}.webp is missing")
     phone = "(max-width: 640px)"
     def wide(theme):
@@ -667,7 +683,7 @@ def sitemaps(pages):
             continue
         loc = canonical.group(1)
         language = re.search(r'<html lang="([^"]+)">', text).group(1)
-        unchanged = file.exists() and file.read_text(encoding="utf-8") == text
+        unchanged = file.exists() and file.read_bytes() == text.encode("utf-8")
         lastmod = before[loc] if unchanged and loc in before else today
         alternates = "".join(f'\n    <xhtml:link rel="alternate" hreflang="{lang}" href="{href}"/>'
                              for lang, href in re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">', text))
@@ -697,11 +713,20 @@ def manifest(t):
 
 english = json.loads((I18N / "en.json").read_text(encoding="utf-8"))
 tr = {code: load(code, english) for code in LANGUAGES}
-# (the formats' texts: Formats checks them)
+# (the formats' dashes and dots: Formats checks them)
 for code in LANGUAGES:
     for where, text in strings({k: v for k, v in tr[code].items() if k != "formats"}):
         if re.search(unwanted(code), text):
-            problems.append(f"{code}: {where} has an em or en dash or a middle dot (see Working conventions)")
+            problems.append(f"{code}: {where} has a dash or a middle dot (see Working conventions)")
+    # Some texts go into the pages as HTML: only the markup the texts use
+    for where, text in strings(tr[code]):
+        problems.extend(f"{code}: {where} has {p}" for p in markup_problems(text))
+    # The slugs are folders of the site
+    for key in ("privacySlug", "formatsSlug", "alternativesSlug"):
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", tr[code][key]):
+            problems.append(f"{code}: {key} {tr[code][key]!r} isn't a slug (lower case letters, digits, hyphens)")
+if re.search(unwanted("en"), (ROOT / "AppStore" / "EULA.md").read_text(encoding="utf-8")):
+    problems.append("AppStore/EULA.md has a dash or a middle dot (see Working conventions)")
 alternatives = Alternatives({
     "esc": esc, "head": head, "topbar": topbar, "footer": footer, "shot": shot, "icon": icon, "home_path": home_path,
     "ALT_HERO_SIZES": ALT_HERO_SIZES, "folder": folder, "json_ld": json_ld, "tr": tr, "LANGUAGES": LANGUAGES, "SITE": SITE, "DMG": DMG,
@@ -720,7 +745,7 @@ pages = {}
 for code in LANGUAGES:
     pages[DOCS / folder(code) / "index.html"] = home(code, tr[code])
     pages[DOCS / folder(code) / tr[code]["privacySlug"] / "index.html"] = privacy(code, tr[code])
-    if not (DOCS / "og" / f"{code}.jpg").exists():
+    if not exists(DOCS / "og" / f"{code}.jpg"):
         problems.append(f"{code}: docs/og/{code}.jpg is missing (python3 Scripts/make_site_images.py og)")
 
 pages.update(alternative_pages)
@@ -742,7 +767,7 @@ orphans = sorted(str(p.relative_to(ROOT)) for p in [*DOCS.rglob("index.html"), *
 
 if "--check" in sys.argv:
     stale = [str(p.relative_to(ROOT)) for p, text in pages.items()
-             if not p.exists() or p.read_text(encoding="utf-8") != text]
+             if not exists(p) or p.read_bytes() != text.encode("utf-8")]
     if stale:
         sys.exit("docs/ is out of date, run python3 Scripts/build_site.py: " + ", ".join(stale))
     if orphans or missing or problems:

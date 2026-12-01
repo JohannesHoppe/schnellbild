@@ -4,7 +4,9 @@
 // location, a creation date and a camera, as iPhones write them, and a
 // made-up five-day trip through Norway (norway-*: photos with local times
 // and places, one without a place, a video). Made-up camera names, no
-// personal data. Always the same output.
+// personal data. The same pictures and metadata on every run (the movie
+// files differ in the time AVAssetWriter writes into them and in the
+// encoder's bytes).
 //
 //   swift Scripts/make_location_fixtures.swift Tests/SchnellbildTests/Locations UITests/Fixtures
 import AVFoundation

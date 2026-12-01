@@ -101,7 +101,7 @@ from_release() {
     [ -n "$2" ] || return 1
     mkdir -p "$WORK/src"
     [ -f "$WORK/src/$1" ] && [ "$(sha256_of "$WORK/src/$1")" = "$2" ] && return 0
-    curl -fsSL --retry 5 --retry-delay 5 -o "$WORK/src/$1" "$SOURCE_BASE/$1" \
+    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$WORK/src/$1" "$SOURCE_BASE/$1" \
         || { echo "==> $1 not available from $SOURCE_RELEASE, VideoLAN's servers instead" >&2; rm -f "$WORK/src/$1"; return 1; }
     [ "$(sha256_of "$WORK/src/$1")" = "$2" ] \
         || { echo "!! $1 from $SOURCE_RELEASE: SHA-256 mismatch" >&2; exit 1; }

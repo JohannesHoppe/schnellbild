@@ -1,7 +1,8 @@
 #!/bin/bash
 # Checks the VLCKit a build carries (Scripts/vlckit_licenses.py): every module
 # states the LGPL, and none of those Schnellbild leaves out is in it. Run by
-# build_app.sh before anything is built.
+# build_app.sh before anything is built (the vendored VLCKit), and by
+# sign_app.sh on the copy in the app before it signs for release.
 #
 # A VLCKit of one's own (SCHNELLBILD_OWN_VLCKIT=1, a modified build as the
 # LGPL allows, see THIRD-PARTY-NOTICES.md) is used as it is: what the check

@@ -5,6 +5,8 @@
 # (build/screenshots unless given):
 #   Scripts/fetch_screenshots.sh [<folder>]
 set -euo pipefail
+# A relative argument names a path of the caller's: made absolute before the cd
+for arg in "$@"; do shift; case "$arg" in /*|'') set -- "$@" "$arg" ;; *) set -- "$@" "$PWD/$arg" ;; esac; done
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 DEST="${1:-$ROOT/build/screenshots}"
@@ -15,7 +17,8 @@ mkdir -p "$DEST"
 while read -r name sha; do
     case "$name" in ''|'#'*|RELEASE_TAG=*) continue ;; esac
     lang="${name#screenshots-}"; lang="${lang%.zip}"
-    fetch_verified "$name" "$BASE/$name" "$sha" "$DEST/$name"
+    # Under its own name only once checked
+    fetch_pinned "$DEST" "$BASE" "$name" "$sha"
     rm -rf "${DEST:?}/$lang"
     mkdir -p "$DEST/$lang"
     unzip -q -o "$DEST/$name" -d "$DEST/$lang"

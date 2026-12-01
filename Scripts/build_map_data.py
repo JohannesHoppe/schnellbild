@@ -198,29 +198,16 @@ def serialize_directory(entries):
 
 
 def gzip_bytes(data):
-    return gzip.compress(data, compresslevel=9, mtime=0)
+    """gzip with a fixed header: no time, and the operating system byte 0x13 (what zlib writes
+    on macOS), which Python sets differently by version (zlib's on 3.11 and 3.12, 0xff on
+    others), so every Python gives the same bytes."""
+    out = bytearray(gzip.compress(data, compresslevel=9, mtime=0))
+    out[9] = 0x13
+    return bytes(out)
 
 
 def first_id(z):
     return (4 ** z - 1) // 3
-
-
-def zxy_to_id(z, x, y):
-    acc = first_id(z)
-    n = 1 << z
-    d = 0
-    s = n >> 1
-    while s > 0:
-        rx = 1 if (x & s) > 0 else 0
-        ry = 1 if (y & s) > 0 else 0
-        d += s * s * ((3 * rx) ^ ry)
-        if ry == 0:
-            if rx == 1:
-                x = s - 1 - x
-                y = s - 1 - y
-            x, y = y, x
-        s >>= 1
-    return acc + d
 
 
 def id_to_zxy(tile_id):
@@ -396,8 +383,10 @@ class Source:
                 print(f"   leaf directory at tile {tile_id}: {len(out)} entries so far", file=sys.stderr)
             else:
                 out.append((tile_id, run, length, offset))
-        with open(path, "w", encoding="utf-8") as f:
+        # Through a .part, so an interrupted write never leaves a file a later run takes as whole
+        with open(path + ".part", "w", encoding="utf-8") as f:
             json.dump({"url": self.url, "header": h, "entries": out}, f)
+        os.replace(path + ".part", path)
 
     def chunks(self):
         if not self.upstream:
@@ -757,10 +746,9 @@ def thin_layer(name, body, tile=(0, 0, 0)):
         feature += field_bytes(4, geometry)
         features.append(bytes(feature))
 
-    extent = 4096
+    # The layer's extent (field 5) may follow its features
+    extent = next((v for f, t, v, raw in parts if f == 5), 4096)
     for f, t, v, raw in parts:
-        if f == 5:
-            extent = v
         if f != 2:
             continue
         tags, gtype, geometry = [], 0, None
@@ -786,9 +774,9 @@ def thin_layer(name, body, tile=(0, 0, 0)):
             attrs = water_override(attrs)
         pieces = [(attrs, geometry)]
         if name == "boundaries" and gtype == 2 and kind == "country" and _countries is not None:
-            parts = decode_lines(geometry)
-            kept = split_border(parts, kind, tile, extent)
-            if kept != parts:
+            lines = decode_lines(geometry)
+            kept = split_border(lines, kind, tile, extent)
+            if kept != lines:
                 pieces = [(attrs, encode_lines(kept))] if kept else []
         for piece_attrs, piece_geometry in pieces:
             add_feature([(k, val) for k, val in piece_attrs if k in keep], gtype, piece_geometry)
@@ -1311,20 +1299,22 @@ def number(v, default=0.0):
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else default
 
 
-def build_places(source_rows, jobs):
-    # The same place comes from several tiles and zooms: keep it once (by its Wikidata id, else
-    # by kind, name and position), with the lowest zoom it came from
+def build_places(source_rows, jobs, places_zoom):
+    # Every place the tiles up to places_zoom carry (min_zoom up to places_zoom + 1). The same
+    # place comes from several tiles and zooms: keep it once (by its Wikidata id, else by kind,
+    # name and position), with the lowest zoom it came from
+    max_min_zoom = places_zoom + 1
     unique = {}
     for row in source_rows:
         lat, lon, kind, detail, min_zoom, rank, capital, wikidata, name, names, z = row
-        if number(min_zoom, 99) > 11.0:
+        if number(min_zoom, 99) > max_min_zoom:
             continue
         key = ("w", kind, wikidata) if isinstance(wikidata, str) and wikidata else ("p", kind, name, round(lat, 3), round(lon, 3))
         old = unique.get(key)
         if old is None or z < old[10]:
             unique[key] = row
     rows = sorted(unique.values(), key=lambda r: (round(r[0], 6), round(r[1], 6), r[8]))
-    print(f"   {len(rows)} places (countries, regions, localities up to min_zoom 11)", file=sys.stderr)
+    print(f"   {len(rows)} places (countries, regions, localities up to min_zoom {max_min_zoom})", file=sys.stderr)
     points = [(r[0], r[1]) for r in rows]
     batches = [points[i:i + 5000] for i in range(0, len(points), 5000)]
     with mp.get_context("fork").Pool(jobs) as pool:
@@ -1477,9 +1467,8 @@ def main():
         if os.path.exists(path) and sha256_file(path) != env[sha_key]:
             os.remove(path)
         if not os.path.exists(path) and (args.upstream or not fetch_archived(env, name, env[sha_key], path)):
-            req = urllib.request.Request(env[url_key], headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=120) as r, open(path, "wb") as f:
-                f.write(r.read())
+            if not download(env[url_key], path, env[sha_key], "map_data.env", user_agent=UA):
+                sys.exit(f"!! {name}: neither the archive nor {env[url_key]} could be reached")
         if sha256_file(path) != env[sha_key]:
             sys.exit(f"!! {name}: SHA-256 mismatch")
         return path
@@ -1549,7 +1538,7 @@ def main():
             rows += part
             if i % 200 == 0:
                 print(f"   {i} of {len(batches)} batches", file=sys.stderr)
-    places = build_places(rows, args.jobs)
+    places = build_places(rows, args.jobs, places_zoom)
     places_path = os.path.join(args.out, env["PLACES_FILE"])
     count = write_places(places_path, places, build)
 

@@ -8,6 +8,8 @@
 # AVI and AVCHD are printed, not checked: macOS gives those to its own
 # extension, which has no picture for them.
 set -euo pipefail
+# A relative argument names a path of the caller's: made absolute before the cd
+for arg in "$@"; do shift; case "$arg" in /*|'') set -- "$@" "$arg" ;; *) set -- "$@" "$PWD/$arg" ;; esac; done
 cd "$(dirname "$0")/.."
 trap '[ -n "${finished:-}" ] || { ./Scripts/thumbnail_extension_report.sh; exit 1; }' EXIT
 APP="${1:-build/Schnellbild.app}"
@@ -32,11 +34,14 @@ PROBE_TIMEOUT=0 "$OUT/probe" "$FILES/clip.mkv" || status=$?
 [ "$status" = 2 ] || { echo "the probe doesn't give up on QuickLook (status $status)"; exit 1; }
 
 # Which extension made the picture: ours logs every player it starts
+# (grep -c reads all of log's output: grep -q would leave log writing into a
+# closed pipe, a failure under pipefail)
 answered_by() {
-  local since=$1
-  if /usr/bin/log show --start "$since" --info --style compact \
+  local since=$1 players
+  players=$(/usr/bin/log show --start "$since" --info --style compact \
        --predicate 'process == "SchnellbildThumbnails" AND eventMessage CONTAINS "creating player instance"' 2>/dev/null \
-       | grep -q "creating player"; then echo "Schnellbild"; else echo "macOS"; fi
+       | grep -c "creating player" || true)
+  if [ "${players:-0}" -gt 0 ]; then echo "Schnellbild"; else echo "macOS"; fi
 }
 probe() {   # probe <ext> <must get a thumbnail: yes/no>
   local since status=0; since=$(date "+%Y-%m-%d %H:%M:%S")

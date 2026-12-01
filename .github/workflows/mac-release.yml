@@ -3,7 +3,7 @@
 # "macos-signed" (DMG + submission ID).
 #
 # Runs right after every release build, every 30 minutes (while a release lacks
-# its DMG) and by hand. If Apple is still checking, the run ends green and the
+# its DMG, or a build started by hand on main waits for Apple) and by hand. If Apple is still checking, the run ends green and the
 # next one asks again. If Apple rejects it, the artifact is deleted so it isn't
 # asked about forever. Every run then makes the newest app release with its
 # DMG "Latest", so a step that failed after the upload is made good by the next
@@ -15,7 +15,7 @@ on:
     workflows: [Release]
     types: [completed]
     # A tag build, or a build started by hand on main (find checks it again)
-    branches: [main, 'v*']
+    branches: [main, 'v[0-9]+.[0-9]+.[0-9]+']
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
@@ -84,14 +84,27 @@ jobs:
               done
               if [ -n "$RUN" ]; then break; fi
             done
+            # Else the newest build started by hand on main whose submitted DMG
+            # is still there (finish deletes it once the stapled one is kept)
+            if [ -z "$RUN" ]; then
+              ids=$(gh run list -R "$R" -w release.yml -b main -e workflow_dispatch -s success -L 5 --json databaseId -q '.[].databaseId')
+              for id in $ids; do
+                art=$(signed_artifact "$id")
+                if [ -n "$art" ]; then RUN=$id; break; fi
+              done
+            fi
             if [ -z "$RUN" ]; then echo "Nothing to do"; exit 0; fi
           fi
           ART=$(signed_artifact "$RUN")
           if [ -z "$ART" ]; then echo "Run $RUN has no submitted DMG - nothing to do"; exit 0; fi
           run=$(gh api "repos/$R/actions/runs/$RUN" \
-            -q '[.head_repository.full_name, .event, .head_branch, .head_sha] | @tsv')
-          IFS=$'\t' read -r repo event branch sha <<< "$run"
+            -q '[.head_repository.full_name, .event, .head_branch, .head_sha, .workflow_id] | @tsv')
+          IFS=$'\t' read -r repo event branch sha workflow <<< "$run"
           if [ "$repo" != "$R" ]; then echo "Foreign run" >&2; exit 1; fi
+          release_workflow=$(gh api "repos/$R/actions/workflows/release.yml" -q .id)
+          if [ "$workflow" != "$release_workflow" ]; then
+            echo "Run $RUN isn't a run of release.yml" >&2; exit 1
+          fi
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Unexpected commit: $sha" >&2; exit 1; }
           if [ "$event" != push ] && [ "$event" != workflow_dispatch ]; then
             echo "Run $RUN was started by $event" >&2; exit 1
@@ -100,7 +113,7 @@ jobs:
           # of a release tag (the DMG goes to that release) or of main (started
           # by hand there: the DMG only as artifact)
           TAG=""
-          if [[ "$branch" =~ ^v[0-9A-Za-z._-]+$ ]]; then
+          if [[ "$branch" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             refs=$(git ls-remote "https://github.com/$R" "refs/tags/$branch" "refs/tags/$branch^{}")
             # An annotated tag lists the commit it points at as <tag>^{}
             tagged=$(printf '%s\n' "$refs" | awk -v t="refs/tags/$branch" '$2 == t "^{}" { print $1; f = 1 } $2 == t { c = $1 } END { if (!f) print c }')
@@ -218,6 +231,14 @@ jobs:
         with:
           name: macos-dmg
           path: dist/Schnellbild.dmg
+          if-no-files-found: error
+      # A build on main is finished once its stapled DMG is kept: its submitted
+      # one goes, so the schedule stops asking Apple about it
+      - name: Stop asking about a finished build on main
+        if: steps.pkg.outputs.result == 'accepted' && env.TAG == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
 
   # The newest app release that has its DMG is "Latest" (each is created with
   # --latest=false, so releases/latest/download/Schnellbild.dmg never 404s).
@@ -239,7 +260,7 @@ jobs:
           # Newest first, as GitHub lists them; the app's releases are tagged
           # v<version> and are never pre-releases
           finished=$(gh api --paginate "repos/$R/releases?per_page=100" -q '.[]
-            | select((.draft | not) and (.prerelease | not) and (.tag_name | test("^v[0-9]")))
+            | select((.draft | not) and (.prerelease | not) and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))
             | select(any(.assets[]?; .name == "Schnellbild.dmg"))
             | .tag_name')
           newest=$(printf '%s\n' "$finished" | head -n 1)

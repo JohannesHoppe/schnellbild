@@ -11,6 +11,8 @@
 # artifact.
 #   Scripts/make_jxl_fixtures.sh [<folder>]   (default Tests/SchnellbildTests/Pictures)
 set -euo pipefail
+# A relative argument names a path of the caller's: made absolute before the cd
+for arg in "$@"; do shift; case "$arg" in /*|'') set -- "$@" "$arg" ;; *) set -- "$@" "$PWD/$arg" ;; esac; done
 cd "$(dirname "$0")/.."
 OUT="${1:-Tests/SchnellbildTests/Pictures}"
 command -v cjxl > /dev/null || { echo "!! cjxl (libjxl) not found" >&2; exit 1; }
