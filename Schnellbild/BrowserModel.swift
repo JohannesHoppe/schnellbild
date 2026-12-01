@@ -4960,7 +4960,9 @@ final class BrowserModel: ObservableObject {
     func revealInFinder() {
         guard let entry = actionableSelection else { return }
         // Inside an archive: the archive file
-        fileActions.reveal(ArchivePath.isInside(entry.url) ? ArchivePath.split(entry.url)!.archive : entry.url)
+        // (one split: what it says can change between two, other threads note folders)
+        let split = ArchivePath.split(entry.url)
+        fileActions.reveal(split.map { $0.inner.isEmpty ? entry.url : $0.archive } ?? entry.url)
     }
 
     // MARK: The status bar's path
@@ -5989,8 +5991,11 @@ final class BrowserModel: ObservableObject {
         notifyFolderChanges([folderURL])
         // (the pane may have moved on meanwhile)
         guard self.folderURL.map(Self.canonicalPath) == Self.canonicalPath(folderURL) else { return url }
-        let entry = GridEntry(url: url, kind: .folder, modDate: Date())
-        allEntries = entryOrder.merged(allEntries, [entry])
+        // (a relist meanwhile may have listed it already)
+        let path = Self.canonicalPath(url)
+        if !allEntries.contains(where: { $0.canonicalPath == path }) {
+            allEntries = entryOrder.merged(allEntries, [GridEntry(url: url, kind: .folder, modDate: Date())])
+        }
         // (a listing read before it, `relist`, reads again)
         changeLog.noteAdded()
         noteFolder(url, empty: true)
