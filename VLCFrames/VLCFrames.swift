@@ -34,9 +34,22 @@ public struct LibVLCVideo {
         return unsafeBitCast(symbol, to: (@convention(c) (OpaquePointer) -> Int32).self)
     }()
 
+    /// `libvlc_media_player_stop`: stops a player and returns once its
+    /// input, decoders and video output have closed (their threads joined,
+    /// the video output's cleanup callback called). VLCKit's `stop` calls
+    /// `libvlc_media_player_stop_async`, which hands the closing to the
+    /// player's own thread and returns before any of that.
+    public static let stopAndWait: (@convention(c) (OpaquePointer) -> Void)? = {
+        guard let symbol = dlsym(dlopen(nil, RTLD_NOW), "libvlc_media_player_stop") else { return nil }
+        return unsafeBitCast(symbol, to: (@convention(c) (OpaquePointer) -> Void).self)
+    }()
+
     /// `libvlc_state_t`'s values for a player that is done: stopped, ended,
     /// failed.
     public static let stopped: Int32 = 5, ended: Int32 = 6, failed: Int32 = 7
+    /// `libvlc_state_t`'s playing and paused. libVLC sets its state only
+    /// from its input's state; its buffering events don't change it.
+    public static let playing: Int32 = 3, paused: Int32 = 4
 
     /// VLC's chromas of more than 8 bits per sample (`vlc_fourcc.h`):
     /// VideoToolbox's 10-bit pictures, P010, and the planar YUV and RGB
@@ -135,6 +148,10 @@ public final class VLCFrameGrab: @unchecked Sendable {   // state behind `lock`
     private var sizeFromBuffer = false
 
     private var finished = false
+    /// The reference libVLC's callbacks hold (`start`): let go only once
+    /// the player has stopped and closed its video output, when no callback
+    /// can come any more (`finish`).
+    private var callbacksHold: Unmanaged<VLCFrameGrab>?
 
     private init(width: Int) {
         wantedWidth = max(16, width)
@@ -207,11 +224,15 @@ public final class VLCFrameGrab: @unchecked Sendable {   // state behind `lock`
         LibVLCVideo.hideMessages(of: player)
         player.media = media
         guard let native = LibVLCVideo.nativePlayer(of: player) else { return finish(with: .failed("no native player")) }
+        // libVLC's callbacks get the grab without Swift knowing: it holds
+        // the grab from here until the player has closed (`finish`)
+        let hold = Unmanaged.passRetained(self)
         lock.lock()
         self.player = player
         self.media = media
+        callbacksHold = hold
         lock.unlock()
-        let opaque = Unmanaged.passUnretained(self).toOpaque()
+        let opaque = hold.toOpaque()
         api.setCallbacks(native, { opaque, planes in
             Unmanaged<VLCFrameGrab>.fromOpaque(opaque!).takeUnretainedValue().lockPicture(planes)
         }, { _, _, _ in
@@ -419,7 +440,8 @@ public final class VLCFrameGrab: @unchecked Sendable {   // state behind `lock`
     }
 
     /// Answers once, then stops the player on the grab's queue (waiting
-    /// there for VLC's threads, which wait for nothing here).
+    /// there for VLC's threads, which wait for nothing here), and lets go
+    /// of the reference the callbacks held once they can come no more.
     private func finish(with outcome: Outcome) {
         lock.lock()
         guard !finished else { return lock.unlock() }
@@ -434,8 +456,19 @@ public final class VLCFrameGrab: @unchecked Sendable {   // state behind `lock`
             lock.lock()
             let player = self.player
             self.player = nil
+            let hold = callbacksHold
+            callbacksHold = nil
             lock.unlock()
-            player?.stop()
+            guard let player else { return }
+            if let native = LibVLCVideo.nativePlayer(of: player), let stop = LibVLCVideo.stopAndWait {
+                // Returns once the video output has closed: no callback after it
+                stop(native)
+                hold?.release()
+            } else {
+                // No way to know when the callbacks end: the grab stays (a
+                // few bytes kept, never a callback into a freed grab)
+                player.stop()
+            }
         }
     }
 }

@@ -73,6 +73,17 @@ enum SubtitleReader {
         }
     }
 
+    /// The subtitle track VLC turns on by itself when it opens the file
+    /// (its place among the subtitle tracks, as `lines` counts them): in
+    /// Matroska a forced track, else the first one flagged default (a flag
+    /// left out means default); nil when none is or the file isn't
+    /// Matroska. Reads only the file's head.
+    static func defaultSubtitleIndex(of url: URL) -> Int? {
+        guard let bytes = FileBytes(url), let head = bytes.read(at: 0, count: Int(min(400, bytes.size))),
+              VLCSafety.container(in: Data(head))?.demux == "mkv" else { return nil }
+        return MatroskaSubtitles.defaultSubtitleIndex(bytes)
+    }
+
     /// A time in a file's units, held in UInt64's range (none before 0).
     static func units(_ value: Double) -> UInt64 {
         guard value.isFinite, value > 0 else { return 0 }
@@ -473,6 +484,31 @@ enum MatroskaSubtitles {
         /// ContentCompAlgo: 0 zlib, 3 header stripping; nil none.
         var compression: UInt64?
         var stripped = Data()
+        /// FlagDefault (1 when the file leaves it out) and FlagForced.
+        var isDefault = true
+        var isForced = false
+    }
+
+    /// See `SubtitleReader.defaultSubtitleIndex`: the segment's top level
+    /// up to its first cluster, for the Tracks.
+    static func defaultSubtitleIndex(_ source: ByteSource) -> Int? {
+        var reader = EBMLFile(source: WindowedBytes(source))
+        guard let ebml = reader.header(at: 0), ebml.id == 0x1A45DFA3, let ebmlSize = ebml.size,
+              let segment = reader.header(at: ebml.dataStart + ebmlSize), segment.id == 0x18538067 else { return nil }
+        let segmentEnd = segment.size.map { min(segment.dataStart + $0, source.size) } ?? source.size
+        var at = segment.dataStart
+        var seen = 0
+        while at < segmentEnd, seen < 10_000, let element = reader.header(at: at), element.id != 0x1F43B675 {
+            seen += 1
+            if element.id == 0x1654AE6B {
+                guard let data = reader.body(element) else { return nil }
+                let subtitles = parseTracks(data).filter { $0.type == 0x11 }
+                return subtitles.firstIndex(where: \.isForced) ?? subtitles.firstIndex(where: \.isDefault)
+            }
+            guard let size = element.size else { return nil }
+            at = element.dataStart + size
+        }
+        return nil
     }
 
     static func lines(_ source: ByteSource, subtitleIndex index: Int, from: Double, to: Double,
@@ -717,6 +753,8 @@ enum MatroskaSubtitles {
                 case 0x86: track.codec = String(decoding: value.prefix { $0 != 0 }, as: UTF8.self)
                 case 0x63A2: track.privateData = value
                 case 0x6D80: parseEncodings(value, into: &track)
+                case 0x88:   track.isDefault = number != 0
+                case 0x55AA: track.isForced = number != 0
                 default: break
                 }
             }

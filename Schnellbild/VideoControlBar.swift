@@ -179,6 +179,10 @@ struct VideoControlBar: View {
     let onDragEnd: () -> Void
     /// The position while the slider is dragged.
     @State private var scrubbing: Double?
+    /// The slider is being dragged: only then does the position shown wait
+    /// for the drag (a VoiceOver step changes the value without a drag,
+    /// and the player's place shows at once).
+    @State private var positionDragged = false
 
     private var width: CGFloat { max(min(areaWidth - 2 * VideoBarPlacement.margin, 620), 200) }
 
@@ -247,14 +251,15 @@ struct VideoControlBar: View {
             let progress = scrubbing ?? min(max(model.activePlayer?.progress ?? 0, 0), 1)
             let length = model.activePlayer?.lengthSeconds
             HStack(spacing: 8) {
-                Text(verbatim: length.map { VideoProgressBar.clock($0 * progress) } ?? "0:00")
+                Text(verbatim: length.map { VideoProgressBar.clock($0 * progress, played: true) } ?? "0:00")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .toolTip(String(localized: "Time played"))
                 Slider(value: Binding(get: { progress }, set: { value in
-                    scrubbing = value
+                    if positionDragged { scrubbing = value }
                     model.activePlayer?.seek(toProgress: value)
                 }), in: 0...1) { editing in
+                    positionDragged = editing
                     if !editing { scrubbing = nil }
                 }
                 .controlSize(.small)
@@ -262,7 +267,7 @@ struct VideoControlBar: View {
                 .toolTip(Shortcuts.tip(String(localized: "Position: drag to go to another time"),
                                     keys: HelpKeys.pair(.fullPrevious, .fullNext).text(shortcuts)))
                 .accessibilityLabel("Position")
-                .accessibilityValue(length.map { VideoProgressBar.clock($0 * progress) } ?? progress.formatted(.percent.precision(.fractionLength(0))))
+                .accessibilityValue(length.map { VideoProgressBar.clock($0 * progress, played: true) } ?? progress.formatted(.percent.precision(.fractionLength(0))))
                 .accessibilityIdentifier("videoBar.position")
                 Text(verbatim: "−" + (length.map { VideoProgressBar.clock($0 * (1 - progress)) } ?? "0:00"))
                     .font(.caption.monospacedDigit())

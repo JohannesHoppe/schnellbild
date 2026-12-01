@@ -183,4 +183,188 @@ final class VLCPlaybackTests: XCTestCase {
         XCTAssertLessThan(stood, length - 1, "where its data ended, not its length")
         XCTAssertEqual(try XCTUnwrap(control.progress), stood / length, accuracy: 0.001, "the bar stands there too")
     }
+
+    // MARK: Tracks, places and states
+
+    /// A copy of a fixture with some of its bytes replaced, in a folder of its own.
+    private func patchedCopy(of name: String, _ patches: [(at: Int, from: [UInt8], to: [UInt8])]) throws -> URL {
+        var data = try Data(contentsOf: fixture(name))
+        for patch in patches {
+            XCTAssertEqual(Array(data[patch.at..<patch.at + patch.from.count]), patch.from, "the fixture's bytes at \(patch.at)")
+            data.replaceSubrange(patch.at..<patch.at + patch.to.count, with: patch.to)
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent(name)
+        try data.write(to: url)
+        return url
+    }
+
+    /// `tracks.mkv` with its second sound track and its second subtitle
+    /// track flagged default, the first ones not (FlagDefault 0 written over
+    /// their FlagLacing 0, which has the same length).
+    private func secondTracksDefault() throws -> URL {
+        let data = try Data(contentsOf: fixture("tracks.mkv"))
+        let tracks = try XCTUnwrap(data.range(of: Data([0x16, 0x54, 0xAE, 0x6B]))).lowerBound
+        return try patchedCopy(of: "tracks.mkv", [
+            (tracks + 334 + 23, [0x9C, 0x81, 0x00], [0x88, 0x81, 0x00]),   // sound 1: not default
+            (tracks + 425 + 43, [0x88, 0x81, 0x00], [0x88, 0x81, 0x01]),   // sound 2: default
+            (tracks + 519 + 23, [0x9C, 0x81, 0x00], [0x88, 0x81, 0x00]),   // subtitles 1: not default
+            (tracks + 582 + 43, [0x88, 0x81, 0x00], [0x88, 0x81, 0x01]),   // subtitles 2: default
+        ])
+    }
+
+    private func ids(_ list: Any?) -> [Int] { (list as? [NSNumber])?.map(\.intValue).filter { $0 >= 0 } ?? [] }
+
+    /// The file's default subtitle and sound tracks are the ones that show
+    /// and play when the tracks are read before playing (subtitles on, no
+    /// language remembered), as when VLC chooses them itself.
+    func testTheFilesDefaultTracksPlayWhenTheTracksAreReadFirst() async throws {
+        let url = try secondTracksDefault()
+        XCTAssertEqual(SubtitleReader.defaultSubtitleIndex(of: url), 1)
+        XCTAssertEqual(SubtitleReader.defaultSubtitleIndex(of: fixture("tracks.mkv")), 0)
+        // What VLC turns on by itself
+        let bare = VLCStops.Held(VLCMediaPlayer())
+        let media = VLCMedia(url: url)
+        VLCSafety.restrict(media, for: url, head: VLCSafety.head(of: url))
+        for option in VLCPlaybackControl.mediaOptions { media.addOption(option) }
+        bare.player.media = media
+        let output = VLCFrameOutput()
+        output.attach(to: bare.player)
+        bare.player.play()
+        await waitUntil("VLC's own choice") {
+            ids(bare.player.audioTrackIndexes).count == 2 && Int(bare.player.currentAudioTrackIndex) >= 0
+                && ids(bare.player.videoSubTitlesIndexes).count == 2 && Int(bare.player.currentVideoSubTitleIndex) >= 0
+        }
+        let audio = ids(bare.player.audioTrackIndexes), subtitles = ids(bare.player.videoSubTitlesIndexes)
+        XCTAssertEqual(Int(bare.player.currentAudioTrackIndex), audio.last, "VLC plays the sound track flagged default")
+        XCTAssertEqual(Int(bare.player.currentVideoSubTitleIndex), subtitles.last, "VLC shows the subtitles flagged default")
+        bare.player.stop()
+        VLCStops.release(bare)
+
+        let model = makeModel()
+        let control = VLCPlaybackControl(source: .file(url, head: VLCSafety.head(of: url)), subtitles: true, onStateChange: { _, _ in })
+        defer { control.stop() }
+        control.onTracksChanged = { model.tracksChanged(from: $0) }
+        model.activePlayer = control
+        control.attach(to: NSView())
+        await waitUntil("playing with the file's default tracks") {
+            state(of: control) == Self.playing && Int(control.player.currentVideoSubTitleIndex) >= 0
+        }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(Int(control.player.currentVideoSubTitleIndex), subtitles.last, "the subtitles flagged default")
+        XCTAssertEqual(Int(control.player.currentAudioTrackIndex), audio.last, "the sound track flagged default")
+        XCTAssertEqual(model.videoTracks.subtitleID, subtitles.last)
+        XCTAssertEqual(model.videoTracks.audioID, audio.last)
+    }
+
+    /// A video without a length (no Duration, as a browser's recording)
+    /// that plays counts as playing without a length the whole time, also
+    /// after VLC's buffering events, which VLCKit takes as its state.
+    func testAVideoWithoutALengthPlaysWithoutALength() async throws {
+        let data = try Data(contentsOf: fixture("ramp.mkv"))
+        let duration = try XCTUnwrap(data.range(of: Data([0x44, 0x89, 0x88]))).lowerBound
+        let tags = try XCTUnwrap(data.range(of: Data([0x12, 0x54, 0xC3, 0x67, 0x40, 0xA4]))).lowerBound
+        let cues = try XCTUnwrap(data.range(of: Data([0x1C, 0x53, 0xBB, 0x6B, 0x42, 0x28]), options: .backwards)).lowerBound
+        // Whatever states or gives away its length made Void elements of the
+        // same size: the Duration (an 8-byte float), the Tags (each track's
+        // DURATION) and the Cues
+        let url = try patchedCopy(of: "ramp.mkv", [
+            (duration, [0x44, 0x89, 0x88], [0xEC, 0x89, 0x00]),
+            (tags, [0x12, 0x54, 0xC3, 0x67, 0x40, 0xA4], [0xEC, 0x08, 0x00, 0x00, 0x00, 0xA4]),
+            (cues, [0x1C, 0x53, 0xBB, 0x6B, 0x42, 0x28], [0xEC, 0x08, 0x00, 0x00, 0x02, 0x28]),
+        ])
+        // Read as a stream (as from an archive): VLC can't look for the last cluster's time either
+        let control = VLCPlaybackControl(source: .stream(url, { InputStream(url: url)! }), subtitles: false, onStateChange: { _, _ in })
+        defer { control.stop() }
+        control.play()
+        await waitUntil("playing, its clock running") { control.playsWithoutLength }
+        XCTAssertNil(control.lengthSeconds)
+        var looked = 0
+        for _ in 0..<20 {
+            try await Task.sleep(for: .milliseconds(100))
+            guard state(of: control) == Self.playing else { break }
+            looked += 1
+            XCTAssertTrue(control.playsWithoutLength, "VLCKit's state \(control.player.state.rawValue)")
+        }
+        XCTAssertGreaterThanOrEqual(looked, 10, "looked at while it played")
+    }
+
+    /// Opened again in software while it plays: its length and place stay
+    /// known throughout (the slideshow and ← → read them).
+    func testTheLengthAndPlaceStayKnownWhileOpeningAgain() async throws {
+        let control = await playingInHardware()
+        defer { control.stop() }
+        let before = control.player.media
+        control.selectSubtitleTrack(try XCTUnwrap(firstSubtitle(of: control)))
+        let deadline = Date().addingTimeInterval(3)
+        var opened = false
+        while Date() < deadline {
+            XCTAssertNotNil(control.lengthSeconds, "length")
+            XCTAssertNotNil(control.progress, "place")
+            if control.lengthSeconds == nil || control.progress == nil { break }
+            if control.player.media !== before, state(of: control) == Self.playing, control.player.time.intValue > 0 { opened = true }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertTrue(opened, "opened again and playing")
+    }
+
+    /// A subtitle track chosen while paused after a seek: the app's lines
+    /// begin at the seek's target, not at VLC's last time before it.
+    func testASubtitleChosenWhilePausedAfterASeekBeginsThere() async throws {
+        let control = await playingInHardware()
+        defer { control.stop() }
+        let tracks = ids(control.player.videoSubTitlesIndexes)
+        let before = control.player.media
+        control.selectSubtitleTrack(tracks[0])
+        await waitUntil("opened again in software, playing") {
+            control.player.media !== before && state(of: control) == Self.playing && control.player.time.intValue > 0
+        }
+        control.pause()
+        await waitUntil("paused") { state(of: control) == Self.paused }
+        control.seek(toProgress: 0.75)
+        try await Task.sleep(for: .milliseconds(300))
+        control.selectSubtitleTrack(tracks[1])
+        let began = try XCTUnwrap(control.handoverBegan)
+        XCTAssertEqual(began.track, tracks[1])
+        XCTAssertEqual(began.at, 15, accuracy: 0.5, "at the seek's target")
+    }
+
+    /// Another subtitle track chosen while it stops to open again in
+    /// software: the new media goes on with that one.
+    func testASubtitleChosenWhileOpeningAgainIsTheOneShown() async throws {
+        let control = await playingInHardware()
+        defer { control.stop() }
+        let tracks = ids(control.player.videoSubTitlesIndexes)
+        let before = control.player.media
+        control.selectSubtitleTrack(tracks[0])
+        control.selectSubtitleTrack(tracks[1])
+        await waitUntil("opened again in software, playing") {
+            control.player.media !== before && state(of: control) == Self.playing && control.player.time.intValue > 0
+        }
+        XCTAssertNotEqual(control.handoverBegan?.track, tracks[0], "no handover of the track left")
+        await waitUntil("VLC shows the track chosen last", timeout: 8) {
+            Int(control.player.currentVideoSubTitleIndex) == tracks[1]
+        }
+        try await Task.sleep(for: .seconds(3))
+        XCTAssertEqual(Int(control.player.currentVideoSubTitleIndex), tracks[1], "and keeps it")
+        XCTAssertEqual(control.tracks.subtitleID, tracks[1])
+    }
+
+    /// Resumed paused (`PlaybackPositions`): the control never reports it
+    /// playing on its way there.
+    func testAVideoResumedPausedIsNeverReportedPlaying() async throws {
+        let url = fixture("tracks.mkv")
+        var reports: [Bool] = []
+        let control = VLCPlaybackControl(source: .file(url, head: VLCSafety.head(of: url)), subtitles: false,
+                                         resume: PlaybackPositions.Place(seconds: 5, playing: false),
+                                         onStateChange: { _, playing in reports.append(playing) })
+        defer { control.stop() }
+        control.attach(to: NSView())
+        await waitUntil("opened, paused") { state(of: control) == Self.paused }
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(reports.contains(true), "reported: \(reports)")
+        XCTAssertFalse(control.isPlaying)
+    }
 }
