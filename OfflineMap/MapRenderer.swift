@@ -268,6 +268,9 @@ public final class MapRenderer: @unchecked Sendable {
         let side = 256 * pow(2, viewport.camera.zoom - Double(tileZoom))
         let c = viewport.centerWorld
         let left = Double(c.x) - Double(viewport.size.width) / 2, top = Double(c.y) - Double(viewport.size.height) / 2
+        // (a camera that isn't finite has no tiles: no whole tile index is made of NaN or ∞)
+        guard side.isFinite, side > 0, left.isFinite, top.isFinite, viewport.size.width.isFinite, viewport.size.height.isFinite
+        else { return [] }
         let n = 1 << tileZoom
         let x0 = Int(floor(left / side)), x1 = Int(floor((left + Double(viewport.size.width)) / side))
         let y0 = max(0, Int(floor(top / side))), y1 = min(n - 1, Int(floor((top + Double(viewport.size.height)) / side)))
@@ -287,7 +290,8 @@ public final class MapRenderer: @unchecked Sendable {
     /// screen take the nearest zoom (`MapTileCache`), so they are never
     /// enlarged by more than √2.
     public static func tileZoom(for zoom: Double) -> Int {
-        min(Int(MapViewport.maxZoom), max(0, Int(floor(zoom + 1e-9))))
+        guard zoom.isFinite else { return 0 }
+        return min(Int(MapViewport.maxZoom), max(0, Int(floor(zoom + 1e-9))))
     }
 
     /// Draws the whole view (geometry, then labels) into a context whose
@@ -329,7 +333,10 @@ public final class MapRenderer: @unchecked Sendable {
         }
         let images = UnsafeMutableBufferPointer<CGImage?>.allocate(capacity: tiles.count)
         images.initialize(repeating: nil)
-        defer { images.deallocate() }
+        defer {
+            images.deinitialize()
+            images.deallocate()
+        }
         DispatchQueue.concurrentPerform(iterations: tiles.count) { i in
             let r = rects[i]
             guard r.intersects(view), r.width >= 1, r.height >= 1 else { return }

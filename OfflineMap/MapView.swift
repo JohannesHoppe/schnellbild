@@ -48,7 +48,14 @@ public struct MapProxy {
             return
         }
         guard let surface = link.surface else { return }
-        if animated { surface.animate(to: camera) } else { surface.camera = camera; surface.onCameraChange?(surface.viewport.clamped()) }
+        if animated {
+            surface.animate(to: camera)
+        } else {
+            // Held in the view's limits, as the view shows it and as its owner hears it
+            let held = surface.bounds.isEmpty ? camera : surface.held(camera)
+            surface.camera = held
+            surface.onCameraChange?(held)
+        }
     }
 
     /// Zooms in (positive) or out by whole steps about a point of the view (the middle when nil).
@@ -91,7 +98,7 @@ public struct MapView<Overlay: View>: View {
     }
 
     public var body: some View {
-        MapChrome(camera: camera, markers: markers, interactive: interactive, link: link, onGlobe: false, buttonsHeight: 76,
+        MapChrome(camera: camera, markers: markers, interactive: interactive, link: link, onGlobe: false,
                   surface: { keepFree, onInteraction in
                       MapSurface(camera: $camera, interactive: interactive, renderer: renderer, link: link,
                                  keepFree: keepFree, onInteraction: onInteraction)
@@ -175,7 +182,11 @@ struct MapSurface: NSViewRepresentable {
         view.onCameraChange = { next in if camera != next { camera = next } }
         view.ownerCamera = { camera }
         view.onInteraction = onInteraction
-        if view.camera != camera { view.camera = camera }
+        // The owner's camera held in the view's limits (once it has a size: `holdCamera` holds it then);
+        // the owner hears the held one after this update
+        let held = view.bounds.isEmpty ? camera : view.held(camera)
+        if view.camera != held { view.camera = held }
+        if held != camera, let report = view.onCameraChange { DispatchQueue.main.async { report(held) } }
         link.surface = view
     }
 }

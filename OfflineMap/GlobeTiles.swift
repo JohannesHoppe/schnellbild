@@ -11,8 +11,12 @@ import Metal
 /// longest ago goes), so moving the view makes only the tiles that come into
 /// it. A slice is taken out of the index before a new tile is copied into
 /// it and put in once the copy is done, so a frame never shows a tile half
-/// copied or in the wrong place.
+/// copied or in the wrong place. Each view of a shared renderer asks for its
+/// own tiles (`Viewer`): a tile another view wants is never taken from it.
 final class TileAtlas: @unchecked Sendable {
+    /// Who asks for tiles (a globe view; nil: the only one)
+    typealias Viewer = ObjectIdentifier?
+
     struct Key: Hashable, Sendable {
         /// The index texture's mip level (0: the finest tiles)
         var level: Int
@@ -52,6 +56,8 @@ final class TileAtlas: @unchecked Sendable {
     /// When each tile was last wanted (`stamp` of that request)
     private var lastWanted: [Key: Int] = [:]
     private var stamp = 0
+    /// What each viewer asked for last, and all of it together
+    private var wantedBy: [Viewer: Set<Key>] = [:]
     private var wanted: Set<Key> = []
     private var queued: [Key: Operation] = [:]
     private var running: Set<Key> = []
@@ -105,14 +111,17 @@ final class TileAtlas: @unchecked Sendable {
 
     static func mipLevels(_ side: Int) -> Int { Int(log2(Double(side))) + 1 }
 
-    /// Starts making the tiles wanted (most wanted first) that aren't kept
-    /// or under way; tiles queued earlier and no longer wanted are dropped.
-    /// At most `capacity` are kept: the rest of the list is left out.
-    func request(_ list: [Key]) {
+    /// Starts making the tiles a viewer wants (most wanted first) that
+    /// aren't kept or under way; tiles queued earlier and wanted by no viewer
+    /// any more are dropped. At most `capacity` per viewer: the rest of the
+    /// list is left out. Viewers that together want more than `capacity`
+    /// keep what they have; a tile without a free slice waits for one.
+    func request(_ list: [Key], for viewer: Viewer = nil) {
         let list = Array(list.prefix(capacity))
         lock.lock()
         stamp += 1
-        wanted = Set(list)
+        wantedBy[viewer] = Set(list)
+        wanted = wantedBy.values.reduce(into: Set<Key>()) { $0.formUnion($1) }
         for key in list { lastWanted[key] = stamp }
         for (key, op) in queued where !wanted.contains(key) {
             op.cancel()
@@ -130,6 +139,18 @@ final class TileAtlas: @unchecked Sendable {
         }
         lock.unlock()
         for (_, op) in start { work.addOperation(op) }
+    }
+
+    /// The viewer is gone: its tiles may make room for others' (queued ones are dropped).
+    func forget(_ viewer: Viewer) {
+        lock.withLock {
+            guard wantedBy.removeValue(forKey: viewer) != nil else { return }
+            wanted = wantedBy.values.reduce(into: Set<Key>()) { $0.formUnion($1) }
+            for (key, op) in queued where !wanted.contains(key) {
+                op.cancel()
+                queued[key] = nil
+            }
+        }
     }
 
     /// Whether every one of the tiles is kept (or can't be made).
@@ -401,7 +422,9 @@ enum GlobeTilePlan {
         if map {
             // (never coarser than the atlas's coarsest zoom: below it only the world texture is left)
             let coarsest = mapFinest - mapLevels + 1
-            let m = ordered({ s, _, finest, coarser in mapTile(s, finest: max(coarsest, finest - coarser)) }, capacity: mapCapacity,
+            // (over the satellite picture the map shows only where the globe flattens: a view ahead, maybe not the view itself)
+            let m = ordered({ s, flatness, finest, coarser in
+                                satellite && flatness <= 0 ? nil : mapTile(s, finest: max(coarsest, finest - coarser)) }, capacity: mapCapacity,
                             canCoarsen: { coarser in views.contains { $0.finest - coarser >= coarsest } })
             plan.mapRequired = m.required
             plan.map = m.all
