@@ -91,7 +91,9 @@ final class AtlasModel: ObservableObject {
         var points: [(id: URL, coordinate: Coordinate)] = []
         /// Where each item without a place is in `unplaced`.
         var unplacedIndex: [URL: Int] = [:]
-        /// `unplaced` is the one made before (the strip needn't hear of it).
+        /// The modification date of each of `unplaced` as listed (its thumbnail's key).
+        var unplacedModified: [Date?] = []
+        /// `unplaced` and their dates are the ones made before (the strip needn't hear of it).
         var sameUnplaced = false
 
         nonisolated init() {}
@@ -410,7 +412,16 @@ final class AtlasModel: ObservableObject {
     var isComplete: Bool { readTask == nil && pending.count == 0 && !makingMedia && !rebuilding && !rebuildAgain }
 
     /// The pane's walk of the subfolders is still bringing items.
-    @Published var walking = false { didSet { if !walking { fitIfNeeded() } } }
+    @Published var walking = false {
+        didSet {
+            guard !walking else { return }
+            fitIfNeeded()
+            startWantedTour()
+        }
+    }
+
+    /// Every item is read and the walk of the subfolders is through.
+    var isDone: Bool { isComplete && !walking }
 
     private var rebuilding = false
     private var rebuildAgain = false
@@ -421,7 +432,7 @@ final class AtlasModel: ObservableObject {
         guard !rebuilding else { rebuildAgain = true; return }
         rebuilding = true
         rebuildAgain = false
-        let media = self.media, known = self.known, work = self.work, before = made.unplaced
+        let media = self.media, known = self.known, work = self.work, before = made.unplaced, beforeModified = made.unplacedModified
         Task { [weak self] in
             let made = await Blocking.run(.userInitiated) { () -> Made in
                 work.walked(media.count)
@@ -429,7 +440,8 @@ final class AtlasModel: ObservableObject {
                     guard let read = known[entry.url] else { return nil }
                     return AtlasItem.make(url: entry.url, isVideo: entry.kind == .video, facts: read.facts, modified: entry.modDate)
                 }))
-                made.sameUnplaced = made.unplaced == before
+                made.unplacedModified = made.unplaced.map { media[$0.url]?.modDate }
+                made.sameUnplaced = made.unplaced == before && made.unplacedModified == beforeModified
                 return made
             }
             guard let self else { return }
@@ -445,11 +457,14 @@ final class AtlasModel: ObservableObject {
         items = next.items
         if let range, let span, !(span.overlaps(range)) { self.range = nil }
         filter()
-        // T while the places were read: the tour, once they are all there
-        if tourWanted, isComplete {
-            tourWanted = false
-            startTour()
-        }
+        startWantedTour()
+    }
+
+    /// T while the places were read or the subfolders walked: the tour, once they are all there.
+    private func startWantedTour() {
+        guard tourWanted, isDone else { return }
+        tourWanted = false
+        startTour()
     }
 
     // MARK: Timeline
@@ -528,8 +543,6 @@ final class AtlasModel: ObservableObject {
         set {
             guard newValue != cameraState.camera else { return }
             cameraState.camera = newValue
-            // Moved by the user (drag, scroll, pinch, buttons), not only held in the view's limits
-            if tour == nil, mapSize.width > 0, isUsersMove(newValue) { userMovedMap = true }
             if needsClusters(at: newValue) { scheduleClusters() }
         }
     }
@@ -564,24 +577,14 @@ final class AtlasModel: ObservableObject {
                       clusters.count, clusterZoom ?? -1, needsFit ? "pending" : "done", userMovedMap ? "yes" : "no",
                       motion["glide"] ?? 0, motion["throw"] ?? 0, motion["fade"] ?? 0, MapMotion.thrownPoints)
     }
-    /// The camera the Atlas set last: a camera the view reports that is
-    /// neither it nor it held in the view's limits is the user's.
-    private var cameraSet: MapCamera?
-
-    /// Whether a camera the view reports is a move by the user. Before the
-    /// Atlas set one, the view holding the camera it starts with (in a size
-    /// the Atlas may not know yet) changes only its zoom: anything else is
-    /// the user's (a drag or a pinch while the first places are read).
-    private func isUsersMove(_ c: MapCamera) -> Bool {
-        guard let set = cameraSet else {
-            let start = MapCamera.world
-            return c.center != start.center || c.pitch != start.pitch || c.heading != start.heading
-        }
-        return c != set && c != held(set)
+    /// The map view tells of each move by the user (drag, throw, scroll,
+    /// pinch, tilt, its buttons; not the camera it holds in a new size):
+    /// the map stays where they put it, outside the tour.
+    func userMoved() {
+        if tour == nil { userMovedMap = true }
     }
 
     private func setCamera(_ next: MapCamera) {
-        cameraSet = next
         camera = next
     }
 
@@ -630,7 +633,7 @@ final class AtlasModel: ObservableObject {
         guard wantsFit else { return }
         if let given = Self.testCamera {
             setCamera(held(given))
-            if isComplete && !walking { needsFit = false }
+            if isDone { needsFit = false }
             return
         }
         guard !fitting else { return }
@@ -646,12 +649,12 @@ final class AtlasModel: ObservableObject {
             guard inputs == self.fitInputs else { self.fitIfNeeded(); return }
             guard self.wantsFit, let fitted else { return }
             self.setCamera(self.held(self.keepingTilt(fitted)))
-            if self.isComplete && !self.walking { self.needsFit = false }
+            if self.isDone { self.needsFit = false }
         }
     }
 
     private var wantsFit: Bool {
-        let done = isComplete && !walking
+        let done = isDone
         return tour == nil && mapSize.width > 40 && mapSize.height > 40 && !placed.isEmpty && (needsFit || (!done && !userMovedMap))
     }
 
@@ -793,15 +796,17 @@ final class AtlasModel: ObservableObject {
     /// The file's date as listed (the thumbnail cache's key).
     func modified(_ url: URL) -> Date? { media[url]?.modDate }
 
-    /// Selects the item in the pane.
-    func select(_ url: URL) {
-        guard let browser, let entry = media[url] else { return }
-        browser.select(entry)
+    /// Selects the item in the pane; false when the pane doesn't list it.
+    @discardableResult
+    func select(_ url: URL) -> Bool {
+        guard let browser, let entry = media[url] else { return false }
+        return browser.select(entry)
     }
 
-    /// Space, or a double click on a single item: the full view.
+    /// Space, or a double click on a single item: the full view of that item
+    /// (nothing when the pane doesn't list it any more).
     func open(_ url: URL) {
-        select(url)
+        guard select(url) else { return }
         browser?.activateSelection()
     }
 
@@ -908,8 +913,8 @@ final class AtlasModel: ObservableObject {
     func startTour() -> Bool {
         guard tour == nil else { return true }
         let stations = self.stations
-        // T before the places are read (the Atlas just opened): it starts once they are
-        if stations.isEmpty, !isComplete { tourWanted = true; return true }
+        // T before the places are read or the subfolders walked (the Atlas just opened): it starts once they are
+        if stations.isEmpty, !isDone { tourWanted = true; return true }
         guard !stations.isEmpty else { NSSound.beep(); return false }
         let way = TourPlanner.route(through: stations)
         route = way.points
@@ -954,11 +959,16 @@ final class AtlasModel: ObservableObject {
     /// the width), where the card with its photo leaves the map free: placed
     /// through the projection that zoom shows, the globe's too (on a sphere
     /// a degree of longitude in the north is wider than on the flat map).
+    /// The tilt and heading chosen stay (a setting, as for a fit).
     func camera(for station: TourStation) -> MapCamera {
-        guard mapSize.width > 0, mapSize.height > 0 else { return MapCamera(center: station.coordinate, zoom: TourFlight.zoom(for: station, size: mapSize)) }
-        let zoom = held(MapCamera(center: station.coordinate, zoom: TourFlight.zoom(for: station, size: mapSize))).zoom
+        let pitch = camera.pitch, heading = camera.heading
+        guard mapSize.width > 0, mapSize.height > 0 else {
+            return MapCamera(center: station.coordinate, zoom: TourFlight.zoom(for: station, size: mapSize), pitch: pitch, heading: heading)
+        }
+        let zoom = held(MapCamera(center: station.coordinate, zoom: TourFlight.zoom(for: station, size: mapSize), pitch: pitch, heading: heading)).zoom
         let spot = CGPoint(x: mapSize.width * TourFlight.placeShare, y: mapSize.height / 2)
-        return held(GlobeProjection.camera(placing: station.coordinate, at: spot, zoom: zoom, size: mapSize, flatOnly: flatOnly))
+        return held(GlobeProjection.camera(placing: station.coordinate, at: spot, zoom: zoom, size: mapSize, flatOnly: flatOnly,
+                                           pitch: pitch, heading: heading))
     }
 
     /// The route up to where the tour is: to the station it flies to or shows.

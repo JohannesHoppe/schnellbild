@@ -9,7 +9,8 @@
 #
 #   Scripts/build_vlckit_lgpl.sh <work dir>
 #
-# Leaves <work dir>/vlckit/build/VLCKit.xcframework and checks that no module in
+# Leaves <work dir>/vlckit/build/VLCKit.xcframework, packed as
+# <work dir>/VLCKit-lgpl.xcframework.zip, and checks that no module in
 # it states the GPL and none of the left-out ones is in it
 # (Scripts/vlckit_licenses.py --no-gpl --local-only). Leaves in <work dir>/dist
 # what is published next to it: the licence texts of every third-party
@@ -101,7 +102,7 @@ from_release() {
     [ -n "$2" ] || return 1
     mkdir -p "$WORK/src"
     [ -f "$WORK/src/$1" ] && [ "$(sha256_of "$WORK/src/$1")" = "$2" ] && return 0
-    curl -fsSL --retry 5 --retry-delay 5 -o "$WORK/src/$1" "$SOURCE_BASE/$1" \
+    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$WORK/src/$1" "$SOURCE_BASE/$1" \
         || { echo "==> $1 not available from $SOURCE_RELEASE, VideoLAN's servers instead" >&2; rm -f "$WORK/src/$1"; return 1; }
     [ "$(sha256_of "$WORK/src/$1")" = "$2" ] \
         || { echo "!! $1 from $SOURCE_RELEASE: SHA-256 mismatch" >&2; exit 1; }
@@ -187,9 +188,15 @@ if "    librotate_plugin\n" not in text:
 # with it: its Teletext packet 8/30 and PDC decoders (src/packet-830.*,
 # src/pdc.*) are under the GPL 2. VLC's own Teletext decoder (telx, LGPL)
 # decodes Teletext subtitles in its place.
+# The compiler names source files relative to VLCKit's tree (__FILE__ in
+# VLC's and the libraries' messages, the debug information), not by the
+# folder it was built in: these flags reach the third-party libraries and
+# VLC alike.
 for old, new in (("        --enable-zvbi \\\n", "        --disable-zvbi \\\n"),
                  ('SCARYFLAG="--enable-dvbpsi --enable-avcodec"',
-                  'SCARYFLAG="--enable-dvbpsi --enable-avcodec --disable-zvbi --enable-telx"')):
+                  'SCARYFLAG="--enable-dvbpsi --enable-avcodec --disable-zvbi --enable-telx"'),
+                 ('    EXTRA_CFLAGS="-isysroot ${SDKROOT}"\n',
+                  '    EXTRA_CFLAGS="-isysroot ${SDKROOT} -ffile-prefix-map=${ROOT_DIR}=."\n')):
     if new not in text:
         assert text.count(old) == 1, f"buildMobileVLCKit.sh changed: {old!r}"
         text = text.replace(old, new)
@@ -198,6 +205,7 @@ EOF
 grep -q librotate_plugin buildMobileVLCKit.sh
 grep -q libhttps_plugin buildMobileVLCKit.sh
 grep -q -e '--disable-zvbi --enable-telx' buildMobileVLCKit.sh
+grep -q -e '-ffile-prefix-map=${ROOT_DIR}=.' buildMobileVLCKit.sh
 if grep -q -e '--enable-zvbi' buildMobileVLCKit.sh; then echo "!! buildMobileVLCKit.sh still builds libzvbi" >&2; exit 1; fi
 
 # VLC checks every download with GNU's `sha512sum -c`, the check lines on
@@ -213,6 +221,26 @@ export VLC_PATH="$WORK/bin"
 # Resource temporarily unavailable"); with -j1 make has no jobserver, and
 # ninja still builds each library on every core
 export MAKE_JOBS=1
+
+# The same bytes on every run in the same work folder (vlckit-lgpl.yml's
+# input `twice` builds it twice and compares, Scripts/compare_vlckit_builds.sh):
+# - SOURCE_DATE_EPOCH: clang's __DATE__ and __TIME__ (VLC's help writes the
+#   build's time into libVLC) are the commit date of VLC's tree in
+#   SOURCE_RELEASE (its archive's file dates), which every entry of the
+#   framework's zip and the contrib downloads' tar carries (Scripts/pack_tree.py)
+# - ZERO_AR_DATE=1: no dates in the static libraries (ar, libtool, ranlib)
+#   nor in the linker's debug map
+# - VLC_COMPILE_BY, VLC_COMPILE_HOST: VLC's configure writes the user and the
+#   host name into libVLC (VLC_CompileBy, VLC_CompileHost), otherwise the
+#   runner's, whose host name is new on every run
+# - -ffile-prefix-map in buildMobileVLCKit.sh's compiler flags (above)
+# The work folder's path stays in what the configure scripts write in (VLC's
+# configure line, libvpx's, the data folders of libxml2 and libmysofa), so a
+# build compared with another is made in a folder of the same path.
+export SOURCE_DATE_EPOCH=1794591311   # 2026-11-13 17:35:11 UTC
+export ZERO_AR_DATE=1
+export VLC_COMPILE_BY="schnellbild"
+export VLC_COMPILE_HOST="build_vlckit_lgpl.sh"
 
 # VLCKIT_OFFLINE=1: VideoLAN's build gets no network. Its sources must have
 # come from SOURCE_RELEASE; the build tools' downloads, when SOURCE_RELEASE
@@ -288,12 +316,13 @@ else
     cp "$WORK/src/$VLC_ARCHIVE" "$DIST/"
 fi
 cat "$ROOT"/Scripts/vlc-patches/*.patch > "$DIST/VLC-schnellbild-changes.patch"
-tar -cf "$DIST/VLCKit-contrib-sources.tar" -C "$VLC/contrib" tarballs
+python3 -I "$ROOT/Scripts/pack_tree.py" tar "$VLC/contrib/tarballs" "$DIST/VLCKit-contrib-sources.tar" "$SOURCE_DATE_EPOCH"
 if [ -n "$TOOLS_ARCHIVED" ]; then
     cp "$WORK/src/VLC-tools-sources.tar" "$DIST/"
 else
     make -C "$VLC/extras/tools" fetch-all
     (cd "$VLC/extras/tools" && tar -cf "$DIST/VLC-tools-sources.tar" $(ls | grep -E '\.(tar\.(gz|bz2|xz)|tgz|zip)$'))
 fi
-echo "==> $FRAMEWORK"
+python3 -I "$ROOT/Scripts/pack_tree.py" zip "$FRAMEWORK" "$WORK/VLCKit-lgpl.xcframework.zip" "$SOURCE_DATE_EPOCH"
+echo "==> $FRAMEWORK, $WORK/VLCKit-lgpl.xcframework.zip"
 ls -l "$DIST"

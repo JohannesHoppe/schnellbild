@@ -51,8 +51,11 @@ public struct MapLanguages: Equatable, Sendable {
         guard let language = parts.first?.lowercased() else { return nil }
         switch language {
         case "zh":
-            let traditional = parts.contains { ["Hant", "TW", "HK", "MO"].contains($0) }
-            return traditional ? "zh-Hant" : "zh-Hans"
+            // The script where the tag names one, else the region's
+            let rest = parts.dropFirst().map { $0.lowercased() }
+            if rest.contains("hans") { return "zh-Hans" }
+            if rest.contains("hant") { return "zh-Hant" }
+            return rest.contains { ["tw", "hk", "mo"].contains($0) } ? "zh-Hant" : "zh-Hans"
         case "pt": return "pt-BR"
         case "no", "nn", "nb": return "nb"
         default: return supported.contains(language) ? language : nil
@@ -335,11 +338,16 @@ public final class PlaceIndex: @unchecked Sendable {
     /// The cells covering latitudes and longitudes (west may be greater than
     /// east: the span crosses the antimeridian; more than 360° takes every column).
     private func cells(south: Double, north: Double, west: Double, east: Double) -> [Int] {
+        guard south.isFinite, north.isFinite, west.isFinite, east.isFinite else { return [] }
+        let span = Self.eastward(from: west, to: east)
+        // (in range before they become whole cell indexes)
+        let south = min(90, max(-90, south)), north = min(90, max(-90, north))
+        var west = (west + 180).truncatingRemainder(dividingBy: 360)
+        if west < 0 { west += 360 }
+        west -= 180
         let r0 = max(0, Int(floor(south + 90))), r1 = min(Self.rows - 1, Int(floor(north + 90)))
         guard r0 <= r1 else { return [] }
         var columns: [Int] = []
-        var span = east - west
-        if span < 0 { span += 360 }
         if span >= 359 {
             columns = Array(0..<Self.columns)
         } else {
@@ -374,9 +382,18 @@ public final class PlaceIndex: @unchecked Sendable {
         return found
     }
 
+    /// How far east from `west` to `east`, each in any turn of the circle:
+    /// a negative difference is taken in its turn (west 400 to east 0 is
+    /// 320°), a positive one as it is (360° and more: the whole circle).
+    static func eastward(from west: Double, to east: Double) -> Double {
+        let span = east - west
+        guard span < 0 else { return span }
+        let inTurn = span.truncatingRemainder(dividingBy: 360) + 360
+        return inTurn >= 360 ? 0 : inTurn
+    }
+
     static func longitude(_ lon: Double, west: Double, east: Double) -> Bool {
-        var span = east - west
-        if span < 0 { span += 360 }
+        let span = eastward(from: west, to: east)
         if span >= 359 { return true }
         var d = lon - west
         d -= floor(d / 360) * 360

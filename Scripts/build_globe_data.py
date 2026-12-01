@@ -71,12 +71,15 @@ UPSTREAM = "--upstream" in sys.argv
 
 def obtain(cfg, name, want, url):
     """build/globe-cache/<name>: kept while its SHA-256 is <want>, else from the archive
-    (SOURCE_RELEASE_TAG), else from <url>. Without a pin (<want> empty) only from <url>.
-    Downloads resume and are tried again (download in _build_common); one from the
-    archive must have the pinned SHA-256, one from <url> is checked by the caller."""
+    (SOURCE_RELEASE_TAG), else from <url>. Without a pin (<want> empty) always fresh from
+    <url>: a cached copy or a .part may be an older state of the source. Downloads resume
+    and are tried again (download in _build_common); one from the archive must have the
+    pinned SHA-256, one from <url> is checked by the caller."""
     path = os.path.join(CACHE, name)
-    if os.path.exists(path) and want and sha256_file(path) != want:
+    if os.path.exists(path) and (not want or sha256_file(path) != want):
         os.remove(path)
+    if not want and os.path.exists(path + ".part"):
+        os.remove(path + ".part")
     if os.path.exists(path):
         return path
     if want and not UPSTREAM:
@@ -497,8 +500,9 @@ def jpeg_rgb(width, height, rows, quality, subsampled=False):
 
 def jpeg_luma(path):
     """The luma (Y) plane of a baseline JPEG (T.81, Huffman, 8-bit, any
-    sampling factors and restart intervals): width, height and rows of
-    samples. The other components are read past, not decoded; the inverse
+    sampling factors and restart intervals; the first scan holds the luma,
+    interleaved or alone): width, height and rows of samples. The other
+    components of the scan are read past, not decoded; the inverse
     DCT is `DCT`'s transpose with `dot8`, rounded half up: the same on every
     Python."""
     data = open(path, "rb").read()
@@ -553,11 +557,13 @@ def jpeg_luma(path):
         elif marker == 0xDD:
             restart = struct.unpack(">H", segment[:2])[0]
         elif marker == 0xDA:
+            scanned = []
             for c in range(segment[0]):
                 cid, tables = segment[1 + 2 * c:3 + 2 * c]
                 for comp in components:
                     if comp["id"] == cid:
                         comp["dc"], comp["ac"] = dc_tables[tables >> 4], ac_tables[tables & 15]
+                        scanned.append(comp)
             break
     # The entropy-coded data, its stuffed zeros taken out, split at restart markers
     scan, intervals, start = data[i:], [], 0
@@ -583,8 +589,20 @@ def jpeg_luma(path):
 
     hmax = max(c["h"] for c in components)
     vmax = max(c["v"] for c in components)
-    mcu_w, mcu_h = 8 * hmax, 8 * vmax
-    mcus_x, mcus_y = (width + mcu_w - 1) // mcu_w, (height + mcu_h - 1) // mcu_h
+    if not scanned or scanned[0] is not components[0]:
+        sys.exit(f"!! {path}: the first scan doesn't hold the luma")
+    if len(scanned) == 1:
+        # A scan of one component (T.81 A.2.2): its blocks in raster order, one block an MCU,
+        # as many per row as the component's own width needs
+        luma = components[0]
+        luma_w = (width * luma["h"] + hmax - 1) // hmax
+        luma_h = (height * luma["v"] + vmax - 1) // vmax
+        components = [dict(luma, h=1, v=1)]
+        mcus_x, mcus_y = (luma_w + 7) // 8, (luma_h + 7) // 8
+    else:
+        components = scanned
+        mcu_w, mcu_h = 8 * hmax, 8 * vmax
+        mcus_x, mcus_y = (width + mcu_w - 1) // mcu_w, (height + mcu_h - 1) // mcu_h
     luma = components[0]
     plane_w, plane_h = mcus_x * luma["h"] * 8, mcus_y * luma["v"] * 8
     plane = [bytearray(plane_w) for _ in range(plane_h)]

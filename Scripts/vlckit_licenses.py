@@ -8,8 +8,8 @@ count per licence and every module that isn't LGPL.
 
     vlckit_licenses.py <VLCKit binary> [--no-gpl] [--local-only]
 
-With --no-gpl it exits with 1 when any module states the GPL, a licence
-can't be read, or the binary defines a symbol of third-party code under the
+With --no-gpl it exits with 1 when any module states another licence than
+the LGPL (the GPL, any other text, or one that can't be read), or the binary defines a symbol of third-party code under the
 GPL (GPL_SYMBOLS: libraries and files VLC's contrib build can link in; the
 build for the Mac App Store must have no GPL code). Scripts/vlckit_contrib.py
 checks the libraries' sources themselves while VLCKit is built.
@@ -144,6 +144,11 @@ def kind(text):
     return text
 
 
+def not_lgpl(found):
+    """The modules of {module: licence text} that don't state the LGPL."""
+    return sorted(module for module, text in found.items() if kind(text) != "LGPL")
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -163,8 +168,9 @@ def main():
     left_in = sorted(m for m in found if unneeded(m))
     if left_in:
         print(f"{len(left_in)} modules Schnellbild leaves out: " + ", ".join(left_in))
-    if "--no-gpl" in sys.argv and (counts.get("GPL") or counts.get("unknown") or gpl):
-        sys.exit(f"{counts.get('GPL', 0)} modules under the GPL, {counts.get('unknown', 0)} unknown, "
+    others = not_lgpl(found)
+    if "--no-gpl" in sys.argv and (others or gpl):
+        sys.exit(f"{len(others)} modules not under the LGPL ({counts.get('GPL', 0)} under the GPL), "
                  f"GPL code of {len(gpl)} third-party libraries")
     missing = sorted(m for m in REQUIRED if m not in found)
     for module in missing:

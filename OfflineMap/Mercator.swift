@@ -104,6 +104,22 @@ public struct MapCamera: Equatable, Sendable, Codable {
 
     public static let world = MapCamera(center: Coordinate(latitude: 20, longitude: 0), zoom: 1)
 
+    /// Every number of it is finite.
+    public var isFinite: Bool {
+        center.latitude.isFinite && center.longitude.isFinite && zoom.isFinite && pitch.isFinite && heading.isFinite
+    }
+
+    /// The camera with each number that isn't finite (NaN, ±∞) replaced:
+    /// the centre's by 0, the zoom by 0, the tilt and heading by 0. Kept in
+    /// the view's limits, a camera's numbers turn into whole tile indexes,
+    /// which can't be made of those.
+    public var finite: MapCamera {
+        guard !isFinite else { return self }
+        func f(_ v: Double) -> Double { v.isFinite ? v : 0 }
+        return MapCamera(center: Coordinate(latitude: f(center.latitude), longitude: f(center.longitude)), zoom: f(zoom),
+                         pitch: f(pitch), heading: f(heading))
+    }
+
     /// The camera that shows all the coordinates in a view of this size,
     /// with `padding` points to spare on each side, at most at `maxZoom`.
     public static func fitting(_ coordinates: [Coordinate], in size: CGSize, padding: CGFloat = 40,
@@ -197,7 +213,8 @@ public struct MapViewport: Equatable, Sendable {
     /// The camera held within the zoom limits and with the world filling the view vertically.
     public func clamped() -> MapCamera {
         var next = self
-        next.camera.zoom = min(Self.maxZoom, max(Self.minZoom(for: size), camera.zoom))
+        next.camera = camera.finite
+        next.camera.zoom = min(Self.maxZoom, max(Self.minZoom(for: size), next.camera.zoom))
         return next.panned(by: 0, 0)
     }
 

@@ -7,7 +7,9 @@ name: Globe data check
 
 on:
   push:
-    paths: [ 'Scripts/build_globe_data.py', 'Scripts/_build_common.py', 'Scripts/globe_data.env', '.github/workflows/globe-data-check.yml' ]
+    # Branches only: a tag push (releases, data pre-releases) changes no file
+    branches: [ '**' ]
+    paths: [ 'Scripts/build_globe_data.py', 'Scripts/_build_common.py', 'Scripts/tests/test_globe_data.py', 'Scripts/tests/test_build_common.py', 'Scripts/globe_data.env', '.github/workflows/globe-data-check.yml' ]
   workflow_dispatch:
 
 permissions:
@@ -23,6 +25,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Tests of the pipeline's parts
+        run: |
+          python3 -I -m unittest discover -s Scripts/tests -p 'test_globe_data.py' -v
+          python3 -I -m unittest discover -s Scripts/tests -p 'test_build_common.py' -v
 
       - name: Make the files and compare them with their pins
         run: |

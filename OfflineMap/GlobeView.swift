@@ -12,6 +12,8 @@ import SwiftUI
 /// true scale. Needs Metal; without it the flat map shows at every zoom
 /// (the proxy then places on it, and `onFlatOnly` tells the owner of the
 /// camera, whose limits are the flat map's then: `GlobeProjection.flatOnly`).
+/// `onUserMove` hears each move by the user (drag, throw, scroll, pinch,
+/// tilt, the buttons), not the camera held in a new size.
 public struct GlobeView<Overlay: View>: View {
     @Binding var camera: MapCamera
     let markers: [MapMarker]
@@ -23,13 +25,14 @@ public struct GlobeView<Overlay: View>: View {
     @State private var showsClouds: Bool
     let sunDate: Date?
     let onFlatOnly: (() -> Void)?
+    let onUserMove: (() -> Void)?
     @State private var link = MapLink()
     /// No globe can be drawn: the flat map alone
     @State private var flatOnly = false
 
     public init(camera: Binding<MapCamera>, markers: [MapMarker] = [], interactive: Bool = true,
                 lighting: Bool = false, exaggerated: Bool = true, clouds: Bool = true, sunDate: Date? = nil,
-                renderer: MapRenderer? = .shared, onFlatOnly: (() -> Void)? = nil,
+                renderer: MapRenderer? = .shared, onFlatOnly: (() -> Void)? = nil, onUserMove: (() -> Void)? = nil,
                 @ViewBuilder overlay: @escaping (MapProxy) -> Overlay) {
         _camera = camera
         self.markers = markers
@@ -41,14 +44,18 @@ public struct GlobeView<Overlay: View>: View {
         _showsClouds = .init(initialValue: clouds)
         self.sunDate = sunDate
         self.onFlatOnly = onFlatOnly
+        self.onUserMove = onUserMove
     }
 
     public var body: some View {
-        MapChrome(camera: camera, markers: markers, interactive: interactive, link: link, onGlobe: !flatOnly, buttonsHeight: 150,
+        MapChrome(camera: camera, markers: markers, interactive: interactive, link: link, onGlobe: !flatOnly,
                   surface: { keepFree, onInteraction in
                       GlobeSurface(camera: $camera, interactive: interactive, lighting: lighting, exaggerated: exaggerated,
                                    clouds: showsClouds ? 0.65 : 0, sunDate: sunDate, renderer: renderer, link: link,
-                                   keepFree: keepFree, onInteraction: onInteraction,
+                                   keepFree: keepFree, onInteraction: {
+                                       onInteraction()
+                                       onUserMove?()
+                                   },
                                    onFlatOnly: {
                                        flatOnly = true
                                        onFlatOnly?()

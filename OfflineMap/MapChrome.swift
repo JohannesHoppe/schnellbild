@@ -12,18 +12,18 @@ struct MapChrome<Surface: View, Buttons: View, Overlay: View>: View {
     let link: MapLink
     /// Whether the proxy places on the globe
     let onGlobe: Bool
-    /// How far down the buttons reach
-    let buttonsHeight: CGFloat
     /// The map or the globe, given the boxes its labels keep clear of and
     /// what the user's first move calls
     let surface: (_ keepFree: [CGRect], _ onInteraction: @escaping () -> Void) -> Surface
     let buttons: () -> Buttons
     let overlay: (MapProxy) -> Overlay
     @State private var attributionCollapsed = false
+    /// How far down the buttons reach, measured (with their padding)
+    @State private var buttonsHeight: CGFloat = 0
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.mapZoomKeys) private var zoomKeys
 
-    init(camera: MapCamera, markers: [MapMarker], interactive: Bool, link: MapLink, onGlobe: Bool, buttonsHeight: CGFloat,
+    init(camera: MapCamera, markers: [MapMarker], interactive: Bool, link: MapLink, onGlobe: Bool,
          @ViewBuilder surface: @escaping (_ keepFree: [CGRect], _ onInteraction: @escaping () -> Void) -> Surface,
          @ViewBuilder buttons: @escaping () -> Buttons, overlay: @escaping (MapProxy) -> Overlay) {
         self.camera = camera
@@ -31,7 +31,6 @@ struct MapChrome<Surface: View, Buttons: View, Overlay: View>: View {
         self.interactive = interactive
         self.link = link
         self.onGlobe = onGlobe
-        self.buttonsHeight = buttonsHeight
         self.surface = surface
         self.buttons = buttons
         self.overlay = overlay
@@ -52,7 +51,10 @@ struct MapChrome<Surface: View, Buttons: View, Overlay: View>: View {
                 MapAttribution(collapsed: $attributionCollapsed).padding(6)
             }
             .overlay(alignment: .topTrailing) {
-                if interactive { allButtons.padding(8) }
+                if interactive {
+                    allButtons.padding(8)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { buttonsHeight = $0 }
+                }
             }
             .clipped()
         }
