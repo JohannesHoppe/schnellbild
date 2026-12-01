@@ -124,6 +124,9 @@ protocol PlaybackControl: AnyObject {
     /// Plays although its length isn't known (a WebM recorded in a
     /// browser): the slideshow waits for its end instead of skipping it.
     var playsWithoutLength: Bool { get }
+    /// Paused through `pause()` (a key, the control bar) and not played
+    /// since: a download that grows doesn't open such a video again.
+    var pausedByUser: Bool { get }
     /// The picture's size in pixels as shown, once known (the Inspector).
     var videoSize: CGSize? { get }
     /// Sound, 0 … 1 (the app's one volume for all videos).
@@ -157,6 +160,7 @@ extension PlaybackControl {
     var playerVolume: Double? { nil }
     var playerSpeed: Double? { nil }
     var playsWithoutLength: Bool { false }
+    var pausedByUser: Bool { false }
     var videoSize: CGSize? { nil }
     var lengthSeconds: Double? { nil }
     var playedSeconds: Double? { nil }
@@ -1738,6 +1742,15 @@ final class BrowserModel: ObservableObject {
     func videoLeft(_ url: URL, player: PlaybackControl, list: Int) {
         playbackPositions.leave(url, at: player.playedSeconds, length: player.lengthSeconds,
                                 playing: player.isPlaying, list: list)
+    }
+
+    /// Where the video at `url` goes on (`PlaybackPositions`); nil: from
+    /// the beginning. In a slideshow it goes on playing however it was left:
+    /// a video waiting paused would hold the show, which moves on at a
+    /// video's end.
+    func placeToResume(_ url: URL) -> PlaybackPositions.Place? {
+        guard let place = playbackPositions.place(of: url) else { return nil }
+        return slideshow == nil ? place : PlaybackPositions.Place(seconds: place.seconds, playing: true)
     }
     /// The player of the video on screen, for keyboard control
     /// (play/pause, skimming). Set by the video views.
@@ -6316,6 +6329,8 @@ final class BrowserModel: ObservableObject {
         let before = entries
         if !marked.isEmpty { marked = Set(marked.compactMap { lookup.path($0) }) }
         playbackPositions.follow(lookup)
+        // The video playing under its new name: its view goes on with it (`VideoDetailView`)
+        if let playing = activePlayerURL, let moved = lookup.url(playing) { activePlayerURL = moved }
         allEntries = order.following(allEntries, lookup)
         for run in allSearches { run.apply(changes) }
         pendingResultSelection = pendingResultSelection.flatMap { lookup.url($0) }
@@ -6399,12 +6414,27 @@ final class BrowserModel: ObservableObject {
             counts.append(kept)
             start += count
         }
-        guard items.count != show.items.count || zip(items, show.items).contains(where: { $0.url != $1.url }) else { return }
+        // What the show waits for and what it leaves out follow too (the
+        // walk brings them under their new names)
+        let startAt = show.startAt.map { lookup.url($0) ?? $0 }
+        let startInside = show.startInside.map { inside in lookup.path(String(inside.dropLast())).map { $0 + "/" } ?? inside }
+        let dismissed = Set(show.dismissed.map { lookup.path($0) ?? $0 })
+        let itemsChanged = items.count != show.items.count || zip(items, show.items).contains(where: { $0.url != $1.url })
+        guard itemsChanged || startAt != show.startAt || startInside != show.startInside || dismissed != show.dismissed else { return }
+        show.startAt = startAt
+        show.startInside = startInside
+        show.dismissed = dismissed
+        guard itemsChanged else {
+            show.seen.formUnion(dismissed)
+            slideshow = show
+            return
+        }
         let shown = show.current.flatMap { lookup.url($0.url) }
         show.items = items
         show.partCounts = counts
         show.seen = Set(items.map { $0.canonicalPath }).union(show.dismissed)
-        show.index = items.isEmpty ? 0 : min(max(index, show.index < 0 ? -1 : 0), items.count - 1)
+        // (waiting for the item to start at, nothing is on screen: -1)
+        show.index = items.isEmpty ? (show.waitingForStart ? -1 : 0) : min(max(index, show.index < 0 ? -1 : 0), items.count - 1)
         slideshow = show
         // Nothing left and nothing more to come (another pane trashed it
         // all): the show ends, no black screen left behind
@@ -6714,8 +6744,10 @@ final class BrowserModel: ObservableObject {
             show.index = i   // the first item of the folder to start in
             show.startInside = nil
             moved = true
-        } else if show.waitingForMore, let i = firstAtEnd {
-            show.index = i
+        } else if show.waitingForMore {
+            // Past the end: on to what came after it, else (only parts that
+            // play before it came) round to the first item, as at the walk's end
+            show.index = firstAtEnd ?? 0
             moved = true
         }
         if moved { show.waitingForMore = false }
@@ -6945,7 +6977,7 @@ final class BrowserModel: ObservableObject {
         show.recount(parts)
         if show.index >= 0 { show.index -= before }
         if show.items.isEmpty {
-            show.index = 0
+            show.index = show.waitingForStart ? -1 : 0
             show.waitingForMore = false
         } else if show.index >= show.items.count {
             // The last one went: round to the first, or on to what the walk brings
@@ -7284,6 +7316,7 @@ final class AVPlaybackControl: PlaybackControl {
                     let tracks = audioOf(found)
                     self.audioItemTracks = tracks.map { ($0, $0.assetTrack.flatMap { languages[$0.trackID] }) }
                     let playing = tracks.firstIndex { $0.isEnabled } ?? 0
+                    self.noteOwnChange()
                     for (index, track) in tracks.enumerated() { track.isEnabled = index == playing }
                 }
             }
@@ -7323,6 +7356,7 @@ final class AVPlaybackControl: PlaybackControl {
         let option = id.flatMap { subtitleOptions.indices.contains($0) ? subtitleOptions[$0] : nil }
         let shown = item.currentMediaSelection.selectedMediaOption(in: legible)
         guard shown != option else { return }
+        noteOwnChange()
         item.select(option, in: legible)
         refreshSubtitles(clearing: option == nil && shown != nil)
     }
@@ -7361,6 +7395,7 @@ final class AVPlaybackControl: PlaybackControl {
     }
 
     func selectAudioTrack(_ id: Int) {
+        noteOwnChange()
         if let audible, let item = player.currentItem, audible.options.indices.contains(id) {
             item.select(audible.options[id], in: audible)
         } else if audioItemTracks.indices.contains(id) {
@@ -7386,7 +7421,10 @@ final class AVPlaybackControl: PlaybackControl {
 
     /// At the end, playing starts over. While getting to the place it goes
     /// on from, it then plays there.
+    private(set) var pausedByUser = false
+
     func play() {
+        pausedByUser = false
         if let place = resumeAt {
             resumeAt = PlaybackPositions.Place(seconds: place.seconds, playing: true)
             return
@@ -7402,6 +7440,7 @@ final class AVPlaybackControl: PlaybackControl {
     }
 
     func pause() {
+        pausedByUser = true
         if let place = resumeAt {
             resumeAt = PlaybackPositions.Place(seconds: place.seconds, playing: false)
             return
@@ -7472,6 +7511,7 @@ final class AVPlaybackControl: PlaybackControl {
             self.compositionTask = nil   // also after a failure: the next change tries again
             guard let made else { return }
             self.composition = made
+            self.noteOwnChange()
             item.videoComposition = made
             self.redrawIfPaused()   // a paused item doesn't draw its frame again by itself
         }
