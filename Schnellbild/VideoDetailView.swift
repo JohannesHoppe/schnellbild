@@ -362,7 +362,7 @@ struct VideoDetailView: View {
     /// addresses to play, so it plays nothing here. A name that doesn't say
     /// the format ("x.mp4.part", "x.xyz" holding an MP4) gets the type the
     /// final name or the content says: AVFoundation goes by the name.
-    static func assetOptions(for url: URL) -> [String: Any] {
+    nonisolated static func assetOptions(for url: URL) -> [String: Any] {
         var options: [String: Any] = [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue]
         let shown = BrowserModel.shownExtension(of: url)
         if shown != url.pathExtension.lowercased(), let mime = UTType(filenameExtension: shown)?.preferredMIMEType {

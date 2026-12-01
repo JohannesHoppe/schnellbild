@@ -379,7 +379,7 @@ enum VideoMetadata {
     /// from its header; nil for a container it doesn't read (then the
     /// player's facts stand in).
     static func report(_ url: URL) async -> MediaReport? {
-        let asset = AVURLAsset(url: url, options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
+        let asset = AVURLAsset(url: url, options: VideoDetailView.assetOptions(for: url))
         guard let (duration, tracks) = try? await asset.load(.duration, .tracks), !tracks.isEmpty else { return nil }
         let items = await allMetadata(asset)
         var report = MediaReport()

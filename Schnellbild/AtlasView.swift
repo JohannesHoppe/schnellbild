@@ -773,7 +773,7 @@ private struct TourVideo: NSViewRepresentable {
     func makeNSView(context: Context) -> PlayerView {
         let view = PlayerView()
         // A movie someone else made: it may not make AVFoundation read other files or the network
-        let asset = AVURLAsset(url: url, options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
+        let asset = AVURLAsset(url: url, options: VideoDetailView.assetOptions(for: url))
         view.player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
         if !paused { view.player.play() }
         return view

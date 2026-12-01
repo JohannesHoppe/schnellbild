@@ -146,6 +146,9 @@ struct CaptureFacts: Equatable, Sendable {
     var time: CaptureTime?
     var place: CapturePlace?
     var track: GeoTrack?
+    /// The file couldn't be opened when it was read (a share that stalled
+    /// a moment): nothing is known, and nothing is kept as known.
+    var unread = false
 
     var isEmpty: Bool { time == nil && place == nil && track == nil }
 }
@@ -280,10 +283,13 @@ final class FolderNames: @unchecked Sendable {
         let modified = try? folder.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         var listing = previous?.listing ?? Listing()
         var trackNames = listing.tracks.map(\.name)
+        var listed = true
         if previous == nil || previous?.modified != modified || modified == nil {
             listing = Listing()
             trackNames = []
-            for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] {
+            let names: [String]
+            do { names = try FileManager.default.contentsOfDirectory(atPath: folder.path) } catch { names = []; listed = false }
+            for name in names {
                 let lower = name.lowercased()
                 listing.names[lower] = name
                 // Hidden tracks too (hiding is about what the grid shows); "._" files are AppleDouble, no GPX
@@ -298,7 +304,9 @@ final class FolderNames: @unchecked Sendable {
         }
         lock.lock()
         if known.count > 2_000 { known.removeAll(keepingCapacity: true) }
-        known[path] = Known(checked: Date(), modified: modified, listing: listing)
+        // A listing that failed (a file opened alone in the sandbox, a share's
+        // hiccup) is kept without a date: listed again at the next look
+        known[path] = Known(checked: Date(), modified: listed ? modified : nil, listing: listing)
         lock.unlock()
         return listing
     }
@@ -306,13 +314,17 @@ final class FolderNames: @unchecked Sendable {
 
 /// GPX files read, by path and date (a folder's tracks serve all its
 /// photos). A file being parsed is parsed once: other callers wait for it.
-/// Blocks: call it off Swift's threads.
+/// One that gave no track (unreadable a moment on a share, or no track in
+/// it) is read again once `retry` has passed. Blocks: call it off Swift's
+/// threads.
 final class TrackFiles: @unchecked Sendable {
     static let shared = TrackFiles()
 
     private final class Entry: @unchecked Sendable {
         let modified: Date?
         var track: GPXTrack?
+        /// When it was read without a track (set under the lock).
+        var failed: Date?
         /// Left once `track` is set.
         let parsed = DispatchGroup()
         init(modified: Date?) { self.modified = modified; parsed.enter() }
@@ -321,15 +333,19 @@ final class TrackFiles: @unchecked Sendable {
     private var known: [String: Entry] = [:]
     private let lock = NSLock()
     private let read: (URL) -> GPXTrack?
+    private let retry: TimeInterval
 
-    init(read: @escaping (URL) -> GPXTrack? = { SidecarFile.read($0, limit: GPXTrack.largest).flatMap(GPXTrack.read) }) {
+    init(retry: TimeInterval = 30,
+         read: @escaping (URL) -> GPXTrack? = { SidecarFile.read($0, limit: GPXTrack.largest).flatMap(GPXTrack.read) }) {
+        self.retry = retry
         self.read = read
     }
 
     func track(_ file: Companions.File) -> GPXTrack? {
         let path = file.url.path
         lock.lock()
-        if let entry = known[path], entry.modified == file.modified {
+        if let entry = known[path], entry.modified == file.modified,
+           entry.failed.map({ Date().timeIntervalSince($0) < retry }) ?? true {
             lock.unlock()
             entry.parsed.wait()
             return entry.track
@@ -339,6 +355,7 @@ final class TrackFiles: @unchecked Sendable {
         known[path] = entry
         lock.unlock()
         entry.track = read(file.url)
+        if entry.track == nil { lock.withLock { entry.failed = Date() } }
         entry.parsed.leave()
         return entry.track
     }
@@ -381,7 +398,7 @@ enum CaptureReader {
             }.first
             return (companions, sidecar)
         }
-        guard let (companions, sidecar) = around else { return CaptureFacts() }
+        guard let (companions, sidecar) = around else { return CaptureFacts(unread: true) }
         var times: [CaptureTime?] = []
         var places: [CapturePlace?] = []
         var track: GeoTrack?
@@ -477,13 +494,15 @@ enum CaptureReader {
     static func video(_ url: URL, companions: Companions, track wantsTrack: Bool = true) async -> VideoFacts {
         var result = VideoFacts()
         // QuickTime metadata through AVFoundation (also the `mdta` keys iPhones write)
-        let asset = AVURLAsset(url: url, options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
+        let asset = AVURLAsset(url: url, options: VideoDetailView.assetOptions(for: url))
         let items = await VideoMetadata.allMetadata(asset)
         var ownTime: CaptureTime?
         for identifier: AVMetadataIdentifier in [.quickTimeMetadataCreationDate, .commonIdentifierCreationDate, .quickTimeUserDataCreationDate] {
             for item in AVMetadataItem.metadataItems(from: items, filteredByIdentifier: identifier) where ownTime == nil {
-                if let text = try? await item.load(.stringValue), let reading = ClockReading.parse(text) {
-                    ownTime = CaptureTime(reading, source: .file)
+                // A text AVFoundation's date reading makes nonsense of ("20190518",
+                // "2019") stays no time; only an item that isn't text is a date
+                if let text = try? await item.load(.stringValue) {
+                    if let reading = ClockReading.parse(text) { ownTime = CaptureTime(reading, source: .file) }
                 } else if let date = try? await item.load(.dateValue) {
                     ownTime = CaptureTime(utc: date, source: .file)
                 }
@@ -583,7 +602,8 @@ enum CaptureReader {
         }
         first = first ?? locked
         var track: [GeoTrack.Point] = []
-        let step = max(1, samples.count / trackSamples)
+        // Rounded up: at most `trackSamples` payloads read
+        let step = max(1, (samples.count + trackSamples - 1) / trackSamples)
         for index in stride(from: 0, to: wantsTrack ? samples.count : 0, by: step) {
             if let fix = fixes(index).first(where: \.isLocked) {
                 track.append(GeoTrack.Point(point: fix.point, altitude: fix.altitude, time: fix.time))
@@ -611,7 +631,8 @@ extension ClockReading {
     static func offset(_ text: String) -> Int? {
         let value = text.trimmingCharacters(in: .whitespaces)
         guard value.range(of: #"^[+-]\d\d:\d\d$"#, options: .regularExpression) != nil,
-              let hours = Int(value.dropFirst().prefix(2)), let minutes = Int(value.suffix(2)), hours <= 18, minutes < 60 else { return nil }
+              let hours = Int(value.dropFirst().prefix(2)), let minutes = Int(value.suffix(2)), minutes < 60,
+              hours * 60 + minutes <= 18 * 60 else { return nil }
         return (value.hasPrefix("-") ? -1 : 1) * (hours * 3600 + minutes * 60)
     }
 }
@@ -666,7 +687,7 @@ final class LocationCache: @unchecked Sendable {
         let stamp = stamp(modified, around)
         if let cached = cachedFacts(url, stamp: stamp, track: track) { return cached }
         let facts = await read(url, around, track)
-        if !Task.isCancelled { store(facts, for: url, stamp: stamp, withTrack: track) }
+        if !Task.isCancelled, !facts.unread { store(facts, for: url, stamp: stamp, withTrack: track) }
         return facts
     }
 

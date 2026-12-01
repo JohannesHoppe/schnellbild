@@ -422,6 +422,14 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertEqual(ClockReading.offset("-03:30"), -12_600)
         XCTAssertNil(ClockReading.offset("05:00"))
         XCTAssertNil(ClockReading.offset("+25:00"))
+        // Within ±18:00, as a time zone can be
+        XCTAssertEqual(ClockReading.offset("-18:00"), -64_800)
+        XCTAssertNil(ClockReading.offset("+18:30"))
+        XCTAssertNil(ClockReading.parse("2024-06-18T10:00:00+18:30"))
+        XCTAssertEqual(ClockReading.parse("2024-06-18T10:00:00+18:00")?.offset, 64_800)
+        // A leap second stays in its own day, as the second before it
+        let leap = try XCTUnwrap(ClockReading.parse("2016-12-31T23:59:60Z"))
+        XCTAssertEqual(leap.floating, try XCTUnwrap(ClockReading.parse("2016-12-31T23:59:59Z")).floating)
 
         // EXIF: OffsetTimeOriginal goes with DateTimeOriginal
         let exif = CaptureReader.picture([kCGImagePropertyExifDictionary: [
@@ -748,6 +756,40 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertFalse(log.track.isEmpty)
     }
 
+    /// An Adobe export's XMP: the photo's own Description says when it was
+    /// made; the items of its xmpMM:Pantry and xmpMM:Ingredients (the
+    /// documents placed in it) state other times and places, which aren't
+    /// the photo's.
+    func testNestedResourcesInXMPArentThePhotos() throws {
+        let xmp = """
+        <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:exif="http://ns.adobe.com/exif/1.0/"
+         xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:stRef="http://ns.adobe.com/xap/1.0/sType/ResourceRef#"
+         xmp:CreateDate="2024-01-01T10:00:00">
+        <xmpMM:Pantry><rdf:Bag>
+          <rdf:li><rdf:Description exif:DateTimeOriginal="2019-05-05T08:00:00" exif:GPSLatitude="48,51.5N" exif:GPSLongitude="2,17.7E"/></rdf:li>
+          <rdf:li rdf:parseType="Resource"><exif:DateTimeOriginal>2018-01-01T08:00:00</exif:DateTimeOriginal></rdf:li>
+        </rdf:Bag></xmpMM:Pantry>
+        <xmpMM:Ingredients><rdf:Bag><rdf:li stRef:filePath="a.psd" exif:DateTimeOriginal="2017-01-01T08:00:00"/></rdf:Bag></xmpMM:Ingredients>
+        </rdf:Description></rdf:RDF></x:xmpmeta>
+        """
+        let facts = try XCTUnwrap(XMPMetadata.read(Data(xmp.utf8)))
+        XCTAssertEqual(facts.time, ClockReading.parse("2024-01-01T10:00:00"))
+        XCTAssertNil(facts.location, "the ingredient's place isn't the photo's")
+    }
+
+    /// A log of 999 blocks with a fix each: its track reads at most
+    /// `trackBlocks` of them, not every block (the stride rounded up).
+    func testADJITrackReadsAtMostItsBlocks() throws {
+        var text = ""
+        for i in 0..<999 {
+            text += "\(i + 1)\n00:00:00,000 --> 00:00:00,033\n2022-08-07 13:40:40,774,808\n[latitude: 41.420000] [longitude: 2.230000] [altitude: \(i).0]\n\n"
+        }
+        let log = try XCTUnwrap(DJIFlightLog.read(Data(text.utf8)))
+        XCTAssertLessThanOrEqual(log.track.count, DJIFlightLog.trackBlocks)
+        XCTAssertGreaterThan(log.track.count, DJIFlightLog.trackBlocks / 2)
+    }
+
     func testCraftedGPMF() {
         func klv(_ key: String, _ type: Character, _ size: UInt8, _ count: UInt16, _ data: [UInt8]) -> [UInt8] {
             var out = Array(key.utf8) + [type.asciiValue ?? 0, size] + withUnsafeBytes(of: count.bigEndian, Array.init) + data
@@ -944,6 +986,52 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertEqual(Companions.of(photo, names: slow).tracks.first?.modified, Date(timeIntervalSince1970: 1_000_000),
                        "until the listing is checked again")
         XCTAssertEqual(Companions.of(photo, names: quick).tracks.first?.modified, Date(timeIntervalSince1970: 2_000_000))
+    }
+
+    /// A folder that can't be listed a moment (no read permission, a
+    /// share's hiccup) while its date can be read is listed again at the
+    /// next look, not kept as empty until the folder changes.
+    func testAFolderListingThatFailedIsListedAgain() throws {
+        let tree = try TempTree(self)
+        let folder = try tree.folder("f")
+        let sidecar = folder.appendingPathComponent("a.xmp")
+        try Data("<x/>".utf8).write(to: sidecar)
+        let photo = folder.appendingPathComponent("a.jpg")
+        let names = FolderNames(recheck: 0)
+        XCTAssertEqual(chmod(folder.path, 0o300), 0)
+        addTeardownBlock { chmod(folder.path, 0o700) }
+        XCTAssertTrue(Companions.of(photo, names: names).xmp.isEmpty, "not listed")
+        XCTAssertEqual(chmod(folder.path, 0o700), 0)
+        XCTAssertEqual(Companions.of(photo, names: names).xmp.map(\.name), ["a.xmp"], "listed at the next look")
+    }
+
+    /// A GPX file that gave no track (unreadable a moment) is read again
+    /// once the time to retry has passed.
+    func testATrackThatFailedIsReadAgain() {
+        let parses = Labels()
+        let tracks = TrackFiles(retry: 0, read: { url in parses.add(url.path); return nil })
+        let file = Companions.File(url: URL(fileURLWithPath: "/tmp/walk.gpx"), modified: Date(timeIntervalSince1970: 5))
+        _ = tracks.track(file)
+        _ = tracks.track(file)
+        XCTAssertEqual(parses.all.count, 2)
+        let waiting = TrackFiles(retry: 3600, read: { url in parses.add(url.path); return nil })
+        _ = waiting.track(file)
+        _ = waiting.track(file)
+        XCTAssertEqual(parses.all.count, 3, "within the time to retry: known")
+    }
+
+    /// Facts read while the file couldn't be opened aren't kept: it is
+    /// read again, and gets its time and place once it can be.
+    func testFactsOfAFileThatCouldntBeOpenedArentKept() async {
+        let reads = Labels()
+        let cache = LocationCache(companions: { _ in Companions() }) { url, _, _ in
+            reads.add(url.path)
+            return CaptureFacts(unread: true)
+        }
+        let url = URL(fileURLWithPath: "/tmp/stalled.jpg")
+        _ = await cache.facts(of: url, modified: Date(timeIntervalSince1970: 1))
+        _ = await cache.facts(of: url, modified: Date(timeIntervalSince1970: 1))
+        XCTAssertEqual(reads.all.count, 2)
     }
 
     /// A GPX file asked for by several photos at once is parsed once.

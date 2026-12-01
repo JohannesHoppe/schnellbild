@@ -28,7 +28,8 @@ struct ClockReading: Equatable, Sendable {
               let hour = group(4).flatMap(Int.init), let minute = group(5).flatMap(Int.init) else { return nil }
         let second = group(6).flatMap(Int.init) ?? 0
         guard (1900...2200).contains(year), (1...12).contains(month), (1...31).contains(day), hour < 24, minute < 60, second < 61,
-              let floating = floatingDate(year, month, day, hour, minute, second) else { return nil }
+              // A leap second (23:59:60) is read as the second before it, in its own day
+              let floating = floatingDate(year, month, day, hour, minute, min(second, 59)) else { return nil }
         var fraction = 0.0
         if let digits = group(7) { fraction = Double("0." + digits) ?? 0 }
         var offset: Int?
@@ -39,7 +40,8 @@ struct ClockReading: Equatable, Sendable {
                 let sign = zone.hasPrefix("-") ? -1 : 1
                 let digits = zone.dropFirst().filter(\.isNumber)
                 let hours = Int(digits.prefix(2)) ?? 0, minutes = Int(digits.dropFirst(2)) ?? 0
-                guard hours <= 18, minutes < 60 else { return nil }
+                // Within ±18:00, as a time zone can be (`TimeZone(secondsFromGMT:)`)
+                guard minutes < 60, hours * 60 + minutes <= 18 * 60 else { return nil }
                 offset = sign * (hours * 3600 + minutes * 60)
             }
         }
@@ -207,15 +209,19 @@ enum XMPMetadata {
     }
 }
 
-/// Collects wanted properties of an RDF document: from attributes
-/// (resolved through the namespace prefixes in scope) and from elements'
-/// text (an `rdf:Alt` / `rdf:Seq`'s first item). The first value of each wins.
+/// Collects wanted properties of an RDF document's own resource (an
+/// `rdf:Description` of the top level): from its attributes (resolved
+/// through the namespace prefixes in scope) and from its property elements'
+/// text (an `rdf:Alt` / `rdf:Seq`'s first item). Resources nested in it
+/// (xmpMM:Pantry's or Ingredients' items, a struct) describe other things
+/// and are passed over. The first value of each wins.
 private final class PropertyCollector: NSObject, XMLParserDelegate {
     let wanted: [String: Set<String>]
     var values: [String: String] = [:]
     private var prefixes: [String: [String]] = [:]
-    /// The property elements open, and the text gathered for the innermost.
-    private var open: [(key: String?, text: String)] = []
+    /// The elements open (whether each is a resource), and the text gathered for the innermost.
+    private var open: [(key: String?, text: String, resource: Bool)] = []
+    private static let rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 
     init(wanted: [String: Set<String>]) { self.wanted = wanted }
 
@@ -234,19 +240,32 @@ private final class PropertyCollector: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
                 qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
-        for (name, value) in attributeDict {
+        func resolved(_ name: String) -> (uri: String, local: String)? {
             let parts = name.split(separator: ":", maxSplits: 1)
-            guard parts.count == 2, let uri = prefixes[String(parts[0])]?.last,
-                  let key = key(uri, String(parts[1])), values[key] == nil else { continue }
-            values[key] = value
+            guard parts.count == 2, let uri = prefixes[String(parts[0])]?.last else { return nil }
+            return (uri, String(parts[1]))
         }
-        let key = key(namespaceURI, elementName)
-        open.append((key, ""))
+        let description = namespaceURI == Self.rdf && elementName == "Description"
+        let parseTypeResource = attributeDict.contains { name, value in
+            resolved(name).map { $0.uri == Self.rdf && $0.local == "parseType" } == true && value == "Resource"
+        }
+        let outer = open.filter(\.resource).count
+        // The document's own resource: a Description outside every other resource
+        if description, outer == 0 {
+            for (name, value) in attributeDict {
+                guard let (uri, local) = resolved(name), let key = key(uri, local), values[key] == nil else { continue }
+                values[key] = value
+            }
+        }
+        // Its own properties: the elements right inside it
+        let own = outer == 1 && open.last?.resource == true && !description && !parseTypeResource
+        open.append((own ? key(namespaceURI, elementName) : nil, "", description || parseTypeResource))
         guard open.count < 64 else { parser.abortParsing(); return }
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        guard !open.isEmpty, open.contains(where: { $0.key != nil }), open[open.count - 1].text.count < 4_096 else { return }
+        guard !open.isEmpty, open.contains(where: { $0.key != nil }), !open[open.count - 1].resource,
+              open[open.count - 1].text.count < 4_096 else { return }
         open[open.count - 1].text += string
     }
 
@@ -397,7 +416,8 @@ enum DJIFlightLog {
             if log.first == nil, record.point != nil { log.first = record }
             if log.start != nil, log.first != nil { break }
         }
-        let stride = max(1, blocks.count / trackBlocks)
+        // Rounded up: at most `trackBlocks` read
+        let stride = max(1, (blocks.count + trackBlocks - 1) / trackBlocks)
         var index = 0
         var firstTracked: Int?
         while index < blocks.count {
