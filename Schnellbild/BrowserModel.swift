@@ -1553,9 +1553,14 @@ final class BrowserModel: ObservableObject {
     /// When each photo or video was taken (EXIF / QuickTime metadata), read
     /// only while sorting by `.captured`. Files without it sort by their
     /// modification date.
-    private var captureDates: [URL: Date] = [:] { didSet { orderRevision += 1 } }
-    /// Files whose capture date was already read (found or not).
-    private var captureDatesRead: Set<URL> = []
+    /// (the order changes with them only while sorting by them)
+    private var captureDates: [URL: Date] = [:] { didSet { if sortKey == .captured { orderRevision += 1 } } }
+    /// Files whose capture date was already read (found or not), with
+    /// their modification date then: a file changed since is read again.
+    private var captureDatesRead: [URL: Date?] = [:]
+    private func captureDateIsRead(_ url: URL, _ modified: Date?) -> Bool {
+        captureDatesRead[url].map { $0 == modified } ?? false
+    }
     private var captureDateTask: Task<Void, Never>?
 
     /// Where `.distance` measures from (an item's place, or coordinates or a
@@ -1564,9 +1569,10 @@ final class BrowserModel: ObservableObject {
     /// Where each photo or video was taken, read only while sorting by
     /// `.distance` (through `LocationCache`, by path and modification date).
     /// Files without a place go to the end.
-    private var locations: [URL: GeoPoint] = [:] { didSet { orderRevision += 1 } }
-    /// Files whose place was read (found or not), and those waiting.
-    private var locationsRead: Set<URL> = []
+    private var locations: [URL: GeoPoint] = [:] { didSet { if sortKey == .distance { orderRevision += 1 } } }
+    /// Files whose place was read (found or not), with their modification
+    /// date then, and those waiting.
+    private var locationsRead: [URL: Date?] = [:]
     private var locationsQueued: Set<URL> = []
     private var locationPending: [(url: URL, modified: Date?)] = []
     private var locationTask: Task<Void, Never>?
@@ -2351,7 +2357,7 @@ final class BrowserModel: ObservableObject {
         // what they didn't reach is read when it is wanted again
         captureDateTask?.cancel()
         captureDateTask = nil
-        captureDatesRead = Set(captureDates.keys)
+        captureDatesRead = captureDatesRead.filter { captureDates[$0.key] != nil }
         stopReadingLocations()
         leaveSearch()
         stopDeep()
@@ -3227,7 +3233,8 @@ final class BrowserModel: ObservableObject {
         guard sortKey == .distance, distanceOrigin != nil else { return }
         var added = false
         // (a walk's batch: only what it added can be new)
-        for entry in entriesAdded ?? listsShown where entry.isMedia && !locationsRead.contains(entry.url) && !locationsQueued.contains(entry.url) {
+        for entry in entriesAdded ?? listsShown where entry.isMedia && locationsRead[entry.url].map({ $0 == entry.modDate }) != true
+            && !locationsQueued.contains(entry.url) {
             added = true
             locationsQueued.insert(entry.url)
             locationPending.append((entry.url, entry.modDate))
@@ -3258,8 +3265,8 @@ final class BrowserModel: ObservableObject {
                 for file in chunk {
                     self.locationsQueued.remove(file.url)
                     if let point = found[file.url] {
-                        self.locationsRead.insert(file.url)
-                        if let point { read[file.url] = point }
+                        self.locationsRead[file.url] = file.modified
+                        if let point { read[file.url] = point } else if self.locations[file.url] != nil { self.locations[file.url] = nil }
                     }
                 }
                 if !read.isEmpty { self.locations.merge(read) { _, new in new } }
@@ -3345,7 +3352,7 @@ final class BrowserModel: ObservableObject {
     func readCaptureDatesIfNeeded() {
         guard sortKey == .captured else { return }
         var missing: [URL: Date?] = [:]
-        for entry in entriesAdded ?? listsShown where entry.isMedia && !captureDatesRead.contains(entry.url) { missing[entry.url] = entry.modDate }
+        for entry in entriesAdded ?? listsShown where entry.isMedia && !captureDateIsRead(entry.url, entry.modDate) { missing[entry.url] = entry.modDate }
         readCaptureDates(of: missing)
     }
 
@@ -3356,7 +3363,7 @@ final class BrowserModel: ObservableObject {
     /// A list row showing a file's Date Taken: read with the other rows
     /// coming into view (not the whole folder's headers).
     func wantCaptureDate(of entry: GridEntry) {
-        guard !captureDatesRead.contains(entry.url) else { return }
+        guard !captureDateIsRead(entry.url, entry.modDate) else { return }
         wantedCaptureDates[entry.url] = entry.modDate
         guard !captureDateRequestPending else { return }
         captureDateRequestPending = true
@@ -3373,9 +3380,9 @@ final class BrowserModel: ObservableObject {
 
     /// Files and their dates as listed.
     private func readCaptureDates(of files: [URL: Date?]) {
-        let missing = files.filter { !captureDatesRead.contains($0.key) }
+        let missing = files.filter { !captureDateIsRead($0.key, $0.value) }
         guard !missing.isEmpty else { return }
-        captureDatesRead.formUnion(missing.keys)
+        for (url, modified) in missing { captureDatesRead[url] = modified }
         let previous = captureDateTask
         captureDateTask = Task { [weak self] in
             await Self.after(previous)
@@ -3383,7 +3390,11 @@ final class BrowserModel: ObservableObject {
             guard let self, !Task.isCancelled else { return }
             // The list view's Date Taken column shows them
             if !found.isEmpty { self.objectWillChange.send() }
-            self.captureDates.merge(found) { _, new in new }
+            // (one changed since it was read before: its old date goes)
+            var dates = self.captureDates
+            for url in missing.keys where found[url] == nil { dates[url] = nil }
+            dates.merge(found) { _, new in new }
+            if dates != self.captureDates { self.captureDates = dates }
             if self.sortKey == .captured { self.resort() }
         }
     }
