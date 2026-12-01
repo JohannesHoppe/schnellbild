@@ -5294,10 +5294,18 @@ final class BrowserModel: ObservableObject {
         shownRoot = nil
     }
 
-    /// The pane's way through the folders, for `shownRoot`.
+    /// The pane's way through the folders, for `shownRoot`. The drives'
+    /// level (hidden itself) and a drive begin a way of their own.
     private func noteRoot(of folder: URL) {
+        if Self.isDrivesLevel(folder) || Self.isDrive(folder) { shownRoot = folder; return }
         if let shownRoot, Self.isSameOrInside(Self.canonicalPath(folder), Self.canonicalPath(shownRoot)) { return }
         shownRoot = folder
+    }
+
+    /// A folder opened directly (a bookmark): the pane's way begins there.
+    func openDirectly(_ folder: URL) {
+        shownRoot = nil
+        open(folder: folder)
     }
 
     /// Hidden items were turned on or off: the folder, a search and the
@@ -5626,6 +5634,9 @@ final class BrowserModel: ObservableObject {
         for entry in allEntries where entry.kind != .parent && fresh[entry.canonicalPath] == nil {
             guard let number = entry.number.value, !twice.contains(number), used.insert(number).inserted,
                   let now = came[number], now.kind == entry.kind else { continue }
+            // A file renamed keeps its size and date. FAT32 gives a deleted
+            // file's number to the next one made: that is another file
+            if entry.kind != .folder, now.byteSize != entry.byteSize || now.modDate != entry.modDate { continue }
             moves.append(.moved(entry.url, to: now.url))
         }
         if !moves.isEmpty { applyHere(moves) }
@@ -6229,6 +6240,11 @@ final class BrowserModel: ObservableObject {
                     allEntries[i] = GridEntry(url: parent, kind: .parent)
                     if let j = entries.firstIndex(where: { $0.kind == .parent }) { entries[j] = allEntries[i] }
                 }
+                apply(.moved(old, to: new))
+                // A search or the Atlas's subfolders still walking walk the
+                // old path: read again under the new one, as the other pane does
+                if search.map({ !$0.finished }) == true || deepWalking { refresh() }
+                return
             }
             apply(.moved(old, to: new))
         } catch {

@@ -1776,6 +1776,21 @@ final class FileActionTests: XCTestCase {
         XCTAssertEqual(m.names, ["IMG_1.jpg", "IMG_2.jpg"], "Back shows the results under the new name")
     }
 
+    /// The folder renamed from its title while its search still walks: the
+    /// walk goes on under the new path and finds everything.
+    func testRenamingTheFolderWhileItsSearchWalksFindsEverything() async throws {
+        let tree = try TempTree(self)
+        for i in 0..<200 { try tree.file("Trip/d\(i)/e/IMG_\(i).jpg") }
+        let m = makeModel(FileActionsSpy())
+        await openAndWait(m, tree.root.appendingPathComponent("Trip"))
+        m.searchText = "IMG"
+        await waitUntil { m.isSearching }
+        await m.renameCurrentFolder(to: "Trip 2024")
+        await waitUntil { !m.isSearching && m.entries.count == 200 }
+        XCTAssertEqual(m.entries.count, 200)
+        XCTAssertTrue(m.entries.allSatisfy { $0.url.path.contains("/Trip 2024/") })
+    }
+
     /// Dropped onto a folder tile: into it (and out of this listing); onto
     /// ".." a level up; not into itself, not into an archive.
     func testMovingIntoAFolder() async throws {

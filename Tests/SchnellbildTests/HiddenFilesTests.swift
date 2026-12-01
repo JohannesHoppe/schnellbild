@@ -434,6 +434,21 @@ final class HiddenFilesTests: XCTestCase {
         XCTAssertEqual(m.names, ["..", "c.jpg"])
     }
 
+    /// A bookmark opens its folder directly: inside a hidden one, the pane
+    /// stays there when hidden items are turned off, though it came from a
+    /// folder above.
+    func testABookmarkedHiddenFolderStaysWhenTurnedOff() async throws {
+        let tree = try mixedTree()
+        let hidden = tree.root.appendingPathComponent(".hidden", isDirectory: true)
+        let m = model(showing: true)
+        await openAndWait(m, tree.root)
+        m.openDirectly(hidden)
+        await waitUntil { m.isAt(hidden) }
+        m.showHiddenFiles = false
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(m.isAt(hidden))
+    }
+
     func testTurnedOffInsideAHiddenFolderGoesToTheFolderAbove() async throws {
         let tree = try mixedTree()
         let inner = try tree.file(".hidden/inner/e.jpg").deletingLastPathComponent()
