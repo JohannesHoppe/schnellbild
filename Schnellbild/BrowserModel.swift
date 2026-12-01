@@ -3781,8 +3781,10 @@ final class BrowserModel: ObservableObject {
         for folder in facts.withoutMedia {
             cache.learn(folder, hasMedia: false)
             cache.learn(folder, files: [])
-            noteFolder(folder, empty: true)
         }
+        // One write for all (each write publishes and redraws the pane)
+        let empty = facts.withoutMedia.map(Self.canonicalPath)
+        if !emptyFolders.isSuperset(of: empty) { emptyFolders.formUnion(empty) }
     }
 
     /// The search as typed, in the mode chosen beside the field.
