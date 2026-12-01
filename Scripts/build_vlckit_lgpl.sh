@@ -187,9 +187,15 @@ if "    librotate_plugin\n" not in text:
 # with it: its Teletext packet 8/30 and PDC decoders (src/packet-830.*,
 # src/pdc.*) are under the GPL 2. VLC's own Teletext decoder (telx, LGPL)
 # decodes Teletext subtitles in its place.
+# The compiler names source files relative to VLCKit's tree (__FILE__ in
+# VLC's and the libraries' messages, the debug information), not by the
+# folder it was built in: these flags reach the third-party libraries and
+# VLC alike.
 for old, new in (("        --enable-zvbi \\\n", "        --disable-zvbi \\\n"),
                  ('SCARYFLAG="--enable-dvbpsi --enable-avcodec"',
-                  'SCARYFLAG="--enable-dvbpsi --enable-avcodec --disable-zvbi --enable-telx"')):
+                  'SCARYFLAG="--enable-dvbpsi --enable-avcodec --disable-zvbi --enable-telx"'),
+                 ('    EXTRA_CFLAGS="-isysroot ${SDKROOT}"\n',
+                  '    EXTRA_CFLAGS="-isysroot ${SDKROOT} -ffile-prefix-map=${ROOT_DIR}=."\n')):
     if new not in text:
         assert text.count(old) == 1, f"buildMobileVLCKit.sh changed: {old!r}"
         text = text.replace(old, new)
@@ -198,6 +204,7 @@ EOF
 grep -q librotate_plugin buildMobileVLCKit.sh
 grep -q libhttps_plugin buildMobileVLCKit.sh
 grep -q -e '--disable-zvbi --enable-telx' buildMobileVLCKit.sh
+grep -q -e '-ffile-prefix-map=${ROOT_DIR}=.' buildMobileVLCKit.sh
 if grep -q -e '--enable-zvbi' buildMobileVLCKit.sh; then echo "!! buildMobileVLCKit.sh still builds libzvbi" >&2; exit 1; fi
 
 # VLC checks every download with GNU's `sha512sum -c`, the check lines on
@@ -213,6 +220,25 @@ export VLC_PATH="$WORK/bin"
 # Resource temporarily unavailable"); with -j1 make has no jobserver, and
 # ninja still builds each library on every core
 export MAKE_JOBS=1
+
+# The same bytes on every run in the same work folder (vlckit-lgpl.yml's
+# input `twice` builds it twice and compares, Scripts/compare_vlckit_builds.sh):
+# - SOURCE_DATE_EPOCH: clang's __DATE__ and __TIME__ (VLC's help writes the
+#   build's time into libVLC) are the commit date of VLC's tree in
+#   SOURCE_RELEASE (its archive's file dates), as are the framework's file dates
+# - ZERO_AR_DATE=1: no dates in the static libraries (ar, libtool, ranlib)
+#   nor in the linker's debug map
+# - VLC_COMPILE_BY, VLC_COMPILE_HOST: VLC's configure writes the user and the
+#   host name into libVLC (VLC_CompileBy, VLC_CompileHost), otherwise the
+#   runner's, whose host name is new on every run
+# - -ffile-prefix-map in buildMobileVLCKit.sh's compiler flags (above)
+# The work folder's path stays in what the configure scripts write in (VLC's
+# configure line, libvpx's, the data folders of libxml2 and libmysofa), so a
+# build compared with another is made in a folder of the same path.
+export SOURCE_DATE_EPOCH=1794591311   # 2026-11-13 17:35:11 UTC
+export ZERO_AR_DATE=1
+export VLC_COMPILE_BY="schnellbild"
+export VLC_COMPILE_HOST="build_vlckit_lgpl.sh"
 
 # VLCKIT_OFFLINE=1: VideoLAN's build gets no network. Its sources must have
 # come from SOURCE_RELEASE; the build tools' downloads, when SOURCE_RELEASE
@@ -241,6 +267,8 @@ env ${OFFLINE_ENV[@]+"${OFFLINE_ENV[@]}"} ./buildMobileVLCKit.sh -vx $NETWORK_FL
 FRAMEWORK="$(pwd)/build/VLCKit.xcframework"
 BINARY="$(find "$FRAMEWORK" -path '*VLCKit.framework/Versions/A/VLCKit' -type f | head -1)"
 [ -f "$BINARY" ] || { echo "!! no VLCKit binary in $FRAMEWORK" >&2; exit 1; }
+# Every file of it dated SOURCE_DATE_EPOCH, so its zip is the same too
+find "$FRAMEWORK" -exec touch -h -d "$(date -u -r "$SOURCE_DATE_EPOCH" +%Y-%m-%dT%H:%M:%SZ)" {} +
 
 # What is published with it (vlckit-lgpl.yml)
 DIST="$WORK/dist"
@@ -288,7 +316,10 @@ else
     cp "$WORK/src/$VLC_ARCHIVE" "$DIST/"
 fi
 cat "$ROOT"/Scripts/vlc-patches/*.patch > "$DIST/VLC-schnellbild-changes.patch"
-tar -cf "$DIST/VLCKit-contrib-sources.tar" -C "$VLC/contrib" tarballs
+# In the order of their names, with one owner and no extended attributes,
+# so the same downloads make the same archive
+(cd "$VLC/contrib" && find tarballs | LC_ALL=C sort | tar -cf "$DIST/VLCKit-contrib-sources.tar" -n -T - \
+    --format ustar --uid 0 --gid 0 --uname root --gname wheel --no-xattrs --no-mac-metadata --no-acls --no-fflags)
 if [ -n "$TOOLS_ARCHIVED" ]; then
     cp "$WORK/src/VLC-tools-sources.tar" "$DIST/"
 else
