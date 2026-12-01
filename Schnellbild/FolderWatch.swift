@@ -15,11 +15,16 @@ final class FolderWatch {
     typealias Handler = @MainActor (_ changed: [String]?, _ rootChanged: Bool) -> Void
 
     /// What the stream calls: kept alive by the stream itself (its context's
-    /// retain / release), so a call already queued finds it after the watch went.
+    /// retain / release), so a call already queued finds it after the watch
+    /// went. Such a call is dropped then (`active`): the handler doesn't say
+    /// which folder it was for, and the pane may show another one now.
     private final class Relay: @unchecked Sendable {
         let handler: Handler
+        /// Set off on the main thread when the watch goes, read there.
+        var active = true
         init(_ handler: @escaping Handler) { self.handler = handler }
     }
+    private let relay: Relay
 
     private var stream: FSEventStreamRef?
     private static let queue = DispatchQueue(label: "Schnellbild folder watch", qos: .utility)
@@ -29,6 +34,7 @@ final class FolderWatch {
     init?(path: String, latency: TimeInterval = 0.5, _ handler: @escaping Handler) {
         self.path = path
         let relay = Relay(handler)
+        self.relay = relay
         var context = FSEventStreamContext(
             version: 0, info: Unmanaged.passUnretained(relay).toOpaque(),
             retain: { info in
@@ -60,7 +66,7 @@ final class FolderWatch {
             }
             let named: [String]? = overflow ? nil : Array(changed)
             guard rootChanged || overflow || !changed.isEmpty else { return }
-            DispatchQueue.main.async { MainActor.assumeIsolated { relay.handler(named, rootChanged) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { if relay.active { relay.handler(named, rootChanged) } } }
         }
         let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagWatchRoot
                                              | kFSEventStreamCreateFlagIgnoreSelf)
@@ -77,6 +83,8 @@ final class FolderWatch {
     }
 
     deinit {
+        // (the panes let their watch go on the main thread, where queued calls run)
+        if Thread.isMainThread { relay.active = false } else { DispatchQueue.main.async { [relay] in relay.active = false } }
         guard let stream else { return }
         FSEventStreamStop(stream)
         FSEventStreamInvalidate(stream)
