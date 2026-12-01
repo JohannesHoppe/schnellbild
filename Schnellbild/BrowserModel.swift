@@ -2378,11 +2378,15 @@ final class BrowserModel: ObservableObject {
             await FolderAccess.shared.restored()
             // The folder's date first: a change during the listing shows as one later (`relist`)
             let stamp = await FolderPreviewCache.stamp(of: url)
+            let listedAt = self.changeLog.now
             let scanned = await Self.listing(url, password: password, kept: shownHidden)
             Self.testLog("listed \(url.path): \((try? scanned.get()).map { "\($0.entries.count) entries" } ?? "failed"), covered \(FolderAccess.shared.covers(url))")
             guard self.loadGeneration == generation else { return }   // a newer navigation won
             self.listedStamp = stamp
-            var full = (try? scanned.get().entries) ?? []
+            // Changes made while it was read (the other pane renamed,
+            // trashed or moved something here): carried out on the listing
+            let replayed = self.changeLog.since(listedAt).flatMap { $0.isEmpty ? nil : Self.replaying($0, on: scanned, in: url) }
+            var full = (try? (replayed ?? scanned).get().entries) ?? []
             let parent = Self.parentFolder(of: url).map { GridEntry(url: $0, kind: .parent) }
             if let parent { full.insert(parent, at: 0) }
             var ordered = await self.ordered(full)
@@ -2397,7 +2401,7 @@ final class BrowserModel: ObservableObject {
                     self.selectionChosen = kept.chosen
                 }
             }
-            switch scanned {
+            switch replayed ?? scanned {
             case .success(let listing):
                 self.otherFiles = listing.others
                 // An archive dropped alone, its further volumes in a folder
@@ -5414,6 +5418,26 @@ final class BrowserModel: ObservableObject {
             }
             showHiddenChange()
         }
+    }
+
+    /// A listing with changes made while it was read carried out: renamed
+    /// items under their new names, what was trashed or moved out of the
+    /// folder left out.
+    private static func replaying(_ changes: [FileChange], on scanned: Result<FolderListing, Error>,
+                                  in folder: URL) -> Result<FolderListing, Error>? {
+        guard case .success(var listing) = scanned else { return nil }
+        let lookup = FileChanges(changes)
+        let here = canonicalPath(folder)
+        let stays: (URL) -> Bool = { canonicalPath($0.deletingLastPathComponent()) == here }
+        listing.entries = listing.entries.compactMap { entry in
+            guard let url = lookup.url(of: entry) else { return nil }
+            return url == entry.url ? entry : stays(url) ? entry.moved(to: url) : nil
+        }
+        listing.others = listing.others.compactMap { file in
+            guard let url = lookup.url(file.url) else { return nil }
+            return url == file.url ? file : stays(url) ? OtherFile(url: url, byteSize: file.byteSize) : nil
+        }
+        return .success(listing)
     }
 
     /// The folder (or the place in an archive), its search and the Atlas's

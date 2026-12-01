@@ -1599,12 +1599,14 @@ enum FinderDrop {
     /// on the way), with the file URL's type but no data for it (neither
     /// from the pasteboard nor from its item provider, NSItemProviderErrorDomain
     /// -1000, nor a second later): the drop did nothing. Then the files read
-    /// on the way, during the last `seenFor`, are the ones dropped. The item
+    /// on the way, during the last `seenFor`, are the ones dropped, when the
+    /// drag was over the window just before (`lastOver`): those of a drag
+    /// that ended elsewhere never stand for a later one. The item
     /// providers are the way only when neither has a file URL.
     static func fileURLs(_ info: DropInfo, then open: @escaping @MainActor ([URL]) -> Void) -> Bool {
         let pasteboard = NSPasteboard(name: .drag)
         var urls = read(pasteboard)
-        let onTheWay = Date().timeIntervalSince(seen.at) < seenFor ? seen.urls : []
+        let onTheWay = Date().timeIntervalSince(seen.at) < seenFor && Date().timeIntervalSince(lastOver) < overFor ? seen.urls : []
         BrowserModel.testLog("\(Date().timeIntervalSince1970) drop: \(urls.map(\.lastPathComponent)) from the drag pasteboard (change \(pasteboard.changeCount)), "
                              + "seen on the way \(onTheWay.map(\.lastPathComponent)) (change \(seen.change))")
         if urls.isEmpty { urls = onTheWay }
@@ -1628,11 +1630,16 @@ enum FinderDrop {
     /// How long the files read on the way stand for a drop without its own:
     /// one drag over the window, not the one before it.
     static let seenFor: TimeInterval = 30
+    /// When a drag was last over the window (`peek`): a drop comes right
+    /// after its drag's last move over it.
+    @MainActor private static var lastOver = Date.distantPast
+    static let overFor: TimeInterval = 2
 
     /// Reads the files of a drag from outside while it is over the window,
     /// once per drag (until it has them), off the main thread: the read waits
     /// for the drag's source to hand the data over.
     @MainActor static func peek() {
+        lastOver = Date()
         let change = NSPasteboard(name: .drag).changeCount
         guard change != seen.change, change != reading else { return }
         reading = change
