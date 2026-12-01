@@ -199,20 +199,22 @@ enum ArchivePath {
     static func split(_ url: URL) -> (archive: URL, inner: String)? {
         let components = url.standardizedFileURL.pathComponents
         guard components.count > 1 else { return nil }
+        // A file whose content showed an archive, unless a listing has met
+        // a folder there since (the file unpacked under its name)
+        let sniffed = ContentSniffer.shared.archive(containing: url).flatMap { isNotedFolder($0.archive) ? nil : $0 }
         for i in 1..<components.count where ArchiveName.format(of: components[i]) != nil {
             let path = NSString.path(withComponents: Array(components[...i]))
             if isNotedFolder(path) { continue }
             // A file further up whose content showed an archive holds this
             // name inside it ("backup/Trip.zip/" is a folder of "backup")
-            if let sniffed = ContentSniffer.shared.archive(containing: url),
-               BrowserModel.canonicalPath(URL(fileURLWithPath: path)).hasPrefix(sniffed.archive + "/") {
+            if let sniffed, BrowserModel.canonicalPath(URL(fileURLWithPath: path)).hasPrefix(sniffed.archive + "/") {
                 return (URL(fileURLWithPath: sniffed.archive, isDirectory: false), sniffed.inner)
             }
             let archive = URL(fileURLWithPath: path, isDirectory: false)
             return (archive, components[(i + 1)...].joined(separator: "/"))
         }
-        if let found = ContentSniffer.shared.archive(containing: url) {
-            return (URL(fileURLWithPath: found.archive, isDirectory: false), found.inner)
+        if let sniffed {
+            return (URL(fileURLWithPath: sniffed.archive, isDirectory: false), sniffed.inner)
         }
         return nil
     }
@@ -221,19 +223,22 @@ enum ArchivePath {
     nonisolated(unsafe) private static var folders: Set<String> = []
 
     /// A real folder with an archive's name ("Trip.zip/"), met when listing.
+    /// Kept by canonical path, as `split` looks it up (an item that
+    /// doesn't exist keeps "/private" in its standardized path).
     static func noteFolder(_ url: URL) {
-        let path = url.standardizedFileURL.path
+        let path = BrowserModel.canonicalPath(url)
         foldersLock.lock(); folders.insert(path); foldersLock.unlock()
     }
 
     /// An archive file met when listing, where a folder of that name was
     /// before (trashed and replaced).
     static func noteArchive(_ url: URL) {
-        let path = url.standardizedFileURL.path
+        let path = BrowserModel.canonicalPath(url)
         foldersLock.lock(); folders.remove(path); foldersLock.unlock()
     }
 
     private static func isNotedFolder(_ path: String) -> Bool {
+        let path = BrowserModel.canonicalPath(URL(fileURLWithPath: path))
         foldersLock.lock(); defer { foldersLock.unlock() }
         return folders.contains(path)
     }
@@ -255,15 +260,18 @@ enum ArchivePath {
 
     /// Splits only where the archive is a real file, not a folder named
     /// like one. Touches the file system.
+    /// Each folder met is noted and the path split again for an archive
+    /// further in; a split that names a folder it already met ends it.
     static func splitChecked(_ url: URL) -> (archive: URL, inner: String)? {
-        guard let found = split(url) else { return nil }
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: found.archive.path, isDirectory: &isDirectory) else { return nil }
-        if isDirectory.boolValue {
+        var met: Set<String> = []
+        while let found = split(url) {
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: found.archive.path, isDirectory: &isDirectory) else { return nil }
+            guard isDirectory.boolValue else { return found }
             noteFolder(found.archive)
-            return splitChecked(url)   // an archive further in, if any
+            guard met.insert(BrowserModel.canonicalPath(found.archive)).inserted else { return nil }
         }
-        return found
+        return nil
     }
 }
 
@@ -909,11 +917,18 @@ final class ArchiveStore: @unchecked Sendable {
 
     static func reader(for url: URL, format: ArchiveFormat? = nil) -> ArchiveReader? {
         guard let format = format ?? Self.format(of: url) else { return nil }
+        // UnRAR and libarchive open the further volumes by name with a
+        // plain open(2), which waits for ever on a FIFO: every volume must
+        // be a regular file (`RegularFile`), else the archive isn't read
         switch format {
         case .rar:
             ArchiveName.openVolumes(of: url)
+            guard ArchiveName.allFiles(of: url).allSatisfy(RegularFile.canRead) else { return nil }
             return RarReader(url: url)
-        case .zip, .sevenZip: return LibArchiveReader(volumes: ArchiveName.volumes(of: url), format: format)
+        case .zip, .sevenZip:
+            let volumes = ArchiveName.volumes(of: url)
+            guard volumes.allSatisfy(RegularFile.canRead) else { return nil }
+            return LibArchiveReader(volumes: volumes, format: format)
         }
     }
 
