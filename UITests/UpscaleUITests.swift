@@ -54,7 +54,7 @@ final class UpscaleUITests: SchnellbildUITestCase {
         while Date().timeIntervalSince(start) < 240 {
             if text(of: fullImage).contains("upscaled") { outcome = "upscaled"; break }
             let notice = element("upscaleNotice").firstMatch
-            if notice.exists, text(of: notice).contains("couldn't") || text(of: notice).contains("didn't") { outcome = "failed: \(text(of: notice))"; break }
+            if notice.exists, text(of: notice).contains("couldn't") || text(of: notice).contains("didn't") || text(of: notice).contains("isn't working") { outcome = "failed: \(text(of: notice))"; break }
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
         print(String(format: "upscale outcome after %.1f s: %@; full view: %@", Date().timeIntervalSince(start), outcome, text(of: fullImage)))
