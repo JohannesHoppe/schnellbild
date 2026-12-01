@@ -126,6 +126,10 @@
       "alt": "I cursori di regolazione sopra una foto"
     },
     {
+      "title": "Per i fotografi: istogramma e clipping",
+      "text": "<p><kbd>H</kbd> mostra l’istogramma di una foto, con i canali rosso, verde e blu e la luminosità. Le luci bruciate, bianco puro senza più nulla da recuperare, diventano rosse sull’immagine, le ombre chiuse blu, come in Lightroom. Il pannello indica quanta parte dell’immagine è tagliata, misurata sul file stesso: il miglioramento automatico e i cursori non la cambiano. In un file a 16 bit o HDR conta come tagliato solo il suo massimo.</p>"
+    },
+    {
       "title": "Cos’è davvero il file",
       "text": "<p><kbd>I</kbd> o <kbd>⌘</kbd> + <kbd>I</kbd> apre le info accanto all’immagine: quando e dove è stata scattata, con una piccola mappa e la località vicina, fotocamera e obiettivo, formato, risoluzione, codec, bitrate, profondità di bit e profilo colore, e ogni chiave di metadati (EXIF, GPS, IPTC, XMP, QuickTime) da filtrare e copiare. Date e luoghi arrivano anche dai file XMP affiancati, dai dati GPS di una GoPro o di un drone DJI, dai file clip di Sony e dalle tracce GPX nella cartella.</p><p>Se l’estensione del file non corrisponde al contenuto, compare un avviso. I file con un nome che non dice nulla contano per il contenuto, e i download ancora in corso (.part, .crdownload…) si vedono fin dove sono arrivati.</p>",
       "alt": "Le info sul file accanto a una foto"

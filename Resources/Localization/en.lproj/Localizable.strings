@@ -728,3 +728,9 @@
 "Time played" = "Time played";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here";
 "%@ (%@)" = "%@ (%@)";
+"Histogram and Clipping" = "Histogram and Clipping";
+"Histogram" = "Histogram";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue";
+"Highlights clipped %@" = "Highlights clipped %@";
+"Shadows clipped %@" = "Shadows clipped %@";
+"Hide the histogram" = "Hide the histogram";

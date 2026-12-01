@@ -126,6 +126,10 @@
       "alt": "Justeringsglidebryterne over et bilde"
     },
     {
+      "title": "For fotografer: histogram og klipping",
+      "text": "<p><kbd>H</kbd> viser histogrammet for et bilde, med kanalene rød, grønn og blå og lysstyrken. Utbrente høylys, rent hvitt uten noe å hente tilbake, blir røde på bildet, tette skygger blå, som i Lightroom. Panelet viser hvor mye av bildet som er klippet, målt på selve filen: autoforbedring og glidebryterne endrer ikke det. I en 16-biters- eller HDR-fil teller bare dens egen maksimumsverdi som klippet.</p>"
+    },
+    {
       "title": "Hva filen egentlig er",
       "text": "<p><kbd>I</kbd> eller <kbd>⌘</kbd> + <kbd>I</kbd> åpner filinfo ved siden av bildet: når og hvor det ble tatt, med et lite kart og stedet i nærheten, kamera og objektiv, format, oppløsning, kodeker, bitrate, bitdybde og fargeprofil, og hver metadatanøkkel (EXIF, GPS, IPTC, XMP, QuickTime) til å filtrere og kopiere. Tid og sted kommer også fra XMP-sidefiler, GPS-data fra en GoPro eller DJI-drone, Sonys klippfiler og GPX-spor i mappen.</p><p>Stemmer ikke filetternavnet med innholdet, får du en merknad. Filer med et navn som ikke sier noe, telles etter innholdet, og nedlastinger som pågår (.part, .crdownload …), vises så langt de har kommet.</p>",
       "alt": "Filinfo ved siden av et bilde"

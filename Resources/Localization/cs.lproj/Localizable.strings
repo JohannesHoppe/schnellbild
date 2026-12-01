@@ -728,3 +728,9 @@
 "Time played" = "Uplynulý čas";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "Zadejte nebo vložte souřadnice nebo odkaz na mapu; „Použít moji polohu“ a kliknutí do mapy sem zapíšou své souřadnice";
 "%@ (%@)" = "%@ (%@)";
+"Histogram and Clipping" = "Histogram a oříznutí";
+"Histogram" = "Histogram";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Fotky: histogram zap. / vyp., přepálená světla červeně, slité stíny modře";
+"Highlights clipped %@" = "Přepálená světla %@";
+"Shadows clipped %@" = "Slité stíny %@";
+"Hide the histogram" = "Skrýt histogram";

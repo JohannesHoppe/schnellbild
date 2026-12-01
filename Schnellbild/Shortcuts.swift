@@ -267,7 +267,7 @@ enum ShortcutAction: String, CaseIterable {
     case toggleList, largerThumbnails, smallerThumbnails, gridRename, newFolder, trash, gridClear
     // Full view (and the slideshow, where it acts alike)
     case fullPrevious, fullNext, fullPreviousItem, fullNextItem, fullFineBack, fullFineAhead, fullUp, fullDown
-    case fullSpace, zoomIn, zoomOut, zoomFit, zoomActual, rotateLeft, rotateRight, info, fullRename, closeFullView
+    case fullSpace, zoomIn, zoomOut, zoomFit, zoomActual, rotateLeft, rotateRight, histogram, info, fullRename, closeFullView
     // Videos
     case subtitles, nextSubtitle, nextAudio, slower, faster, normalSpeed
     // Slideshow
@@ -341,6 +341,8 @@ enum ShortcutAction: String, CaseIterable {
         case .zoomActual:        return Spec(group: .fullView, scope: Self.viewing, standard: ["1"], performer: "1")
         case .rotateLeft:        return Spec(group: .fullView, scope: Self.viewing, standard: ["~left"], performer: "~left")
         case .rotateRight:       return Spec(group: .fullView, scope: Self.viewing, standard: ["~right"], performer: "~right")
+        // Photos only (`BrowserModel.histogramApplies`), as Lightroom's clipping warning (J there)
+        case .histogram:         return Spec(group: .fullView, scope: Self.viewing, standard: ["h"], performer: "h")
         // The Inspector: I everywhere, ⌘I as the Finder's Get Info (the Actions menu)
         case .info:              return Spec(group: .general, scope: Self.everywhere, standard: ["i", "@i"], performer: "i")
         case .fullRename:        return Spec(group: .fullView, scope: .full, standard: ["f2"], phiewer: ["@r", "f2"], performer: "f2")
@@ -486,6 +488,7 @@ enum ShortcutAction: String, CaseIterable {
         case .zoomActual:        return String(localized: "100 %")
         case .rotateLeft:        return String(localized: "Rotate left")
         case .rotateRight:       return String(localized: "Rotate right")
+        case .histogram:         return String(localized: "Histogram and Clipping")
         case .info:              return String(localized: "File info")
         case .closeFullView:     return String(localized: "Back to grid")
         case .subtitles:         return String(localized: "Subtitles")

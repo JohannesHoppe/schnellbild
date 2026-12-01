@@ -728,3 +728,9 @@
 "Time played" = "Czas odtworzony";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "Wpisz lub wklej współrzędne albo link do mapy; „Użyj mojej lokalizacji” i kliknięcie na mapie wpisują tu swoje współrzędne";
 "%@ (%@)" = "%@ (%@)";
+"Histogram and Clipping" = "Histogram i przycięcia";
+"Histogram" = "Histogram";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Zdjęcia: histogram wł. / wył., przepalone światła na czerwono, zablokowane cienie na niebiesko";
+"Highlights clipped %@" = "Przepalone światła %@";
+"Shadows clipped %@" = "Zablokowane cienie %@";
+"Hide the histogram" = "Ukryj histogram";

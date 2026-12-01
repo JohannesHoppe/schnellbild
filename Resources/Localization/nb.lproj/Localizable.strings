@@ -728,3 +728,9 @@
 "Time played" = "Avspilt tid";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "Skriv eller lim inn koordinater eller en kartlenke; Bruk min plassering og et klikk på kartet fyller også inn feltet";
 "%@ (%@)" = "%@ (%@)";
+"Histogram and Clipping" = "Histogram og klipping";
+"Histogram" = "Histogram";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Bilder: histogram på / av, utbrente høylys i rødt, tette skygger i blått";
+"Highlights clipped %@" = "Utbrente høylys %@";
+"Shadows clipped %@" = "Tette skygger %@";
+"Hide the histogram" = "Skjul histogrammet";

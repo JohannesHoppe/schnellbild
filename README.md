@@ -46,7 +46,7 @@ Schnellbild follows your Mac's language: English, Deutsch, Français, Español, 
 
 ## Contents
 
-[Browse folders](#browse-folders), [List view](#list-view), [Atlas: map, globe, timeline, tour](#atlas-your-photos-on-the-map-and-the-globe), [Sort](#sort), [Search](#search-including-subfolders), [Full view](#full-view), [Zoom and rotate](#zoom-and-rotate), [Slideshow and playlist](#slideshow), [Videos](#videos), [Finder previews](#finder-previews-for-more-videos), [Auto enhance](#auto-enhance-and-adjustments), [File info](#file-info), [Rename, trash, undo](#rename-reveal-trash-sort-into-folders), [Dual pane](#dual-pane-sort-your-holiday-photos), [Archives](#archives-as-folders), [Boss key](#boss-key), [All keys at hand](#all-keys-at-hand), [Your own keys](#your-own-keys), [Settings](#settings), [Accessibility](#accessibility), [Formats](#supported-file-formats), [Safety](#safe-with-files-from-others)
+[Browse folders](#browse-folders), [List view](#list-view), [Atlas: map, globe, timeline, tour](#atlas-your-photos-on-the-map-and-the-globe), [Sort](#sort), [Search](#search-including-subfolders), [Full view](#full-view), [Zoom and rotate](#zoom-and-rotate), [Slideshow and playlist](#slideshow), [Videos](#videos), [Finder previews](#finder-previews-for-more-videos), [Auto enhance](#auto-enhance-and-adjustments), [Histogram and clipping](#histogram-and-clipping), [File info](#file-info), [Rename, trash, undo](#rename-reveal-trash-sort-into-folders), [Dual pane](#dual-pane-sort-your-holiday-photos), [Archives](#archives-as-folders), [Boss key](#boss-key), [All keys at hand](#all-keys-at-hand), [Your own keys](#your-own-keys), [Settings](#settings), [Accessibility](#accessibility), [Formats](#supported-file-formats), [Safety](#safe-with-files-from-others)
 
 ## Features
 
@@ -335,6 +335,21 @@ It's a filter on the screen only: your files stay as they are. Photos and videos
 |---|---|
 | <kbd>E</kbd> | auto enhance on / off |
 | <kbd>A</kbd> | show / hide the sliders (<kbd>⎋</kbd> hides them too) |
+
+### Histogram and clipping
+
+Did the sky burn out, did the shadows go black? Press <kbd>H</kbd> on a photo (or View → Histogram and Clipping): a small histogram shows at the top right, with the red, green and blue channels and the brightness, and under it how much of the picture is clipped:
+
+- **Highlights clipped:** pixels pure white in all three channels, with nothing left to bring back. They turn red on the picture.
+- **Shadows clipped:** pixels pure black in all three channels. They turn blue.
+
+Red and blue as in Lightroom (its key J). The marks follow zoom, panning and rotation, so you can zoom in on a clipped edge. Schnellbild measures the file as it decodes; auto enhance and the sliders don't change the numbers. In a 16-bit TIFF or PNG only 65 535, the largest value the format holds, counts as clipped; in an HDR picture (OpenEXR, Radiance) its brightest value. A RAW file is measured as Schnellbild develops it.
+
+The histogram stays on while you page through your photos, in the slideshow too, until you press <kbd>H</kbd> again. Videos, PDFs and vector pictures have none.
+
+| Key | Action |
+|---|---|
+| <kbd>H</kbd> | histogram and clipping on / off (photos) |
 
 ### File info
 

@@ -728,3 +728,9 @@
 "Time played" = "경과 시간";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "좌표나 지도 링크를 입력하거나 붙여 넣기, ‘내 위치 사용’이나 지도 클릭으로도 여기에 입력됨";
 "%@ (%@)" = "%@ (%@)";
+"Histogram and Clipping" = "히스토그램과 클리핑";
+"Histogram" = "히스토그램";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "사진: 히스토그램 켜기 / 끄기, 날아간 하이라이트는 빨간색, 뭉개진 그림자는 파란색";
+"Highlights clipped %@" = "날아간 하이라이트 %@";
+"Shadows clipped %@" = "뭉개진 그림자 %@";
+"Hide the histogram" = "히스토그램 숨기기";

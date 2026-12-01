@@ -126,6 +126,10 @@
       "alt": "De schuifknoppen voor aanpassingen over een foto"
     },
     {
+      "title": "Voor fotografen: histogram en clipping",
+      "text": "<p><kbd>H</kbd> toont het histogram van een foto, met de kanalen rood, groen en blauw en de helderheid. Uitgebeten hooglichten, zuiver wit zonder iets om terug te halen, worden rood op de foto, dichtgelopen schaduwen blauw, zoals in Lightroom. Het paneel zegt hoeveel van de foto geclipt is, gemeten aan het bestand zelf: automatisch verbeteren en de schuifregelaars veranderen dat niet. In een 16-bit- of HDR-bestand telt alleen het eigen maximum als geclipt.</p>"
+    },
+    {
       "title": "Wat het bestand echt is",
       "text": "<p><kbd>I</kbd> of <kbd>⌘</kbd> + <kbd>I</kbd> opent de bestandsinfo naast de afbeelding: wanneer en waar hij gemaakt is, met een kaartje en de plaats in de buurt, camera en objectief, formaat, resolutie, codecs, bitrate, bitdiepte en kleurprofiel, en elke metadatasleutel (EXIF, GPS, IPTC, XMP, QuickTime) om te filteren en te kopiëren. Tijd en plaats komen ook uit XMP-sidecars, de gps-gegevens van een GoPro of DJI-drone, de clipbestanden van Sony en gpx-tracks in de map.</p><p>Past de extensie niet bij de inhoud, dan krijg je een melding. Bestanden met een nietszeggende naam tellen naar hun inhoud, en downloads die nog bezig zijn (.part, .crdownload …) tonen wat er al binnen is.</p>",
       "alt": "De bestandsinfo naast een foto"

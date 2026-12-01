@@ -126,6 +126,10 @@
       "alt": "Suwaki korekty na zdjęciu"
     },
     {
+      "title": "Dla fotografów: histogram i przycięcia",
+      "text": "<p><kbd>H</kbd> pokazuje histogram zdjęcia, z kanałami czerwonym, zielonym i niebieskim oraz jasnością. Przepalone światła, czysta biel bez niczego do odzyskania, stają się na zdjęciu czerwone, zablokowane cienie niebieskie, jak w Lightroomie. Panel podaje, jaka część zdjęcia jest przycięta, mierzona na samym pliku: automatyczna poprawa i suwaki tego nie zmieniają. W pliku 16-bitowym lub HDR za przycięte liczy się tylko jego własne maksimum.</p>"
+    },
+    {
       "title": "Czym naprawdę jest plik",
       "text": "<p><kbd>I</kbd> lub <kbd>⌘</kbd> + <kbd>I</kbd> otwiera informacje obok obrazu: kiedy i gdzie powstał, z małą mapą i pobliską miejscowością, aparat i obiektyw, format, rozdzielczość, kodeki, przepływność, głębia bitowa i profil kolorów, a do tego każdy klucz metadanych (EXIF, GPS, IPTC, XMP, QuickTime) do filtrowania i kopiowania. Czas i miejsce pochodzą też z plików XMP obok zdjęć, z danych GPS kamery GoPro lub drona DJI, z plików klipów Sony i ze ścieżek GPX w folderze.</p><p>Gdy rozszerzenie pliku nie pasuje do zawartości, pojawia się uwaga. Pliki o nic niemówiących nazwach liczą się według zawartości, a pobierane jeszcze pliki (.part, .crdownload itp.) widać w takim stopniu, w jakim już dotarły.</p>",
       "alt": "Informacje o pliku obok zdjęcia"

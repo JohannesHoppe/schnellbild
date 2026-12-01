@@ -728,3 +728,9 @@
 "Time played" = "経過時間";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "座標またはマップのリンクを入力するか貼り付けます。“現在地を使用”や地図のクリックでもここに入ります";
 "%@ (%@)" = "%@（%@）";
+"Histogram and Clipping" = "ヒストグラムとクリッピング";
+"Histogram" = "ヒストグラム";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "写真：ヒストグラムのオン / オフ、白飛びを赤、黒つぶれを青で表示";
+"Highlights clipped %@" = "白飛び %@";
+"Shadows clipped %@" = "黒つぶれ %@";
+"Hide the histogram" = "ヒストグラムを隠す";

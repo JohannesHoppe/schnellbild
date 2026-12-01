@@ -126,6 +126,10 @@
       "alt": "Os controles de ajuste sobre uma foto"
     },
     {
+      "title": "Para fotógrafos: histograma e recorte",
+      "text": "<p><kbd>H</kbd> mostra o histograma de uma foto, com os canais vermelho, verde e azul e o brilho. Realces estourados, branco puro sem nada a recuperar, ficam vermelhos na imagem, sombras empastadas ficam azuis, como no Lightroom. O painel diz quanto da imagem está cortado, medido no próprio arquivo: a melhoria automática e os controles não mudam isso. Num arquivo de 16 bits ou HDR, só o seu próprio máximo conta como cortado.</p>"
+    },
+    {
       "title": "O que o arquivo realmente é",
       "text": "<p><kbd>I</kbd> ou <kbd>⌘</kbd> + <kbd>I</kbd> abre as informações ao lado da imagem: quando e onde foi feita, com um pequeno mapa e a cidade próxima, câmera e lente, formato, resolução, codecs, taxa de bits, profundidade de bits e perfil de cor, e cada chave de metadados (EXIF, GPS, IPTC, XMP, QuickTime) para filtrar e copiar. Datas e lugares também vêm de arquivos XMP auxiliares, dos dados de GPS de uma GoPro ou de um drone DJI, dos arquivos de clipe da Sony e de trilhas GPX na pasta.</p><p>Quando a extensão do arquivo não corresponde ao conteúdo, aparece um aviso. Arquivos cujo nome não diz nada contam pelo conteúdo, e downloads ainda em andamento (.part, .crdownload…) aparecem até onde chegaram.</p>",
       "alt": "As informações do arquivo ao lado de uma foto"

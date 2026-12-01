@@ -126,6 +126,10 @@
       "alt": "Justeringsreglagen över ett foto"
     },
     {
+      "title": "För fotografer: histogram och klippning",
+      "text": "<p><kbd>H</kbd> visar histogrammet för ett foto, med kanalerna rött, grönt och blått och ljusstyrkan. Utfrätta högdagrar, rent vitt utan något kvar att rädda, blir röda på bilden, igenslutna skuggor blå, som i Lightroom. Panelen visar hur stor del av bilden som är klippt, mätt på själva filen: autoförbättring och reglagen ändrar inte det. I en 16-bitars- eller HDR-fil räknas bara dess eget maxvärde som klippt.</p>"
+    },
+    {
       "title": "Vad filen egentligen är",
       "text": "<p><kbd>I</kbd> eller <kbd>⌘</kbd> + <kbd>I</kbd> öppnar filinfon bredvid bilden: när och var den togs, med en liten karta och orten i närheten, kamera och objektiv, format, upplösning, kodekar, bithastighet, bitdjup och färgprofil, och varje metadatanyckel (EXIF, GPS, IPTC, XMP, QuickTime) att filtrera och kopiera. Tid och plats kommer också från XMP-sidofiler, GPS-data från en GoPro eller DJI-drönare, Sonys klippfiler och GPX-spår i mappen.</p><p>Stämmer filändelsen inte med innehållet får du en notering. Filer vars namn inte säger något räknas efter innehållet, och nedladdningar som pågår (.part, .crdownload …) visas så långt de har kommit.</p>",
       "alt": "Filinfo bredvid ett foto"
