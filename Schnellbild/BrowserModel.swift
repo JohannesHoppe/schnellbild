@@ -6523,6 +6523,13 @@ final class BrowserModel: ObservableObject {
                 renameFileTarget = nil
             }
         }
+        // The PDF on screen keeps its page; what the user opened himself
+        // stays listed while hidden, and the pane's way keeps its start
+        if let position = pdfPosition, let url = lookup.url(position.url), url != position.url {
+            pdfPosition = PDFPosition(url: url, page: position.page, count: position.count)
+        }
+        if !explicitItems.isEmpty { explicitItems = Set(explicitItems.compactMap { lookup.path($0) }) }
+        if let root = shownRoot { shownRoot = lookup.url(root) }
     }
 
     /// The slideshow's items follow the changes too: what was moved or
