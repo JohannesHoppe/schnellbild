@@ -155,6 +155,18 @@ final class InspectorIntegrationTests: XCTestCase {
         XCTAssertEqual(Set([LocationFailure.denied, .restricted, .servicesOff, .unavailable].map(\.message)).count, 4, "each says its own")
     }
 
+    /// A place typed while Use My Location waits stays: the late answer
+    /// doesn't overwrite it.
+    func testALateLocationKeepsWhatWasTypedMeanwhile() async throws {
+        let stub = LocationStub()
+        stub.answer = .success(try XCTUnwrap(GeoPoint(latitude: 48.137, longitude: 11.575)))
+        let picker = OriginPicker(location: stub, geography: { nil })
+        stub.meanwhile = { picker.text = "52.52, 13.405" }
+        await picker.useMyLocation()
+        XCTAssertEqual(picker.text, "52.52, 13.405")
+        XCTAssertFalse(picker.locating)
+    }
+
     func testThePermissionDecidesWhetherToAsk() {
         XCTAssertEqual(CoreLocationProvider.failure(for: .denied), .denied)
         XCTAssertEqual(CoreLocationProvider.failure(for: .restricted), .restricted)
@@ -268,8 +280,11 @@ final class InspectorIntegrationTests: XCTestCase {
 private final class LocationStub: LocationProvider {
     var answer: Result<GeoPoint, LocationFailure> = .failure(.unavailable)
     var asked = 0
+    /// Runs while the request waits for its answer.
+    var meanwhile: (() -> Void)?
     func currentLocation() async -> Result<GeoPoint, LocationFailure> {
         asked += 1
+        meanwhile?()
         return answer
     }
 }

@@ -57,7 +57,7 @@ struct InspectorView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .frame(width: Self.width)
+        .frame(maxWidth: Self.width)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(.regularMaterial)
         .accessibilityElement(children: .contain)

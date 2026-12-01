@@ -25,9 +25,10 @@ final class WindowModel: ObservableObject {
     /// pane: the picture alone, without toolbar and search bar, as in a
     /// slideshow (the grid, the list, the Atlas and the dual pane keep them).
     var pictureAlone: Bool { inFullScreen && !dual && active.mode == .detail && !active.presenting }
-    /// Full screen began in the full view (F, the toolbar's button): leaving
-    /// the full view (Esc, back to the grid) ends it too.
-    var fullScreenForPicture = false
+    /// The pane whose full view began full screen (F, the toolbar's
+    /// button): that pane leaving the full view (Esc, back to the grid)
+    /// ends it too; switching to the other pane doesn't.
+    weak var fullScreenForPicture: BrowserModel?
     /// A picture alone: the pointer at the screen's top edge brings the
     /// toolbar (macOS brings the menu bar there itself); it goes when the
     /// pointer goes down past both.
@@ -48,8 +49,10 @@ final class WindowModel: ObservableObject {
 
     private func pointerMoved() {
         guard let frame = nsWindow?.screen?.frame ?? nsWindow?.frame else { return }
-        let y = NSEvent.mouseLocation.y
-        let inside = NSEvent.mouseLocation.x >= frame.minX && NSEvent.mouseLocation.x <= frame.maxX
+        let pointer = NSEvent.mouseLocation
+        let y = pointer.y
+        // On the window's screen, not on a display arranged above or below it
+        let inside = (frame.minX...frame.maxX).contains(pointer.x) && (frame.minY...frame.maxY).contains(y)
         if !toolbarRevealed, inside, y >= frame.maxY - Self.revealEdge {
             toolbarRevealed = true
         } else if toolbarRevealed, !inside || y < frame.maxY - Self.keepBand {
@@ -177,6 +180,8 @@ final class WindowModel: ObservableObject {
         claimed = false
         closed = true
         nsWindow = nil
+        // (the view's own watch ends with the view only when it changes)
+        watchPointer(false)
         for pane in allPanes { pane.leaveWindow() }
     }
 
@@ -261,9 +266,10 @@ final class WindowModel: ObservableObject {
             guard let self, pane === self.active else { return }
             self.objectWillChange.send()
         })
-        // The other pane's sheets too: they disable the menus
+        // The other pane's sheets too (every one `anySheetOpen` counts): they disable the menus
         forwarding.append(Publishers.Merge4(pane.$passwordRequest.map { _ in () }, pane.$renameTarget.map { _ in () }.merge(with: pane.$renameFileTarget.map { _ in () }),
-                                            pane.$newFolderRequested.map { _ in () }, pane.$showHelp.map { _ in () })
+                                            pane.$newFolderRequested.map { _ in () }.merge(with: pane.$distanceOriginRequested.map { _ in () }),
+                                            pane.$showHelp.map { _ in () })
             .sink { [weak self, weak pane] in
                 guard let self, pane !== self.active else { return }
                 self.objectWillChange.send()
@@ -315,6 +321,12 @@ final class WindowModel: ObservableObject {
         if on, right == nil {
             let pane = makeRight()
             pane.undoHistory = left.undoHistory   // one history for the window
+            // The window's volume, speed, subtitles switch and mini keyboard
+            // as they are (`watch` hands on only later changes)
+            pane.adoptVolume(left.volume)
+            pane.adoptSpeed(left.playbackSpeed)
+            pane.adoptShowSubtitles(left.showSubtitles)
+            if pane.showMiniKeyboard != left.showMiniKeyboard { pane.showMiniKeyboard = left.showMiniKeyboard }
             right = pane
             watch(pane)
             // Its own last folder, else the same as the left one
@@ -507,7 +519,7 @@ struct WindowAttach: NSViewRepresentable {
                 NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [model] _ in
                     MainActor.assumeIsolated {
                         if model.inFullScreen != on { model.inFullScreen = on }
-                        if !on { model.fullScreenForPicture = false }
+                        if !on { model.fullScreenForPicture = nil }
                     }
                 }
             }

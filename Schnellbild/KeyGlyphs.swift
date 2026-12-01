@@ -202,7 +202,8 @@ struct KeyCapsView: View {
     }
 }
 
-/// Lays its pieces out in lines, each line as wide as it can be.
+/// Lays its pieces out in lines, each line as wide as it can be (key caps,
+/// the status bar's counts in a narrow pane).
 struct KeyCapsFlow: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat

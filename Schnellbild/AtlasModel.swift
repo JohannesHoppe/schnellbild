@@ -888,7 +888,11 @@ final class AtlasModel: ObservableObject {
     // MARK: Tour
 
     @Published private(set) var tour: TourPlayer? {
-        didSet { if (tour == nil) != (oldValue == nil) { browser?.objectWillChange.send() } }
+        didSet {
+            guard (tour == nil) != (oldValue == nil) else { return }
+            browser?.objectWillChange.send()
+            if tour == nil { browser?.tourEnded() }
+        }
     }
     /// The route drawn so far and where each station is reached on it.
     @Published private(set) var route: [Coordinate] = []

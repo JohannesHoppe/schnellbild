@@ -409,6 +409,12 @@ final class AtlasTests: XCTestCase {
         XCTAssertTrue(m.presenting)
         XCTAssertEqual(w.shortcutContext, .tour)
         XCTAssertEqual(m.atlas.tour?.stations.count, 8)
+        // The grid's file actions wait: its selection is hidden behind the tour
+        XCTAssertFalse(m.canTrash)
+        XCTAssertFalse(m.canCreateFolder)
+        w.typeKey(.f2)
+        XCTAssertNil(m.renameTarget, "F2 is no rename during the tour")
+        XCTAssertTrue(m.touring)
         XCTAssertTrue(w.typeKey(.space))
         XCTAssertEqual(m.atlas.tour?.paused, true)
         XCTAssertTrue(w.typeKey(.right))
@@ -483,6 +489,22 @@ final class AtlasTests: XCTestCase {
         XCTAssertEqual(m.atlas.tour?.stations.count, 8)
         XCTAssertTrue(w.typeKey(.escape))
         XCTAssertFalse(m.touring)
+    }
+
+    /// The folder changed by another pane during the tour is read again
+    /// once the tour ends: the grid behind it doesn't move meanwhile.
+    func testAChangeDuringTheTourIsReadOnceItEnds() async throws {
+        let (w, m, _, tree) = try window()
+        await openAndWait(m, tree.root)
+        XCTAssertTrue(w.typeKey(.char("t")))
+        await waitUntil { m.touring }
+        try tree.file("extra.jpg")
+        m.refresh(changed: [tree.root])
+        XCTAssertFalse(m.isLoading, "not read under the tour")
+        XCTAssertTrue(m.touring)
+        XCTAssertTrue(w.typeKey(.escape))
+        XCTAssertFalse(m.touring)
+        await waitUntil { m.names.contains("extra.jpg") }
     }
 
     func testTheArrowsReachTheStripAndBack() async throws {

@@ -67,7 +67,8 @@ struct ShortcutsSettingsView: View {
                 .accessibilityIdentifier("shortcuts.search")
             HStack {
                 Toggle("Only actions whose keys differ from Schnellbild's", isOn: $onlyDiffering)
-                    .disabled(differing == 0)
+                    // (still on with nothing left to list: it can be turned off)
+                    .disabled(differing == 0 && !onlyDiffering)
                     .toolTip(String(localized: "Lists only the actions with keys of their own or Phiewer's"))
                     .accessibilityIdentifier("shortcuts.onlyDiffering")
                 Spacer()
