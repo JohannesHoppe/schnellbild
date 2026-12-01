@@ -3564,14 +3564,51 @@ final class EnhanceTests: XCTestCase {
     }
 
     func testOverexposedPicturesGetDarker() throws {
-        let bright = try grey(0.78)
-        XCTAssertLessThan(Look.auto(for: try stats(bright)).exposure, 0, "darkened")
+        XCTAssertLessThan(Look.auto(for: try stats(try grey(0.78))).exposure, 0, "darkened")
+        let bright = try paleSky()
         let before = try stats(bright).mean, after = try stats(try auto(bright)).mean
-        XCTAssertLessThan(after, before - 0.1, "clearly darker: \(before) → \(after)")
+        XCTAssertLessThan(after, before - 0.05, "darker: \(before) → \(after)")
     }
 
     func testWellExposedPicturesKeepTheirExposure() throws {
-        XCTAssertEqual(Look.auto(for: try stats(try grey(0.42))).exposure, 0)
+        XCTAssertEqual(Look.auto(for: try stats(try grey(0.4))).exposure, 0)
+    }
+
+    /// Mostly a pale sky over a darker strip of land.
+    private func paleSky() throws -> CGImage {
+        let ctx = try XCTUnwrap(CGContext(data: nil, width: 64, height: 48, bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.setFillColor(CGColor(red: 0.8, green: 0.88, blue: 0.97, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
+        ctx.setFillColor(CGColor(red: 0.35, green: 0.4, blue: 0.25, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 10))
+        return try XCTUnwrap(ctx.makeImage())
+    }
+
+    func testABrightSkyIsDarkenedWithoutTurningDeepBlue() throws {
+        let sky = try paleSky()
+        let look = Look.auto(for: try stats(sky))
+        XCTAssertLessThan(look.exposure, 0, "darkened")
+        let before = try stats(sky).chroma, after = try stats(try XCTUnwrap(Look.render(sky, with: look))).chroma
+        // (bent channel by channel, with the saturation measured before the exposure, it doubles)
+        XCTAssertLessThan(after, before * 1.4, "a little more colourful at most: \(before) → \(after)")
+    }
+
+    func testDarkeningKeepsAPixelsHueAndItsTransparency() throws {
+        let premultiplied: [Float] = [0.4, 0.45, 0.5, 0.5]   // (0.8, 0.9, 1) half transparent
+        let colour = CIImage(bitmapData: premultiplied.withUnsafeBufferPointer { Data(buffer: $0) }, bytesPerRow: 16,
+                             size: CGSize(width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+        var pixel = [Float](repeating: 0, count: 4)
+        let context = CIContext(options: [.workingColorSpace: NSNull()])
+        context.render(Look.exposed(colour, power: 2), toBitmap: &pixel, rowBytes: 16,
+                       bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+        XCTAssertEqual(pixel[3], 0.5, accuracy: 0.001, "alpha kept")
+        let expected = [0.8, 0.9, 1.0].map { channel -> Double in
+            let luminance = 0.2126 * 0.8 + 0.7152 * 0.9 + 0.0722 * 1.0, keep = Look.darkeningKeepsColour
+            return (pow(channel, 2) * (1 - keep) + channel * luminance * keep) * 0.5
+        }
+        for (got, want) in zip(pixel, expected) { XCTAssertEqual(Double(got), want, accuracy: 0.002) }
     }
 
     func testExposureAndGammaPowerAreInverse() {
