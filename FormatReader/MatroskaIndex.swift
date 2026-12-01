@@ -214,7 +214,10 @@ final class MatroskaIndex: @unchecked Sendable {
             var reader = DataReader(data: try bytes(at: offset, count: 12))
             guard let element = reader.element(checkingSize: false), let size = element.size else { return nil }
             let contents = offset + Int64(reader.position)
-            guard size <= UInt64(min(limit ?? end, end) - contents) else { return nil }
+            // A header running past the bound (a parent shorter than its
+            // child's header) ends the walk like a child running past it
+            let bound = min(limit ?? end, end)
+            guard contents <= bound, size <= UInt64(bound - contents) else { return nil }
             return (element, contents, contents + Int64(size))
         }
 

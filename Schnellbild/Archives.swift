@@ -1425,13 +1425,14 @@ enum MediaData {
                   let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
             return (source, data.count)
         }
-        // ImageIO opens the file here (only a regular file: a FIFO would wait
-        // for a writer); one of its RAW formats LibRaw developed in ImageIO's
-        // place is that development (`RawDecoder.replacement`)
+        // ImageIO reads the file through the descriptor opened and checked
+        // here (only a regular file: a FIFO would wait for a writer); one of
+        // its RAW formats LibRaw developed in ImageIO's place is that
+        // development (`RawDecoder.replacement`)
         let opened = await Blocking.run(.userInitiated) { () -> OnDisk? in
-            guard RelatedFiles.canRead(url) else { return nil }
+            guard let source = RegularFile.imageSource(url) else { return nil }
             if let developed = RawDecoder.kept(url) { return OnDisk(source: developed) }
-            return CGImageSourceCreateWithURL(url as CFURL, nil).map(OnDisk.init)
+            return OnDisk(source: source)
         }
         return opened.map { ($0.source, 0) }
     }

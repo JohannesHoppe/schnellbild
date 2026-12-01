@@ -255,7 +255,7 @@ enum RawDecoder {
             if picture.kind == 1 {
                 // JPEG or JPEG XL, read by ImageIO
                 let bytes = Data(bytes: picture.data, count: picture.size)
-                image = CGImageSourceCreateWithData(bytes as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+                image = CGImageSourceCreateWithData(bytes as CFData, nil).flatMap { compressedPreview($0, maxPixel: maxPixel) }
             } else {
                 image = allowBitmap ? bitmap(picture) : nil
             }
@@ -264,6 +264,23 @@ enum RawDecoder {
                   let wrapped = PictureDecoders.source(of: image, properties: properties(info, orientation: orientation(flip: info.flip))) else { return nil }
             return MediaInfo.scaledDown(wrapped.source, at: 0, maxPixel: maxPixel, now: true)
         }
+    }
+
+    /// A JPEG or JPEG XL preview decoded at most `maxPixel` on its longest
+    /// side, as its pixels lie (the file's flip turns it, not the preview's
+    /// own orientation); nil beyond `DecodedPicture`'s limits, by the size
+    /// its header states: LibRaw bounds such a preview only by its bytes,
+    /// and a flat one of a few MB can state hundreds of megapixels.
+    static func compressedPreview(_ source: CGImageSource, maxPixel: Int) -> CGImage? {
+        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        guard let width = (props?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+              let height = (props?[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+              width > 0, height > 0, DecodedPicture.fits(width: width, height: height) else { return nil }
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceCreateThumbnailWithTransform: false,
+                                        kCGImageSourceThumbnailMaxPixelSize: max(1, min(maxPixel, max(width, height))),
+                                        kCGImageSourceShouldCacheImmediately: true]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
     /// A RAW file's tile: its preview, else (none, or one ImageIO can't

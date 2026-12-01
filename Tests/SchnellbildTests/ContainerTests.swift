@@ -362,6 +362,26 @@ final class ContainerTests: XCTestCase {
         XCTAssertEqual(huge.ticks(MatroskaIndex.largestTime), MatroskaIndex.largestTime)
     }
 
+    /// A BlockGroup shorter than its first child's header (`A0 81 A1 88`:
+    /// a group of one byte, whose Block's size byte lies past the group but
+    /// inside the cluster) ends the group's walk, and the cluster's frames
+    /// after it are still read.
+    func testABlockGroupShorterThanItsChildsHeader() throws {
+        let video = element([0xE0], element([0xB0], [64]) + element([0xBA], [48]))
+        let entry = element([0xAE], element([0xD7], [1]) + element([0x83], [1]) + element([0x86], Array("V_MPEG4/ISO/AVC".utf8))
+                            + element([0x63, 0xA2], [1, 2, 3]) + video)
+        // The group's one byte, then an element 0x88 of 7 bytes that holds the rest
+        let group: [UInt8] = [0xA0, 0x81, 0xA1, 0x88, 0x87] + Array(repeating: 0, count: 7)
+        let block = element([0xA3], [0x81, 0, 40, 0x80, 1, 2])
+        let cluster = element([0x1F, 0x43, 0xB6, 0x75], element([0xE7], [0]) + group + block)
+        let header = element([0x1A, 0x45, 0xDF, 0xA3], element([0x42, 0x82], Array("matroska".utf8)))
+        let segment: [UInt8] = [0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
+            + element([0x16, 0x54, 0xAE, 0x6B], entry) + cluster
+        let index = try MatroskaIndex(MemoryBytes(Data(header + segment)))
+        let frames = try index.frames(inCluster: 0, track: 1)
+        XCTAssertEqual(frames.map(\.time), [40])
+    }
+
     // MARK: Many clusters
 
     /// A Matroska file with two H.264 tracks and `clusters` clusters of one

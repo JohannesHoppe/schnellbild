@@ -318,6 +318,28 @@ final class PictureDecoderTests: XCTestCase {
         XCTAssertEqual(tiff[kCGImagePropertyTIFFMake] as? String, "Schnellbild")
     }
 
+    /// A RAW file's JPEG preview is decoded at the tile's size, not whole,
+    /// and one whose header states more than `DecodedPicture`'s pixels (a
+    /// crafted SOF of 10 000 × 10 000 over a few hundred bytes) is not
+    /// decoded at all: the tile is then developed at half size.
+    func testARawPreviewKeepsToThePixelLimit() throws {
+        let jpeg = try XCTUnwrap(FormatFixtures.written("public.jpeg", picture: FormatFixtures.cgImage(width: 400, height: 300)))
+        let small = try XCTUnwrap(CGImageSourceCreateWithData(jpeg as CFData, nil))
+        let tile = try XCTUnwrap(RawDecoder.compressedPreview(small, maxPixel: 128))
+        XCTAssertEqual(max(tile.width, tile.height), 128, "decoded at the tile's size")
+        let whole = try XCTUnwrap(RawDecoder.compressedPreview(small, maxPixel: 4096))
+        XCTAssertEqual(whole.width, 400, "never larger than it is")
+        var crafted = jpeg
+        let sof = try XCTUnwrap(crafted.firstRange(of: Data([0xFF, 0xC0])))
+        // length (2), precision (1), then height and width
+        let at = sof.upperBound + 3
+        crafted.replaceSubrange(at..<(at + 4), with: [0x27, 0x10, 0x27, 0x10])
+        let huge = try XCTUnwrap(CGImageSourceCreateWithData(crafted as CFData, nil))
+        let props = CGImageSourceCopyPropertiesAtIndex(huge, 0, nil) as? [CFString: Any]
+        XCTAssertEqual((props?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue, 10_000)
+        XCTAssertNil(RawDecoder.compressedPreview(huge, maxPixel: 128))
+    }
+
     /// LibRaw's development turns the picture upright by the file's
     /// orientation and applies the camera's white balance: compared with
     /// the reference picture itself, not with another development.

@@ -156,6 +156,34 @@ final class MediaTests: XCTestCase {
         XCTAssertNil(AnimationFrames.of(try source(FormatFixtures.written("public.png")), side: 16), "one picture")
     }
 
+    /// A HEIC sequence whose track states a time scale of 0 (each `mdhd`
+    /// set so in the bytes ImageIO writes): ImageIO gives its frames a delay
+    /// of NaN, which plays as 100 ms; every delay makes a `Duration`.
+    func testAFrameTimeThatIsNoNumberPlaysAsTheDefault() throws {
+        let heics = [kCGImagePropertyHEICSDictionary: [kCGImagePropertyHEICSDelayTime: 0.5]]
+        guard var data = FormatFixtures.written("public.heics", frames: 2, properties: heics) else {
+            throw XCTSkip("this macOS writes no HEIC sequence")
+        }
+        var patched = 0
+        var at = data.startIndex
+        while let found = data[at...].firstRange(of: Data("mdhd".utf8)) {
+            // version 0: 4 + 4 bytes of dates before the time scale, version 1: 8 + 8
+            let version = data[found.upperBound]
+            let scale = found.upperBound + 4 + (version == 1 ? 16 : 8)
+            guard scale + 4 <= data.endIndex else { break }
+            data.replaceSubrange(scale..<(scale + 4), with: [0, 0, 0, 0])
+            patched += 1
+            at = found.upperBound
+        }
+        XCTAssertGreaterThan(patched, 0, "the sequence has a media header")
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        guard CGImageSourceGetCount(source) > 1, let frames = AnimationFrames.of(source, side: 16) else { return }
+        for delay in frames.delays {
+            XCTAssertTrue(delay.isFinite && delay >= 0.02 && delay <= AnimationFrames.longestDelay, "\(delay)")
+            _ = Duration.seconds(delay)
+        }
+    }
+
     func testARedrawAtTheEndSeeksIntoTheLastFrame() {
         for duration in [3.04, 3.1, 3.0, 3.0999] {
             var seen: Set<Double> = []

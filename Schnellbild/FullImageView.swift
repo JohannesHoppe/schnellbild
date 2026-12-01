@@ -656,8 +656,12 @@ final class OpenedPicture: @unchecked Sendable {
 /// `budget`, else decoded again each round.
 final class AnimationFrames: @unchecked Sendable {
     let count: Int
-    /// Seconds per frame, as browsers show them (under 20 ms counts as 100 ms).
+    /// Seconds per frame, as browsers show them (under 20 ms, or no number,
+    /// counts as 100 ms; at most `longestDelay`).
     let delays: [Double]
+    /// The longest a frame stays: a stated time beyond it (1e300 s) is
+    /// held to it, so every delay makes a `Duration`.
+    static let longestDelay = 3600.0
     private let source: CGImageSource
     /// The longest side its frames are decoded at.
     let side: Int
@@ -698,8 +702,9 @@ final class AnimationFrames: @unchecked Sendable {
                                 kCGImagePropertyHEICSDictionary, kCGImagePropertyAVISDictionary]
 
     static func delay(of source: CGImageSource, at index: Int) -> Double {
-        guard let seconds = statedDelay(of: source, at: index) else { return 0.1 }
-        return seconds < 0.02 ? 0.1 : seconds
+        // A HEIC sequence whose track states a time scale of 0 gives NaN
+        guard let seconds = statedDelay(of: source, at: index), seconds.isFinite, seconds >= 0.02 else { return 0.1 }
+        return min(seconds, longestDelay)
     }
 
     /// The time frame `index` states, unclamped where it says so.
