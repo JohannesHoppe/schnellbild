@@ -1982,6 +1982,9 @@ final class BrowserModel: ObservableObject {
     private var adjustingByHand = false
     /// Whether the adjustment panel is open.
     @Published var showAdjustments = false
+    /// The picture whose upscaled version (`Upscaling`) is on screen, for the
+    /// badge; nil while the picture is shown as decoded (`FullImageView`).
+    @Published var upscaledShown: URL?
 
     /// The histogram and clipping warning (H): over a photo in the full
     /// view and the slideshow, the histogram panel and the clipped pixels
@@ -4738,6 +4741,8 @@ final class BrowserModel: ObservableObject {
             guard histogramApplies else { return false }
             toggleHistogram(); return true
         case "a" where !command: showAdjustments.toggle(); return true
+        // Upscale small pictures: only where macOS offers its scaler
+        case "u" where !command: return Upscaling.shared.toggle()
         case "k" where !command: showMiniKeyboard.toggle(); return true
         case "l" where !command: nextViewMode(); return true
         case "t" where !command:

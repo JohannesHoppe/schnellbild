@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "Пересвіти %@";
 "Shadows clipped %@" = "Провали в тінях %@";
 "Hide the histogram" = "Сховати гістограму";
+"Upscale small pictures" = "Підвищувати роздільність малих зображень";
+"Upscale Small Pictures" = "Підвищувати роздільність малих зображень";
+"Upscale" = "Підвищити роздільність";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "Зображенням до 1920 пікселів на бік, показаним більшими за свої пікселі, macOS підвищує роздільність у 4 рази";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "Малі зображення більшими: macOS підвищує роздільність у 4 рази, увімк. / вимк. (файли не змінюються)";
+"macOS is downloading the model for upscaling: %@" = "macOS завантажує модель для підвищення роздільності: %@";
+"The model for upscaling couldn't be downloaded: %@" = "Не вдалося завантажити модель для підвищення роздільності: %@";
+"macOS offers no upscaling here." = "macOS тут не пропонує підвищення роздільності.";
+"macOS stopped the download." = "macOS зупинила завантаження.";
+"Upscaled" = "Роздільність підвищено";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "Масштабувальник macOS тут не працює, тому зображення показано як є.";

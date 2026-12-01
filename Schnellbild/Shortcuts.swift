@@ -280,7 +280,7 @@ enum ShortcutAction: String, CaseIterable {
     case search
     // Grid and full view
     case back, forward, enclosingFolder, reload, sortName, sortKind, sortModified, sortTaken, sortSize, sortDistance
-    case fullScreen, enhance, adjust, openFolder, newWindow, reveal, openDefault, menus, quit
+    case fullScreen, enhance, adjust, upscale, openFolder, newWindow, reveal, openDefault, menus, quit
     case miniKeyboard, hiddenFiles, bookmark, bookmark1, bookmark2, bookmark3, bookmark4, bookmark5
     case bookmark6, bookmark7, bookmark8, bookmark9, bossKey, help
 
@@ -394,6 +394,7 @@ enum ShortcutAction: String, CaseIterable {
         case .fullScreen:        return Spec(group: .general, scope: Self.alsoInTour, standard: ["f"], performer: "f")
         case .enhance:           return Spec(group: .general, scope: Self.everywhere, standard: ["e"], performer: "e")
         case .adjust:            return Spec(group: .general, scope: Self.everywhere, standard: ["a"], performer: "a")
+        case .upscale:           return Spec(group: .general, scope: Self.everywhere, standard: ["u"], performer: "u")
         case .openFolder:        return Spec(group: .general, scope: Self.gridAndFull, standard: ["@o"], performer: nil)
         case .newWindow:         return Spec(group: .general, scope: Self.alsoInTour, standard: ["@n"], performer: nil)
         case .reveal:            return Spec(group: .general, scope: Self.gridAndFull, standard: ["@$r"], performer: nil)
@@ -446,6 +447,11 @@ enum ShortcutAction: String, CaseIterable {
         default:            return nil
         }
     }
+
+    /// Whether this Mac has the action: upscaling only where macOS offers
+    /// its scaler (`Upscaling.offered`); Settings, the help and the mini
+    /// keyboard leave out the others.
+    var isAvailable: Bool { self != .upscale || Upscaling.offered }
 
     /// The action's name in the settings.
     var name: String {
@@ -518,6 +524,7 @@ enum ShortcutAction: String, CaseIterable {
         case .fullScreen:        return String(localized: "Full Screen")
         case .enhance:           return String(localized: "Auto Enhance")
         case .adjust:            return String(localized: "Adjust")
+        case .upscale:           return String(localized: "Upscale Small Pictures")
         case .openFolder:        return String(localized: "Open Folder…")
         case .newWindow:         return String(localized: "New Window")
         case .reveal:            return String(localized: "Reveal in Finder")

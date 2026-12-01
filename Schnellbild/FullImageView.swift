@@ -59,6 +59,15 @@ struct FullImageView: View {
     /// The histogram and clipping of `picture` (H), measured only while
     /// the histogram is on; its overlay lies over the picture.
     @State private var clipping: PictureClipping?
+    /// The picture upscaled by macOS (`UpscaleRule`, the switch "Upscale
+    /// small pictures"), shown in its place once ready, with the look on it.
+    @State private var upscaled: Upscaled?
+    @ObservedObject private var upscaling = Upscaling.shared
+    /// The view's size and the display's scale the neighbours are upscaled
+    /// ahead for.
+    @State private var aheadView: (size: CGSize, scale: CGFloat)?
+    /// A failed download of the scaler's model is said for a while.
+    @State private var showsNotice = false
     @GestureState private var dragTranslation: CGSize = .zero
     @GestureState private var pinch: CGFloat = 1
     /// The pixels per point of the display this view's window is on (100 %
@@ -143,15 +152,19 @@ struct FullImageView: View {
                     // Decoded ahead (paged to from its neighbour): sharp at once
                     show((ready.image, ready.native, ready.picture, ready.opened), page: 0, sharper: false)
                     if let measured = ahead.clipping(url, modified: modified, side: maxPixel) { clippingMeasured(measured) }
+                    // upscaled ahead too
+                    if upscaling.active, let up = ahead.upscaled(url, modified: modified, side: maxPixel) {
+                        upscaled = Upscaled(url: url, side: up.side, image: up.image, picture: up.picture)
+                    }
                     // its look too, worked out ahead: shown with it from its first frame
                     if let looked = ahead.looked(url, modified: modified, side: maxPixel) {
                         autoLook = looked.auto
-                        if let rendered = looked.rendered, rendered.look == shownLook, rendered.side == decodedSide {
+                        if let rendered = looked.rendered, rendered.look == shownLook, rendered.side == baseSide {
                             enhanced = rendered
                         }
                     }
                     MainThreadWatch.log("full view \(url.lastPathComponent): decoded ahead at \(decodedSide) px"
-                                        + (enhanced != nil ? " with its look" : ""))
+                                        + (upscaled != nil ? ", upscaled" : "") + (enhanced != nil ? " with its look" : ""))
                 } else if anotherFile {
                     await loadAnotherFile(maxPixel: maxPixel)
                     MainThreadWatch.log("full view \(url.lastPathComponent): decoded at \(decodedSide) px")
@@ -165,6 +178,7 @@ struct FullImageView: View {
                 // The pictures ← → go to next, decoded while this one is looked at
                 if !Task.isCancelled {
                     aheadSide = maxPixel
+                    aheadView = (geo.size, displayScale)
                     prepareAhead()
                 }
             }
@@ -190,7 +204,14 @@ struct FullImageView: View {
                     panOffset.height += (request.up ? 1 : -1) * geo.size.height / 5
                 }
             }
-            .task(id: EnhanceJob(shown: shown, enhancement: model.enhancement, ready: picture != nil, side: decodedSide)) {
+            // Shown larger than its pixels with the switch on: upscaled by
+            // macOS, replacing the picture once ready (zoomed in further:
+            // again, larger, from the scaler's result kept)
+            .task(id: UpscaleJob(shown: shown, side: upscaleSide(in: geo.size), ready: picture != nil,
+                                 model: upscaling.model == .ready)) {
+                await upscale(in: geo.size)
+            }
+            .task(id: EnhanceJob(shown: shown, enhancement: model.enhancement, ready: picture != nil, side: baseSide)) {
                 await enhance()
             }
             .task(id: ClippingJob(shown: shown, on: model.showHistogram, side: decodedSide, ready: picture != nil)) {
@@ -200,9 +221,40 @@ struct FullImageView: View {
                 await animate()
             }
         }
+        .overlay(alignment: .top) {
+            if let notice = upscaling.notice, showsNotice {
+                Text(notice)
+                    .font(.callout)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .padding(12)
+                    .accessibilityIdentifier("upscaleNotice")
+                    .allowsHitTesting(false)
+            }
+        }
+        // The model's download while it runs; a failure for 10 s
+        .task(id: upscaling.model) {
+            switch upscaling.model {
+            case .downloading: showsNotice = true
+            case .failed, .silent:
+                showsNotice = true
+                try? await Task.sleep(for: .seconds(10))
+                if !Task.isCancelled { showsNotice = false }
+            case .unknown, .ready: showsNotice = false
+            }
+        }
+        // The badge says so while the upscaled picture is the one on screen
+        .onChange(of: showsUpscaled, initial: true) { _, shows in
+            let shown: URL? = shows ? url : nil
+            if model.upscaledShown != shown { model.upscaledShown = shown }
+        }
         .onDisappear {
             model.picturesAhead.clear()
             model.clippingMeasured(nil, of: url)
+            if model.upscaledShown == url { model.upscaledShown = nil }
         }
         .onChange(of: model.zoom) { old, new in
             panOffset = BrowserModel.panOffset(panOffset, zoomedFrom: old, to: new)
@@ -220,8 +272,31 @@ struct FullImageView: View {
             animation = nil
             clipping = nil
             model.clippingMeasured(nil, of: old.url)
+            upscaled = nil
         }
     }
+
+    struct Upscaled {
+        let url: URL
+        /// Its longest side.
+        let side: Int
+        let image: NSImage
+        let picture: CGImage
+    }
+
+    /// The picture on screen is the upscaled one (with the look on it, where
+    /// there is a look): not while the decode or a look rendered on it shows.
+    private var showsUpscaled: Bool {
+        guard let upscaled, upscaled.url == url, frame == nil else { return false }
+        guard shownLook != nil, let enhanced else { return true }
+        return enhanced.side == upscaled.side
+    }
+
+    /// The picture the look is rendered on: the upscaled one once there.
+    private var basePicture: CGImage? { upscaled?.picture ?? picture }
+
+    /// The longest side of `basePicture` (0 before the picture is decoded).
+    private var baseSide: Int { upscaled?.side ?? decodedSide }
 
     /// The file, its date and, for a PDF, the page on screen (0 for every
     /// other file).
@@ -240,7 +315,7 @@ struct FullImageView: View {
     private var shownImage: NSImage? {
         if let frame { return frame.image }
         if shownLook != nil, let enhanced { return enhanced.image }
-        return image
+        return upscaled?.image ?? image
     }
 
     /// The clipping overlay while the histogram is on (not over an
@@ -275,6 +350,7 @@ struct FullImageView: View {
     private var accessibilityState: String {
         var state = "zoom \(Int((model.zoom * 100).rounded())) %, rotation \(Int(model.rotation))°, "
         if decodedSide > 0 { state += "decoded \(decodedSide) px, " }
+        if let upscaled { state += "upscaled \(upscaled.side) px, " }
         state += failed ? "failed" : image == nil || waiting ? "loading" : "loaded"
         if shownLook != nil && enhanced?.look == shownLook { state += model.enhance ? ", enhanced" : ", adjusted" }
         if let frame { state += ", frame \(frame.index + 1) of \(frame.count)" }
@@ -520,7 +596,7 @@ struct FullImageView: View {
     /// it with the look, off the main thread. While sliders move, the last
     /// rendered picture stays until the new one is ready.
     private func enhance() async {
-        guard model.enhancement != .off, let picture else { return }
+        guard model.enhancement != .off, let picture = basePicture else { return }
         if model.enhance {
             if autoLook == nil {
                 let measured = await Task.detached(priority: .userInitiated) {
@@ -533,7 +609,7 @@ struct FullImageView: View {
         } else {
             try? await Task.sleep(for: .milliseconds(30))   // a slider still moving
         }
-        let side = decodedSide
+        let side = baseSide
         guard !Task.isCancelled, let look = shownLook, enhanced?.look != look || enhanced?.side != side else { return }
         let result = await Task.detached(priority: .userInitiated) {
             Look.render(picture, with: look)
@@ -550,9 +626,10 @@ struct FullImageView: View {
     private func prepareAhead() {
         guard aheadSide > 0, let image, let picture, let nativeSize, drawn?.url == url, !PDFPages.isPDF(url) else { return }
         let measured = clipping.flatMap { $0.width == picture.width && $0.height == picture.height ? $0 : nil }
-        model.picturesAhead.prepare(current: (url, modified, (image, nativeSize, picture, opened), (autoLook, enhanced), measured),
+        let up = upscaled.map { (side: $0.side, image: $0.image, picture: $0.picture) }
+        model.picturesAhead.prepare(current: (url, modified, (image, nativeSize, picture, opened), (autoLook, enhanced), measured, up),
                                     neighbours: model.pictureNeighbours, side: aheadSide, enhancement: model.enhancement,
-                                    histogram: model.showHistogram)
+                                    histogram: model.showHistogram, upscaleView: upscaling.active ? aheadView : nil)
     }
 
     private struct ClippingJob: Equatable {
@@ -582,6 +659,51 @@ struct FullImageView: View {
     private func clippingMeasured(_ measured: PictureClipping) {
         clipping = measured
         model.clippingMeasured(measured, of: url)
+    }
+
+    private struct UpscaleJob: Equatable {
+        let shown: Shown
+        let side: Int?
+        let ready: Bool
+        /// The scaler's model there (asked for when a picture first needs it)
+        let model: Bool
+    }
+
+    /// The longest side the picture on screen is shown at upscaled, nil
+    /// when it isn't (`UpscaleRule`): the switch on, a
+    /// still picture without transparency decoded at its full size, at most
+    /// 1920 pixels a side, shown larger than its pixels (zoomed in: with
+    /// room for a few more steps, as `wantedSide`).
+    private func upscaleSide(in container: CGSize) -> Int? {
+        guard upscaling.wanted, let picture, let nativeSize, frame == nil, opened?.url == url,
+              UpscaleRule.applies(vector: VectorPicture.isVector(url), animated: opened?.animated ?? false, alpha: picture.hasAlpha),
+              max(picture.width, picture.height) + 1 >= Int(max(nativeSize.width, nativeSize.height)) else { return nil }
+        let zoom = model.zoom > 1.01 ? model.zoom * 1.5 : model.zoom
+        let magnification = UpscaleRule.magnification(picture: CGSize(width: picture.width, height: picture.height), view: container,
+                                                      displayScale: displayScale, zoom: zoom, rotationFit: rotationFitScale(in: container))
+        return UpscaleRule.side(width: picture.width, height: picture.height, magnification: magnification)
+    }
+
+    /// Upscales the picture on screen when `upscaleSide` says so; what is
+    /// shown stays until the result is there. Larger than needed already
+    /// (zoomed out again): kept.
+    private func upscale(in container: CGSize) async {
+        guard let side = upscaleSide(in: container), let picture else {
+            if upscaled != nil { upscaled = nil; prepareAhead() }
+            return
+        }
+        // The first picture that needs it asks macOS for the scaler's model
+        guard upscaling.active else { upscaling.requestModel(); return }
+        if let upscaled, upscaled.url == url, upscaled.side >= side { return }
+        // A window still being resized, a zoom still going on
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled else { return }
+        let url = self.url, modified = self.modified
+        guard let result = await UpscaleStore.shown(picture, of: url, modified: modified, side: side, urgent: true),
+              !Task.isCancelled else { return }
+        upscaled = Upscaled(url: url, side: max(result.width, result.height), image: NSImage(pixels: result), picture: result)
+        MainThreadWatch.log("full view \(url.lastPathComponent): upscaled to \(side) px")
+        prepareAhead()
     }
 }
 
@@ -804,9 +926,15 @@ enum VectorPicture {
         let side: Int
     }
 
+    /// A picture upscaled (`UpscaleRule`) with its longest side.
+    typealias Upscaled = (side: Int, image: NSImage, picture: CGImage)
+
     private var kept: [Key: Decoded] = [:]
     private var looks: [Key: Looked] = [:]
     private var clippings: [Key: PictureClipping] = [:]
+    private var upscales: [Key: Upscaled] = [:]
+    /// Pictures the rule leaves as they are (no need to look again).
+    private var notUpscaled: Set<Key> = []
     private var work: Task<Void, Never>?
 
     /// The picture of `url` decoded ahead with `side` as its longest side
@@ -815,7 +943,13 @@ enum VectorPicture {
         kept[Key(url: url, modified: modified, side: side)]
     }
 
-    /// The look worked out ahead for the picture `decoded` gave.
+    /// The picture upscaled ahead for a view whose longest side is `side`.
+    func upscaled(_ url: URL, modified: Date?, side: Int) -> Upscaled? {
+        upscales[Key(url: url, modified: modified, side: side)]
+    }
+
+    /// The look worked out ahead for the picture `decoded` gave (on the
+    /// upscaled one where there is one).
     func looked(_ url: URL, modified: Date?, side: Int) -> Looked? {
         looks[Key(url: url, modified: modified, side: side)]
     }
@@ -826,12 +960,16 @@ enum VectorPicture {
     }
 
     /// Keeps the picture on screen (`current`, with its look as far as it
-    /// is known) and decodes `neighbours` one after the other, off the main
-    /// thread, each then measured and rendered with the look `enhancement`
-    /// gives it, and with `histogram` measured; everything else goes. A call before they are done stops
-    /// the work still to come.
-    func prepare(current: (url: URL, modified: Date?, decoded: Decoded, looked: Looked, clipping: PictureClipping?),
-                 neighbours: [GridEntry], side: Int, enhancement: Enhancement, histogram: Bool = false) {
+    /// is known and upscaled where it is) and decodes `neighbours` one after
+    /// the other, off the main thread, each then upscaled for a view of
+    /// `upscaleView` (the switch on: points and the display's scale; the
+    /// scaler's results kept in `UpscaleStore` within its budget), measured
+    /// and rendered with the look `enhancement` gives it, and with
+    /// `histogram` measured; everything else goes. A call before they are
+    /// done stops the work still to come.
+    func prepare(current: (url: URL, modified: Date?, decoded: Decoded, looked: Looked, clipping: PictureClipping?, upscaled: Upscaled?),
+                 neighbours: [GridEntry], side: Int, enhancement: Enhancement, histogram: Bool = false,
+                 upscaleView: (size: CGSize, scale: CGFloat)? = nil) {
         work?.cancel()
         let shown = Key(url: current.url, modified: current.modified, side: side)
         // (a PDF is drawn page by page through its open document)
@@ -840,10 +978,14 @@ enum VectorPicture {
         kept = kept.filter { wanted.contains($0.key) }
         looks = looks.filter { wanted.contains($0.key) }
         clippings = clippings.filter { wanted.contains($0.key) }
+        upscales = upscaleView == nil ? [:] : upscales.filter { wanted.contains($0.key) }
+        notUpscaled = notUpscaled.filter { wanted.contains($0) }
         kept[shown] = current.decoded
         looks[shown] = current.looked
         clippings[shown] = current.clipping
-        let missing = wanted.filter { kept[$0] == nil || needsLook($0, enhancement) || histogram && needsClipping($0) }
+        upscales[shown] = current.upscaled
+        let missing = wanted.filter { kept[$0] == nil || needsLook($0, enhancement) || histogram && needsClipping($0)
+            || needsUpscale($0, upscaleView) }
         guard !missing.isEmpty else { return }
         work = Task { [weak self] in
             for key in missing {
@@ -860,12 +1002,26 @@ enum VectorPicture {
                     }
                 }
                 guard let decoded else { continue }
-                let picture = decoded.picture
+                let decodedPicture = decoded.picture
                 if histogram, self.needsClipping(key), PictureClipping.measures(key.url, opened: decoded.opened) {
-                    let measured = await detachedCancellable(priority: .utility) { PictureClipping.measure(picture) }
+                    let measured = await detachedCancellable(priority: .utility) { PictureClipping.measure(decodedPicture) }
                     guard !Task.isCancelled else { return }
                     self.clippings[key] = measured
                 }
+                if self.needsUpscale(key, upscaleView), let view = upscaleView {
+                    let side = Self.upscaleSide(decoded, url: key.url, view: view)
+                    if let side, let result = await UpscaleStore.shown(decoded.picture, of: key.url, modified: key.modified,
+                                                                         side: side, urgent: false) {
+                        guard !Task.isCancelled else { return }
+                        self.upscales[key] = (max(result.width, result.height), NSImage(pixels: result), result)
+                        // its look goes onto the upscaled picture
+                        self.looks[key]?.rendered = nil
+                    } else {
+                        guard !Task.isCancelled else { return }
+                        if side == nil { self.notUpscaled.insert(key) }
+                    }
+                }
+                let picture = self.upscales[key]?.picture ?? decoded.picture
                 guard self.needsLook(key, enhancement) else { continue }
                 var looked = self.looks[key] ?? (nil, nil)
                 if enhancement == .auto, looked.auto == nil {
@@ -895,6 +1051,22 @@ enum VectorPicture {
         }
     }
 
+    /// Whether the picture of `key` is still to be upscaled for `view`.
+    private func needsUpscale(_ key: Key, _ view: (size: CGSize, scale: CGFloat)?) -> Bool {
+        view != nil && upscales[key] == nil && !notUpscaled.contains(key)
+    }
+
+    /// The longest side a neighbour is shown at upscaled, fitted into `view`
+    /// (paging shows it fitted, not zoomed), nil when the rule leaves it.
+    nonisolated static func upscaleSide(_ decoded: Decoded, url: URL, view: (size: CGSize, scale: CGFloat)) -> Int? {
+        let picture = decoded.picture
+        guard UpscaleRule.applies(vector: VectorPicture.isVector(url), animated: decoded.opened?.animated ?? false, alpha: picture.hasAlpha),
+              max(picture.width, picture.height) + 1 >= Int(max(decoded.native.width, decoded.native.height)) else { return nil }
+        let magnification = UpscaleRule.magnification(picture: CGSize(width: picture.width, height: picture.height),
+                                                      view: view.size, displayScale: view.scale, zoom: 1)
+        return UpscaleRule.side(width: picture.width, height: picture.height, magnification: magnification)
+    }
+
     /// Whether the picture of `key` still lacks the look `enhancement` shows.
     private func needsLook(_ key: Key, _ enhancement: Enhancement) -> Bool {
         guard enhancement != .off else { return false }
@@ -916,5 +1088,7 @@ enum VectorPicture {
         kept = [:]
         looks = [:]
         clippings = [:]
+        upscales = [:]
+        notUpscaled = []
     }
 }

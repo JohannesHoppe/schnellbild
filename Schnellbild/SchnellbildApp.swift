@@ -14,6 +14,7 @@ struct SchnellbildApp: App {
     @StateObject private var focus = WindowFocus.shared
     /// The keys the menu items show and answer to (Settings → Keyboard).
     @StateObject private var shortcuts = Shortcuts.shared
+    @StateObject private var upscaling = Upscaling.shared
     private let defaults: UserDefaults
     private var window: WindowModel { focus.current ?? first }
     private var model: BrowserModel { window.active }
@@ -55,6 +56,8 @@ struct SchnellbildApp: App {
         BrowserModel.watchFoldersByDefault = true
         DiskEvents.start()
         VideoBarPlacement.shared.use(defaults)
+        // Upscale small pictures, as left (the model looked at when it is on)
+        Upscaling.shared.use(defaults)
         // The Inspector's map and place names, from the map data the app carries
         OfflineGeography.provider = BundledGeography.make()
         let left = BrowserModel(defaults: defaults)
@@ -181,6 +184,11 @@ struct SchnellbildApp: App {
                         .disabled(!model.histogramApplies || window.anySheetOpen)
                 }
                 .disabled(away)
+                // App-wide, as the switch in the adjustments panel; only where macOS offers its scaler
+                if upscaling.available {
+                    Toggle("Upscale Small Pictures", isOn: Binding(get: { upscaling.isOn }, set: { upscaling.set($0) }))
+                        .keyboardShortcut(shortcuts.menuShortcut(.upscale))
+                }
                 // As in the Finder (⇧⌘.); also in Settings → General: app-wide
                 Toggle("Show Hidden Files", isOn: Binding(get: { window.showHiddenFiles }, set: { window.showHiddenFiles = $0 }))
                     .keyboardShortcut(shortcuts.menuShortcut(.hiddenFiles))

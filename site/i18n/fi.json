@@ -130,6 +130,11 @@
       "text": "<p><kbd>H</kbd> näyttää kuvan histogrammin: punaisen, vihreän ja sinisen kanavan sekä kirkkauden. Puhki palaneet kohokohdat, puhdasta valkoista ilman mitään pelastettavaa, näkyvät kuvassa punaisina, tukkeutuneet varjot sinisinä, kuten Lightroomissa. Paneeli kertoo, kuinka suuri osa kuvasta on leikkautunut, mitattuna itse tiedostosta: automaattinen parannus ja liukusäätimet eivät muuta sitä. 16-bittisessä tai HDR-tiedostossa vain sen oma enimmäisarvo lasketaan leikkautuneeksi.</p>"
     },
     {
+      "title": "Pienet kuvat suuremmiksi macOS:n skaalauksella",
+      "text": "<p>Pieni kuva suuressa ikkunassa tai lähennettynä pehmenee, jos sitä vain suurennetaan. Ellet kytke sitä pois (<kbd>U</kbd>), macOS:n oma skaalain tekee siitä ensin nelinkertaisen: reunat ja ohuet viivat pysyvät terävinä, eikä kuvaan tule yksityiskohtia, joita siinä ei ole. Kuville, joiden sivu on enintään 1920 pikseliä, macOS 26:sta alkaen. Ensimmäisellä kerralla macOS lataa Applen mallin kerran; Schnellbild itse ei lähetä mitään, ja tiedostosi pysyvät ennallaan.</p>",
+      "alt": "Pieni kuva skaalattuna koko näkymässä"
+    },
+    {
       "title": "Mikä tiedosto oikeasti on",
       "text": "<p><kbd>I</kbd> tai <kbd>⌘</kbd> + <kbd>I</kbd> avaa tiedoston tiedot kuvan viereen: milloin ja missä se on otettu, pienen kartan ja lähimmän paikkakunnan kera, kamera ja objektiivi, formaatti, resoluutio, koodekit, bittinopeus, bittisyvyys ja väriprofiili sekä jokainen metatietoavain (EXIF, GPS, IPTC, XMP, QuickTime) suodatettavaksi ja kopioitavaksi. Aika ja paikka saadaan myös XMP-sivutiedostoista, GoPron tai DJI-dronen GPS-tiedoista, Sonyn klippitiedostoista ja kansion GPX-jäljistä.</p><p>Jos tiedostopääte ei vastaa sisältöä, saat huomautuksen. Tiedostot, joiden nimi ei kerro mitään, tunnistetaan sisällöstä, ja kesken olevat lataukset (.part, .crdownload …) näkyvät niin pitkälle kuin ne ovat ehtineet.</p>",
       "alt": "Tiedoston tiedot kuvan vieressä"

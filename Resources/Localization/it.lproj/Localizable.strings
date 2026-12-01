@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "Luci bruciate %@";
 "Shadows clipped %@" = "Ombre chiuse %@";
 "Hide the histogram" = "Nascondi l’istogramma";
+"Upscale small pictures" = "Aumenta la risoluzione delle immagini piccole";
+"Upscale Small Pictures" = "Aumenta la risoluzione delle immagini piccole";
+"Upscale" = "Aumenta risoluzione";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "Le immagini fino a 1920 pixel per lato, mostrate più grandi dei loro pixel, vengono portate a una risoluzione 4× da macOS";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "Immagini piccole mostrate più grandi: risoluzione aumentata 4× da macOS, attiva / disattiva (i file non vengono modificati)";
+"macOS is downloading the model for upscaling: %@" = "macOS sta scaricando il modello per l'aumento di risoluzione: %@";
+"The model for upscaling couldn't be downloaded: %@" = "Impossibile scaricare il modello per l'aumento di risoluzione: %@";
+"macOS offers no upscaling here." = "macOS non offre l'aumento di risoluzione qui.";
+"macOS stopped the download." = "macOS ha interrotto il download.";
+"Upscaled" = "Risoluzione aumentata";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "Lo strumento di macOS qui non funziona, quindi le immagini vengono mostrate così come sono.";

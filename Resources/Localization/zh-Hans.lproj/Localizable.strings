@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "过曝的高光 %@";
 "Shadows clipped %@" = "死黑的阴影 %@";
 "Hide the histogram" = "隐藏直方图";
+"Upscale small pictures" = "小图片超分辨率放大";
+"Upscale Small Pictures" = "小图片超分辨率放大";
+"Upscale" = "超分辨率";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "每边不超过 1920 像素、显示得比自身像素更大的图片，由 macOS 以超分辨率放大 4 倍";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "放大显示的小图片：由 macOS 超分辨率放大 4 倍，开启 / 关闭（文件不会被更改）";
+"macOS is downloading the model for upscaling: %@" = "macOS 正在下载超分辨率模型：%@";
+"The model for upscaling couldn't be downloaded: %@" = "无法下载超分辨率模型：%@";
+"macOS offers no upscaling here." = "macOS 在这里不提供超分辨率。";
+"macOS stopped the download." = "macOS 已停止下载。";
+"Upscaled" = "已超分辨率放大";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "macOS 的超分辨率功能在这里无法使用，因此图片按原样显示。";

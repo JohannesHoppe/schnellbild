@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "Hautes lumières écrêtées %@";
 "Shadows clipped %@" = "Ombres bouchées %@";
 "Hide the histogram" = "Masquer l’histogramme";
+"Upscale small pictures" = "Mettre à l'échelle les petites images";
+"Upscale Small Pictures" = "Mettre à l'échelle les petites images";
+"Upscale" = "Mise à l'échelle";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "Les images de 1920 pixels de côté au plus, affichées plus grandes que leurs pixels, sont mises à l'échelle 4× par macOS";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "Petites images affichées en plus grand : mises à l'échelle 4× par macOS, activer / désactiver (les fichiers ne sont pas modifiés)";
+"macOS is downloading the model for upscaling: %@" = "macOS télécharge le modèle de mise à l'échelle : %@";
+"The model for upscaling couldn't be downloaded: %@" = "Le modèle de mise à l'échelle n'a pas pu être téléchargé : %@";
+"macOS offers no upscaling here." = "macOS ne propose pas la mise à l'échelle ici.";
+"macOS stopped the download." = "macOS a arrêté le téléchargement.";
+"Upscaled" = "Mis à l'échelle";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "L'outil de mise à l'échelle de macOS ne fonctionne pas ici : les images sont affichées telles quelles.";

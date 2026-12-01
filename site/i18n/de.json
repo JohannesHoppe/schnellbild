@@ -130,6 +130,11 @@
       "text": "<p><kbd>H</kbd> zeigt das Histogramm eines Fotos, mit den Kanälen Rot, Grün und Blau und der Helligkeit. Ausgefressene Lichter, reines Weiß ohne jede Zeichnung, werden im Bild rot, abgesoffene Schatten blau, wie in Lightroom. Das Feld nennt, wie viel des Bildes beschnitten ist. Die Werte stammen aus der Datei selbst: Automatisch verbessern und die Regler ändern daran nichts. In einer 16-Bit- oder HDR-Datei zählt nur ihr eigenes Maximum als beschnitten.</p>"
     },
     {
+      "title": "Kleine Bilder, von macOS hochskaliert",
+      "text": "<p>Ein kleines Bild im großen Fenster, oder hineingezoomt, wird weich, wenn es nur vergrößert wird. Solange du es nicht ausschaltest (<kbd>U</kbd>), macht es der Skalierer von macOS zuerst viermal so groß: Kanten und feine Linien bleiben scharf, und es kommt kein Detail hinzu, das das Bild nicht hat. Für Bilder bis 1920 Pixel je Seite, ab macOS 26. Beim ersten Mal lädt macOS einmal Apples Modell dafür; Schnellbild selbst sendet nichts, und deine Dateien bleiben, wie sie sind.</p>",
+      "alt": "Ein kleines Bild, hochskaliert in der Vollansicht"
+    },
+    {
       "title": "Was die Datei wirklich ist",
       "text": "<p><kbd>I</kbd> oder <kbd>⌘</kbd> + <kbd>I</kbd> öffnet die Datei-Info neben dem Bild: wann und wo es aufgenommen wurde, mit kleiner Karte und dem Ort in der Nähe, Kamera und Objektiv, Format, Auflösung, Codecs, Bitrate, Farbtiefe und Farbprofil, dazu jeder Metadaten-Schlüssel (EXIF, GPS, IPTC, XMP, QuickTime) zum Filtern und Kopieren. Zeit und Ort kommen auch aus XMP-Begleitdateien, den GPS-Daten einer GoPro oder DJI-Drohne, Sonys Clip-Dateien und GPX-Tracks im Ordner.</p><p>Passt die Dateiendung nicht zum Inhalt, gibt es einen Hinweis. Dateien, deren Name nichts verrät, zählen nach ihrem Inhalt, und Downloads, die noch laufen (.part, .crdownload …), zeigen, was schon angekommen ist.</p>",
       "alt": "Die Datei-Info neben einem Foto"

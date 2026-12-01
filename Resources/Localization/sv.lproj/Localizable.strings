@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "Utfrätta högdagrar %@";
 "Shadows clipped %@" = "Igenslutna skuggor %@";
 "Hide the histogram" = "Dölj histogrammet";
+"Upscale small pictures" = "Skala upp små bilder";
+"Upscale Small Pictures" = "Skala upp små bilder";
+"Upscale" = "Skala upp";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "Bilder på upp till 1920 pixlar per sida som visas större än sina pixlar skalas upp 4× av macOS";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "Små bilder som visas större: uppskalade 4× av macOS, på / av (filerna ändras inte)";
+"macOS is downloading the model for upscaling: %@" = "macOS hämtar modellen för uppskalning: %@";
+"The model for upscaling couldn't be downloaded: %@" = "Modellen för uppskalning kunde inte hämtas: %@";
+"macOS offers no upscaling here." = "macOS erbjuder inte uppskalning här.";
+"macOS stopped the download." = "macOS avbröt hämtningen.";
+"Upscaled" = "Uppskalad";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "macOS uppskalning fungerar inte här, så bilderna visas som de är.";

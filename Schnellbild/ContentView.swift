@@ -838,7 +838,7 @@ struct PaneView: View {
 
     private func positionBadge(entry: GridEntry, atTop: Bool) -> some View {
         VStack(spacing: 4) {
-            Text(badgeText(entry: entry))
+            Text(model.badgeText(entry: entry))
                 .font(.callout)
                 .accessibilityIdentifier("positionBadge")
             // A video: how far it has played
@@ -850,9 +850,14 @@ struct PaneView: View {
         .padding(atTop ? .top : .bottom, 16)
     }
 
+}
+
+extension BrowserModel {
     /// "3 / 12, name" (a PDF: ", Page 2 / 9"); in a slideshow "Slideshow, 3 / 57, name" ("57 so
-    /// far" while subfolders are still being walked).
-    private func badgeText(entry: GridEntry) -> String {
+    /// far" while subfolders are still being walked); ", Upscaled" while the picture on screen is
+    /// the upscaled one (`upscaledShown`).
+    func badgeText(entry: GridEntry) -> String {
+        let model = self
         var text: String
         if let show = model.slideshow {
             // While subfolders are still read the count isn't final: "57 so far"
@@ -873,9 +878,9 @@ struct PaneView: View {
         case .manual: text += ", " + String(localized: "Adjusted")
         case .off:    break
         }
+        if entry.kind == .image && model.upscaledShown == entry.url { text += ", " + String(localized: "Upscaled") }
         return text
     }
-
 }
 
 
@@ -1105,9 +1110,11 @@ struct DropZoneDelegate: DropDelegate {
 
 /// The look by hand: four sliders and the auto switch. With auto on, the
 /// sliders show what it sets for the item on screen; moving one switches
-/// auto off and carries on from there.
+/// auto off and carries on from there. Below them, where macOS offers its
+/// scaler, "Upscale small pictures" (`Upscaling`) with the model's download.
 struct AdjustmentsView: View {
     @EnvironmentObject var model: BrowserModel
+    @ObservedObject private var upscaling = Upscaling.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1119,6 +1126,20 @@ struct AdjustmentsView: View {
             slider("Contrast", \.contrast, -1...1, id: "contrast", help: String(localized: "Flatter or with more contrast"))
             slider("Saturation", \.saturation, -1...1, id: "saturation", help: String(localized: "Paler or more colourful"))
             slider("Sharpness", \.sharpness, 0...1, id: "sharpness", help: String(localized: "Sharpens edges"))
+            if upscaling.available {
+                Divider()
+                Toggle("Upscale small pictures", isOn: Binding(get: { upscaling.isOn }, set: { upscaling.set($0) }))
+                    .toggleStyle(.switch)
+                    .toolTip(Shortcuts.shared.tip(String(localized: "Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS"), .upscale))
+                    .accessibilityIdentifier("upscaleSwitch")
+                if let notice = upscaling.notice {
+                    Text(notice)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("upscaleState")
+                }
+            }
             // Note and button side by side where both fit whole; in languages
             // with a longer button (de, es, ru …) the note goes above it
             ViewThatFits(in: .horizontal) {

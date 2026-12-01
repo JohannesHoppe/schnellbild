@@ -41,7 +41,12 @@ struct MiniKeyboard: View {
     /// keys (after a click in it).
     enum Context { case grid, dualGrid, atlas, tour, picture, pdf, video, slideshow, playlist, playlistKeys }
 
+    /// The keys this Mac has (`ShortcutAction.isAvailable`).
     static func keys(for context: Context) -> [Key] {
+        allKeys(for: context).filter(\.action.isAvailable)
+    }
+
+    private static func allKeys(for context: Context) -> [Key] {
         switch context {
         case .grid:
             return [
@@ -115,6 +120,7 @@ struct MiniKeyboard: View {
                 Key(.info, "i", word: "Info"),
                 Key(.enhance, "e", word: "Auto Enhance"),
                 // (Adjust: the toolbar's button beside it, A)
+                Key(.upscale, "u", word: "Upscale"),
                 Key(.fullScreen, "f", word: "Full Screen"),
                 Key(.closeFullView, "escape", word: "Grid"),
                 Key(.help, "f1", word: "Help"),
@@ -163,6 +169,7 @@ struct MiniKeyboard: View {
                 Key(.info, "i", word: "Info"),
                 Key(.enhance, "e", word: "Auto Enhance"),
                 Key(.adjust, "a", word: "Adjust"),
+                Key(.upscale, "u", word: "Upscale"),
                 Key(.fullScreen, "f", word: "Full Screen"),
                 Key(.endSlideshow, "escape", word: "End"),
             ]

@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "Patlamış parlak alanlar %@";
 "Shadows clipped %@" = "Kapanmış gölgeler %@";
 "Hide the histogram" = "Histogramı gizle";
+"Upscale small pictures" = "Küçük resimlerin çözünürlüğünü yükselt";
+"Upscale Small Pictures" = "Küçük Resimlerin Çözünürlüğünü Yükselt";
+"Upscale" = "Çözünürlüğü yükselt";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "Bir kenarı en çok 1920 piksel olan ve piksellerinden büyük gösterilen resimlerin çözünürlüğünü macOS 4 kat yükseltir";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "Büyük gösterilen küçük resimler: macOS çözünürlüğü 4 kat yükseltir, aç / kapat (dosyalar değiştirilmez)";
+"macOS is downloading the model for upscaling: %@" = "macOS çözünürlük yükseltme modelini indiriyor: %@";
+"The model for upscaling couldn't be downloaded: %@" = "Çözünürlük yükseltme modeli indirilemedi: %@";
+"macOS offers no upscaling here." = "macOS burada çözünürlük yükseltme sunmuyor.";
+"macOS stopped the download." = "macOS indirmeyi durdurdu.";
+"Upscaled" = "Çözünürlük yükseltildi";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "macOS ölçekleyicisi burada çalışmıyor, bu yüzden resimler olduğu gibi gösteriliyor.";

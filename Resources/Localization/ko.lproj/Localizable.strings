@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "날아간 하이라이트 %@";
 "Shadows clipped %@" = "뭉개진 그림자 %@";
 "Hide the histogram" = "히스토그램 숨기기";
+"Upscale small pictures" = "작은 이미지 업스케일";
+"Upscale Small Pictures" = "작은 이미지 업스케일";
+"Upscale" = "업스케일";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "한 변이 1920픽셀 이하이고 픽셀보다 크게 표시되는 이미지를 macOS가 4배로 업스케일합니다";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "크게 표시한 작은 이미지: macOS가 4배로 업스케일, 켜기 / 끄기 (파일은 변경되지 않습니다)";
+"macOS is downloading the model for upscaling: %@" = "macOS가 업스케일 모델을 다운로드하는 중: %@";
+"The model for upscaling couldn't be downloaded: %@" = "업스케일 모델을 다운로드할 수 없습니다: %@";
+"macOS offers no upscaling here." = "이 Mac의 macOS는 업스케일을 제공하지 않습니다.";
+"macOS stopped the download." = "macOS가 다운로드를 중단했습니다.";
+"Upscaled" = "업스케일됨";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "여기서는 macOS 스케일러가 작동하지 않아 이미지를 그대로 표시합니다.";

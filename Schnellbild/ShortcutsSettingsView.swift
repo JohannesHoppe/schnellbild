@@ -79,7 +79,7 @@ struct ShortcutsSettingsView: View {
             List {
                 ForEach(ShortcutGroup.allCases, id: \.self) { group in
                     let actions = ShortcutAction.allCases.filter {
-                        $0.group == group && (!onlyDiffering || shortcuts.differsFromStandard($0))
+                        $0.group == group && $0.isAvailable && (!onlyDiffering || shortcuts.differsFromStandard($0))
                             && shortcuts.matches($0, search: search)
                     }
                     if !actions.isEmpty {

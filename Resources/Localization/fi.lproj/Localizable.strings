@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "Puhki palaneet kohokohdat %@";
 "Shadows clipped %@" = "Tukkeutuneet varjot %@";
 "Hide the histogram" = "Piilota histogrammi";
+"Upscale small pictures" = "Skaalaa pienet kuvat suuremmiksi";
+"Upscale Small Pictures" = "Skaalaa pienet kuvat suuremmiksi";
+"Upscale" = "Skaalaa";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "macOS skaalaa 4× suuremmiksi kuvat, joiden sivu on enintään 1920 pikseliä ja jotka näytetään pikseleitään suurempina";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "Pienet kuvat suurempina: macOS skaalaa ne 4×, päälle / pois (tiedostoja ei muuteta)";
+"macOS is downloading the model for upscaling: %@" = "macOS lataa skaalauksen mallia: %@";
+"The model for upscaling couldn't be downloaded: %@" = "Skaalauksen mallia ei voitu ladata: %@";
+"macOS offers no upscaling here." = "macOS ei tarjoa skaalausta tässä.";
+"macOS stopped the download." = "macOS keskeytti latauksen.";
+"Upscaled" = "Skaalattu";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "macOS:n skaalain ei toimi täällä, joten kuvat näytetään sellaisinaan.";
