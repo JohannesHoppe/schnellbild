@@ -549,6 +549,29 @@ final class CraftedArchiveTests: XCTestCase {
         huge.close()
     }
 
+    /// A stream released without `close()` stops its unpacking: the pass's
+    /// thread doesn't keep it alive with its chunks.
+    func testAStreamReleasedWithoutCloseStopsItsPass() throws {
+        final class Endless: ArchiveReader, @unchecked Sendable {
+            let ended = DispatchSemaphore(value: 0)
+            func walk(password: String?, listOnly: Bool, _ visit: (ArchiveItem) -> ArchiveVisit) throws -> Bool {
+                defer { ended.signal() }
+                guard case .read(let sink, let done) = visit(ArchiveItem(path: "movie.mkv", isDirectory: false, size: 1 << 40,
+                                                                          modified: nil, encrypted: false)) else { return true }
+                let bytes = [UInt8](repeating: 1, count: 4096)
+                while bytes.withUnsafeBytes({ sink($0) }) {}
+                done(nil)
+                return true
+            }
+        }
+        let reader = Endless()
+        var stream: ArchiveEntryStream? = ArchiveEntryStream(size: 1 << 40, reader: reader, path: "movie.mkv", password: nil,
+                                                             chunkSize: 4096, unreadLimit: 4, readLimit: 4)
+        XCTAssertEqual(try stream?.read(at: 0, count: 10).count, 10)
+        stream = nil
+        XCTAssertEqual(reader.ended.wait(timeout: .now() + 5), .success, "the pass ended")
+    }
+
     /// An entry that fails part way through its 4th chunk of 4096 bytes on
     /// the first pass (a read error on a share), and reads whole after.
     private final class FailsOnce: ArchiveReader, @unchecked Sendable {
