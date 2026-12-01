@@ -256,6 +256,27 @@ final class ArchiveTests: XCTestCase {
         XCTAssertEqual(data.count, 5000)
     }
 
+    /// A RAR5 cut short under its final name (a download stopped, a partial
+    /// copy) is read in part, never as whole, wherever it was cut (RAR5
+    /// always ends with its end header).
+    func testARarCutShortIsNeverReadAsWhole() async throws {
+        let tree = try TempTree(self)
+        for name in ["rar5-subdirs.rar", "rar5-solid.rar"] {
+            let whole = try Data(contentsOf: fixture(name))
+            let full = tree.root.appendingPathComponent("whole-" + name)
+            try whole.write(to: full)
+            let index = try await ArchiveStore.shared.index(of: full)
+            XCTAssertTrue(index.complete, name)
+            for cut in stride(from: 40, to: whole.count - 1, by: 3) {
+                let url = tree.root.appendingPathComponent("cut\(cut)-" + name)
+                try whole.prefix(cut).write(to: url)
+                if let index = try? await ArchiveStore.shared.index(of: url) {
+                    XCTAssertFalse(index.complete, "\(name) cut at \(cut)")
+                }
+            }
+        }
+    }
+
     /// A protected ZIP still downloading whose probe entry hasn't arrived
     /// (zeros where its data will be): no password can be told right or
     /// wrong, so the right one isn't turned down.

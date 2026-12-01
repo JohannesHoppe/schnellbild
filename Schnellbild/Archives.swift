@@ -394,8 +394,11 @@ struct RarReader: ArchiveReader {
         var seen = 0
         while true {
             let r = sb_rar_next(rar, &entry)
-            // ERAR_END_ARCHIVE; a download still in progress ends where it has got to
-            if r == 10 { return sb_rar_volume_missing(rar) == 0 && !DownloadName.isPartial(url.lastPathComponent) }
+            // ERAR_END_ARCHIVE; a download still in progress ends where it
+            // has got to, as does a file cut short under its final name
+            if r == 10 {
+                return sb_rar_volume_missing(rar) == 0 && sb_rar_cut_short(rar) == 0 && !DownloadName.isPartial(url.lastPathComponent)
+            }
             if r != 0 {
                 // Encrypted names: a wrong password shows as damaged data
                 if seen == 0, sb_rar_headers_encrypted(rar) != 0 { throw ArchiveError.needsPassword }
@@ -1008,7 +1011,8 @@ final class ArchiveStore: @unchecked Sendable {
                 // then counts as read in part
                 var pathBytes = 0
                 complete = try reader.walk(password: candidate, listOnly: true) { item in
-                    pathBytes += item.path.utf8.count
+                    // (a hard link's or copy's source too: kept with it)
+                    pathBytes += item.path.utf8.count + (item.source?.utf8.count ?? 0)
                     guard items.count < Self.indexLimit, pathBytes <= Self.indexPathBytes else { capped = true; return .stop }
                     items.append(item)
                     return .skip
