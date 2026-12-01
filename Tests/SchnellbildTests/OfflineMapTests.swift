@@ -491,6 +491,42 @@ final class OfflineMapTests: XCTestCase {
         XCTAssertEqual(places.languages, MapLanguages.supported)
     }
 
+    /// A span in another turn of the circle, as the doc allows, and numbers
+    /// out of every range: places or none, never a crash.
+    func testSpansInAnyTurnOfTheCircle() throws {
+        let places = try XCTUnwrap(bundledRenderer().places)
+        // West 400 is 40°: east from there to 0° is 320°
+        let wide = places.places(south: 40, north: 50, west: 400, east: 0, maxMinZoom: 3)
+        XCTAssertFalse(wide.isEmpty)
+        XCTAssertEqual(PlaceIndex.eastward(from: 400, to: 0), 320)
+        XCTAssertEqual(PlaceIndex.eastward(from: 10, to: -10), 340)
+        XCTAssertEqual(PlaceIndex.eastward(from: 0, to: 720), 720, "more than a turn: the whole circle")
+        XCTAssertTrue(PlaceIndex.longitude(100, west: 400, east: 0))
+        XCTAssertFalse(PlaceIndex.longitude(20, west: 400, east: 0), "20° lies west of 40°")
+        _ = places.places(south: .nan, north: 50, west: 0, east: 10, maxMinZoom: 5)
+        _ = places.places(south: -1e300, north: 1e300, west: -1e300, east: 1e300, maxMinZoom: 1)
+        _ = places.places(south: 40, north: 50, west: 1e300, east: 0, maxMinZoom: 1)
+    }
+
+    /// A camera that isn't finite has no tiles and is held to a finite one.
+    func testACameraThatIsntFiniteDoesntCrash() {
+        let size = CGSize(width: 800, height: 600)
+        for bad in [Double.nan, .infinity, -.infinity] {
+            let cameras = [MapCamera(center: Coordinate(latitude: bad, longitude: 10), zoom: 5),
+                           MapCamera(center: Coordinate(latitude: 10, longitude: bad), zoom: 5),
+                           MapCamera(center: Coordinate(latitude: 10, longitude: 10), zoom: bad, pitch: bad, heading: bad)]
+            for camera in cameras {
+                let viewport = MapViewport(camera: camera, size: size)
+                // (no whole tile index made of NaN or ∞: no trap)
+                _ = MapRenderer.tiles(for: viewport, zoom: MapRenderer.tileZoom(for: camera.zoom))
+                XCTAssertTrue(viewport.clamped().isFinite, "\(camera)")
+                XCTAssertTrue(GlobeProjection.held(camera, size: size).isFinite, "\(camera)")
+                XCTAssertTrue(GlobeProjection.held(camera, size: size, flatOnly: true).isFinite, "\(camera)")
+            }
+        }
+        XCTAssertEqual(MapRenderer.tileZoom(for: .nan), 0)
+    }
+
     func nearby(_ lat: Double, _ lon: Double) throws -> NearbyPlace? {
         try XCTUnwrap(bundledRenderer().places).nearby(Coordinate(latitude: lat, longitude: lon))
     }
@@ -602,6 +638,12 @@ final class OfflineMapTests: XCTestCase {
         XCTAssertEqual(MapLanguages.code(for: "zh-Hant-TW"), "zh-Hant")
         XCTAssertEqual(MapLanguages.code(for: "zh-TW"), "zh-Hant")
         XCTAssertEqual(MapLanguages.code(for: "zh-Hans-CN"), "zh-Hans")
+        // The script named wins over the region
+        XCTAssertEqual(MapLanguages.code(for: "zh-Hans-HK"), "zh-Hans")
+        XCTAssertEqual(MapLanguages.code(for: "zh-Hans-TW"), "zh-Hans")
+        XCTAssertEqual(MapLanguages.code(for: "zh_Hans_MO"), "zh-Hans")
+        XCTAssertEqual(MapLanguages.code(for: "zh-Hant-CN"), "zh-Hant")
+        XCTAssertEqual(MapLanguages.code(for: "zh-HK"), "zh-Hant")
         XCTAssertEqual(MapLanguages.code(for: "pt-PT"), "pt-BR")
         XCTAssertEqual(MapLanguages.code(for: "nn"), "nb")
         XCTAssertNil(MapLanguages.code(for: "ar"))
