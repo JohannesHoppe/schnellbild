@@ -20,6 +20,8 @@
 #
 #   Scripts/sign_app.sh <Schnellbild.app>
 set -euo pipefail
+# A relative argument names a path of the caller's: made absolute before the cd
+for arg in "$@"; do shift; case "$arg" in /*|'') set -- "$@" "$arg" ;; *) set -- "$@" "$PWD/$arg" ;; esac; done
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 APP="${1:?usage: sign_app.sh <Schnellbild.app>}"
@@ -40,12 +42,25 @@ FORMATS_ENT="$ROOT/FormatReader/FormatReader.entitlements"
 # without_profile <entitlements> <out>: what only a profile allows, left out
 without_profile() { "$ROOT/Scripts/entitlements.sh" "$1" "$2"; }
 
-# check_profile <profile> <entitlements> <bundle>: the profile allows what the
-# bundle is signed with (its App ID is the bundle's, its team and every
-# entitlement only a profile grants match), and hasn't run out. macOS would
-# refuse to start a part whose profile doesn't, and App Store Connect the upload.
+# The SHA-1 of each certificate of the keychains' signing identities named
+# <identity> (its name, or its SHA-1 itself)
+#   identity_hashes <identity>
+identity_hashes() {
+  security find-identity -v -p codesigning 2>/dev/null \
+    | sed -nE 's/^ *[0-9]+\) ([0-9A-F]{40}) "(.*)"$/\1 \2/p' \
+    | while read -r hash name; do
+        if [ "$name" = "$1" ] || [ "$hash" = "$1" ]; then echo "$hash"; fi
+      done
+}
+
+# check_profile <profile> <entitlements> <bundle> <identity>: the profile allows
+# what the bundle is signed with (its App ID is the bundle's, its team and
+# every entitlement only a profile grants match), was made for the
+# certificate of the identity that signs (a new certificate needs new
+# profiles, docs/SIGNING.md), and hasn't run out. macOS would refuse to start
+# a part whose profile doesn't, and App Store Connect the upload.
 check_profile() {
-  local profile="$1" ent="$2" bundle="$3" decoded name bundle_id key want got app_id team expires
+  local profile="$1" ent="$2" bundle="$3" identity="$4" decoded name bundle_id key want got app_id team expires i cert hashes found=""
   name="$(basename "$bundle")"
   decoded="$TMP/$name.profile.plist"
   security cms -D -i "$profile" > "$decoded" 2>/dev/null \
@@ -62,6 +77,16 @@ check_profile() {
     [ "$want" = "$got" ] \
       || { echo "!! $name is signed with $key = $want, its profile allows $got" >&2; exit 1; }
   done
+  hashes="$(identity_hashes "$identity")"
+  [ -n "$hashes" ] || { echo "!! no signing identity \"$identity\" in the keychains" >&2; exit 1; }
+  for ((i = 0; ; i++)); do
+    cert="$(plutil -extract "DeveloperCertificates.$i" raw -o - "$decoded" 2>/dev/null)" || break
+    cert="$(printf '%s' "$cert" | base64 -D | openssl x509 -inform der -noout -fingerprint -sha1 2>/dev/null \
+      | sed 's/.*=//; s/://g')" || continue
+    if [ -n "$cert" ] && printf '%s\n' "$hashes" | grep -qx "$cert"; then found=1; break; fi
+  done
+  [ -n "$found" ] \
+    || { echo "!! the profile for $name wasn't made for the certificate of $identity (make the profile again with it, docs/SIGNING.md)" >&2; exit 1; }
   expires="$(plutil -extract ExpirationDate raw -o - "$decoded")"
   [[ "$expires" > "$(date -u +%Y-%m-%dT%H:%M:%SZ)" ]] \
     || { echo "!! the profile for $name ran out on $expires (docs/SIGNING.md)" >&2; exit 1; }
@@ -73,9 +98,9 @@ if [ -n "$STORE_ID" ]; then
   for name in APP_PROFILE THUMBNAILS_PROFILE FORMATS_PROFILE; do
     [ -f "${!name:-}" ] || { echo "!! $name (an App Store provisioning profile) is missing" >&2; exit 1; }
   done
-  check_profile "$APP_PROFILE" "$APP_ENT" "$APP"
-  check_profile "$THUMBNAILS_PROFILE" "$THUMB_ENT" "$APPEX"
-  check_profile "$FORMATS_PROFILE" "$FORMATS_ENT" "$FORMATS"
+  check_profile "$APP_PROFILE" "$APP_ENT" "$APP" "$STORE_ID"
+  check_profile "$THUMBNAILS_PROFILE" "$THUMB_ENT" "$APPEX" "$STORE_ID"
+  check_profile "$FORMATS_PROFILE" "$FORMATS_ENT" "$FORMATS" "$STORE_ID"
   cp "$APP_PROFILE" "$APP/Contents/embedded.provisionprofile"
   cp "$THUMBNAILS_PROFILE" "$APPEX/Contents/embedded.provisionprofile"
   cp "$FORMATS_PROFILE" "$FORMATS/Contents/embedded.provisionprofile"
@@ -87,7 +112,7 @@ else
     echo "==> Signing with: $DEVID"
     OPTS=(--force --sign "$DEVID" --options runtime --timestamp)
     if [ -n "${FORMATS_PROFILE:-}" ] && [ -f "$FORMATS_PROFILE" ]; then
-      check_profile "$FORMATS_PROFILE" "$FORMATS_ENT" "$FORMATS"
+      check_profile "$FORMATS_PROFILE" "$FORMATS_ENT" "$FORMATS" "$DEVID"
       cp "$FORMATS_PROFILE" "$FORMATS/Contents/embedded.provisionprofile"
     else
       echo "   (media extension without its entitlement: no FORMATS_PROFILE)"
@@ -98,6 +123,13 @@ else
     OPTS=(--force --sign -)
     without_profile "$FORMATS_ENT" "$TMP/formats.entitlements"; FORMATS_ENT="$TMP/formats.entitlements"
   fi
+fi
+
+# A release (Developer ID or Mac App Store) carries only a VLCKit that passes
+# the module check: the copy in the app is checked, whoever built it
+if [ -n "$STORE_ID$DEVID" ]; then
+  MACOS_SIGN_IDENTITY="$DEVID" APPSTORE_SIGN_IDENTITY="$STORE_ID" \
+    "$ROOT/Scripts/check_vlckit.sh" "$APP/Contents/Frameworks/VLCKit.framework/Versions/A/VLCKit"
 fi
 
 is_macho() {

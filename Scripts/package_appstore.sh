@@ -12,13 +12,28 @@
 #     --bundle-id art.haushoppe.schnellbild --bundle-short-version-string <version> --bundle-version <build> \
 #     --apiKey … --apiIssuer …   (what .github/workflows/appstore.yml runs)
 set -euo pipefail
+# A relative argument names a path of the caller's: made absolute before the cd
+for arg in "$@"; do shift; case "$arg" in /*|'') set -- "$@" "$arg" ;; *) set -- "$@" "$PWD/$arg" ;; esac; done
 cd "$(dirname "$0")/.."
 APP="${1:-build/Schnellbild.app}"
 PKG="${2:-build/Schnellbild.pkg}"
 INSTALLER="$(printf '%s' "${APPSTORE_INSTALLER_IDENTITY:-}" | sed 's/^ *//; s/ *$//')"
 
-codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q 'com.apple.security.app-sandbox' \
-  || { echo "!! $APP is not the App Store variant (no App Sandbox)" >&2; exit 1; }
+# Every variant sign_app.sh makes is in the App Sandbox; only the App Store's
+# carries its provisioning profile, the App ID only a profile grants and the
+# App Store certificate. A signed package takes nothing else; a dry run (no
+# installer identity) takes any sandboxed build
+ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)"
+printf '%s' "$ENTITLEMENTS" | grep -q 'com.apple.security.app-sandbox' \
+  || { echo "!! $APP is not in the App Sandbox" >&2; exit 1; }
+if [ -n "$INSTALLER" ]; then
+  [ -f "$APP/Contents/embedded.provisionprofile" ] \
+    || { echo "!! $APP is not the App Store variant (no provisioning profile)" >&2; exit 1; }
+  printf '%s' "$ENTITLEMENTS" | grep -q 'com.apple.application-identifier' \
+    || { echo "!! $APP is not the App Store variant (no App ID entitlement)" >&2; exit 1; }
+  codesign -dvv "$APP" 2>&1 | grep -qE '^Authority=(Apple Distribution|3rd Party Mac Developer Application): ' \
+    || { echo "!! $APP is not signed for the App Store (Apple Distribution)" >&2; exit 1; }
+fi
 rm -f "$PKG"
 if [ -n "$INSTALLER" ]; then
   productbuild --component "$APP" /Applications --sign "$INSTALLER" "$PKG"

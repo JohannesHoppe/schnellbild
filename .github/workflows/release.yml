@@ -1,7 +1,8 @@
 # Builds, tests and publishes a release for a version tag (e.g. v0.3.0).
 #
-# With the Apple secrets (environment "release": tags v* and main only) the app
-# is signed with the Developer ID, packed into a DMG and submitted to Apple for
+# A tag v<x.y.z> is built once CI's push run of its commit is green, and
+# never again once its release has the DMG. With the Apple secrets
+# (environment "release": tags v<x.y.z> and main only) the app is signed with the Developer ID, packed into a DMG and submitted to Apple for
 # notarization without waiting; the DMG is kept as artifact "macos-signed".
 # mac-release.yml attaches it to the release as soon as Apple accepts it,
 # after minutes or days. A tag build fails without the secrets: a release is
@@ -15,15 +16,70 @@ name: Release
 
 on:
   push:
-    tags: [ 'v*' ]
+    # Release tags only: the data and VLCKit pre-releases' tags (vlckit-…)
+    # start with a v too
+    tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # A tag is a release tag v<x.y.z>, its release has no DMG yet (a published
+  # tag is never rebuilt), and CI's run of the pushed commit is green
+  # (Scripts/release.sh pushes main and the tag together: this waits for it).
+  # Started by hand on main nothing is published, so nothing is waited for.
+  gate:
+    name: Release tag, CI green
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != tag ]; then echo "$REF_NAME is no tag: nothing is published"; exit 0; fi
+          if ! [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$REF_NAME isn't a release tag v<x.y.z>"; exit 1
+          fi
+          # 404: no release yet; any other failure of the lookup ends the job red
+          if release=$(gh api "repos/$R/releases/tags/$REF_NAME" -q '[.assets[].name] | join("\n")' 2>"$RUNNER_TEMP/release.err"); then
+            if printf '%s\n' "$release" | grep -qx 'Schnellbild.dmg'; then
+              echo "::error::$REF_NAME is published with its DMG: a published tag is never rebuilt, ship a patch version"; exit 1
+            fi
+          elif ! grep -q 'HTTP 404' "$RUNNER_TEMP/release.err"; then
+            cat "$RUNNER_TEMP/release.err" >&2; exit 1
+          fi
+          # CI's newest push run of this commit on main; none after 10 minutes
+          # (the commit never went to main) or any other end than success fails
+          start=$SECONDS
+          while :; do
+            run=$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&per_page=1" \
+              -q '.workflow_runs[0] | select(. != null) | [.id, .status, (.conclusion // "")] | @tsv')
+            if [ -z "$run" ]; then
+              if (( SECONDS - start > 600 )); then
+                echo "::error::CI has no push run of $SHA on main: tag a commit CI passed"; exit 1
+              fi
+            else
+              IFS=$'\t' read -r id status conclusion <<< "$run"
+              if [ "$status" = completed ]; then
+                if [ "$conclusion" = success ]; then echo "CI run $id of $SHA is green"; exit 0; fi
+                echo "::error::CI run $id of $SHA ended $conclusion: no release"; exit 1
+              fi
+              echo "CI run $id: $status"
+            fi
+            sleep 60
+          done
+
   build:
     name: Build, sign & submit
+    needs: gate
     runs-on: macos-15
     environment: release
     # Build provenance (GitHub artifact attestations): signed by GitHub, so anyone
@@ -38,15 +94,17 @@ jobs:
       SIGN: ${{ secrets.MACOS_CERT_P12 != '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # A published tag is never moved or rebuilt: v<x.y.z> must be the
       # version in Resources/Info.plist and project.yml before anything is built
       - name: The tag names the app's version
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref_type == 'tag'
         run: Scripts/check_release_version.sh "$GITHUB_REF_NAME"
 
       - name: A release needs the signing secrets
-        if: startsWith(github.ref, 'refs/tags/v') && env.SIGN != 'true'
+        if: github.ref_type == 'tag' && env.SIGN != 'true'
         run: |
           echo "::error::The signing secrets are missing (environment release): a tag is never published ad-hoc signed"
           exit 1
@@ -155,7 +213,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
     permissions:

@@ -119,24 +119,39 @@ LICENCE_NAME = re.compile(r"^(copying|licen[cs]e|copyright|notice|unlicense|lgpl
 SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".S", ".s", ".asm")
 
 
+# A licence statement of the GPL without its full name: "under the GPL",
+# "GPLv2", "GPL 2 or 3" (not CONFIG_GPL or --enable-gpl)
+BARE_GPL = re.compile(r"(?<![\w-])A?GPL(?:v\d|\s*v?[23]\b)|\bunder\s+(?:the\s+)?(?:GNU\s+)?A?GPL\b")
+# The other licence of a choice ("alternatively", "dual licensed", "at your choice")
+OTHER_LICENCE = re.compile(r"Redistribution and use in source and binary forms|Permission is hereby granted|\bBSD\b|\bMIT\b|Apache|Mozilla Public|\bMPL\b|\bISC\b|zlib|public domain|commercial|proprietary",
+                           re.IGNORECASE)
+
+
+def gpl_identifier(ident):
+    """Whether one SPDX alternative names the GPL or AGPL (not the LGPL)."""
+    return bool(re.search(r"(?<![\w-])A?GPL", ident))
+
+
 def states_gpl(head):
     """Whether a source file's header puts it under the GPL (or AGPL) alone:
     not the Lesser / Library GPL, and not one licence among others (such as
-    BSD "ALTERNATIVELY" GPL)."""
+    BSD "ALTERNATIVELY" GPL). A choice between GPL versions is the GPL."""
     spdx = re.search(r"SPDX-License-Identifier:\s*([^\n]*)", head)
     if spdx:
         ident = re.sub(r"\*/.*", "", spdx.group(1)).strip()
-        if re.search(r"\bOR\b", ident):
-            return False
-        return bool(re.search(r"(?<![\w-])A?GPL", ident))
-    text = " ".join(head.split())
-    if "Affero General Public License" in text:
+        return all(gpl_identifier(alternative) for alternative in re.split(r"\bOR\b", ident))
+    # The words without the comment markers a header wraps them in
+    text = " ".join(re.sub(r"/\*+|\*+/|^\s*\*+|^\s*//+|^\s*#+|^\s*;+|^\s*--", " ", line)
+                    for line in head.splitlines())
+    text = " ".join(text.split())
+    if re.search(r"Affero General Public License", text, re.IGNORECASE):
         return True
-    if "General Public License" not in text:
+    if not re.search(r"General Public License", text, re.IGNORECASE) and not BARE_GPL.search(text):
         return False
-    if re.search(r"Lesser General Public|Library General Public", text):
+    if re.search(r"Lesser General Public|Library General Public|(?<![\w-])LGPL", text, re.IGNORECASE):
         return False
-    return not re.search(r"alternatively|dual[- ]licen[cs]ed|at your choice", text, re.IGNORECASE)
+    choice = re.search(r"alternatively|dual[- ]licen[cs]ed|at your (?:choice|option)", text, re.IGNORECASE)
+    return not (choice and OTHER_LICENCE.search(text))
 
 
 def archive_members(nm_output):
@@ -218,7 +233,7 @@ class SourceIndex:
                 self.texts[path] = f.read().decode("latin-1")
         return self.texts[path]
 
-    def sources(self, member, symbols):
+    def sources(self, member, symbols, siblings=None):
         """The source files the object `member`, defining `symbols`, was
         compiled from, among those of its name. First the ones an object
         file of that name was built from: for each such object the sources
@@ -229,8 +244,16 @@ class SourceIndex:
         name (libavutil/crc.c and libavutil/aarch64/crc.S) both stay. Of
         those the ones outside tests and tools (NOT_LIBRARY), then those
         that name one of its symbols; all that remain are returned, and
-        each is checked."""
-        names = [s[1:] if s.startswith("_") else s for s in symbols][:50]
+        each is checked. `siblings`: the symbols of every object of this
+        name in the archive, this one's included. When fewer of the sources
+        name a sibling's symbols than there are siblings, one of them comes
+        from a source that names none (assembly makes a name through a
+        macro), so such a source outside tests and tools whose header
+        states the GPL is checked too."""
+        def plain(names):
+            return [s[1:] if s.startswith("_") else s for s in names][:50]
+        names = plain(symbols)
+        siblings = [plain(s) for s in siblings or [symbols]]
         objects = self.objects.get(member, [])
         for stem in member_stems(member):
             candidates = self.by_stem.get(stem)
@@ -259,7 +282,12 @@ class SourceIndex:
                 return (library, naming)
             scores = {c: score(c) for c in built}
             best = max(scores.values())
-            return [c for c in built if scores[c] == best]
+            chosen = [c for c in built if scores[c] == best]
+            claimed = {c for c in built for sibling in siblings if any(n in self.text(c) for n in sibling)}
+            if len(claimed) >= len(siblings):
+                return chosen
+            return chosen + [c for c in built if c not in chosen and c not in claimed and scores[c][0]
+                             and states_gpl(self.text(c)[:8000])]
         return []
 
 
@@ -322,20 +350,25 @@ def check(vlc, binary_symbols, libraries, build, nm_archive=None):
             indexes[package] = SourceIndex(folder)
         index = indexes[package]
         linked = 0
-        for member, symbols in archive_members(nm_archive(library)):
+        members = archive_members(nm_archive(library))
+        siblings = collections.defaultdict(list)
+        for member, symbols in members:
+            siblings[member].append(symbols)
+        for member, symbols in members:
             # The compiler's helpers every C++ object defines (weak) say
             # nothing about which object the linker took
             if not any(s in binary_symbols for s in symbols if not s.startswith("___clang_")):
                 continue
             linked += 1
-            sources = index.sources(member, symbols)
+            sources = index.sources(member, symbols, siblings[member])
             if not sources:
                 problems.append(f"{name}({member}): linked, its source not found in {folder}")
                 continue
             for source in sources:
                 relative = os.path.relpath(source, folder)
-                if states_gpl(index.text(source)[:8000]):
-                    problems.append(f"{name}({member}): linked, its source {package}/{relative} states the GPL")
+                problem = f"{name}({member}): linked, its source {package}/{relative} states the GPL"
+                if states_gpl(index.text(source)[:8000]) and problem not in problems:
+                    problems.append(problem)
                 report.append(f"{name}({member}) {package}/{relative}")
         report.append(f"{name}: {linked} objects linked")
         total += linked

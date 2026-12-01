@@ -6,6 +6,8 @@
 # the same bytes on every run.
 #   Scripts/make_decoder_samples.sh [<folder>]
 set -euo pipefail
+# A relative argument names a path of the caller's: made absolute before the cd
+for arg in "$@"; do shift; case "$arg" in /*|'') set -- "$@" "$arg" ;; *) set -- "$@" "$PWD/$arg" ;; esac; done
 cd "$(dirname "$0")/.."
 OUT="${1:-build/decoder-samples}"
 WORK="$(mktemp -d)"

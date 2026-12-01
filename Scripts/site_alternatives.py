@@ -23,7 +23,7 @@ import re
 from pathlib import Path
 
 from make_site_images import FEATURE_SHOTS
-from site_formats import unwanted
+from site_formats import markup_problems, unwanted
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "site" / "alternatives"
@@ -85,8 +85,9 @@ def strings(value, where=""):
 
 
 def merge_translation(own, english, missing, problems, prefix):
-    """A language's words over English's: a key missing in own falls back to English and goes
-    into missing; a key English doesn't have and a list of another length go into problems.
+    """A language's words over English's: a key missing in own (also inside a list's entries)
+    falls back to English and goes into missing; a key English doesn't have and a list of
+    another length go into problems.
     Each line starts with prefix."""
     def merge(mine, master, where):
         if isinstance(master, dict):
@@ -96,8 +97,11 @@ def merge_translation(own, english, missing, problems, prefix):
         if mine is None:
             missing.append(f"{prefix}{'.'.join(where)}")
             return master
-        if isinstance(master, list) and len(mine) != len(master):
-            problems.append(f"{prefix}{'.'.join(where)} has {len(mine)} entries, English {len(master)}")
+        if isinstance(master, list):
+            if not isinstance(mine, list) or len(mine) != len(master):
+                problems.append(f"{prefix}{'.'.join(where)} has {len(mine) if isinstance(mine, list) else 'no'} entries, English {len(master)}")
+                return mine
+            return [merge(m, e, where + [str(i)]) for i, (m, e) in enumerate(zip(mine, master))]
         return mine
     return merge(own, english, [])
 
@@ -146,11 +150,18 @@ class Alternatives:
         for code, words in self.words.items():
             for where, text in strings(words):
                 if re.search(unwanted(code), text):
-                    ctx["problems"].append(f"alternatives {code}: {where} has an em or en dash or a middle dot (see Working conventions)")
+                    ctx["problems"].append(f"alternatives {code}: {where} has a dash or a middle dot (see Working conventions)")
+                ctx["problems"].extend(f"alternatives {code}: {where} has {p}" for p in markup_problems(text))
         for slug, p in self.products.items():
+            # The slug is a folder of the site
+            if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+                ctx["problems"].append(f"products/{slug}.json: the name isn't a slug (lower case letters, digits, hyphens)")
             for where, text in strings(p):
                 if re.search(unwanted("en"), text):
-                    ctx["problems"].append(f"products/{slug}.json: {where} has an em or en dash or a middle dot (see Working conventions)")
+                    ctx["problems"].append(f"products/{slug}.json: {where} has a dash or a middle dot (see Working conventions)")
+                # Sources are cited as links
+                if ".evidence[" in where and not re.match(r"https?://[^\s\"<>]+$", text):
+                    ctx["problems"].append(f"products/{slug}.json: {where} isn't an http(s) address")
         for key in self.keys:
             if key not in self.ours:
                 ctx["problems"].append(f"schnellbild.json: no row {key}")

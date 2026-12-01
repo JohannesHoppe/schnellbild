@@ -18,6 +18,7 @@ only their size and the place and time in their metadata are set.
 
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -65,6 +66,8 @@ def page(title):
 
 def main():
     os.makedirs(CACHE, exist_ok=True)
+    # Only this run's photos and LICENSES.txt: the listing below is what world_photos.env pins
+    shutil.rmtree(OUT, ignore_errors=True)
     os.makedirs(OUT, exist_ok=True)
     tag = os.path.join(ROOT, "Scripts", "tag_photo.swift")
     notice = ["Schnellbild's world trip: photographs for the screenshots of the Atlas view.",
@@ -80,6 +83,8 @@ def main():
             os.replace(original + ".part", original)
         got = hashlib.sha1(open(original, "rb").read()).hexdigest()
         if got != sha1:
+            # Not kept in the cache: the next run downloads it again
+            os.remove(original)
             sys.exit(f"!! {title}: SHA-1 {got}, Commons says {sha1}")
         subprocess.run(["swift", tag, original, os.path.join(OUT, name), str(lat), str(lon), taken], check=True)
         notice += [f"{name}", f"  {title} by {author}, {licence}", f"  {page(title)}", ""]

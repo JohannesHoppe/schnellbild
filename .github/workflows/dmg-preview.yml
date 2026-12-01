@@ -18,6 +18,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Select Xcode
         run: Scripts/select_xcode.sh
@@ -28,6 +30,17 @@ jobs:
           RUN: ${{ inputs.run_id }}
         run: |
           [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "run_id must be a number" >&2; exit 1; }
+          # Only a DMG release.yml built in this repository is mounted, never
+          # one a pull request from a fork brought
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q '[.head_repository.full_name, .event, .workflow_id] | @tsv')
+          IFS=$'\t' read -r repo event workflow <<< "$run"
+          release=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml" -q .id)
+          if [ "$repo" != "$GITHUB_REPOSITORY" ] || [ "$workflow" != "$release" ]; then
+            echo "Run $RUN isn't a Release build of $GITHUB_REPOSITORY" >&2; exit 1
+          fi
+          if [ "$event" != push ] && [ "$event" != workflow_dispatch ]; then
+            echo "Run $RUN was started by $event" >&2; exit 1
+          fi
           for name in macos-signed macos; do
             gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$name" -D dmg && break
           done

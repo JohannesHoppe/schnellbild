@@ -41,10 +41,16 @@ fetch_verified() {
 
 # <dest>/<file> from <base>/<file>, checked against <sha256>; a file there
 # already is kept while its SHA-256 matches. The download lands next to it
-# as <file>.part and takes its name only once checked.
+# as <file>.part and takes its name only once checked. A symbolic link in its
+# place (to a file elsewhere, or a folder the download would be moved into)
+# is removed, never followed.
 #   fetch_pinned <dest> <base> <file> <sha256>
 fetch_pinned() {
     local dest="$1" base="$2" file="$3" sha="$4"
+    if [ -L "$dest/$file" ] || [ -L "$dest/$file.part" ]; then
+        echo "==> Removing the symbolic link $file"
+        rm -f "$dest/$file" "$dest/$file.part"
+    fi
     if [ -f "$dest/$file" ] && [ "$(sha256_of "$dest/$file")" = "$sha" ]; then
         echo "==> $file already there, skipping."
         return
@@ -71,7 +77,9 @@ prune_except() {
 
 # The SHA-256 of a vendored folder as it is on disk: every file's path and
 # SHA-256, every symbolic link's path and target, in a fixed order (stamps
-# and Finder's .DS_Store left out). The fetch scripts pin it next to the
+# and Finder's .DS_Store left out), and the mode of every file that is
+# setuid, setgid, sticky or writable by others (none in a copy as unpacked,
+# so the pinned values hold; the ordinary execute bits are not covered). The fetch scripts pin it next to the
 # download's, so a vendored copy that was changed after it was checked (a CI
 # cache, a local edit) is fetched and checked again instead of used.
 #   tree_sha256 <folder>
@@ -81,6 +89,9 @@ tree_sha256() {
         find . -type f ! -name .version ! -name .DS_Store -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256
         find . -type l -print0 | LC_ALL=C sort -z | while IFS= read -r -d '' link; do
             printf 'link %s -> %s\n' "$link" "$(readlink "$link")"
+        done
+        find . -type f -perm +7002 ! -name .version ! -name .DS_Store -print0 | LC_ALL=C sort -z | while IFS= read -r -d '' file; do
+            printf 'mode %s %s\n' "$(stat -f '%Lp' "$file")" "$file"
         done
     ) | shasum -a 256 | awk '{print $1}'
 }

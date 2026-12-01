@@ -16,7 +16,7 @@
 //
 // Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH (the API key's .p8; a key with
 // the role App Manager or Admin). Optional ASC_REVIEW_CONTACT, a JSON object with
-// firstName, lastName, phone, email, for a version that has no review contact yet.
+// firstName, lastName, phone, email, for the review contact fields a version has empty.
 // Run by appstore.yml (-f metadata=true) and appstore-prices.yml (prices).
 import Foundation
 import CryptoKit
@@ -98,6 +98,7 @@ func bearer() throws -> String {
 }
 
 typealias JSON = [String: Any]
+let apiHost = "api.appstoreconnect.apple.com"
 
 /// Sends a request (with `body`: uploads it), again after a pause when App Store Connect
 /// is busy (429) or fails on its side (5xx), or the connection fails: four tries in all,
@@ -132,7 +133,17 @@ func send(_ request: URLRequest, body: Data? = nil) async throws -> (Data, Int) 
 
 @discardableResult
 func api(_ method: String, _ path: String, _ body: JSON? = nil, missingOK: Bool = false) async throws -> JSON {
-    let url = path.hasPrefix("https://") ? URL(string: path)! : URL(string: "https://api.appstoreconnect.apple.com" + path)!
+    // The token goes to App Store Connect's API only: a full URL (a page's links.next)
+    // with another scheme or host is refused
+    let url: URL
+    if path.hasPrefix("/") {
+        guard let made = URL(string: "https://\(apiHost)" + path) else { fail("bad API path \(path)") }
+        url = made
+    } else {
+        guard let given = URL(string: path), given.scheme == "https", given.host == apiHost,
+              given.user == nil, given.port == nil else { fail("refusing to send the API token to \(path)") }
+        url = given
+    }
     var request = URLRequest(url: url)
     request.httpMethod = method
     request.setValue("Bearer \(try bearer())", forHTTPHeaderField: "Authorization")
@@ -197,9 +208,17 @@ func all(_ path: String) async throws -> (data: [JSON], included: [JSON]) {
     }
     return (data, included)
 }
-/// The country of a price point (its relationship, else the territory coded in its id).
+/// The country of a price point: its relationship, else the territory coded in its
+/// id (base64 of a JSON object whose "t" is the territory).
 func territory(of point: JSON) -> String? {
-    ((point["relationships"] as? JSON)?["territory"] as? JSON).flatMap { ($0["data"] as? JSON)?["id"] as? String }
+    if let related = ((point["relationships"] as? JSON)?["territory"] as? JSON).flatMap({ ($0["data"] as? JSON)?["id"] as? String }) {
+        return related
+    }
+    var coded = id(point).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+    coded += String(repeating: "=", count: (4 - coded.count % 4) % 4)
+    guard let data = Data(base64Encoded: coded),
+          let object = try? JSONSerialization.jsonObject(with: data) as? JSON else { return nil }
+    return object["t"] as? String
 }
 func points(in territory: String, appID: String) async throws -> [JSON] {
     try await all("/v1/apps/\(appID)/appPricePoints?filter%5Bterritory%5D=\(territory)&include=territory&limit=200").data
@@ -217,11 +236,13 @@ func prices(_ mode: String, appID: String) async throws {
     if mode == "list" {
         // Apple's price in every other country for the base price, then each country's points up to it
         let equalized = try await all("/v3/appPricePoints/\(basePointID)/equalizations?include=territory&limit=200")
-        let currencies = Dictionary(equalized.included.filter { $0["type"] as? String == "territories" }
-            .map { ($0["id"] as? String ?? "", attributes($0)["currency"] as? String ?? "") }, uniquingKeysWith: { a, _ in a })
-        var out: [String: JSON] = [baseTerritory: ["currency": currencies[baseTerritory] ?? "EUR", "equalized": basePrice, "points": [basePrice]]]
+        // Every country's currency, the base country's included (the equalizations leave it out)
+        let currencies = Dictionary(try await all("/v1/territories?limit=200").data
+            .map { (id($0), attributes($0)["currency"] as? String ?? "") }, uniquingKeysWith: { a, _ in a })
+        guard let baseCurrency = currencies[baseTerritory], !baseCurrency.isEmpty else { fail("App Store Connect names no currency for \(baseTerritory)") }
+        var out: [String: JSON] = [baseTerritory: ["currency": baseCurrency, "equalized": basePrice, "points": [basePrice]]]
         for point in equalized.data {
-            guard let country = territory(of: point) else { continue }
+            guard let country = territory(of: point) else { fail("price point \(id(point)) names no country") }
             let limit = price(point)
             let available = try await points(in: country, appID: appID).map(price).filter { $0 > 0 && $0 <= limit }.sorted()
             out[country] = ["currency": currencies[country] ?? "", "equalized": "\(limit)", "points": available.map { "\($0)" }]
@@ -253,7 +274,8 @@ func prices(_ mode: String, appID: String) async throws {
 
 // MARK: - Run
 
-let editableStates: Set<String> = ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"]
+// READY_FOR_REVIEW: the version sits in a review submission not sent yet, and can still be edited
+let editableStates: Set<String> = ["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"]
 
 let bundleID = setting("bundleId")
 guard let appID = items(try await api("GET", query("/v1/apps", ["filter[bundleId]": bundleID]))).first.map(id) else {
@@ -305,13 +327,14 @@ for localization in items(try await api("GET", "/v1/appInfos/\(id(appInfo))/appI
 }
 
 // The age rating: every question App Store Connect asks is answered in app.json
-// (ageRating); a question it has that app.json doesn't answer stops the run.
+// (ageRating, null where a question stays unanswered); a question it has that
+// app.json leaves out stops the run.
 var unanswered: [String] = []
 if let answers = app["ageRating"] as? JSON {
     let declaration = try await api("GET", "/v1/appInfos/\(id(appInfo))/ageRatingDeclaration")
     guard let item = declaration["data"] as? JSON else { fail("the app information has no age rating declaration") }
     let current = attributes(item)
-    unanswered = current.keys.filter { answers[$0] == nil && current[$0] is NSNull }.sorted()
+    unanswered = current.keys.filter { answers[$0] == nil }.sorted()
     let values = answers.filter { key, value in current.keys.contains(key) && !(value is NSNull) }
     for key in answers.keys.sorted() where !current.keys.contains(key) { say("  age rating: App Store Connect has no question \(key)") }
     try await upsert("ageRatingDeclarations", existing: item, attributes: values, create: [:])
@@ -352,6 +375,10 @@ if let eulaPath = app["eula"] as? String {
 if let excluded = app["unavailableTerritories"] as? [String] {
     let availability = try await api("GET", "/v1/apps/\(appID)/appAvailabilityV2", missingOK: true)["data"] as? JSON
     if let availability {
+        // The API can't change availableInNewTerritories of an existing availability
+        guard attributes(availability)["availableInNewTerritories"] as? Bool == true else {
+            fail("the app isn't made available in new territories: turn that on in App Store Connect (Pricing and Availability)")
+        }
         let list = try await api("GET", query("/v2/appAvailabilities/\(id(availability))/territoryAvailabilities", ["include": "territory", "limit": "200"]))
         var changed = 0
         for entry in items(list) {
@@ -447,13 +474,14 @@ func screenshots(for localizationID: String, from folder: URL, locale: String) a
                                create: ["appStoreVersionLocalization": relation("appStoreVersionLocalizations", localizationID)])
     }
     let current = items(try await api("GET", "/v1/appScreenshotSets/\(id(set))/appScreenshots"))
-    if current.map({ attributes($0)["sourceFileChecksum"] as? String ?? "" }) == checksums {
+    if current.map({ attributes($0)["sourceFileChecksum"] as? String ?? "" }) == checksums, !current.contains(where: failedProcessing) {
         say("  \(locale): \(files.count) screenshots, unchanged"); return
     }
     // A set holds at most ten screenshots, so the old ones go before the new ones come
     // (each request tried again on a hiccup, send); a run that fails between leaves the
     // set short until the next run, and nothing is submitted
-    for shot in current { try await api("DELETE", "/v1/appScreenshots/\(id(shot))") }
+    // 404: gone already (a DELETE sent again after a hiccup whose first try took effect)
+    for shot in current { try await api("DELETE", "/v1/appScreenshots/\(id(shot))", missingOK: true) }
     for (index, file) in files.enumerated() {
         try await upload("appScreenshots", file: file, data: local[index], checksum: checksums[index],
                          into: ["appScreenshotSet": relation("appScreenshotSets", id(set))])
@@ -482,7 +510,24 @@ func upload(_ type: String, file: URL, data: Data, checksum: String, attributes 
     }
     try await api("PATCH", "/v1/\(type)/\(id(reservation))", ["data": ["type": type, "id": id(reservation),
         "attributes": ["uploaded": true, "sourceFileChecksum": checksum]]])
+    // App Store Connect processes the file after the upload: one it refuses stops the
+    // run; one still processing after the wait is looked at again by the next run,
+    // which uploads it again if it failed (failedProcessing)
+    for _ in 0..<(type == "appPreviews" ? 20 : 12) {
+        let asset = try await api("GET", "/v1/\(type)/\(id(reservation))")["data"] as? JSON ?? [:]
+        if failedProcessing(asset) {
+            let errors = ((attributes(asset)["assetDeliveryState"] as? JSON)?["errors"] as? [JSON] ?? []).map { "\($0["code"] ?? ""): \($0["description"] ?? "")" }
+            fail("App Store Connect couldn't process \(file.lastPathComponent): \(errors.joined(separator: "; "))")
+        }
+        if deliveryState(asset) == "COMPLETE" { return }
+        try await Task.sleep(nanoseconds: 15_000_000_000)
+    }
+    say("  \(file.lastPathComponent): still processing in App Store Connect, the next run checks it")
 }
+
+/// The processing state of an uploaded screenshot or preview (assetDeliveryState.state).
+func deliveryState(_ asset: JSON) -> String { (attributes(asset)["assetDeliveryState"] as? JSON)?["state"] as? String ?? "" }
+func failedProcessing(_ asset: JSON) -> Bool { deliveryState(asset) == "FAILED" }
 
 /// Makes the Mac app preview of a localization the video given, only if it differs
 /// (by checksum) or its poster frame changed.
@@ -497,7 +542,7 @@ func appPreview(for localizationID: String, file: URL, locale: String) async thr
                                create: ["appStoreVersionLocalization": relation("appStoreVersionLocalizations", localizationID)])
     }
     let current = items(try await api("GET", "/v1/appPreviewSets/\(id(set))/appPreviews"))
-    if current.count == 1, attributes(current[0])["sourceFileChecksum"] as? String == checksum {
+    if current.count == 1, attributes(current[0])["sourceFileChecksum"] as? String == checksum, !failedProcessing(current[0]) {
         if attributes(current[0])["previewFrameTimeCode"] as? String != frame {
             try await api("PATCH", "/v1/appPreviews/\(id(current[0]))", ["data": ["type": "appPreviews", "id": id(current[0]),
                 "attributes": ["previewFrameTimeCode": frame]]])
@@ -505,27 +550,34 @@ func appPreview(for localizationID: String, file: URL, locale: String) async thr
         }
         say("  \(locale): app preview, unchanged"); return
     }
-    for preview in current { try await api("DELETE", "/v1/appPreviews/\(id(preview))") }
+    for preview in current { try await api("DELETE", "/v1/appPreviews/\(id(preview))", missingOK: true) }
     try await upload("appPreviews", file: file, data: data, checksum: checksum,
                      attributes: ["mimeType": "video/mp4", "previewFrameTimeCode": frame],
                      into: ["appPreviewSet": relation("appPreviewSets", id(set))])
     say("  \(locale): app preview uploaded")
 }
 
-// Notes for the review (and the contact, if the version has none yet).
+// Notes for the review (and the contact's fields the version has none of yet).
 if let notes = try? String(contentsOf: metadata.appendingPathComponent("review_notes.txt"), encoding: .utf8) {
-    let detail = try await api("GET", "/v1/appStoreVersions/\(versionID)/appStoreReviewDetail")
+    // A version without review details: 404 (a missing to-one resource) or no data
+    let detail = try await api("GET", "/v1/appStoreVersions/\(versionID)/appStoreReviewDetail", missingOK: true)
     var values: JSON = ["notes": notes.trimmingCharacters(in: .whitespacesAndNewlines), "demoAccountRequired": false]
     let existing = detail["data"] as? JSON
-    if existing == nil, let contact = env["ASC_REVIEW_CONTACT"],
-       let fields = try? JSONSerialization.jsonObject(with: Data(contact.utf8)) as? [String: String] {
-        for (key, field) in [("contactFirstName", "firstName"), ("contactLastName", "lastName"), ("contactPhone", "phone"), ("contactEmail", "email")] {
-            values[key] = fields[field]
+    let current = existing.map(attributes) ?? [:]
+    let contactFields = [("contactFirstName", "firstName"), ("contactLastName", "lastName"), ("contactPhone", "phone"), ("contactEmail", "email")]
+    func missing(_ key: String) -> Bool { ((current[key] as? String) ?? "").isEmpty }
+    // An empty ASC_REVIEW_CONTACT (appstore.yml without the secret) is no contact
+    let contact = (env["ASC_REVIEW_CONTACT"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    if !contact.isEmpty && contactFields.contains(where: { missing($0.0) }) {
+        guard let fields = (try? JSONSerialization.jsonObject(with: Data(contact.utf8))) as? [String: String] else {
+            fail("ASC_REVIEW_CONTACT isn't a JSON object of firstName, lastName, phone, email")
         }
+        for (key, field) in contactFields where missing(key) { values[key] = fields[field] }
     }
     try await upsert("appStoreReviewDetails", existing: existing, attributes: values,
                      create: ["appStoreVersion": relation("appStoreVersions", versionID)])
-    say("Review notes set\(existing == nil && env["ASC_REVIEW_CONTACT"] == nil ? " (enter the review contact once in App Store Connect)" : "")")
+    let noContact = contactFields.contains { missing($0.0) && ((values[$0.0] as? String) ?? "").isEmpty }
+    say("Review notes set\(noContact ? " (enter the review contact once in App Store Connect)" : "")")
 }
 
 // The build: waits until Apple has processed the upload, then picks it.

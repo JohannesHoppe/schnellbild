@@ -31,16 +31,20 @@ chmod 700 "$TMP"
 
 fail() { echo "error: $*" >&2; exit 1; }
 
+# The password stays a variable of this shell: only openssl gets it, in its
+# environment (`p12_openssl`), not gh or the other commands
 ask_password() {
   read -r -s -p "Password of the .p12 file(s): " P12_PASSWORD; echo
-  export P12_PASSWORD
 }
+
+# openssl with the password in its environment (-passin / -passout env:P12_PASSWORD)
+p12_openssl() { P12_PASSWORD="$P12_PASSWORD" "$OPENSSL" "$@"; }
 
 # The certificate inside a .p12, as DER, into $2.
 p12_cert() {
-  "$OPENSSL" pkcs12 -in "$1" -nokeys -clcerts -passin env:P12_PASSWORD 2>/dev/null \
+  p12_openssl pkcs12 -in "$1" -nokeys -clcerts -passin env:P12_PASSWORD 2>/dev/null \
     | "$OPENSSL" x509 -outform der -out "$2" 2>/dev/null || fail "$1: can't read it (wrong password?)"
-  "$OPENSSL" pkcs12 -in "$1" -nocerts -nodes -passin env:P12_PASSWORD 2>/dev/null | grep -q "PRIVATE KEY" \
+  p12_openssl pkcs12 -in "$1" -nocerts -nodes -passin env:P12_PASSWORD 2>/dev/null | grep -q "PRIVATE KEY" \
     || fail "$1: no private key in it (export the certificate line under My Certificates, not the .cer)"
 }
 
@@ -115,12 +119,12 @@ case "${1:-}" in
     ask_password
     "$OPENSSL" x509 -inform der -in "$2" -out "$TMP/cert.pem" 2>/dev/null \
       || "$OPENSSL" x509 -in "$2" -out "$TMP/cert.pem" 2>/dev/null || fail "$2: not a certificate"
-    (umask 077; "$OPENSSL" pkcs12 -in "$3" -nocerts -nodes -passin env:P12_PASSWORD -out "$TMP/key.pem" 2>/dev/null) \
+    (umask 077; p12_openssl pkcs12 -in "$3" -nocerts -nodes -passin env:P12_PASSWORD -out "$TMP/key.pem" 2>/dev/null) \
       || fail "$3: can't read it (wrong password?)"
     [ "$("$OPENSSL" x509 -in "$TMP/cert.pem" -noout -pubkey)" = "$("$OPENSSL" pkey -in "$TMP/key.pem" -pubout)" ] \
       || fail "the key in $3 doesn't belong to $2 (it came from another signing request)"
     NAME="$("$OPENSSL" x509 -in "$TMP/cert.pem" -noout -subject | sed -E 's/.*CN ?= ?([^,/]*).*/\1/')"
-    "$OPENSSL" pkcs12 -export -inkey "$TMP/key.pem" -in "$TMP/cert.pem" -name "$NAME" \
+    p12_openssl pkcs12 -export -inkey "$TMP/key.pem" -in "$TMP/cert.pem" -name "$NAME" \
       -passout env:P12_PASSWORD -out "$4"
     rm -P "$TMP/key.pem"
     echo "$4: $NAME (same password)"

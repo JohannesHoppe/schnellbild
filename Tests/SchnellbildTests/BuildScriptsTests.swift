@@ -37,7 +37,9 @@ final class BuildScriptsTests: XCTestCase {
         first.insert(release("v0.13.0", draft: true), at: 0)
         first += (1...70).map { release("vlckit-3.7.5-lgpl-\($0)", prerelease: true, assets: ["VLCKit-lgpl.xcframework.zip"]) }
         let second = [release("v0.12.0", assets: ["source.zip"]), release("v0.11.1", assets: ["Schnellbild.dmg"]),
-                      release("build-deps", prerelease: true), release("v0.2.0", assets: ["Schnellbild-v0.2.0.zip"])]
+                      release("build-deps", prerelease: true), release("v0.2.0", assets: ["Schnellbild-v0.2.0.zip"]),
+                      // Only v<x.y.z> is an app release: other tags starting with v are not
+                      release("vlckit-3.7.5-lgpl-final"), release("v0.2.0-test")]
         // gh api --paginate writes each page's array, one after the other
         let pages = "[" + first.joined(separator: ",") + "]\n[" + second.joined(separator: ",") + "]\n"
         let result = try run(["jq", "-r", "-f", "Scripts/unfinished_releases.jq"], input: pages)
@@ -186,5 +188,16 @@ final class BuildScriptsTests: XCTestCase {
         let guide = try String(contentsOf: copy.appendingPathComponent(guideName), encoding: .utf8)
         XCTAssertTrue(guide.contains("Current version: **9.8.7**"), "the guide's version")
         XCTAssertEqual(try run(["Scripts/check_release_version.sh", "v9.8.7", copy.path]).status, 0)
+
+        // Only a higher x.y.z, and only on a build number that is a number
+        for version in ["9.8.7", "9.8.6", "9.9", "10.0.0-beta"] {
+            let refused = try run(["Scripts/release.sh", "--bump-only", version, copy.path])
+            XCTAssertEqual(refused.status, 1, "\(version): \(refused.output)")
+        }
+        let plist = copy.appendingPathComponent("Resources/Info.plist").path
+        XCTAssertEqual(try run(["/usr/libexec/PlistBuddy", "-c", "Set :CFBundleVersion x", plist]).status, 0)
+        let noBuild = try run(["Scripts/release.sh", "--bump-only", "9.8.8", copy.path])
+        XCTAssertEqual(noBuild.status, 1, noBuild.output)
+        XCTAssertTrue(noBuild.output.contains("CFBundleVersion"), noBuild.output)
     }
 }
