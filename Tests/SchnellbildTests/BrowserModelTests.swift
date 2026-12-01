@@ -5166,3 +5166,18 @@ final class UnreadableSubfolderTests: XCTestCase {
         }
     }
 }
+
+/// Folder tiles count a link as the listing does: by what it points to.
+final class LinkKindTests: XCTestCase {
+    func testALinkNamedLikeAPhotoToAScriptHoldsNoMedia() async throws {
+        let tree = try TempTree(self)
+        let script = try tree.file("elsewhere/run.sh", bytes: 10)
+        let folder = try tree.folder("A")
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("photo.jpg"), withDestinationURL: script)
+        XCTAssertFalse(BrowserModel.leadsToItsKind(folder.appendingPathComponent("photo.jpg")))
+        let files = await BrowserModel.folderPreviewFiles(in: folder)
+        XCTAssertEqual(files, [])
+        let found = await BrowserModel.containsMedia(folder)
+        XCTAssertEqual(found, false)
+    }
+}

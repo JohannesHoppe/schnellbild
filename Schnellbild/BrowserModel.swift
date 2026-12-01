@@ -2959,7 +2959,21 @@ final class BrowserModel: ObservableObject {
         // (the walks run off the main thread: a file shown by what its bytes
         // hold is read here, so a folder of Illustrator files gets its fan)
         readForWalk(url)
-        return (mediaKind(of: url) != nil || ArchiveName.format(ofFile: url) != nil) && isFile(url)
+        return (mediaKind(of: url) != nil || ArchiveName.format(ofFile: url) != nil) && isFile(url) && leadsToItsKind(url)
+    }
+
+    /// A symbolic link counts by what it points to, as the listing does
+    /// (`entry(for:)`): one leading to another kind ("photo.jpg" to a
+    /// script, "Photos.zip" to an installer) is none. True for anything
+    /// that isn't a link.
+    nonisolated static func leadsToItsKind(_ url: URL) -> Bool {
+        guard (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true else { return true }
+        let target = url.resolvingSymlinksInPath()
+        if ArchiveName.format(of: url.lastPathComponent) != nil {
+            return ArchiveName.format(of: target.lastPathComponent) == ArchiveName.format(of: url.lastPathComponent)
+                && target.pathExtension.lowercased() == url.pathExtension.lowercased()
+        }
+        return mediaKind(of: target) == mediaKind(of: url)
     }
 
     /// How many pictures a folder tile fans out.
@@ -3731,7 +3745,8 @@ final class BrowserModel: ObservableObject {
                     // archive holds media for a folder tile as a picture does
                     let media = mediaKind(of: url) != nil
                     if media || ArchiveName.format(ofFile: url) != nil, let values = try? url.resourceValues(forKeys: keys),
-                       values.isDirectory != true, values.isAliasFile != true || values.isSymbolicLink == true {
+                       values.isDirectory != true, values.isAliasFile != true || values.isSymbolicLink == true,
+                       values.isSymbolicLink != true || leadsToItsKind(url) {
                         if media { facts.met(media: url) } else { facts.met(archive: url) }
                     }
                     // Each batch is merged into the whole list on the main
