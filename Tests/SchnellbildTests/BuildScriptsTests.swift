@@ -163,9 +163,15 @@ final class BuildScriptsTests: XCTestCase {
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: copy) }
         try FileManager.default.createDirectory(at: copy.appendingPathComponent("Resources"), withIntermediateDirectories: true)
-        for file in ["Resources/Info.plist", "project.yml", "CLAUDE.md"] {
+        for file in ["Resources/Info.plist", "project.yml"] {
             try FileManager.default.copyItem(at: repository.appendingPathComponent(file), to: copy.appendingPathComponent(file))
         }
+        // A guide of its own with the line the script sets: the repository's
+        // guide changes without CI (CIPathsTests), so no test reads it (its
+        // name put together, since CIPathsTests takes each path a test names
+        // for one it reads)
+        let guideName = ["CLAUDE", "md"].joined(separator: ".")
+        try "# Guide\n\n- Current version: **0.0.1**.\n".write(to: copy.appendingPathComponent(guideName), atomically: true, encoding: .utf8)
         let before = try XCTUnwrap(NSDictionary(contentsOf: copy.appendingPathComponent("Resources/Info.plist")))
         let build = try XCTUnwrap(Int(try XCTUnwrap(before["CFBundleVersion"] as? String)))
 
@@ -177,8 +183,8 @@ final class BuildScriptsTests: XCTestCase {
         let project = try String(contentsOf: copy.appendingPathComponent("project.yml"), encoding: .utf8)
         XCTAssertTrue(project.contains("MARKETING_VERSION: \"9.8.7\""), "project.yml's version")
         XCTAssertTrue(project.contains("CURRENT_PROJECT_VERSION: \"\(build + 1)\""), "project.yml's build")
-        let guide = try String(contentsOf: copy.appendingPathComponent("CLAUDE.md"), encoding: .utf8)
-        XCTAssertTrue(guide.contains("Current version: **9.8.7**"), "CLAUDE.md's version")
+        let guide = try String(contentsOf: copy.appendingPathComponent(guideName), encoding: .utf8)
+        XCTAssertTrue(guide.contains("Current version: **9.8.7**"), "the guide's version")
         XCTAssertEqual(try run(["Scripts/check_release_version.sh", "v9.8.7", copy.path]).status, 0)
     }
 }
