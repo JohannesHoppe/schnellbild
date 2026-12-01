@@ -774,6 +774,21 @@ final class OpenFolderTests: XCTestCase {
         await waitUntil { second.isAt(tree.root) }
     }
 
+    /// A package saved as the last folder (one went up into it from inside)
+    /// opens its folder at the next launch, not "not connected".
+    func testALastFolderThatIsAPackageOpensItsFolder() async throws {
+        let tree = try TempTree(self)
+        try tree.file("a.jpg")
+        let package = try tree.folder("Tool.app")
+        XCTAssertTrue(BrowserModel.isPackage(package))
+        let defaults = makeTestDefaults()
+        defaults.set(package.path, forKey: BrowserModel.lastFolderKey)
+        let m = BrowserModel(defaults: defaults)
+        m.restoreLastFolder()
+        await waitUntil { m.isAt(tree.root) }
+        XCTAssertNil(m.unavailableRestore)
+    }
+
     /// A launch that reopened the last folder and didn't last (a file there
     /// may crash the app): the next launch doesn't reopen it, and says so.
     func testAFolderThatEndedTheLastLaunchIsNotReopened() async throws {

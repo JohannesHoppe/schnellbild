@@ -2605,20 +2605,22 @@ final class BrowserModel: ObservableObject {
             defer { restoringLastFolder = false }
             // (a folder outside the grants kept can't be looked at before they are open)
             await FolderAccess.shared.restored()
-            let exists = await Blocking.run {
+            // (a package: its folder opens with it selected)
+            let found = await Blocking.run { () -> (exists: Bool, package: Bool) in
                 // A folder inside an archive: the archive file must still be there
                 if let (archive, _) = ArchivePath.splitChecked(URL(fileURLWithPath: path)) {
-                    return FileManager.default.fileExists(atPath: archive.path)
+                    return (FileManager.default.fileExists(atPath: archive.path), false)
                 }
                 var isDir: ObjCBool = false
-                return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
-                    && !BrowserModel.isPackage(URL(fileURLWithPath: path))
+                let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+                return (exists, exists && BrowserModel.isPackage(URL(fileURLWithPath: path)))
             }
             // Unless the user opened something meanwhile (then it isn't reopened)
             guard folderURL == nil else { defaults.removeObject(forKey: key); return }
-            if exists {
+            if found.exists {
                 unavailableRestore = nil
-                open(folder: URL(fileURLWithPath: path))
+                let url = URL(fileURLWithPath: path)
+                if found.package { open(folder: url.deletingLastPathComponent(), selecting: url) } else { open(folder: url) }
                 // Confirmed once its listing is shown and the app has run a
                 // while after it (its tiles decoding), not while it is read
                 confirmRestoreFrom = loadGeneration
