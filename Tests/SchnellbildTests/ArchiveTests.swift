@@ -425,6 +425,24 @@ final class ArchiveTests: XCTestCase {
         XCTAssertEqual(saves, 0, "saved: not written again")
     }
 
+    /// Forgetting them all while the store refuses (a locked keychain): the
+    /// empty list is written again when the passwords are next asked for,
+    /// so they don't come back at the next launch.
+    func testForgettingThemAllIsWrittenAgainWhenTheStoreRefused() {
+        var stored = ["old"]
+        var accepts = false
+        let store = PasswordStore(load: { stored }, save: { list in
+            if accepts { stored = list }
+            return accepts
+        }, retryAfter: 0)
+        XCTAssertEqual(store.all, ["old"])
+        store.forgetAll()
+        XCTAssertEqual(stored, ["old"], "refused")
+        accepts = true
+        XCTAssertEqual(store.all, [])
+        XCTAssertEqual(stored, [], "written again")
+    }
+
     /// Names beyond ASCII ("Übersicht.jpg") in a ZIP with UTF-8 names.
     func testNamesBeyondASCII() async throws {
         let tree = try TempTree(self)

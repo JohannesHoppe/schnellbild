@@ -659,6 +659,10 @@ final class PasswordStore: @unchecked Sendable {
     var all: [String] {
         lock.lock(); defer { lock.unlock() }
         loadIfNeeded()
+        // A list the store refused (passwords forgotten while the keychain
+        // was locked) is written again here too, after a while: else they
+        // could come back at the next launch
+        if unstored, let cached, let storedAt, Date().timeIntervalSince(storedAt) >= retryAfter { store(cached) }
         return unsaved + (cached ?? []).filter { !unsaved.contains($0) }
     }
 
@@ -685,7 +689,10 @@ final class PasswordStore: @unchecked Sendable {
     /// Called with the lock held.
     private func store(_ list: [String]) {
         unstored = !save(list)
+        storedAt = Date()
     }
+    /// When the list was last written (or tried).
+    private var storedAt: Date?
 
     /// Reads the store once (again after a failure, after a while); what was
     /// kept unsaved meanwhile goes into it. Called with the lock held.
