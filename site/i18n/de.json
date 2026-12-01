@@ -127,7 +127,7 @@
     },
     {
       "title": "Für Fotografen: Histogramm und Clipping",
-      "text": "<p><kbd>H</kbd> zeigt das Histogramm eines Fotos, mit den Kanälen Rot, Grün und Blau und der Helligkeit. Ausgefressene Lichter, reines Weiß ohne jede Zeichnung, werden im Bild rot, abgesoffene Schatten blau, wie in Lightroom. Das Feld nennt, wie viel des Bildes beschnitten ist, gemessen an der Datei selbst: Automatisch verbessern und die Regler ändern daran nichts. In einer 16-Bit- oder HDR-Datei zählt nur ihr eigenes Maximum als beschnitten.</p>"
+      "text": "<p><kbd>H</kbd> zeigt das Histogramm eines Fotos, mit den Kanälen Rot, Grün und Blau und der Helligkeit. Ausgefressene Lichter, reines Weiß ohne jede Zeichnung, werden im Bild rot, abgesoffene Schatten blau, wie in Lightroom. Das Feld nennt, wie viel des Bildes beschnitten ist. Die Werte stammen aus der Datei selbst: Automatisch verbessern und die Regler ändern daran nichts. In einer 16-Bit- oder HDR-Datei zählt nur ihr eigenes Maximum als beschnitten.</p>"
     },
     {
       "title": "Was die Datei wirklich ist",

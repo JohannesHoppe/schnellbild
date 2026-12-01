@@ -127,7 +127,7 @@
     },
     {
       "title": "For photographers: histogram and clipping",
-      "text": "<p><kbd>H</kbd> shows the histogram of a photo, with the red, green and blue channels and the brightness. Burned-out highlights, pure white with nothing left to recover, turn red on the picture, crushed shadows blue, as in Lightroom. The panel says how much of the picture is clipped, measured on the file itself: auto enhance and the sliders don't change it. In a 16-bit or HDR file only its own maximum counts as clipped.</p>"
+      "text": "<p><kbd>H</kbd> shows the histogram of a photo, with the red, green and blue channels and the brightness. Burned-out highlights, pure white with nothing left to recover, turn red on the picture, crushed shadows blue, as in Lightroom. The panel says how much of the picture is clipped. The figures come from the file itself: auto enhance and the sliders don't change it. In a 16-bit or HDR file only its own maximum counts as clipped.</p>"
     },
     {
       "title": "What the file really is",
