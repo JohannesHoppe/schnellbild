@@ -278,6 +278,34 @@ final class ArchiveTests: XCTestCase {
         }
     }
 
+    /// A split ZIP whose middle volume is still being written under its
+    /// final name: read in part, then whole once the volume is complete
+    /// (looked at again after two seconds),
+    /// though neither the first volume nor the folder changed.
+    func testAVolumeFinishingInPlaceIsReadAgain() async throws {
+        let tree = try TempTree(self)
+        for name in ["a.jpg", "b.jpg", "c.jpg"] { try tree.file("src/\(name)", bytes: 100_000) }
+        try zip(["-s", "64k", "-r", "../split.zip", "."], in: tree.root.appendingPathComponent("src"))
+        let z02 = tree.root.appendingPathComponent("split.z02")
+        let whole = try Data(contentsOf: z02)
+        let handle = try FileHandle(forWritingTo: z02)
+        try handle.truncate(atOffset: UInt64(whole.count / 4))
+        try handle.close()
+        let split = tree.root.appendingPathComponent("split.zip")
+        let folderDate = try tree.root.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        let partial = try await ArchiveStore.shared.index(of: split)
+        XCTAssertEqual(paths(partial), ["a.jpg", "b.jpg"])
+        let writer = try FileHandle(forWritingTo: z02)
+        try writer.write(contentsOf: whole)
+        try writer.close()
+        XCTAssertEqual(try URL(fileURLWithPath: tree.root.path).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, folderDate)
+        try await Task.sleep(nanoseconds: 2_100_000_000)   // the volumes are looked at every 2 s
+        let index = try await ArchiveStore.shared.index(of: split)
+        XCTAssertFalse(index === partial, "read again")
+        XCTAssertTrue(index.complete)
+        XCTAssertEqual(paths(index), ["a.jpg", "b.jpg", "c.jpg"])
+    }
+
     /// Split ("x.z01", "x.z02" … "x.zip") and unfinished ("x.zip.crdownload").
     func testSplitAndUnfinishedZip() async throws {
         let tree = try TempTree(self)

@@ -778,6 +778,10 @@ final class ArchiveStore: @unchecked Sendable {
         /// can change without the first one changing (a missing volume
         /// arrives), so the folder's date is part of its version.
         var watchesFolder = false
+        /// Read only in part, or one of several volumes: its other volumes'
+        /// versions when read. A volume still being written under its final
+        /// name changes neither the first volume nor the folder.
+        fileprivate var volumes: [(path: String, version: FileVersion?)] = []
         /// The reader it was read with (a ZIP's volumes found once).
         var reader: ArchiveReader?
         /// The archive file's path and version: the byte cache's keys (the
@@ -840,12 +844,14 @@ final class ArchiveStore: @unchecked Sendable {
         /// read again (and asked for) when next asked for.
         var forgotten = false
         var lastUse = 0
+        /// When its index's other volumes were last looked at.
+        var volumesChecked = Date.distantPast
         init(path: String) { queue = DispatchQueue(label: "archive \(path)", qos: .userInitiated) }
     }
 
     /// Size and date of the archive file: a new version (a download that
     /// grew) is read again.
-    private struct FileVersion: Equatable {
+    fileprivate struct FileVersion: Equatable {
         let size: Int64
         let modified: Date?
         init?(_ url: URL) {
@@ -1062,6 +1068,10 @@ final class ArchiveStore: @unchecked Sendable {
             index.reader = reader
             if !complete, !capped { index.cutOff = items.last(where: { !$0.isDirectory && $0.source == nil })?.path }
             index.watchesFolder = !complete || flags.volume || ((reader as? LibArchiveReader)?.volumes.count ?? 1) > 1
+            if index.watchesFolder {
+                let others = format == .rar ? ArchiveName.allFiles(of: url) : (reader as? LibArchiveReader)?.volumes ?? []
+                index.volumes = others.filter { $0.path != url.path }.map { ($0.path, FileVersion(URL(fileURLWithPath: $0.path))) }
+            }
             lock.lock()
             archive.index = index
             archive.version = version
@@ -1086,6 +1096,21 @@ final class ArchiveStore: @unchecked Sendable {
         lock.unlock()
         guard let index, matches else { return nil }
         if index.watchesFolder, Self.folderDate(of: url) != folderDate { return nil }
+        // The other volumes at most every two seconds: an entry read asks
+        // for the index each time, and a share answers each look slowly
+        if !index.volumes.isEmpty {
+            lock.lock()
+            let due = Date().timeIntervalSince(archive.volumesChecked) >= 2
+            if due { archive.volumesChecked = Date() }
+            lock.unlock()
+            if due, index.volumes.contains(where: { FileVersion(URL(fileURLWithPath: $0.path)) != $0.version }) {
+                // Dropped, so the next look reads it again too
+                lock.lock()
+                if archive.index === index { archive.index = nil }
+                lock.unlock()
+                return nil
+            }
+        }
         return index
     }
 
