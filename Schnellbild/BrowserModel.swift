@@ -190,7 +190,7 @@ struct FileActions {
     var openInDefaultApp: @MainActor (URL) -> Void
     /// An other file (not a picture, video or archive): only documents
     /// that hold no program, web locations only to web addresses.
-    var openOtherFile: @MainActor (URL) -> Void = { if !LiveFiles.openOtherFile($0) { NSSound.beep() } }
+    var openOtherFile: @MainActor (URL) -> Void = { url in Task { if !(await LiveFiles.openOtherFile(url)) { NSSound.beep() } } }
     /// Puts text on the general pasteboard (Copy Path).
     var copyText: @MainActor (String) -> Void = { text in
         NSPasteboard.general.clearContents()
@@ -289,7 +289,7 @@ struct FileActions {
 
     static let live = FileActions(
         reveal: { NSWorkspace.shared.activateFileViewerSelecting([$0]) },
-        openInDefaultApp: { LiveFiles.openWithDefaultApp($0) },
+        openInDefaultApp: { url in Task { if !(await LiveFiles.openWithDefaultApp(url)) { NSSound.beep() } } },
         confirmTrash: { names, detail in
             let yes = String(localized: "Move to Trash")
             if names.count == 1 { return NSAlert.confirm(String(localized: "Move “\(names[0])” to the Trash?"), detail: detail, yes: yes, warning: true) }
@@ -400,12 +400,51 @@ enum LiveFiles {
     /// "Holiday.jpg" may point to an app or a script, which LaunchServices
     /// would launch. So what is opened is what the item really is: links
     /// and aliases resolved, and only pictures, videos, PDFs, archives and
-    /// folders (not apps or packages), each with the app for its type.
+    /// folders (not apps or packages), each with the app for its type
+    /// (`app(for:)`). Links, aliases and the item are read off the main
+    /// thread (an alias may mount its volume); whether it was handed over.
     @MainActor
-    static func openWithDefaultApp(_ url: URL) {
-        guard let target = openableTarget(url) else { NSSound.beep(); return }
-        guard let app = NSWorkspace.shared.urlForApplication(toOpen: target) else { NSSound.beep(); return }
-        launch(target, app)
+    @discardableResult
+    static func openWithDefaultApp(_ url: URL) async -> Bool {
+        let pick = await Blocking.run { () -> (URL, URL)? in
+            guard let target = openableTarget(url), let app = app(for: target) else { return nil }
+            return (target, app)
+        }
+        guard let pick else { return false }
+        launch(pick.0, pick.1)
+        return true
+    }
+
+    /// The app the Mac uses for the item's type: the type's default, never
+    /// the item's own "Open With" choice, which whoever made the file sets
+    /// (a stick or a ZIP can carry one naming Terminal for "Holiday.jpg").
+    /// Never an app that runs what it opens, and nil for an item that is a
+    /// program by its bytes (a script or a Mach-O binary named like a
+    /// picture or a text).
+    static func app(for target: URL) -> URL? {
+        guard let values = try? target.resourceValues(forKeys: [.contentTypeKey, .isDirectoryKey]),
+              let type = values.contentType else { return nil }
+        if values.isDirectory != true, holdsProgram(target) { return nil }
+        guard let app = NSWorkspace.shared.urlForApplication(toOpen: type) else { return nil }
+        if let id = Bundle(url: app)?.bundleIdentifier, runners.contains(id) { return nil }
+        return app
+    }
+
+    /// Apps that run what they open (terminals, script editors).
+    private static let runners: Set<String> = [
+        "com.apple.Terminal", "com.googlecode.iterm2", "com.apple.ScriptEditor2", "com.apple.Automator",
+        "com.apple.ScriptMenuApp", "com.apple.shortcuts", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty",
+        "org.alacritty", "com.mitchellh.ghostty", "com.github.wez.wezterm"]
+
+    /// Whether the file starts as a program: a script ("#!") or a Mach-O
+    /// or universal binary. Read through `RegularFile` (a FIFO is refused).
+    static func holdsProgram(_ url: URL) -> Bool {
+        guard let file = try? RegularFile.open(url), let head = try? file.handle.read(upToCount: 4), head.count >= 2 else { return false }
+        if head.starts(with: [0x23, 0x21]) { return true }
+        guard head.count == 4 else { return false }
+        let magics: Set<[UInt8]> = [[0xfe, 0xed, 0xfa, 0xce], [0xfe, 0xed, 0xfa, 0xcf], [0xce, 0xfa, 0xed, 0xfe],
+                                    [0xcf, 0xfa, 0xed, 0xfe], [0xca, 0xfe, 0xba, 0xbe], [0xbe, 0xba, 0xfe, 0xca]]
+        return magics.contains(Array(head))
     }
 
     /// Where every live open action hands an item to the workspace: with
@@ -462,15 +501,17 @@ enum LiveFiles {
     /// A web location (.webloc, .url) opens its address in the browser,
     /// and only when it is a web address (http, https): a "link" to a
     /// file or another app's scheme is refused.
+    /// Read off the main thread, as `openWithDefaultApp`.
     @MainActor
-    static func openOtherFile(_ url: URL) -> Bool {
-        if let web = webAddress(in: url) {
-            launch(web, nil)
-            return true
+    @discardableResult
+    static func openOtherFile(_ url: URL) async -> Bool {
+        let pick = await Blocking.run { () -> (URL, URL?)? in
+            if let web = webAddress(in: url) { return (web, nil) }
+            guard let target = openableDocument(url), let app = app(for: target) else { return nil }
+            return (target, app)
         }
-        guard let target = openableDocument(url),
-              let app = NSWorkspace.shared.urlForApplication(toOpen: target) else { return false }
-        launch(target, app)
+        guard let pick else { return false }
+        launch(pick.0, pick.1)
         return true
     }
 

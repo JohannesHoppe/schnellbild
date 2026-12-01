@@ -4626,15 +4626,14 @@ final class LinkTests: XCTestCase {
         LiveFiles.launch = { launched.append(($0, $1)) }
         defer { LiveFiles.launch = saved }
 
-        let live = FileActions.live
-        live.openInDefaultApp(holiday)
-        live.openInDefaultApp(script)
-        live.openOtherFile(readme)
-        live.openOtherFile(script)
+        await LiveFiles.openWithDefaultApp(holiday)
+        await LiveFiles.openWithDefaultApp(script)
+        await LiveFiles.openOtherFile(readme)
+        await LiveFiles.openOtherFile(script)
         XCTAssertTrue(launched.isEmpty, "\(launched.map(\.item.lastPathComponent))")
-        live.openInDefaultApp(photo)
-        live.openOtherFile(notes)
-        live.openOtherFile(site)
+        await LiveFiles.openWithDefaultApp(photo)
+        await LiveFiles.openOtherFile(notes)
+        await LiveFiles.openOtherFile(site)
         XCTAssertEqual(launched.map(\.item.absoluteString), [photo.absoluteString, notes.absoluteString, "https://example.com/"])
         XCTAssertEqual(launched.map { $0.app != nil }, [true, true, false], "a web address goes to the browser")
 
@@ -4650,7 +4649,48 @@ final class LinkTests: XCTestCase {
         m.selectEntry(named: "photo.jpg")
         m.openInDefaultApp()
         m.open(try XCTUnwrap(others["notes.txt"]))
-        XCTAssertEqual(launched.map(\.item.lastPathComponent), ["photo.jpg", "notes.txt"])
+        await waitUntil { launched.count >= 2 }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(Set(launched.map(\.item.lastPathComponent)), ["photo.jpg", "notes.txt"])
+    }
+
+    /// The app is the one for the item's type: a file's own "Open With"
+    /// choice (made by whoever made the file, as on a stick) is not
+    /// followed, and a program named like a picture or a text isn't
+    /// handed to any app.
+    func testTheAppIsTheTypesNotTheFilesOwnChoice() async throws {
+        let tree = try TempTree(self)
+        let photo = try tree.file("photo.jpg", bytes: 10)
+        // The binding LaunchServices keeps per file, set to Terminal
+        let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
+        let binding = try PropertyListSerialization.data(fromPropertyList: [
+            "bundleidentifier": "com.apple.Terminal", "path": terminal.path, "version": 0] as [String: Any], format: .binary, options: 0)
+        let set = binding.withUnsafeBytes { setxattr(photo.path, "com.apple.LaunchServices.OpenWith", $0.baseAddress, $0.count, 0, 0) }
+        XCTAssertEqual(set, 0)
+        let app = try XCTUnwrap(LiveFiles.app(for: photo))
+        XCTAssertNotEqual(app.lastPathComponent, "Terminal.app")
+        XCTAssertEqual(app, NSWorkspace.shared.urlForApplication(toOpen: .jpeg))
+
+        let script = tree.root.appendingPathComponent("Holiday.jpg")
+        try "#!/bin/sh\necho hi\n".write(to: script, atomically: true, encoding: .utf8)
+        let notes = tree.root.appendingPathComponent("notes.txt")
+        try "#!/bin/zsh\nopen -a Calculator\n".write(to: notes, atomically: true, encoding: .utf8)
+        let binary = tree.root.appendingPathComponent("photo2.jpg")
+        try Data([0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0]).write(to: binary)
+        for url in [script, notes, binary] {
+            XCTAssertTrue(LiveFiles.holdsProgram(url), url.lastPathComponent)
+            XCTAssertNil(LiveFiles.app(for: url), url.lastPathComponent)
+        }
+        XCTAssertFalse(LiveFiles.holdsProgram(photo))
+        var launched: [URL] = []
+        let saved = LiveFiles.launch
+        LiveFiles.launch = { item, _ in launched.append(item) }
+        defer { LiveFiles.launch = saved }
+        let opened = await LiveFiles.openWithDefaultApp(script)
+        let openedText = await LiveFiles.openOtherFile(notes)
+        XCTAssertFalse(opened)
+        XCTAssertFalse(openedText)
+        XCTAssertTrue(launched.isEmpty)
     }
 
     /// Drives on the drives' level are mounted and ejected by the system:
