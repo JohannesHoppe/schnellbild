@@ -273,13 +273,14 @@ struct FullImageView: View {
 
     /// For the UI tests (`--ui-testing`): the view transform, e.g. "zoom 125 %, rotation 90°, loaded".
     private var accessibilityState: String {
-        "zoom \(Int((model.zoom * 100).rounded())) %, rotation \(Int(model.rotation))°, "
-            + (decodedSide > 0 ? "decoded \(decodedSide) px, " : "")
-            + (failed ? "failed" : image == nil || waiting ? "loading" : "loaded")
-            + (shownLook != nil && enhanced?.look == shownLook ? (model.enhance ? ", enhanced" : ", adjusted") : "")
-            + (frame.map { ", frame \($0.index + 1) of \($0.count)" } ?? "")
-            + (model.showHistogram && clipping != nil ? ", " + (shownOverlay != nil ? "clipping shown" : "nothing clipped") : "")
-            + (pdf.flatMap { pdf in drawn.flatMap { $0.url == url ? ", page \($0.page + 1) of \(pdf.count)" : nil } } ?? "")
+        var state = "zoom \(Int((model.zoom * 100).rounded())) %, rotation \(Int(model.rotation))°, "
+        if decodedSide > 0 { state += "decoded \(decodedSide) px, " }
+        state += failed ? "failed" : image == nil || waiting ? "loading" : "loaded"
+        if shownLook != nil && enhanced?.look == shownLook { state += model.enhance ? ", enhanced" : ", adjusted" }
+        if let frame { state += ", frame \(frame.index + 1) of \(frame.count)" }
+        if model.showHistogram, clipping != nil { state += shownOverlay != nil ? ", clipping shown" : ", nothing clipped" }
+        if let pdf, let drawn, drawn.url == url { state += ", page \(drawn.page + 1) of \(pdf.count)" }
+        return state
     }
 
     private var panGesture: some Gesture {
