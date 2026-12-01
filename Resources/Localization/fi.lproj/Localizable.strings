@@ -728,3 +728,9 @@
 "Time played" = "Toistettu aika";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "Kirjoita tai liitä koordinaatit tai karttalinkki; Käytä sijaintiani ja kartan osoittaminen täyttävät myös tämän kentän";
 "%@ (%@)" = "%@ (%@)";
+"Histogram and Clipping" = "Histogrammi ja leikkautuminen";
+"Histogram" = "Histogrammi";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Kuvat: histogrammi päälle / pois, puhki palaneet kohokohdat punaisella, tukkeutuneet varjot sinisellä";
+"Highlights clipped %@" = "Puhki palaneet kohokohdat %@";
+"Shadows clipped %@" = "Tukkeutuneet varjot %@";
+"Hide the histogram" = "Piilota histogrammi";

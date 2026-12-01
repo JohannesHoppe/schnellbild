@@ -728,3 +728,9 @@
 "Time played" = "Afgespeelde tijd";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "Typ of plak coördinaten of een kaartlink; ook Gebruik mijn locatie en een klik op de kaart vullen ze hier in";
 "%@ (%@)" = "%@ (%@)";
+"Histogram and Clipping" = "Histogram en clipping";
+"Histogram" = "Histogram";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Foto’s: histogram aan / uit, uitgebeten hooglichten rood, dichtgelopen schaduwen blauw";
+"Highlights clipped %@" = "Uitgebeten hooglichten %@";
+"Shadows clipped %@" = "Dichtgelopen schaduwen %@";
+"Hide the histogram" = "Histogram verbergen";

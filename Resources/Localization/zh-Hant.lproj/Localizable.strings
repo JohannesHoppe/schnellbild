@@ -728,3 +728,9 @@
 "Time played" = "已播放時間";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "輸入或貼上座標或地圖連結；「使用我的位置」和在地圖上按一下也會填入此處";
 "%@ (%@)" = "%@（%@）";
+"Histogram and Clipping" = "直方圖和剪裁";
+"Histogram" = "直方圖";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "照片：直方圖開啟 / 關閉，過曝的亮部顯示為紅色，死黑的暗部顯示為藍色";
+"Highlights clipped %@" = "過曝的亮部 %@";
+"Shadows clipped %@" = "死黑的暗部 %@";
+"Hide the histogram" = "隱藏直方圖";

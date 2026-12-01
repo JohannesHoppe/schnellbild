@@ -728,3 +728,9 @@
 "Time played" = "Uppspelad tid";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "Skriv eller klistra in koordinater eller en kartlänk; Använd min plats och ett klick på kartan fyller också i fältet";
 "%@ (%@)" = "%@ (%@)";
+"Histogram and Clipping" = "Histogram och klippning";
+"Histogram" = "Histogram";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Foton: histogram på / av, utfrätta högdagrar i rött, igenslutna skuggor i blått";
+"Highlights clipped %@" = "Utfrätta högdagrar %@";
+"Shadows clipped %@" = "Igenslutna skuggor %@";
+"Hide the histogram" = "Dölj histogrammet";

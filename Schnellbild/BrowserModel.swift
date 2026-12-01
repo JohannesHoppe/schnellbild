@@ -1983,6 +1983,45 @@ final class BrowserModel: ObservableObject {
     /// Whether the adjustment panel is open.
     @Published var showAdjustments = false
 
+    /// The histogram and clipping warning (H): over a photo in the full
+    /// view and the slideshow, the histogram panel and the clipped pixels
+    /// (burned-out highlights red, crushed shadows blue, as Lightroom's J).
+    /// Stays on while paging until switched off, as auto enhance does; not
+    /// remembered across launches.
+    @Published var showHistogram = false
+    /// The histogram of the photo on screen as the full view measured it
+    /// (`PictureClipping`), nil while there is none.
+    @Published private(set) var clipping: (url: URL, measured: PictureClipping)?
+
+    /// Whether the item on screen is a photo the histogram is for (not a
+    /// video, a PDF or a vector picture).
+    var histogramApplies: Bool {
+        guard let entry = shownMediaEntry, entry.kind == .image else { return false }
+        return !VectorPicture.isVector(entry.url)
+    }
+
+    /// H: the histogram on or off, only over a photo.
+    func toggleHistogram() {
+        guard histogramApplies else { return }
+        showHistogram.toggle()
+    }
+
+    /// The full view measured the picture of `url` (nil: it shows another
+    /// file now, or none).
+    func clippingMeasured(_ measured: PictureClipping?, of url: URL) {
+        if let measured {
+            clipping = (url, measured)
+        } else if clipping?.url == url {
+            clipping = nil
+        }
+    }
+
+    /// The histogram of the photo on screen while the histogram is on.
+    var shownClipping: PictureClipping? {
+        guard showHistogram, histogramApplies, let clipping, clipping.url == shownMediaEntry?.url else { return nil }
+        return clipping.measured
+    }
+
     /// What photos and videos show.
     var enhancement: Enhancement {
         enhance ? .auto : manualLook.isNeutral ? .off : .manual(manualLook)
@@ -4694,6 +4733,10 @@ final class BrowserModel: ObservableObject {
         case "]" where command: navigateForward(); return true
         case "s" where !command: startSlideshow(); return true
         case "e" where !command: enhance.toggle(); return true
+        // Over a photo only: elsewhere the key does nothing
+        case "h" where !command:
+            guard histogramApplies else { return false }
+            toggleHistogram(); return true
         case "a" where !command: showAdjustments.toggle(); return true
         case "k" where !command: showMiniKeyboard.toggle(); return true
         case "l" where !command: nextViewMode(); return true

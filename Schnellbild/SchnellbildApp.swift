@@ -175,6 +175,10 @@ struct SchnellbildApp: App {
                         // As the key: not during a slideshow, not over a sheet (of either pane)
                         .disabled(window.panes.contains { $0.slideshow != nil || $0.anySheetOpen })
                     Toggle("Mini Keyboard", isOn: Binding(get: { model.showMiniKeyboard }, set: { model.showMiniKeyboard = $0 }))
+                    // (H; over a photo in the full view or the slideshow)
+                    Toggle("Histogram and Clipping", isOn: Binding(get: { model.showHistogram }, set: { if $0 != model.showHistogram { model.toggleHistogram() } }))
+                        .keyboardShortcut(shortcuts.menuShortcut(.histogram))
+                        .disabled(!model.histogramApplies || window.anySheetOpen)
                 }
                 .disabled(away)
                 // As in the Finder (⇧⌘.); also in Settings → General: app-wide

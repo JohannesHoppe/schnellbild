@@ -728,3 +728,9 @@
 "Time played" = "Минуло";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "Введіть або вставте координати чи посилання на мапу; «Використати моє розташування» і клацання по мапі вписують сюди свої";
 "%@ (%@)" = "%@ (%@)";
+"Histogram and Clipping" = "Гістограма та пересвіти";
+"Histogram" = "Гістограма";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Фото: гістограма увімк. / вимк., пересвіти червоним, провали в тінях синім";
+"Highlights clipped %@" = "Пересвіти %@";
+"Shadows clipped %@" = "Провали в тінях %@";
+"Hide the histogram" = "Сховати гістограму";

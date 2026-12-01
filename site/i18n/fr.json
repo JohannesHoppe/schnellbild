@@ -126,6 +126,10 @@
       "alt": "Les curseurs de réglage sur une photo"
     },
     {
+      "title": "Pour les photographes : histogramme et écrêtage",
+      "text": "<p><kbd>H</kbd> affiche l’histogramme d’une photo, avec les canaux rouge, vert et bleu et la luminosité. Les hautes lumières brûlées, d’un blanc pur sans plus aucun détail, passent en rouge sur l’image, les ombres bouchées en bleu, comme dans Lightroom. Le panneau indique la part de l’image écrêtée, mesurée sur le fichier lui-même : l’amélioration auto et les curseurs n’y changent rien. Dans un fichier 16 bits ou HDR, seul son propre maximum compte comme écrêté.</p>"
+    },
+    {
       "title": "Ce qu’est vraiment le fichier",
       "text": "<p><kbd>I</kbd> ou <kbd>⌘</kbd> + <kbd>I</kbd> ouvre les infos à côté de l’image : quand et où elle a été prise, avec une petite carte et la ville la plus proche, appareil et objectif, format, résolution, codecs, débit, profondeur de bits et profil colorimétrique, ainsi que chaque clé de métadonnées (EXIF, GPS, IPTC, XMP, QuickTime), à filtrer et à copier. Dates et lieux viennent aussi des fichiers XMP annexes, des données GPS d’une GoPro ou d’un drone DJI, des fichiers de clip Sony et des traces GPX du dossier.</p><p>Un fichier dont l’extension ne correspond pas au contenu est signalé. Les fichiers dont le nom ne dit rien comptent selon leur contenu, et les téléchargements en cours (.part, .crdownload…) s’affichent jusqu’où ils sont arrivés.</p>",
       "alt": "Les infos sur le fichier à côté d’une photo"

@@ -126,6 +126,10 @@
       "alt": "Posuvníky úprav nad fotkou"
     },
     {
+      "title": "Pro fotografy: histogram a oříznutí",
+      "text": "<p><kbd>H</kbd> ukáže histogram fotky s červeným, zeleným a modrým kanálem a jasem. Přepálená světla, čistě bílá bez čehokoli k záchraně, se na snímku zbarví červeně, slité stíny modře, jako v Lightroomu. Panel uvádí, jaká část snímku je oříznutá, měřeno na samotném souboru: automatické vylepšení ani posuvníky to nemění. V 16bitovém nebo HDR souboru se za oříznuté počítá jen jeho vlastní maximum.</p>"
+    },
+    {
       "title": "Co soubor doopravdy je",
       "text": "<p><kbd>I</kbd> nebo <kbd>⌘</kbd> + <kbd>I</kbd> otevře informace vedle obrázku: kdy a kde vznikl, s malou mapou a obcí poblíž, fotoaparát a objektiv, formát, rozlišení, kodeky, datový tok, bitová hloubka a barevný profil, a každý klíč metadat (EXIF, GPS, IPTC, XMP, QuickTime) k filtrování a kopírování. Čas a místo berou i z doprovodných souborů XMP, z dat GPS kamery GoPro nebo dronu DJI, z klipových souborů Sony a ze záznamů GPX ve složce.</p><p>Když přípona souboru neodpovídá obsahu, objeví se upozornění. Soubory s nic neříkajícím názvem se počítají podle obsahu a stahování, která ještě běží (.part, .crdownload aj.), se ukážou tak daleko, kam už dorazila.</p>",
       "alt": "Informace o souboru vedle fotky"

@@ -1,4 +1,6 @@
 import XCTest
+import ImageIO
+import UniformTypeIdentifiers
 
 /// The full view: paging, zoom, rotation, inspector, slideshow, GIFs.
 final class FullViewUITests: SchnellbildUITestCase {
@@ -367,5 +369,61 @@ final class FullViewUITests: SchnellbildUITestCase {
             XCTAssertTrue(line(of: name)?.hasSuffix("with its look") == true, "\(name) came up with its look: \(line(of: name) ?? "")")
             eventually("\(name) enhanced", timeout: 15) { self.text(of: image).contains(", enhanced") }
         }
+    }
+
+    /// A PNG of 400 × 300: the left quarter pure white, the next tenth pure
+    /// black, the rest a mid grey (25 % of its pixels clipped, 10 % crushed).
+    @discardableResult
+    private func writeClippedPicture(_ name: String) throws -> URL {
+        let width = 400, height = 300
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        for y in 0..<height {
+            for x in 0..<width {
+                let v: UInt8 = x < 100 ? 255 : x < 140 ? 0 : 128
+                let at = (y * width + x) * 4
+                bytes[at] = v; bytes[at + 1] = v; bytes[at + 2] = v; bytes[at + 3] = 255
+            }
+        }
+        let provider = try XCTUnwrap(CGDataProvider(data: Data(bytes) as CFData))
+        let image = try XCTUnwrap(CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                                          provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let url = tempDir.appendingPathComponent(name)
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return url
+    }
+
+    /// H shows the histogram of a photo with the shares of clipped
+    /// highlights and crushed shadows (read from the panel's accessibility
+    /// value) and the overlay on the picture; it stays on while paging; H
+    /// again hides both. In the grid H does nothing.
+    func testHistogramShowsTheClippedShares() throws {
+        try writeClippedPicture("clipped.png")
+        launchOnTempDir()
+        let panel = element("histogram")
+        app.typeKey("h", modifierFlags: [])
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertFalse(panel.exists, "the grid: no histogram")
+        openInFullView("clipped.png")
+        let image = element("fullImage")
+        eventually("loaded", timeout: 15) { self.text(of: image).contains("loaded") }
+        app.typeKey("h", modifierFlags: [])
+        eventually("the panel with the shares", timeout: 15) {
+            self.text(of: panel).contains("highlights 25.00 %, shadows 10.00 %")
+        }
+        eventually("the overlay on the picture") { self.text(of: image).contains("clipping shown") }
+        app.typeKey(.leftArrow, modifierFlags: [])
+        waitForBadge(containing: "c.jpg")
+        eventually("measured for the next photo", timeout: 15) {
+            self.text(of: panel).contains("highlights") && !self.text(of: panel).contains("25.00")
+        }
+        app.typeKey(.rightArrow, modifierFlags: [])
+        waitForBadge(containing: "clipped.png")
+        eventually("the shares again", timeout: 15) { self.text(of: panel).contains("highlights 25.00 %, shadows 10.00 %") }
+        app.typeKey("h", modifierFlags: [])
+        eventually("H again hides it") { !panel.exists && !self.text(of: image).contains("clipping") }
     }
 }

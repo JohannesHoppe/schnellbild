@@ -56,6 +56,9 @@ struct FullImageView: View {
     /// what was on screen stays (the previous picture, else black), so a
     /// picture decoded in time shows sharp at once, never the tile first.
     @State private var waiting = true
+    /// The histogram and clipping of `picture` (H), measured only while
+    /// the histogram is on; its overlay lies over the picture.
+    @State private var clipping: PictureClipping?
     @GestureState private var dragTranslation: CGSize = .zero
     @GestureState private var pinch: CGFloat = 1
     /// The pixels per point of the display this view's window is on (100 %
@@ -80,10 +83,22 @@ struct FullImageView: View {
             ZStack {
                 Color.black
                 if let shown = shownImage {
-                    Image(nsImage: shown)
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
+                    ZStack {
+                        Image(nsImage: shown)
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fit)
+                        // The clipped pixels, at the picture's own size and
+                        // under the same zoom, pan and rotation
+                        if let overlay = shownOverlay {
+                            Image(nsImage: NSImage(pixels: overlay))
+                                .resizable()
+                                .interpolation(.none)
+                                .aspectRatio(contentMode: .fit)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
                         .rotationEffect(.degrees(model.rotation))
                         .scaleEffect(model.zoom * pinch * rotationFitScale(in: geo.size))
                         // While pinching, the pan scales with the pinch (about the view's middle)
@@ -127,6 +142,7 @@ struct FullImageView: View {
                 if anotherFile, let ready = ahead.decoded(url, modified: modified, side: maxPixel) {
                     // Decoded ahead (paged to from its neighbour): sharp at once
                     show((ready.image, ready.native, ready.picture, ready.opened), page: 0, sharper: false)
+                    if let measured = ahead.clipping(url, modified: modified, side: maxPixel) { clippingMeasured(measured) }
                     // its look too, worked out ahead: shown with it from its first frame
                     if let looked = ahead.looked(url, modified: modified, side: maxPixel) {
                         autoLook = looked.auto
@@ -177,11 +193,17 @@ struct FullImageView: View {
             .task(id: EnhanceJob(shown: shown, enhancement: model.enhancement, ready: picture != nil, side: decodedSide)) {
                 await enhance()
             }
+            .task(id: ClippingJob(shown: shown, on: model.showHistogram, side: decodedSide, ready: picture != nil)) {
+                await measureClipping()
+            }
             .task(id: AnimationJob(url: url, side: decodedSide, look: picture == nil ? nil : shownLook, ready: picture != nil)) {
                 await animate()
             }
         }
-        .onDisappear { model.picturesAhead.clear() }
+        .onDisappear {
+            model.picturesAhead.clear()
+            model.clippingMeasured(nil, of: url)
+        }
         .onChange(of: model.zoom) { old, new in
             panOffset = BrowserModel.panOffset(panOffset, zoomedFrom: old, to: new)
         }
@@ -196,6 +218,8 @@ struct FullImageView: View {
             enhanced = nil
             frame = nil
             animation = nil
+            clipping = nil
+            model.clippingMeasured(nil, of: old.url)
         }
     }
 
@@ -217,6 +241,13 @@ struct FullImageView: View {
         if let frame { return frame.image }
         if shownLook != nil, let enhanced { return enhanced.image }
         return image
+    }
+
+    /// The clipping overlay while the histogram is on (not over an
+    /// animation's frames: it is measured on the first).
+    private var shownOverlay: CGImage? {
+        guard model.showHistogram, frame == nil else { return nil }
+        return clipping?.overlay
     }
 
     /// The look to show, nil for the picture as it is (or while auto
@@ -247,6 +278,7 @@ struct FullImageView: View {
             + (failed ? "failed" : image == nil || waiting ? "loading" : "loaded")
             + (shownLook != nil && enhanced?.look == shownLook ? (model.enhance ? ", enhanced" : ", adjusted") : "")
             + (frame.map { ", frame \($0.index + 1) of \($0.count)" } ?? "")
+            + (model.showHistogram && clipping != nil ? ", " + (shownOverlay != nil ? "clipping shown" : "nothing clipped") : "")
             + (pdf.flatMap { pdf in drawn.flatMap { $0.url == url ? ", page \($0.page + 1) of \(pdf.count)" : nil } } ?? "")
     }
 
@@ -512,12 +544,43 @@ struct FullImageView: View {
     }
 
     /// Hands the picture on screen and its look to `PicturesAhead` and has
-    /// the pictures ← → go to next decoded and given the look shown, while
-    /// this one is looked at.
+    /// the pictures ← → go to next decoded and given the look shown (and,
+    /// with the histogram on, measured), while this one is looked at.
     private func prepareAhead() {
         guard aheadSide > 0, let image, let picture, let nativeSize, drawn?.url == url, !PDFPages.isPDF(url) else { return }
-        model.picturesAhead.prepare(current: (url, modified, (image, nativeSize, picture, opened), (autoLook, enhanced)),
-                                    neighbours: model.pictureNeighbours, side: aheadSide, enhancement: model.enhancement)
+        let measured = clipping.flatMap { $0.width == picture.width && $0.height == picture.height ? $0 : nil }
+        model.picturesAhead.prepare(current: (url, modified, (image, nativeSize, picture, opened), (autoLook, enhanced), measured),
+                                    neighbours: model.pictureNeighbours, side: aheadSide, enhancement: model.enhancement,
+                                    histogram: model.showHistogram)
+    }
+
+    private struct ClippingJob: Equatable {
+        let shown: Shown
+        let on: Bool
+        /// Decoded again larger: measured again
+        let side: Int
+        let ready: Bool
+    }
+
+    /// With the histogram on (H): measures the picture as decoded, off the
+    /// main thread, once per decode (a sharper decode measures again). Not
+    /// a vector picture, a PDF or an animation.
+    private func measureClipping() async {
+        guard model.showHistogram, let picture, PictureClipping.measures(url, opened: opened) else { return }
+        if let clipping, clipping.width == picture.width, clipping.height == picture.height {
+            model.clippingMeasured(clipping, of: url)
+            return
+        }
+        let measured = await detachedCancellable(priority: .userInitiated) { PictureClipping.measure(picture) }
+        guard !Task.isCancelled, let measured else { return }
+        clippingMeasured(measured)
+        // the neighbours measured as well (H pressed)
+        prepareAhead()
+    }
+
+    private func clippingMeasured(_ measured: PictureClipping) {
+        clipping = measured
+        model.clippingMeasured(measured, of: url)
     }
 }
 
@@ -723,9 +786,11 @@ enum VectorPicture {
 /// next, so paging shows them sharp from their first frame, not the tile
 /// scaled up until the decode arrives. With enhance or adjustments on, each
 /// one's auto look and the picture rendered with the look are made ahead
-/// too, so it comes up with the look, not as it is first. Holds the picture
-/// on screen and its neighbours, nothing else (at the view's size a few
-/// tens of MB each, twice that with a look).
+/// too, so it comes up with the look, not as it is first; with the
+/// histogram on (H), each one is measured too (`PictureClipping`). Holds the
+/// picture on screen and its neighbours, nothing else (at the view's size a
+/// few tens of MB each, twice that with a look, as much again with the
+/// histogram's overlay).
 @MainActor final class PicturesAhead {
     typealias Decoded = (image: NSImage, native: CGSize, picture: CGImage, opened: OpenedPicture?)
     /// A picture's look: auto enhance's for it (nil until measured) and the
@@ -740,6 +805,7 @@ enum VectorPicture {
 
     private var kept: [Key: Decoded] = [:]
     private var looks: [Key: Looked] = [:]
+    private var clippings: [Key: PictureClipping] = [:]
     private var work: Task<Void, Never>?
 
     /// The picture of `url` decoded ahead with `side` as its longest side
@@ -753,13 +819,18 @@ enum VectorPicture {
         looks[Key(url: url, modified: modified, side: side)]
     }
 
+    /// The histogram measured ahead for the picture `decoded` gave.
+    func clipping(_ url: URL, modified: Date?, side: Int) -> PictureClipping? {
+        clippings[Key(url: url, modified: modified, side: side)]
+    }
+
     /// Keeps the picture on screen (`current`, with its look as far as it
     /// is known) and decodes `neighbours` one after the other, off the main
     /// thread, each then measured and rendered with the look `enhancement`
-    /// gives it; everything else goes. A call before they are done stops
+    /// gives it, and with `histogram` measured; everything else goes. A call before they are done stops
     /// the work still to come.
-    func prepare(current: (url: URL, modified: Date?, decoded: Decoded, looked: Looked),
-                 neighbours: [GridEntry], side: Int, enhancement: Enhancement) {
+    func prepare(current: (url: URL, modified: Date?, decoded: Decoded, looked: Looked, clipping: PictureClipping?),
+                 neighbours: [GridEntry], side: Int, enhancement: Enhancement, histogram: Bool = false) {
         work?.cancel()
         let shown = Key(url: current.url, modified: current.modified, side: side)
         // (a PDF is drawn page by page through its open document)
@@ -767,9 +838,11 @@ enum VectorPicture {
             .map { Key(url: $0.url, modified: $0.previewDate, side: side) }
         kept = kept.filter { wanted.contains($0.key) }
         looks = looks.filter { wanted.contains($0.key) }
+        clippings = clippings.filter { wanted.contains($0.key) }
         kept[shown] = current.decoded
         looks[shown] = current.looked
-        let missing = wanted.filter { kept[$0] == nil || needsLook($0, enhancement) }
+        clippings[shown] = current.clipping
+        let missing = wanted.filter { kept[$0] == nil || needsLook($0, enhancement) || histogram && needsClipping($0) }
         guard !missing.isEmpty else { return }
         work = Task { [weak self] in
             for key in missing {
@@ -785,7 +858,14 @@ enum VectorPicture {
                         self.kept[key] = decoded
                     }
                 }
-                guard let picture = decoded?.picture, self.needsLook(key, enhancement) else { continue }
+                guard let decoded else { continue }
+                let picture = decoded.picture
+                if histogram, self.needsClipping(key), PictureClipping.measures(key.url, opened: decoded.opened) {
+                    let measured = await detachedCancellable(priority: .utility) { PictureClipping.measure(picture) }
+                    guard !Task.isCancelled else { return }
+                    self.clippings[key] = measured
+                }
+                guard self.needsLook(key, enhancement) else { continue }
                 var looked = self.looks[key] ?? (nil, nil)
                 if enhancement == .auto, looked.auto == nil {
                     let measured = await detachedCancellable(priority: .utility) {
@@ -822,11 +902,18 @@ enum VectorPicture {
         return looked?.rendered?.look != look
     }
 
+    /// Whether the picture of `key` isn't measured yet.
+    private func needsClipping(_ key: Key) -> Bool {
+        guard clippings[key] == nil else { return false }
+        return PictureClipping.measures(key.url, opened: kept[key]?.opened)
+    }
+
     /// The full view closed: nothing kept.
     func clear() {
         work?.cancel()
         work = nil
         kept = [:]
         looks = [:]
+        clippings = [:]
     }
 }

@@ -728,3 +728,9 @@
 "Time played" = "Прошло";
 "Type or paste coordinates or a map link; Use My Location and a click on the map write theirs here" = "Введите или вставьте координаты или ссылку на карту; «Использовать мою геопозицию» и щелчок по карте вписывают сюда свои";
 "%@ (%@)" = "%@ (%@)";
+"Histogram and Clipping" = "Гистограмма и пересветы";
+"Histogram" = "Гистограмма";
+"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Фото: гистограмма вкл. / выкл., пересветы красным, провалы в тенях синим";
+"Highlights clipped %@" = "Пересветы %@";
+"Shadows clipped %@" = "Провалы в тенях %@";
+"Hide the histogram" = "Скрыть гистограмму";

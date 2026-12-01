@@ -182,7 +182,10 @@ final class CIPathsTests: XCTestCase {
         XCTAssertTrue(named.contains("Scripts/fetch_vlckit.sh"))
         // docs/ itself is named only to turn the website's address into the
         // folder of its pages: the tests read the privacy pages above
-        for path in named where path != "docs" && !path.hasPrefix("docs/") {
+        // CLAUDE.md is a text (`testCIStaysAwayFromTheWebsiteTextsAndDataScripts`):
+        // BuildScriptsTests copies it only for the release script to set its
+        // version line in the copy
+        for path in named where path != "docs" && !path.hasPrefix("docs/") && path != "CLAUDE.md" {
             // A folder's README describes its files; no test reads it
             for file in files(at: path) where file == path || !file.hasSuffix("/README.md") {
                 XCTAssertTrue(runs(file, filter), "a change to \(file), which the tests read (\(path)), doesn't start CI")
