@@ -75,10 +75,11 @@ private struct WindowView: View {
         // (a picture alone in full screen: the toolbar while the pointer is at the top edge)
         .toolbar(model.presenting || (window.pictureAlone && !window.toolbarRevealed) ? .hidden : .visible, for: .windowToolbar)
         .onChange(of: window.pictureAlone, initial: true) { _, alone in window.watchPointer(alone) }
-        // Leaving the full view ends the full screen F began there
+        // Leaving the full view ends the full screen F began there (the
+        // other pane made active leaves no full view: `model` is another pane)
         .onChange(of: model.mode) { _, mode in
-            if mode != .detail, window.fullScreenForPicture {
-                window.fullScreenForPicture = false
+            if mode != .detail, window.fullScreenForPicture === model {
+                window.fullScreenForPicture = nil
                 if window.inFullScreen { model.toggleFullScreen() }
             }
         }
@@ -97,8 +98,9 @@ private struct WindowView: View {
                         if !OpenedFiles.take(into: window.left), !window.left.openFromLaunchArguments() {
                             window.left.restoreLastFolder { BrowserModel.defaultFolder }
                         }
-                    } else {
-                        // A new window: its own last folder, else the one it was opened from
+                    } else if !OpenedFiles.take(into: window.left) {
+                        // A new window: the files the Finder opened it for,
+                        // else its own last folder, else the one it was opened from
                         let start = window.startFolder
                         window.left.restoreLastFolder { start }
                     }
@@ -232,9 +234,10 @@ private struct WindowView: View {
             }
             .help(shortcuts.tip(String(localized: "Exposure, contrast, saturation and sharpness by hand"), .adjust))
             .accessibilityIdentifier("adjustButton")
-            // In the window; during a slideshow the toolbar is hidden, so the
-            // sliders show as a panel over the picture instead (see body).
-            .popover(isPresented: Binding(get: { model.showAdjustments && model.slideshow == nil },
+            // In the window; during a slideshow and with a picture alone in
+            // full screen the toolbar is hidden, so the sliders show as a
+            // panel over the picture instead (`PaneView`).
+            .popover(isPresented: Binding(get: { model.showAdjustments && model.slideshow == nil && !window.pictureAlone },
                                           set: { model.showAdjustments = $0 }), arrowEdge: .bottom) {
                 AdjustmentsView().environmentObject(model)
             }
@@ -499,6 +502,8 @@ extension ContentView {
 /// One pane: its grid or full view, search bar and status bar, its sheets.
 /// The window shows one, or two side by side (the dual pane).
 struct PaneView: View {
+    /// The least width of the grid, list or full view beside the Inspector.
+    static let contentMinWidth: CGFloat = 110
     @EnvironmentObject var model: BrowserModel
     /// Whether a picture shows alone in full screen (no search bar).
     @EnvironmentObject var window: WindowModel
@@ -544,36 +549,44 @@ struct PaneView: View {
                 .modifier(PlaylistLayout())
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // The Inspector (I, ⌘I, Get Info): a sidebar about the item selected or shown
-            if model.showInspector {
-                Divider()
-                if let entry = model.inspectedEntry {
-                    InspectorView(entry: entry)
-                } else {
-                    Text("Select an item to see its info.")
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(14)
-                        .frame(width: InspectorView.width)
-                        .frame(maxHeight: .infinity)
-                        .background(.regularMaterial)
-                        .accessibilityIdentifier("inspector")
-                }
-            }
-        }
+        .frame(minWidth: Self.contentMinWidth, maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
-            // A folder without media or subfolders still shows its ".." tile.
+            // A folder without media or subfolders still shows its ".." tile
+            // (centred on the grid, beside the Inspector).
             if model.mode == .grid, !model.isLoading, !model.isFiltering,
                model.folderCount + model.archiveCount + model.mediaCount == 0, model.otherFiles.isEmpty, !model.showsDeep {
                 EmptyStateView(isLoading: false)
             }
         }
+            // The Inspector (I, ⌘I, Get Info): a sidebar about the item
+            // selected or shown, as wide as the pane leaves it beside the
+            // grid's least width (a narrow dual pane)
+            if model.showInspector {
+                Divider()
+                Group {
+                    if let entry = model.inspectedEntry {
+                        InspectorView(entry: entry)
+                    } else {
+                        Text("Select an item to see its info.")
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(14)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(.regularMaterial)
+                            .accessibilityIdentifier("inspector")
+                    }
+                }
+                .frame(minWidth: 0, idealWidth: InspectorView.width, maxWidth: InspectorView.width)
+                .layoutPriority(1)
+            }
+        }
         .overlay(alignment: .topTrailing) {
-            if model.slideshow != nil, model.showAdjustments {
+            if model.showAdjustments, model.slideshow != nil || window.pictureAlone {
                 AdjustmentsView()
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                     .padding(24)
+                    // below where the toolbar comes in over a picture alone
+                    .padding(.top, window.pictureAlone ? WindowModel.keepBand - 24 : 0)
                     // left of the playlist
                     .padding(.trailing, model.showPlaylist ? CGFloat(model.playlistWidth) : 0)
             }
@@ -680,7 +693,7 @@ struct PaneView: View {
             Group {
                 if wrap {
                     let parts = statusParts
-                    StatusFlow {
+                    KeyCapsFlow(spacing: 3, lineSpacing: 1) {
                         ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
                             Text(verbatim: index < parts.count - 1 ? part + "," : part).fixedSize()
                         }
@@ -822,8 +835,8 @@ struct PaneView: View {
         .overlay { if entry.kind == .video { VolumeDisplay() } }
         // The histogram (H) of a photo: top right, below where the toolbar
         // comes in when a picture is alone in full screen, left of a playlist
-        // lying over the picture; top left while the slideshow's sliders are there
-        .overlay(alignment: model.slideshow != nil && model.showAdjustments ? .topLeading : .topTrailing) {
+        // lying over the picture; top left while the sliders' panel is there
+        .overlay(alignment: model.showAdjustments && (model.slideshow != nil || window.pictureAlone) ? .topLeading : .topTrailing) {
             if entry.kind == .image, let clipping = model.shownClipping {
                 HistogramPanel(clipping: clipping)
                     .padding(16)
@@ -1014,12 +1027,13 @@ struct SortChoices: View {
         Button("Distance from Coordinates or Map Link…") { model.requestDistanceOrigin() }
             .disabled(model.anySheetOpen || model.presenting)
         Divider()
+        // A choice, not a switch: the direction checked chosen again stays
         Toggle("Ascending", isOn: Binding(
             get: { model.sortAscending },
-            set: { if $0 != model.sortAscending { model.setSort(model.sortKey) } }))
+            set: { _ in if !model.sortAscending { model.setSort(model.sortKey) } }))
         Toggle("Descending", isOn: Binding(
             get: { !model.sortAscending },
-            set: { if $0 == model.sortAscending { model.setSort(model.sortKey) } }))
+            set: { _ in if model.sortAscending { model.setSort(model.sortKey) } }))
     }
 }
 
@@ -1660,9 +1674,9 @@ enum FinderDrop {
 extension WindowModel {
     /// The pane at `x` in a window `width` wide, as the panes are laid out
     /// (the divider where `split` puts it); the active one when it is alone
-    /// (a single pane, a slideshow over the window).
+    /// (a single pane, a slideshow or the tour over the window).
     func pane(atX x: CGFloat, width: CGFloat) -> BrowserModel {
-        guard dual, active.slideshow == nil, let right else { return active }
+        guard dual, !active.presenting, let right else { return active }
         return x >= PaneDivider.leftWidth(total: width, split: split) + PaneDivider.width / 2 ? right : left
     }
 
@@ -1717,51 +1731,3 @@ struct PaneDivider: View {
         .toolTip(String(localized: "Drag to give one pane more room; double-click to share equally"))
     }
 }
-
-/// Lays its views out in lines, left to right, starting a new line where the
-/// next one doesn't fit (the status bar's counts in a narrow pane).
-struct StatusFlow: Layout {
-    var spacing: CGFloat = 3
-    var lineSpacing: CGFloat = 1
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let lines = arrange(subviews, width: proposal.width ?? .infinity)
-        let width = lines.map(\.width).max() ?? 0
-        let height = lines.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(lines.count - 1, 0))
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for line in arrange(subviews, width: bounds.width) {
-            var x = bounds.minX
-            for index in line.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: .unspecified)
-                x += size.width + spacing
-            }
-            y += line.height + lineSpacing
-        }
-    }
-
-    private struct Line { var indices: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
-
-    private func arrange(_ subviews: Subviews, width: CGFloat) -> [Line] {
-        var lines: [Line] = []
-        var line = Line()
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            let needed = line.indices.isEmpty ? size.width : line.width + spacing + size.width
-            if !line.indices.isEmpty, needed > width {
-                lines.append(line)
-                line = Line()
-            }
-            line.width = line.indices.isEmpty ? size.width : line.width + spacing + size.width
-            line.height = max(line.height, size.height)
-            line.indices.append(index)
-        }
-        if !line.indices.isEmpty { lines.append(line) }
-        return lines
-    }
-}
-
