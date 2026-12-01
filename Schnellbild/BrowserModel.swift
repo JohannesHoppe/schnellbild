@@ -3442,7 +3442,8 @@ final class BrowserModel: ObservableObject {
             }
             for _ in 0..<8 { addNext() }
             for await (url, date) in group {
-                if let date { result[url] = date }
+                // (as `LocationCache.points`: nothing kept once cancelled)
+                if let date, !Task.isCancelled { result[url] = date }
                 addNext()
             }
             return result
