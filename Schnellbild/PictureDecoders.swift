@@ -54,12 +54,11 @@ enum PictureDecoders {
         let decoded: Decoded?
         switch format {
         case .qoi:
-            decoded = await Blocking.run(.userInitiated) { ownDecoded(QOIDecoder.decode(data), format: "QOI (Quite OK Image)", depth: 8) }
+            decoded = await Blocking.run(.userInitiated) { ownDecoded(QOIDecoder.decode(data), format: name(of: .qoi, url: url), depth: 8) }
         case .pcx, .dcx:
             decoded = await Blocking.run(.userInitiated) { () -> Decoded? in
                 guard let page = format == .dcx ? PCXDecoder.firstDCXPage(data) : data, let header = PCXDecoder.header(page) else { return nil }
-                let name = format == .dcx ? "DCX (ZSoft, multi-page PCX)" : "PCX (ZSoft)"
-                return ownDecoded(PCXDecoder.decode(page), format: name, depth: header.isDirectColour ? 8 : header.bitsPerPixel)
+                return ownDecoded(PCXDecoder.decode(page), format: name(of: format, url: url), depth: header.isDirectColour ? 8 : header.bitsPerPixel)
             }
         case .raw:
             decoded = await RawDecoder.developed(data, named: url, half: false)
@@ -75,9 +74,23 @@ enum PictureDecoders {
     /// The decoder's facts of `source`, when it is the picture the app
     /// decoded of this file lately (the Inspector reads them after the
     /// picture): not those of another source of the file (ImageIO's, a
-    /// version of the file read since).
+    /// version of the file read since). A file of the app's own formats has
+    /// no other source: decoded longer ago (other files' decodes took its
+    /// place in `Kept`), its format is still known, its bits not.
     nonisolated static func facts(of url: URL, source: CGImageSource) -> Facts? {
-        Kept.shared.facts(of: url, source: source)
+        if let kept = Kept.shared.facts(of: url, source: source) { return kept }
+        guard let format = format(of: url) else { return nil }
+        return Facts(format: name(of: format, url: url), depth: nil)
+    }
+
+    /// The name the Inspector gives a format the app decodes.
+    nonisolated static func name(of format: Format, url: URL) -> String {
+        switch format {
+        case .qoi: return "QOI (Quite OK Image)"
+        case .pcx: return "PCX (ZSoft)"
+        case .dcx: return "DCX (ZSoft, multi-page PCX)"
+        case .raw: return FileFacts.formatName(ofExtension: BrowserModel.shownExtension(of: url)) + " (LibRaw)"
+        }
     }
 
     /// A picture decoded and its facts.
@@ -357,8 +370,9 @@ enum RawDecoder {
     /// black or blown out: LibRaw's development at up to `maxPixel`, kept
     /// (`PictureDecoders.Kept`) once it is taken. Without ImageIO's picture
     /// LibRaw's is taken as it comes out (a bright scene is a picture);
-    /// against ImageIO's, only when it comes out fine itself (a picture
-    /// really that dark stays ImageIO's).
+    /// against ImageIO's, only when it comes out fine itself. LibRaw
+    /// brightens its development (its automatic brightness is on), so a
+    /// scene ImageIO draws nearly black usually comes out fine from it.
     static func replacement(of image: CGImage?, for url: URL, maxPixel: Int) async -> (source: CGImageSource, inMemory: Int, image: CGImage)? {
         guard isImageIORaw(url), image.map({ exposure(of: $0) != .fine }) ?? true,
               let developed = await fallback(url), !Task.isCancelled,
@@ -376,8 +390,7 @@ enum RawDecoder {
     }
 
     static func facts(of url: URL, _ facts: SBRawFacts) -> PictureDecoders.Facts {
-        PictureDecoders.Facts(format: FileFacts.formatName(ofExtension: BrowserModel.shownExtension(of: url)) + " (LibRaw)",
-                              depth: facts.bits > 0 ? Int(facts.bits) : nil)
+        PictureDecoders.Facts(format: PictureDecoders.name(of: .raw, url: url), depth: facts.bits > 0 ? Int(facts.bits) : nil)
     }
 
     /// Whether a picture holds no colour: one component, or red, green and
@@ -400,12 +413,18 @@ enum RawDecoder {
         }
     }
 
-    /// EXIF orientation of LibRaw's flip.
+    /// EXIF orientation of LibRaw's flip (LibRaw makes its flip of EXIF's
+    /// orientation through "50132467": 1 → 0, 2 → 1, 3 → 3, 4 → 2, 5 → 4,
+    /// 6 → 6, 7 → 7, 8 → 5), the mirrored ones too.
     static func orientation(flip: Int32) -> Int {
         switch flip {
+        case 1: return 2
+        case 2: return 4
         case 3: return 3
+        case 4: return 5
         case 5: return 8
         case 6: return 6
+        case 7: return 7
         default: return 1
         }
     }

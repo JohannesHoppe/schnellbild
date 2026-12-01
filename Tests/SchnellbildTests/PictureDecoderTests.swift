@@ -382,6 +382,9 @@ final class PictureDecoderTests: XCTestCase {
             XCTAssertLessThan(upright.rgba.difference(to: expected).mean, base + 2, "orientation \(orientation)")
         }
         XCTAssertEqual([0, 3, 5, 6].map { RawDecoder.orientation(flip: $0) }, [1, 3, 8, 6])
+        // Every EXIF orientation through LibRaw's own table ("50132467") and back, the mirrored ones too
+        let table = Array("50132467".utf8).map { Int32($0) - 48 }
+        for exif in 1...8 { XCTAssertEqual(RawDecoder.orientation(flip: table[exif & 7]), exif, "EXIF \(exif)") }
     }
 
     private struct DecodedPictureCheck {
@@ -514,5 +517,33 @@ final class PictureDecoderTests: XCTestCase {
         }
         let rows = PictureMetadata.capture([kCGImagePropertyExifDictionary: [kCGImagePropertyExifISOSpeedRatings: [200]]])
         XCTAssertTrue(rows.contains { $0.label == "ISO" })
+    }
+
+    /// EXIF's ISO field at its cap (65 535) or 0: the Inspector shows the
+    /// sensitivity the camera wrote beside it (RecommendedExposureIndex,
+    /// ISOSpeed); without one, the field as it is.
+    func testAnISOAboveEXIFsFieldIsReadFromBesideIt() {
+        func iso(_ exif: [CFString: Any]) -> String? {
+            PictureMetadata.capture([kCGImagePropertyExifDictionary: exif]).first { $0.label == "ISO" }?.value
+        }
+        let high = 102_400.formatted()
+        XCTAssertEqual(iso([kCGImagePropertyExifISOSpeedRatings: [65_535], kCGImagePropertyExifRecommendedExposureIndex: 102_400]), high)
+        XCTAssertEqual(iso([kCGImagePropertyExifISOSpeedRatings: [0], kCGImagePropertyExifISOSpeed: 102_400]), high)
+        XCTAssertEqual(iso([kCGImagePropertyExifISOSpeedRatings: [65_535]]), 65_535.formatted())
+        XCTAssertEqual(iso([kCGImagePropertyExifISOSpeedRatings: [800], kCGImagePropertyExifRecommendedExposureIndex: 1_600]), 800.formatted())
+    }
+
+    /// A file of the app's own formats decoded longer ago (its decode no
+    /// longer kept): the Inspector still names its format, not the TIFF
+    /// the picture is handed on as, and recommends no other extension.
+    func testTheFormatOfADecodeNoLongerKeptIsStillKnown() throws {
+        let tiff = try XCTUnwrap(FormatFixtures.written("public.tiff"))
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(tiff as CFData, nil))
+        let url = URL(fileURLWithPath: "/nowhere/\(UUID().uuidString).pcx")
+        XCTAssertEqual(PictureDecoders.facts(of: url, source: source)?.format, "PCX (ZSoft)")
+        let facts = FileFacts.picture(source, named: url)
+        XCTAssertEqual(facts.format, "PCX (ZSoft)")
+        XCTAssertNil(facts.recommendedExtension)
+        XCTAssertNil(PictureDecoders.facts(of: URL(fileURLWithPath: "/nowhere/a.tiff"), source: source))
     }
 }

@@ -35,7 +35,7 @@
         <dict>
             <!-- The videos QuickLook has only an icon for. Matroska has no
                  system type: Schnellbild declares org.matroska.mkv (as VLC
-                 does); IINA declares io.iina.mkv. WebM and Ogg also under
+                 does); IINA declares io.iina.mkv, Infuse com.firecore.fileformat.mkv. WebM and Ogg also under
                  VLC's names, for Macs where VLC's declaration wins; VOB under
                  VLC's name too (no system type). AVI and AVCHD are not here:
                  for those system types macOS always asks its own extension,
@@ -45,6 +45,7 @@
             <array>
                 <string>org.matroska.mkv</string>
                 <string>io.iina.mkv</string>
+                <string>com.firecore.fileformat.mkv</string>
                 <string>org.webmproject.webm</string>
                 <string>org.videolan.webm</string>
                 <string>com.microsoft.windows-media-wmv</string>

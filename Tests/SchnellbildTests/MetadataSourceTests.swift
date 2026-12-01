@@ -150,6 +150,11 @@ final class MetadataSourceTests: XCTestCase {
         let movie = try XCTUnwrap(MP4Boxes.read(MemoryBytes(try bytes("android.mp4"))))
         assertPlace(movie.location?.point, 59.9075, 10.7531)
         XCTAssertEqual(movie.created, try utc("2023-05-04T09:08:07Z"))
+        // A fast-start download of a large video cut inside the 64-bit header
+        // of its mdat: the index before it is read as it is
+        var cut = try bytes("android.mp4")
+        cut.append(contentsOf: [0, 0, 0, 1] + Array("mdat".utf8) + [0, 0, 0, 1])
+        XCTAssertEqual(MP4Boxes.read(MemoryBytes(cut))?.created, try utc("2023-05-04T09:08:07Z"))
         let folder = try folder(["android.mp4": "VID_20230504.mp4"])
         let facts = await CaptureReader.facts(of: folder.appendingPathComponent("VID_20230504.mp4"))
         assertPlace(facts.place?.location.point, 59.9075, 10.7531)
@@ -544,6 +549,52 @@ final class MetadataSourceTests: XCTestCase {
         }
     }
 
+    /// A track's samples start where its edit list puts them in the movie:
+    /// an empty edit of 2 s (movie time scale 1000) first, then the media
+    /// from 0.5 s on (media time scale 100): the samples at 0, 1 and 2 s of
+    /// the media lie at 1.5, 2.5 and 3.5 s of the movie.
+    func testSampleStartsFollowTheEditList() {
+        func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
+            withUnsafeBytes(of: UInt32(8 + payload.count).bigEndian, Array.init) + Array(type.utf8) + payload
+        }
+        func be32(_ v: Int64) -> [UInt8] { withUnsafeBytes(of: UInt32(truncatingIfNeeded: v).bigEndian, Array.init) }
+        let mvhd = box("mvhd", [0, 0, 0, 0] + be32(0) + be32(0) + be32(1000) + be32(10_000))
+        let mdhd = box("mdhd", [0, 0, 0, 0] + be32(0) + be32(0) + be32(100) + be32(300) + [0, 0, 0, 0])
+        let stts = box("stts", [0, 0, 0, 0] + be32(1) + be32(3) + be32(100))
+        let media = box("mdia", mdhd + box("minf", box("stbl", stts)))
+        let edits = box("edts", box("elst", [0, 0, 0, 0] + be32(2) + be32(2000) + be32(-1) + [0, 1, 0, 0]
+                                                    + be32(3000) + be32(50) + [0, 1, 0, 0]))
+        let bytes = mvhd + box("trak", edits + media)
+        let track = MP4Boxes.boxes(in: bytes, 0..<bytes.count).first { $0.type == "trak" }!
+        let starts = MP4Boxes.sampleStarts(bytes, track: track)
+        XCTAssertEqual(starts.count, 3)
+        for (got, want) in zip(starts, [1.5, 2.5, 3.5]) { XCTAssertEqual(got, want, accuracy: 1e-9) }
+        // Without an edit list: the media's own times
+        let plain = mvhd + box("trak", media)
+        let plainTrack = MP4Boxes.boxes(in: plain, 0..<plain.count).first { $0.type == "trak" }!
+        XCTAssertEqual(MP4Boxes.sampleStarts(plain, track: plainTrack), [0, 1, 2])
+    }
+
+    /// The subtitle tracks are counted as VLC lists them: closed captions
+    /// (`clcp`) among them, a chapter track (named by `tref/chap`) not.
+    func testMP4SubtitleTracksAreCountedAsVLCListsThem() {
+        func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
+            withUnsafeBytes(of: UInt32(8 + payload.count).bigEndian, Array.init) + Array(type.utf8) + payload
+        }
+        func be32(_ v: UInt32) -> [UInt8] { withUnsafeBytes(of: v.bigEndian, Array.init) }
+        func track(_ id: UInt32, _ handler: String, chapters: UInt32? = nil) -> [UInt8] {
+            let tkhd = box("tkhd", [0, 0, 0, 0] + be32(0) + be32(0) + be32(id) + [UInt8](repeating: 0, count: 68))
+            let hdlr = box("hdlr", [0, 0, 0, 0] + be32(0) + Array(handler.utf8) + [UInt8](repeating: 0, count: 13))
+            let tref = chapters.map { box("tref", box("chap", be32($0))) } ?? []
+            return box("trak", tkhd + tref + box("mdia", hdlr))
+        }
+        let bytes = track(1, "vide", chapters: 3) + track(2, "clcp") + track(3, "text") + track(4, "sbtl") + track(5, "soun")
+        let ids = MP4Subtitles.subtitleTracks(bytes).compactMap { track -> UInt32? in
+            MP4Boxes.child("tkhd", of: track, in: bytes).flatMap { bytes.u32($0.payload.lowerBound + 12) }
+        }
+        XCTAssertEqual(ids, [2, 4])
+    }
+
     func testCraftedBoxes() {
         func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
             let size = UInt32(8 + payload.count)
@@ -822,6 +873,13 @@ final class MetadataSourceTests: XCTestCase {
         let fix = GPMF.fixes(in: scale + wild).first
         XCTAssertEqual(fix?.point.latitude, 48)
         XCTAssertNil(fix?.time)
+        // A dilution that is no number is none
+        let nanDilution = klv("GPSP", "f", 4, 1, withUnsafeBytes(of: Float.nan.bitPattern.bigEndian, Array.init)) + good
+        XCTAssertEqual(GPMF.fixes(in: nanDilution).first?.point.latitude, 48)
+        XCTAssertNil(GPMF.fixes(in: nanDilution).first?.dilution)
+        // A GPS time on a day its month doesn't have is none, not rolled on
+        XCTAssertNil(GPMF.gpsTime(Array("240231000000.000".utf8)))
+        XCTAssertNotNil(GPMF.gpsTime(Array("240229000000.000".utf8)))
         // Random bytes
         var random = SplitMix(state: 7)
         for _ in 0..<5_000 {
