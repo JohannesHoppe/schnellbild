@@ -5,6 +5,6 @@
 # pre-releases. mac-release.yml reads every page:
 #   gh api --paginate "repos/$R/releases?per_page=100" --jq "$(cat Scripts/unfinished_releases.jq)"
 .[]
-| select((.draft | not) and (.prerelease | not) and (.tag_name | test("^v[0-9]")))
+| select((.draft | not) and (.prerelease | not) and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))
 | select(any(.assets[]?; .name == "Schnellbild.dmg") | not)
 | .tag_name

@@ -108,7 +108,9 @@ let url = URL(fileURLWithPath: args[1])
 let bundleID = args[2]
 let fps = args.count > 3 ? Int(args[3]) ?? 60 : 60
 let id = CGMainDisplayID()
-let width = CGDisplayPixelsWide(id), height = CGDisplayPixelsHigh(id)
+// The mode's pixels: CGDisplayPixelsWide / High give points on a HiDPI display
+guard let mode = CGDisplayCopyDisplayMode(id) else { fail("No display mode") }
+let width = mode.pixelWidth, height = mode.pixelHeight
 
 signal(SIGINT, SIG_IGN)
 signal(SIGTERM, SIG_IGN)

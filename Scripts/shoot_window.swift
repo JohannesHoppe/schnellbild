@@ -116,9 +116,12 @@ case "compose" where args.count > 3:
     // A window in full screen covers the screen's top right corner, where
     // macOS draws its screen recording indicator over everything; the
     // window's own picture has none, so that corner comes from it.
+    // The pictures have pixels, the display's bounds points: compared at
+    // the main display's pixels a point
     let display = CGDisplayBounds(CGMainDisplayID())
-    if fw >= Int(display.width), fh >= Int(display.height) {
-        let corner = CGFloat(recordingIndicatorCorner) * CGFloat(fw) / display.width
+    let scale = CGDisplayCopyDisplayMode(CGMainDisplayID()).map { CGFloat($0.pixelWidth) / CGFloat($0.width) } ?? 1
+    if CGFloat(fw) >= display.width * scale, CGFloat(fh) >= display.height * scale {
+        let corner = CGFloat(recordingIndicatorCorner) * scale
         cut.saveGState()
         cut.clip(to: CGRect(x: CGFloat(fw) - corner, y: CGFloat(fh) - corner, width: corner, height: corner))
         cut.draw(flat, in: CGRect(x: 0, y: 0, width: fw, height: fh))

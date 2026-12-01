@@ -5,7 +5,10 @@
 # of this repository (never "latest") with the third-party libraries' licence
 # texts and the complete source it was built from: Scripts/fetch_vlckit.sh
 # fetches it from there by its SHA-256 and checks the unpacked framework's
-# tree SHA-256. Started by hand; about an hour.
+# tree SHA-256. Started by hand; about an hour. With the input `twice` it
+# builds it twice, on two runners in the same work folder, and compares the
+# two byte for byte (Scripts/compare_vlckit_builds.sh): no tests, nothing
+# published.
 name: VLCKit without GPL
 
 on:
@@ -21,14 +24,26 @@ on:
         type: boolean
         required: false
         default: true
+      twice:
+        description: "Build it twice and compare the two byte for byte (no tests, nothing published)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build VLCKit (LGPL modules only)
+    name: Build VLCKit (LGPL modules only)${{ inputs.twice && format(', build {0}', matrix.build) || '' }}
     runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(inputs.twice && '[1, 2]' || '[1]') }}
+    env:
+      # The second build's artifacts carry "-2"
+      SUFFIX: ${{ matrix.build > 1 && format('-{0}', matrix.build) || '' }}
     timeout-minutes: 360
     outputs:
       vlckit: ${{ steps.versions.outputs.vlckit }}
@@ -44,7 +59,7 @@ jobs:
       # The checks that keep code under the GPL out of VLCKit
       # (vlckit_licenses.py, vlckit_contrib.py)
       - name: Tests of the VLCKit licence checks
-        run: python3 -I -m unittest discover -s Scripts/tests -v
+        run: python3 -I -m unittest discover -s Scripts/tests -p 'test_vlckit*.py' -v
 
       # The versions the script builds, for the release's tag, title and notes
       - name: What is built
@@ -62,30 +77,77 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: vlckit-lgpl-check
+          name: vlckit-lgpl-check${{ env.SUFFIX }}
           path: ${{ runner.temp }}/vlckit-lgpl/check/
           if-no-files-found: ignore
 
-      - name: Pack the framework
+      # The SHA-256 of every file it made, the static libraries and their
+      # object files too, for the comparison
+      - name: Manifest
+        if: inputs.twice
+        run: python3 -I Scripts/vlckit_manifest.py "$RUNNER_TEMP/vlckit-lgpl" manifest.txt
+
+      # Packed by the build script (Scripts/pack_tree.py)
+      - name: The framework's zip
         run: |
-          ditto -c -k --keepParent "$RUNNER_TEMP/vlckit-lgpl/vlckit/build/VLCKit.xcframework" VLCKit-lgpl.xcframework.zip
+          mv "$RUNNER_TEMP/vlckit-lgpl/VLCKit-lgpl.xcframework.zip" .
           mv "$RUNNER_TEMP/vlckit-lgpl/dist" dist
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: vlckit-lgpl
+          name: vlckit-lgpl${{ env.SUFFIX }}
           path: VLCKit-lgpl.xcframework.zip
           if-no-files-found: error
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !inputs.twice }}
         with:
           name: vlckit-lgpl-licenses-and-source
           path: dist/
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: inputs.twice
+        with:
+          name: vlckit-lgpl-manifest${{ env.SUFFIX }}
+          path: manifest.txt
+          if-no-files-found: error
+
+  compare:
+    name: Compare the two builds
+    needs: build
+    if: inputs.twice
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vlckit-lgpl
+          path: a
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vlckit-lgpl-manifest
+          path: a
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vlckit-lgpl-2
+          path: b
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vlckit-lgpl-manifest-2
+          path: b
+
+      - name: Compare
+        run: Scripts/compare_vlckit_builds.sh a b
+
   test:
     name: Unit tests with it
     needs: build
+    if: ${{ !inputs.twice }}
     runs-on: macos-15
     outputs:
       tree: ${{ steps.place.outputs.tree }}
@@ -117,7 +179,7 @@ jobs:
   publish:
     name: Publish it (pre-release)
     needs: [build, test]
-    if: inputs.publish
+    if: inputs.publish && !inputs.twice
     runs-on: macos-15
     permissions:
       contents: write

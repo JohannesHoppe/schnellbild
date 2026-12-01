@@ -455,6 +455,7 @@ public struct GlobeProjection: Equatable, Sendable {
     /// one of them holds is the same in the other. `flatOnly`: the flat
     /// map's limits at every zoom.
     public static func held(_ c: MapCamera, size: CGSize, flatOnly: Bool = false) -> MapCamera {
+        let c = c.finite
         if flatOnly { return MapViewport(camera: c, size: size).clamped() }
         var next = c
         next.pitch = c.pitch < straightEpsilon ? 0 : min(maxPitch, c.pitch)
@@ -493,6 +494,29 @@ public struct GlobeProjection: Equatable, Sendable {
     /// a heading chosen (the flat zoom when that is larger).
     public var globeZoom: Double {
         tiltedOrTurned && !freeTilt && !flatOnly ? max(flatZoom, Self.straightZoom) : flatZoom
+    }
+
+    /// The camera at `zoom` with the tilt and heading given that shows `q`
+    /// at the view's point `p`, in the projection that camera has: on the
+    /// sphere, while flattening, or on the flat map (which shows no tilt).
+    /// Where no centre does it (the point off the sphere, or a latitude the
+    /// sphere's rim doesn't reach at that point of the view), the flat map's.
+    public static func camera(placing q: Coordinate, at p: CGPoint, zoom: Double, size: CGSize, flatOnly: Bool = false,
+                              pitch: Double, heading: Double) -> MapCamera {
+        var straight = camera(placing: q, at: p, zoom: zoom, size: size, flatOnly: flatOnly)
+        straight.pitch = pitch
+        straight.heading = heading
+        guard pitch != 0 || heading != 0, !flatOnly else { return straight }
+        if GlobeProjection(camera: straight, size: size).isFlat {
+            // The flat map's place for the point (it shows no tilt)
+            return straight
+        }
+        let solved = solve(start: straight.center, target: p) { c in
+            GlobeProjection(camera: MapCamera(center: c, zoom: zoom, pitch: pitch, heading: heading), size: size).project(q).point
+        }
+        guard let solved else { return straight }
+        let held = GlobeProjection(camera: MapCamera(center: solved, zoom: zoom, pitch: pitch, heading: heading), size: size).heldCenter(solved)
+        return MapCamera(center: held, zoom: zoom, pitch: pitch, heading: heading)
     }
 
     /// The camera (straight down, north up) at `zoom` that shows `q` at the

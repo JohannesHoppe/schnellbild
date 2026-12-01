@@ -1807,7 +1807,9 @@ final class BrowserModel: ObservableObject {
     /// The window showing this pane closed: nothing goes on playing in it,
     /// and it stops listening (a model kept for the next window). The
     /// slideshow and the tour end there without leaving full screen (the
-    /// window is gone), and the Atlas stops reading.
+    /// window is gone), the walk of the Atlas's subfolders stops (a
+    /// window that takes the model reads its folder afresh) and the Atlas
+    /// stops reading.
     func leaveWindow() {
         if slideshow != nil {
             slideshowEnteredFullScreen = false
@@ -1817,9 +1819,10 @@ final class BrowserModel: ObservableObject {
         if isSearching { stopSearch() }
         // The history's searches too: searched again when gone back to
         for run in allSearches where !run.finished { run.stop(incomplete: true) }
+        inWindow = false
+        stopDeep()
         atlasIfMade?.leaveWindow()
         bossKeyObserver = nil
-        inWindow = false
         updateWatch()
     }
 
@@ -4555,10 +4558,10 @@ final class BrowserModel: ObservableObject {
         didSet { atlasIfMade?.walking = deepWalking }
     }
 
-    /// Whether the pane should list the subfolders now: the Atlas shown, the
-    /// preference on, a folder read and no search.
+    /// Whether the pane should list the subfolders now: in a window, the
+    /// Atlas shown, the preference on, a folder read and no search.
     private var wantsDeep: Bool {
-        viewMode == .atlas && atlasSubfolders && !isFiltering && !isLoading && loadError == nil && folderPath != nil
+        inWindow && viewMode == .atlas && atlasSubfolders && !isFiltering && !isLoading && loadError == nil && folderPath != nil
     }
 
     /// Starts or ends the walk of the subfolders as the view, the

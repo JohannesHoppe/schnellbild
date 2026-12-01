@@ -110,10 +110,11 @@ on:
 permissions:
   contents: read
 
-# A newer push cancels an older one; a run started by hand (a few UI tests)
-# has its own group, so it never cancels the full run of a push.
+# A newer push cancels an older one; each run started by hand (a few UI
+# tests, unit tests repeated) has a group of its own, so it never cancels the
+# full run of a push nor another run started by hand.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -128,9 +129,10 @@ jobs:
         run: Scripts/select_xcode.sh
 
       # The checks that keep code under the GPL out of VLCKit
-      # (vlckit_licenses.py, vlckit_contrib.py)
+      # (vlckit_licenses.py, vlckit_contrib.py); the website's tests in
+      # Scripts/tests read the website's files, which don't start CI
       - name: Tests of the VLCKit licence checks
-        run: python3 -I -m unittest discover -s Scripts/tests -v
+        run: python3 -I -m unittest discover -s Scripts/tests -p 'test_vlckit*.py' -v
 
       - name: Cache SwiftPM build
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -244,15 +246,27 @@ jobs:
     name: UI tests (${{ matrix.os }})
     if: ${{ !inputs.unit }}
     needs: build-test
+    # The test step's limit and about half an hour for the steps before it
+    timeout-minutes: ${{ inputs.repeat && 360 || 150 }}
     permissions:
       contents: read
       actions: read            # the app from this run's artifacts
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.macos && format('["{0}"]', inputs.macos) || '["macos-15", "macos-26"]') }}
+        # -f macos names one of the two runner images; anything else runs on
+        # both and fails at the first step
+        os: ${{ fromJSON(contains(fromJSON('["macos-15", "macos-26"]'), inputs.macos) && format('["{0}"]', inputs.macos) || '["macos-15", "macos-26"]') }}
     runs-on: ${{ matrix.os }}
     steps:
+      - name: The runner image asked for is one of ours
+        if: inputs.macos != '' && !contains(fromJSON('["macos-15", "macos-26"]'), inputs.macos)
+        env:
+          MACOS: ${{ inputs.macos }}
+        run: |
+          echo "::error::-f macos must be macos-15 or macos-26, not: $MACOS"
+          exit 1
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Select Xcode
@@ -346,8 +360,12 @@ jobs:
                 name=${rest%%:*}
                 rect=${rest#*:}
                 echo "== shot $name $rect"
-                screencapture -x -R "$rect" "measurements/$name.png"
-                answer "shot-done:$name"
+                if screencapture -x -R "$rect" "measurements/$name.png"; then
+                  answer "shot-done:$name"
+                else
+                  echo "== shot $name failed"
+                  answer "shot-failed:$name"
+                fi
                 ;;
               turn:*)
                 # Two fingers turning on the trackpad (AtlasUITests): "turn:<id>:<x>,<y>:<degrees>:<steps>"

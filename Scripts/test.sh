@@ -42,12 +42,13 @@ run_tests() {
     (
         sleep "$timeout"
         echo "!! the unit tests ran longer than $timeout s: the test that started last hangs" >&2
-        for pid in $(pgrep -f "SchnellbildPackageTests.xctest" || true); do
+        # This checkout's test bundle only: other checkouts' runs go on
+        for pid in $(pgrep -f -- "$XCTEST" || true); do
             echo "== threads of process $pid" >&2
             sample "$pid" 5 -mayDie >&2 2>&1 || true
         done
         touch "$BIN/.unit-tests-timed-out"
-        pkill -f "SchnellbildPackageTests.xctest" || true
+        pkill -f -- "$XCTEST" || true
         kill "$tests" 2>/dev/null || true
     ) &
     local watchdog=$!

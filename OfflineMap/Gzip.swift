@@ -2,8 +2,12 @@ import Foundation
 
 /// Unpacks gzip (RFC 1952), as PMTiles stores its directories and tiles:
 /// the frame read here, the deflate inside it by `RawDeflate`. Returns nil
-/// for anything that isn't a whole, well-formed gzip member; never reads
-/// outside the bytes given.
+/// for a frame that is cut short or malformed, or whose deflate data doesn't
+/// unpack to exactly its ISIZE; never reads outside the bytes given. The
+/// CRC32 isn't checked, and an ISIZE of 0 is an empty member without its
+/// data being looked at (Compression's decoder gives nothing for both an
+/// empty stream and a broken one). What it gives is read further by its
+/// own reader (a map tile, a directory, an SVG), within `largestOutput`.
 public enum Gzip {
     /// Unpacked tiles and directories larger than this are refused (a tile of
     /// the bundled map is at most a few MB unpacked).

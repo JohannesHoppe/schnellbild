@@ -367,18 +367,21 @@ public final class GlobeRenderer: @unchecked Sendable {
                 bytes[i + 3] = max(bytes[i + 3], bytes[i], bytes[i + 1], bytes[i + 2])
             }
         }
-        guard let ctx = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: MapColor.sRGB,
-                                  bitmapInfo: (scene.transparent ? CGImageAlphaInfo.premultipliedFirst : .noneSkipFirst).rawValue
-                                      | CGBitmapInfo.byteOrder32Little.rawValue),
-              let image = ctx.makeImage() else { return nil }
+        // The image is made while the buffer's pointer is valid (`makeImage` copies the pixels)
+        let image = bytes.withUnsafeMutableBytes { raw -> CGImage? in
+            CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: MapColor.sRGB,
+                      bitmapInfo: (scene.transparent ? CGImageAlphaInfo.premultipliedFirst : .noneSkipFirst).rawValue
+                          | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage()
+        }
+        guard let image else { return nil }
         return (image, buffer.gpuEndTime - buffer.gpuStartTime)
     }
 
     /// The GPU's time for `frames` pictures of the scene at `scale`, each
-    /// on its own (the median, seconds).
+    /// on its own (the median, seconds); nil for no frames or no pixels.
     public func frameTime(_ scene: GlobeScene, scale: CGFloat = 2, frames: Int = 15) -> Double? {
         let w = Int(scene.size.width * scale), h = Int(scene.size.height * scale)
-        guard let (pass, _) = offscreenPass(width: w, height: h) else { return nil }
+        guard frames > 0, w > 0, h > 0, let (pass, _) = offscreenPass(width: w, height: h) else { return nil }
         var times: [Double] = []
         for k in 0..<frames {
             guard let buffer = queue.makeCommandBuffer() else { return nil }
@@ -469,9 +472,10 @@ public final class GlobeTextures: @unchecked Sendable {
     private let planQueue = DispatchQueue(label: "Globe tile plans", qos: .userInitiated)
     /// The plans made last, the newest last (a view asked for again finds its plan)
     private var plans: [(key: PlanKey, plan: GlobeTilePlan.Plan)] = []
-    /// The views asked for and not planned yet: the newest two (a view asked
-    /// for just before another, as the flat map's way out before its own frame)
-    private var planWaiting: [(key: PlanKey, scene: GlobeScene)] = []
+    /// The views asked for and not planned yet: per viewer the newest two (a
+    /// view asked for just before another, as the flat map's way out before
+    /// its own frame), planned in the order asked
+    private var planWaiting: [(key: PlanKey, scene: GlobeScene, viewer: TileAtlas.Viewer)] = []
     private var planning = false
 
     init(device: MTLDevice, queue: MTLCommandQueue, map: MapRenderer?, data: GlobeData) {
@@ -502,6 +506,15 @@ public final class GlobeTextures: @unchecked Sendable {
     /// Whether the map's own textures are needed: always without the satellite picture, else once the globe flattens.
     static func needsMap(_ scene: GlobeScene, satellite: Bool) -> Bool {
         !satellite || scene.projection.flatness > 0
+    }
+
+    /// The same for the scene or any of the cameras ahead (where the view is going).
+    static func needsMap(_ scene: GlobeScene, ahead: [MapCamera], satellite: Bool) -> Bool {
+        needsMap(scene, satellite: satellite) || ahead.contains { camera in
+            var s = scene
+            s.camera = camera
+            return needsMap(s, satellite: satellite)
+        }
     }
 
     func base(dark: Bool) -> MTLTexture? { lock.withLock { bases[dark] } }
@@ -546,12 +559,13 @@ public final class GlobeTextures: @unchecked Sendable {
 
     /// Starts making what the scene needs and isn't there (off the calling
     /// thread), and the tiles of the cameras `ahead` (where the view is
-    /// moving) after the view's own.
-    public func prepare(for scene: GlobeScene, ahead: [MapCamera] = []) {
+    /// moving) after the view's own. `viewer`: the view asking (each view of
+    /// a shared renderer keeps its own tiles, `TileAtlas.request`).
+    public func prepare(for scene: GlobeScene, ahead: [MapCamera] = [], viewer: ObjectIdentifier? = nil) {
         let dark = scene.dark
         let key = PlanKey(scene, ahead: ahead)
         lock.lock()
-        let mapWanted = map != nil && Self.needsMap(scene, satellite: satelliteBase != nil)
+        let mapWanted = map != nil && Self.needsMap(scene, ahead: ahead, satellite: satelliteBase != nil)
         let needBase = mapWanted && bases[dark] == nil && !basesRunning.contains(dark)
         if needBase { basesRunning.insert(dark) }
         // Only the palette shown keeps its textures (each world texture is about 90 MB)
@@ -560,14 +574,15 @@ public final class GlobeTextures: @unchecked Sendable {
         let needHeights = map != nil && heights == nil && !heightsRunning
         if needHeights { heightsRunning = true }
         let planned = plans.last { $0.key == key }?.plan
-        if planned == nil, !planWaiting.contains(where: { $0.key == key }) {
-            planWaiting.append((key, scene))
-            if planWaiting.count > 2 { planWaiting.removeFirst(planWaiting.count - 2) }
+        if planned == nil, !planWaiting.contains(where: { $0.key == key && $0.viewer == viewer }) {
+            planWaiting.append((key, scene, viewer))
+            let mine = planWaiting.indices.filter { planWaiting[$0].viewer == viewer }
+            if mine.count > 2 { planWaiting.remove(at: mine[0]) }
         }
         let startPlanning = planned == nil && !planning
         if startPlanning { planning = true }
         lock.unlock()
-        if let planned { request(planned, dark: dark) }
+        if let planned { request(planned, dark: dark, viewer: viewer) }
         if startPlanning { planQueue.async { [weak self] in self?.makePlans() } }
         guard let map else { return }
         if needBase {
@@ -600,13 +615,13 @@ public final class GlobeTextures: @unchecked Sendable {
     /// Makes the plans asked for, oldest first, until none waits (on `planQueue`).
     private func makePlans() {
         while true {
-            let next: (key: PlanKey, scene: GlobeScene)? = lock.withLock {
+            let next: (key: PlanKey, scene: GlobeScene, viewer: TileAtlas.Viewer)? = lock.withLock {
                 guard !planWaiting.isEmpty else { planning = false; return nil }
                 return planWaiting.removeFirst()
             }
-            guard let (key, scene) = next else { return }
+            guard let (key, scene, viewer) = next else { return }
             let (showsSatellite, mapWanted) = lock.withLock {
-                (satelliteBase != nil, map != nil && Self.needsMap(scene, satellite: satelliteBase != nil))
+                (satelliteBase != nil, map != nil && Self.needsMap(scene, ahead: key.ahead, satellite: satelliteBase != nil))
             }
             // (the shader shows the satellite tiles only over the satellite picture's whole-Earth texture)
             let plan = GlobeTilePlan.plan(for: scene, ahead: key.ahead, satellite: satellite != nil && showsSatellite, map: mapWanted,
@@ -616,7 +631,7 @@ public final class GlobeTextures: @unchecked Sendable {
                 plans.append((key, plan))
                 if plans.count > 8 { plans.removeFirst(plans.count - 8) }
             }
-            request(plan, dark: scene.dark)
+            request(plan, dark: scene.dark, viewer: viewer)
             // A view whose tiles are all kept already is ready now
             changed()
         }
@@ -626,8 +641,18 @@ public final class GlobeTextures: @unchecked Sendable {
     /// takes): an atlas's textures (up to 233 MB) take a moment to allocate.
     private let atlasMaking = NSLock()
 
+    /// A view of the renderer is gone: its tiles may make room for the others'.
+    public func forget(viewer: ObjectIdentifier) {
+        let (sat, maps): (TileAtlas?, [TileAtlas]) = lock.withLock {
+            planWaiting.removeAll { $0.viewer == viewer }
+            return (satelliteAtlas, Array(mapAtlases.values))
+        }
+        sat?.forget(viewer)
+        maps.forEach { $0.forget(viewer) }
+    }
+
     /// Hands the plan's tiles to the atlases (made when first needed).
-    private func request(_ plan: GlobeTilePlan.Plan, dark: Bool) {
+    private func request(_ plan: GlobeTilePlan.Plan, dark: Bool, viewer: TileAtlas.Viewer) {
         var sat: TileAtlas?, mapTiles: TileAtlas?
         if !plan.satellite.isEmpty, let satellite {
             sat = atlasMaking.withLock {
@@ -654,8 +679,8 @@ public final class GlobeTextures: @unchecked Sendable {
                 return made
             }
         }
-        sat?.request(plan.satellite)
-        mapTiles?.request(plan.map)
+        sat?.request(plan.satellite, for: viewer)
+        mapTiles?.request(plan.map, for: viewer)
     }
 
     /// A satellite tile (level 1 or 2 of the tile pack) as the atlas keeps it.

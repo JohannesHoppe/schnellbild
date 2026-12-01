@@ -41,12 +41,16 @@ final class MapTileStore {
         let renderer = renderer, id = name as String
         let palette = MapPalette.appearance(dark: dark)
         let operation = BlockOperation()
-        operation.addExecutionBlock { [weak operation] in
-            guard operation?.isCancelled == false, let image = renderer.renderTile(key, scale: scale, palette: palette) else { return }
-            DispatchQueue.main.async {
+        operation.addExecutionBlock { [weak self, weak operation] in
+            guard let operation, !operation.isCancelled else { return }
+            let image = renderer.renderTile(key, scale: scale, palette: palette)
+            DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
+                    guard let self else { return }
                     let name = id as NSString
-                    self.pending[name] = nil
+                    // Done either way (a tile that couldn't be drawn is asked for again when next wanted)
+                    if self.pending[name] === operation { self.pending[name] = nil }
+                    guard let image else { return }
                     self.cache.setObject(image, forKey: name, cost: image.bytesPerRow * image.height)
                     self.onTile?()
                 }
@@ -139,6 +143,8 @@ final class MapSurfaceView: NSView, CameraHolding {
     /// Where a glide ends (a second click on + while gliding adds to it)
     private var animationTarget: MapCamera?
     private let labelQueue = DispatchQueue(label: "Map labels", qos: .userInitiated)
+    /// The user's languages changed: the labels are drawn again in them
+    nonisolated(unsafe) private var localeObserver: NSObjectProtocol?
 
     init(renderer: MapRenderer?) {
         super.init(frame: .zero)
@@ -155,9 +161,17 @@ final class MapSurfaceView: NSView, CameraHolding {
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
         setAccessibilityLabel(String(localized: "Map"))
+        localeObserver = NotificationCenter.default.addObserver(forName: NSLocale.currentLocaleDidChangeNotification, object: nil,
+                                                                queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleLabels() }
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    deinit {
+        if let localeObserver { NotificationCenter.default.removeObserver(localeObserver) }
+    }
 
     override var acceptsFirstResponder: Bool { interactive }
     override var mouseDownCanMoveWindow: Bool { false }
@@ -203,7 +217,8 @@ final class MapSurfaceView: NSView, CameraHolding {
     /// zoom's tiles, a tile not made yet shown by a larger one's part
     /// meanwhile; then moves the labels with the map.
     func layoutMap() {
-        guard bounds.width > 0, bounds.height > 0 else { return }
+        // (a camera that isn't finite has no tiles to lay out)
+        guard bounds.width > 0, bounds.height > 0, camera.isFinite else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer?.backgroundColor = palette.water.cgColor
@@ -374,7 +389,9 @@ final class MapSurfaceView: NSView, CameraHolding {
                 let e = 1 - pow(1 - t, 3)
                 // The centre moves in the world's square, the zoom in steps of doubling
                 let unit = CGPoint(x: startWorld.x + (endWorld.x - startWorld.x) * e, y: startWorld.y + (endWorld.y - startWorld.y) * e)
-                let next = MapCamera(center: WebMercator.coordinate(unit: unit), zoom: start.zoom + (target.zoom - start.zoom) * e)
+                var next = target
+                next.center = WebMercator.coordinate(unit: unit)
+                next.zoom = start.zoom + (target.zoom - start.zoom) * e
                 self.camera = next
                 self.onCameraChange?(next)
                 if t >= 1 { timer.invalidate(); self.animation = nil; self.animationTarget = nil }
@@ -385,7 +402,9 @@ final class MapSurfaceView: NSView, CameraHolding {
     /// Zooms by `steps` (1 doubles) about a point of the view, gliding.
     func zoom(by steps: Double, at point: CGPoint? = nil) {
         let anchor = point ?? CGPoint(x: bounds.midX, y: bounds.midY)
-        animate(to: viewport.zoomed(to: (animationTarget?.zoom ?? camera.zoom) + steps, keeping: anchor))
+        // During a glide from where it is going, so its move is kept
+        let from = animationTarget ?? camera
+        animate(to: MapViewport(camera: from, size: bounds.size).zoomed(to: from.zoom + steps, keeping: anchor))
     }
 
     override func mouseDown(with event: NSEvent) {

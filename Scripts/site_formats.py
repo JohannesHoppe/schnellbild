@@ -34,11 +34,46 @@ GROUPS = ["photo", "pro", "texture", "document", "raw", "video", "archive"]
 KINDS = ["picture", "document", "video", "archive"]
 
 
+# The dashes (figure, en, em, horizontal bar, two- and three-em, small em) and
+# the dots that stand in for the middle dot (hyphenation point, bullet and dot operators)
+DASHES = "\u2012\u2013\u2014\u2015\u2e3a\u2e3b\ufe58"
+DOTS = "\u2027\u2219\u22c5"
+
+
 def unwanted(code):
-    """What a site text in the language `code` may not hold: em and en dashes,
-    and the middle dot (U+00B7) as a separator (page titles use "|"). Korean keeps
-    its 가운뎃점 between the words of a list (이미지·동영상)."""
-    return "[\u2013\u2014]" if code == "ko" else "[\u2013\u2014\u00b7]"
+    """What a site text in the language `code` may not hold: dashes, and the
+    middle dot (U+00B7) or a look-alike as a separator (page titles use "|").
+    Korean keeps its 가운뎃점 between the words of a list (이미지·동영상), so
+    there only one with a space or the text's end beside it is a separator."""
+    if code == "ko":
+        return f"[{DASHES}{DOTS}]|\\s\u00b7|\u00b7\\s|^\u00b7|\u00b7$"
+    return f"[{DASHES}{DOTS}\u00b7]"
+
+
+# The markup the site's texts use, inserted into the pages as it stands
+TAGS = {"a", "p", "ul", "li", "strong", "em", "kbd", "code", "br"}
+HREF = re.compile(r"(?:https?://|/|#|\{formats\}|\{alt:[a-z0-9-]+\})")
+
+
+def markup_problems(text):
+    """What in a site text is markup the texts don't use: a tag outside TAGS,
+    an attribute other than an a's href, a link that isn't http(s), a path of
+    the site or a placeholder, and anything else that starts a tag."""
+    problems = []
+    for start in re.finditer(r"<(?=[A-Za-z/!?])", text):
+        tag = re.match(r'<(/?)([a-z]+)((?:\s+[a-z]+="[^"<>]*")*)\s*/?>', text[start.start():])
+        if not tag:
+            problems.append(f"markup it can't read: {text[start.start():start.start() + 30]!r}")
+            continue
+        name, attributes = tag.group(2), re.findall(r'([a-z]+)="([^"]*)"', tag.group(3))
+        if name not in TAGS:
+            problems.append(f"the tag <{name}>")
+        for attribute, value in attributes:
+            if (name, attribute) != ("a", "href"):
+                problems.append(f"the attribute {attribute} on <{name}>")
+            elif not HREF.match(value):
+                problems.append(f"the link {value!r}")
+    return problems
 
 
 def load():
@@ -179,6 +214,12 @@ class Formats:
         for f in self.formats:
             if f["group"] not in GROUPS or f["kind"] not in KINDS:
                 problems.append(f"formats.json: {f['id']} has an unknown group or kind")
+            # An id is the rows' anchor and what {fmt:<id>} names
+            if not re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", f["id"]):
+                problems.append(f"formats.json: the id {f['id']!r} isn't letters and digits, hyphens between them")
+            for key in ("name", "abbr"):
+                if re.search(unwanted("en"), f.get(key) or ""):
+                    problems.append(f"formats.json: {f['id']}.{key} has a dash or a middle dot (see Working conventions)")
         for code in ctx["LANGUAGES"]:
             w = ctx["tr"][code]["formats"]
             for f in self.formats:
@@ -189,11 +230,11 @@ class Formats:
                         problems.append(f"formats {code}: notes.{note}")
             for where, text in self.texts(w):
                 if re.search(unwanted(code), text):
-                    problems.append(f"formats {code}: {where} has an em or en dash or a middle dot (see Working conventions)")
+                    problems.append(f"formats {code}: {where} has a dash or a middle dot (see Working conventions)")
         for uti, names in self.macos.items():
             for code, name in names.items():
                 if re.search(unwanted(code), name):
-                    problems.append(f"formats-macos.json: {uti} in {code} has an em or en dash or a middle dot")
+                    problems.append(f"formats-macos.json: {uti} in {code} has a dash or a middle dot")
 
     @staticmethod
     def texts(words, where="formats"):
@@ -231,7 +272,10 @@ class Formats:
                 self.ctx["problems"].append(f"{code}: no format {match.group(1)} (site/formats.json)")
                 return match.group(0)
             return f'<a href="{self.path(code)}#{f["id"]}">{self.label(code, f)}</a>'
-        return re.sub(r"\{fmt:([A-Za-z0-9]+)\}", link, text).replace("{formats}", self.path(code))
+        linked = re.sub(r"\{fmt:([A-Za-z0-9-]+)\}", link, text)
+        if "{fmt:" in linked:
+            self.ctx["problems"].append(f"{code}: a {{fmt:…}} that names no format id: {text[:60]!r}")
+        return linked.replace("{formats}", self.path(code))
 
     def row_name(self, code, f):
         """The name in the table: with the abbreviation where it says more than the
