@@ -779,9 +779,11 @@ enum LiveFiles {
         return removed
     }
 
-    /// Whether `target` exists as an item other than `source`.
+    /// Whether `target` exists as an item other than `source` (a link
+    /// that leads nowhere holds the name too).
     static func conflicts(_ target: URL, _ source: URL) -> Bool {
-        guard FileManager.default.fileExists(atPath: target.path) else { return false }
+        var info = stat()
+        guard lstat(target.path, &info) == 0 else { return false }
         let key: Set<URLResourceKey> = [.fileResourceIdentifierKey]
         guard let a = try? target.resourceValues(forKeys: key).fileResourceIdentifier,
               let b = try? source.resourceValues(forKeys: key).fileResourceIdentifier else { return true }
@@ -1317,8 +1319,11 @@ final class SearchRun {
         if let root, let moved = lookup.path(root) { self.root = moved }
         results = results.compactMap { entry in
             guard let url = lookup.url(of: entry) else { return nil }
-            if url == entry.url { return entry }
-            let moved = entry.moved(to: url)
+            // A link's folder moved or renamed by the app: the link leads
+            // there (as `EntryOrder.following`)
+            let target = entry.linkTarget.flatMap { lookup.url($0) }
+            if url == entry.url { return target == entry.linkTarget ? entry : entry.moved(to: url, target: target) }
+            let moved = entry.moved(to: url, target: target)
             // Moved out of the searched folder: no longer a result here
             return stays(moved) ? moved : nil
         }

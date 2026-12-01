@@ -5037,3 +5037,32 @@ final class HistoryLookupTests: XCTestCase {
         }
     }
 }
+
+/// A name held by a link that leads nowhere is taken: Keep Both is offered,
+/// not a failure.
+final class ConflictTests: XCTestCase {
+    func testADanglingLinkHoldsTheName() throws {
+        let tree = try TempTree(self)
+        let source = try tree.file("a/x.jpg")
+        let target = try tree.folder("b").appendingPathComponent("x.jpg")
+        try FileManager.default.createSymbolicLink(atPath: target.path, withDestinationPath: "/nowhere/at/all")
+        XCTAssertTrue(LiveFiles.conflicts(target, source))
+        XCTAssertFalse(LiveFiles.conflicts(tree.root.appendingPathComponent("b/free.jpg"), source))
+        XCTAssertFalse(LiveFiles.conflicts(source, source), "the item itself")
+    }
+}
+
+/// A search's results follow the app's changes as the grid does: a link
+/// whose folder was renamed leads to it under its new name.
+@MainActor
+final class SearchRunTests: XCTestCase {
+    func testALinkResultFollowsItsFolder() {
+        let link = URL(fileURLWithPath: "/x/Search/Photos link", isDirectory: true)
+        let target = URL(fileURLWithPath: "/x/A/Photos", isDirectory: true)
+        let entry = GridEntry(url: link, kind: .folder, linkTarget: target)
+        let run = SearchRun(matcher: NameMatcher("photos"), root: URL(fileURLWithPath: "/x/Search", isDirectory: true), results: [entry])
+        run.apply(.moved(target, to: URL(fileURLWithPath: "/x/A/Pics", isDirectory: true)))
+        XCTAssertEqual(run.results.first?.url.path, link.path)
+        XCTAssertEqual(run.results.first?.linkTarget?.path, "/x/A/Pics")
+    }
+}
