@@ -3455,24 +3455,53 @@ final class ReviewFixTests: XCTestCase {
     }
 
     /// A preview listing made before the pictures arrived deeper down (the
-    /// folder's own date stays the same) is let go once the folder is found
-    /// to hold media, so the tile lists again and shows them.
+    /// folder's own date stays the same; here learnt from a search, which
+    /// says nothing of media) is let go once the folder is found to hold
+    /// media, so the tile lists again and shows them.
     func testAnEmptyPreviewListingIsListedAgainWhenMediaTurnUpBelow() async throws {
         let tree = try TempTree(self)
         try tree.folder("A/B/C")
         let top = tree.root.appendingPathComponent("A")
         let cache = FolderPreviewCache()
-        let before = await cache.files(in: top)
-        XCTAssertEqual(before, [])
-        let date = try XCTUnwrap(try top.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+        cache.learn(top, files: [])
         try tree.file("A/B/C/x.svg")
-        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: top.path)
         let cached = await cache.files(in: top)
-        XCTAssertEqual(cached, [], "the folder's own date is the same: the listing holds")
+        XCTAssertEqual(cached, [], "the listing holds")
         let found = await cache.containsMedia(top)
         XCTAssertEqual(found, true)
         let again = await cache.files(in: top)
         XCTAssertEqual(again.map(\.lastPathComponent), ["x.svg"])
+    }
+
+    /// What a search learnt about a folder carries no date of the folder:
+    /// at the next check it is looked at again, so media arriving since
+    /// (the folder left, no watch on it) are found.
+    func testWhatASearchLearntIsCheckedAgain() async throws {
+        let tree = try TempTree(self)
+        try tree.folder("A/B")
+        let top = tree.root.appendingPathComponent("A")
+        let cache = FolderPreviewCache(recheckAfter: 0)
+        cache.learn(top, hasMedia: false)
+        try tree.file("A/B/x.jpg")
+        let found = await cache.containsMedia(top)
+        XCTAssertEqual(found, true)
+    }
+
+    /// The previews' walk tells whether the folder holds media: a folder
+    /// without any is known as such from that one walk.
+    func testThePreviewWalkTellsAFolderHoldsNoMedia() async throws {
+        let tree = try TempTree(self)
+        try tree.file("A/B/notes.txt")
+        let top = tree.root.appendingPathComponent("A")
+        let walked = await BrowserModel.folderPreviews(in: top)
+        XCTAssertEqual(walked.files, [])
+        guard case .none = walked.media else { return XCTFail("\(walked.media)") }
+        let cache = FolderPreviewCache()
+        _ = await cache.files(in: top)
+        // Media arriving now aren't seen: the answer came from the same walk
+        try tree.file("A/B/x.jpg")
+        let found = await cache.containsMedia(top)
+        XCTAssertEqual(found, false)
     }
 
     func testFolderPreviewListIsCachedPerFolder() async throws {

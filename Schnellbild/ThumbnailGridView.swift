@@ -412,7 +412,8 @@ final class FolderPreviewCache {
     static let shared = FolderPreviewCache()
 
     /// What is known of one folder, the folder's date it was found with
-    /// (nil: not known yet, taken at the next check) and when that was checked.
+    /// (nil: not known, as for what a search learnt: it holds only until
+    /// the next check) and when that was checked.
     @MainActor
     final class Known<Value>: NSObject {
         let value: Value
@@ -426,7 +427,9 @@ final class FolderPreviewCache {
     }
 
     private let files = NSCache<NSString, Known<[URL]>>()
-    private let hasMedia = NSCache<NSString, Known<Bool>>()
+    /// nil: too many items to tell (`MediaFound.tooMany`), not walked
+    /// again until the folder changes.
+    private let hasMedia = NSCache<NSString, Known<Bool?>>()
     let recheckAfter: TimeInterval
 
     init(recheckAfter: TimeInterval = 30) {
@@ -441,7 +444,8 @@ final class FolderPreviewCache {
     private var generation = 0
     /// Listings under way, shared by the tiles that wait for them; one
     /// nobody waits for any more is stopped.
-    private var running: [NSString: (task: Task<(files: [URL], stamp: Date?), Never>, waiters: Int)] = [:]
+    private var running: [NSString: (task: Task<Listed, Never>, waiters: Int)] = [:]
+    private typealias Listed = (files: [URL], stamp: Date?, media: BrowserModel.MediaFound)
 
     /// The folder's modification date (inside an archive: none, the archive's
     /// index is kept by its own version).
@@ -454,9 +458,8 @@ final class FolderPreviewCache {
     private func holds<Value>(_ known: Known<Value>, for folder: URL) async -> Bool {
         if Date().timeIntervalSince(known.checked) < recheckAfter { return true }
         let now = await Self.stamp(of: folder)
-        guard let now else { return false }
-        if known.stamp == nil { known.stamp = now }
-        guard known.stamp == now else { return false }
+        // (a date taken now would hide a change made since it was found)
+        guard let now, known.stamp == now else { return false }
         known.checked = Date()
         return true
     }
@@ -475,7 +478,7 @@ final class FolderPreviewCache {
             hasMedia.removeObject(forKey: key)
         }
         let started = generation
-        let task: Task<(files: [URL], stamp: Date?), Never>
+        let task: Task<Listed, Never>
         if let under = running[key] {
             task = under.task
             running[key]?.waiters += 1
@@ -483,18 +486,29 @@ final class FolderPreviewCache {
             // The date first: a change during the listing makes the next check list again
             task = Task.detached(priority: .utility) {
                 let stamp = await Self.stamp(of: folder)
-                return (await BrowserModel.folderPreviewFiles(in: folder), stamp)
+                let found = await BrowserModel.folderPreviews(in: folder)
+                return (found.files, stamp, found.media)
             }
             running[key] = (task, 1)
         }
         let found = await withTaskCancellationHandler { await task.value } onCancel: { Task { @MainActor in self.leave(key, task) } }
         let current = generation == started
         if running[key]?.task == task, !task.isCancelled { running[key] = nil }
-        if current, !task.isCancelled { files.setObject(Known(found.files, stamp: found.stamp), forKey: key) }
+        if current, !task.isCancelled {
+            files.setObject(Known(found.files, stamp: found.stamp), forKey: key)
+            // The same walk tells whether it holds media: not walked twice
+            let media: Bool?? = switch found.media {
+            case .some: true
+            case .none: false
+            case .tooMany: .some(nil)
+            case .notKnown: nil
+            }
+            if let media { hasMedia.setObject(Known(media, stamp: found.stamp), forKey: key) }
+        }
         return found.files
     }
 
-    private func leave(_ key: NSString, _ task: Task<(files: [URL], stamp: Date?), Never>) {
+    private func leave(_ key: NSString, _ task: Task<Listed, Never>) {
         guard running[key]?.task == task else { return }
         running[key]?.waiters -= 1
         if running[key]?.waiters == 0 {
@@ -513,6 +527,8 @@ final class FolderPreviewCache {
         let started = generation
         // The preview listing usually answers it already
         let listed = await files(in: folder)
+        // (its walk told: walked whole, or too many items to tell)
+        if listed.isEmpty, generation == started, let known = hasMedia.object(forKey: key) { return known.value }
         guard !listed.isEmpty else {
             guard let found = await BrowserModel.containsMedia(folder) else { return nil }
             if generation == started {

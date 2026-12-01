@@ -2872,23 +2872,40 @@ final class BrowserModel: ObservableObject {
     /// first ones further down, at the shallowest depth that has any (a
     /// folder holding one folder holding the pictures, however deep).
     nonisolated static func folderPreviewFiles(in folder: URL) async -> [URL] {
+        await folderPreviews(in: folder).files
+    }
+
+    /// What the previews' walk found out about the folder holding media
+    /// (as `containsMedia` counts it), so the tile doesn't walk it again.
+    enum MediaFound: Sendable {
+        case some, none
+        /// Past `probeLimit` with nothing found: not known, and not worth
+        /// walking again until the folder changes.
+        case tooMany
+        /// Cancelled, or an archive (its index answers).
+        case notKnown
+    }
+
+    /// A folder tile's previews, and from the same walk whether it holds media.
+    nonisolated static func folderPreviews(in folder: URL) async -> (files: [URL], media: MediaFound) {
         let limit = previewCount
         if await ArchivePath.readsFromArchive(folder) {
             // An archive: its first pictures at any depth
-            return (try? await ArchiveStore.shared.pictures(below: folder, limit: limit)) ?? []
+            let files = (try? await ArchiveStore.shared.pictures(below: folder, limit: limit)) ?? []
+            return (files, files.isEmpty ? .notKnown : .some)
         }
-        let walked = await FolderProbes.run { cancelled -> (files: [URL], archive: URL?)? in
-            func first(deep: Bool, lookingAt most: Int) -> (files: [URL], archive: URL?) {
+        let walked = await FolderProbes.run { cancelled -> (files: [URL], archive: URL?, ending: FolderWalk.Ending)? in
+            func first(deep: Bool, lookingAt most: Int) -> (files: [URL], archive: URL?, ending: FolderWalk.Ending) {
                 var found: [URL] = []
                 var archive: URL?
-                FolderWalk(root: folder, keys: [.isRegularFileKey, .isSymbolicLinkKey, .isAliasFileKey], deep: deep, limit: most,
-                           appleDoubles: false, breadthFirst: true)
+                let ending = FolderWalk(root: folder, keys: [.isRegularFileKey, .isSymbolicLinkKey, .isAliasFileKey], deep: deep, limit: most,
+                                        appleDoubles: false, breadthFirst: true)
                     .run(cancelled: cancelled) { url in
                         guard isPreviewSource(url) else { return true }
                         if mediaKind(of: url) != nil { found.append(url) } else if archive == nil { archive = url }
                         return found.count < limit
                     }
-                return (found, archive)
+                return (found, archive, ending)
             }
             // The first ones the disk lists at the top, not the first by
             // name: a big folder on a network share isn't listed to its end
@@ -2898,16 +2915,21 @@ final class BrowserModel: ObservableObject {
             // None at the top: the first ones further down, so a folder of
             // folders previews what's inside them too (a huge tree: give up, not hang)
             let below = first(deep: true, lookingAt: probeLimit(for: folder))
-            return below.files.isEmpty ? (below.files, top.archive ?? below.archive) : below
+            return below.files.isEmpty ? (below.files, top.archive ?? below.archive, below.ending) : below
         }
-        guard let walked else { return [] }
+        guard let walked else { return ([], .notKnown) }
         // Media only inside archives (which `containsMedia` counts): the
         // first archive's pictures, as its own tile shows them
         if walked.files.isEmpty, let archive = walked.archive {
             ArchivePath.noteArchive(archive)
-            return await folderPreviewFiles(in: archive)
+            return (await folderPreviewFiles(in: archive), .some)
         }
-        return walked.files
+        if !walked.files.isEmpty { return (walked.files, .some) }
+        switch walked.ending {
+        case .whole: return ([], .none)
+        case .gaveUp: return ([], .tooMany)
+        case .stopped, .cancelled: return ([], .notKnown)
+        }
     }
 
     /// What makes a folder hold media for its tile, for its previews and for
