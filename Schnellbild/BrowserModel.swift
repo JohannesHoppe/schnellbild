@@ -4575,12 +4575,14 @@ final class BrowserModel: ObservableObject {
         // A long list is sorted off the main thread; what the walk brings
         // meanwhile is merged in when it is there
         guard list.count > Self.mainThreadSortLimit else { showDeepList(sorted(list), keeping: url); return }
-        let order = entryOrder
+        let order = entryOrder, revision = orderRevision
         deep.sorting += 1
         let round = deep.sorting
         Task { [weak self] in
             let ordered = await Blocking.run(.userInitiated) { order.sorted(list) }
             guard let self, self.deep === deep, deep.sorting == round else { return }
+            // Sorted another way meanwhile: sorted again, not shown in the old order
+            guard self.orderRevision == revision else { self.showDeep(keeping: self.selectedEntry?.url ?? url); return }
             deep.sorted = round
             // What came, went or moved meanwhile (the walk's batches, changes on disk)
             let now = self.allEntries.filter(\.isMedia) + deep.items
@@ -4640,7 +4642,12 @@ final class BrowserModel: ObservableObject {
                 let current = self.changeLog.replay(fresh, since: stamp).filter { Self.isSameOrInside($0.canonicalPath, walk.root) }
                 self.showMerged(self.entryOrder.merged(self.entries, current), current, walk)
             }
-            if !walk.pending.isEmpty { self.flushDeep(walk) } else if walk.finishing { self.deepFinished(walk) }
+            if !walk.pending.isEmpty { self.flushDeep(walk) }
+            // The walk ended meanwhile: finished once nothing is being merged
+            if walk.finishing, !walk.merging {
+                walk.finishing = false
+                self.deepFinished(walk)
+            }
         }
     }
 
@@ -4679,9 +4686,15 @@ final class BrowserModel: ObservableObject {
             showDeep(keeping: selectedEntry?.url)
         } else {
             flushDeep(walk)
+            // The last batch now merged off the main thread: finished once
+            // it is in (its items may be the ones to select)
+            if walk.merging { walk.finishing = true; return }
         }
-        walk.selectInside = nil
-        walk.selectAt = nil
+        // (a sort under way shows the last items: what is to be selected waits for it)
+        if walk.sorting == walk.sorted {
+            walk.selectInside = nil
+            walk.selectAt = nil
+        }
         deepWalking = false
         // Changed again below the folder while it walked: once more, after a
         // pause (a folder written to all along is walked now and then, not
