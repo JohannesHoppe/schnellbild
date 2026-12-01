@@ -3286,25 +3286,30 @@ final class ReviewFixTests: XCTestCase {
     }
 
     /// ".ts" by its content: a transport stream is a video, TypeScript is
-    /// not; a file written anew is looked at again.
+    /// not; a file written anew is looked at again. Read by the listings
+    /// and walks (`isTransportStream`); `mediaKind` only asks what is kept,
+    /// so it never reads the disk (it runs on the main thread).
     func testATSFileIsAVideoOnlyWhenItIsATransportStream() throws {
         let tree = try TempTree(self)
         let clip = try XCTUnwrap(Bundle.module.url(forResource: "clip", withExtension: "ts", subdirectory: "Videos"))
         let recording = try tree.file("Recording.ts")
         try FileManager.default.removeItem(at: recording)
         try FileManager.default.copyItem(at: clip, to: recording)
+        XCTAssertNil(BrowserModel.mediaKind(of: recording), "not read yet: nothing kept")
+        XCTAssertTrue(BrowserModel.isTransportStream(recording))
         XCTAssertEqual(BrowserModel.mediaKind(of: recording), .video)
 
         let code = try tree.file("main.ts")
         try Data("export const answer: number = 42;\n".utf8).write(to: code)
-        XCTAssertNil(BrowserModel.mediaKind(of: code))
+        XCTAssertFalse(BrowserModel.isTransportStream(code))
         XCTAssertNil(BrowserModel.mediaKind(of: code), "the kept answer")
         try FileManager.default.removeItem(at: code)
         try FileManager.default.copyItem(at: clip, to: code)
-        XCTAssertEqual(BrowserModel.mediaKind(of: code), .video, "written anew: read again")
+        XCTAssertTrue(BrowserModel.isTransportStream(code), "written anew: read again")
+        XCTAssertEqual(BrowserModel.mediaKind(of: code), .video)
 
         XCTAssertNil(BrowserModel.mediaKind(of: tree.root.appendingPathComponent("missing.ts")))
-        XCTAssertNil(BrowserModel.mediaKind(of: URL(fileURLWithPath: tree.root.path + "/Holiday.zip/a.ts")), "inside an archive")
+        XCTAssertFalse(BrowserModel.isTransportStream(URL(fileURLWithPath: tree.root.path + "/Holiday.zip/a.ts")), "inside an archive")
     }
 
     /// SVG is a picture like any other, drawn sharp at the size asked for.

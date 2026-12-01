@@ -2202,7 +2202,7 @@ final class BrowserModel: ObservableObject {
         let ext = DownloadName.finalExtension(of: url)
         if imageExtensions.contains(ext) { return .image }
         if videoExtensions.contains(ext) { return .video }
-        if ext == "ts" { return isTransportStream(url) ? .video : nil }
+        if ext == "ts" { return ContentSniffer.shared.known(url)?.name == "MPEG-TS" ? .video : nil }
         // PostScript, Illustrator, ZIP documents: by what their first bytes
         // held, read by the listing off the main thread (no disk access here)
         if EmbeddedPreview.extensions.contains(ext) { return EmbeddedPreview.isPicture(url, ext: ext) ? .image : nil }
@@ -2213,8 +2213,10 @@ final class BrowserModel: ObservableObject {
     /// stream (a TV or IPTV recording): such a file is a video only when its
     /// first bytes show a transport stream (a sync byte every 188 or 192
     /// bytes, as VLC opens it: `VLCSafety.container`), read once and kept
-    /// by `ContentSniffer`. Inside archives never (no first bytes without
-    /// unpacking).
+    /// by `ContentSniffer`; `mediaKind` asks only what is kept, the
+    /// listings and walks read it (off the main thread). Inside archives
+    /// never (no first bytes without unpacking).
+    @discardableResult
     nonisolated static func isTransportStream(_ url: URL) -> Bool {
         ContentSniffer.shared.content(of: url)?.name == "MPEG-TS"
     }
@@ -2645,9 +2647,11 @@ final class BrowserModel: ObservableObject {
     }
 
     /// Files a walk reads the first bytes of itself (off the main thread):
-    /// those shown by what they hold (`EmbeddedPreview.extensions`), on disk.
+    /// those shown by what they hold (`EmbeddedPreview.extensions`, ".ts"),
+    /// on disk.
     nonisolated static func isSniffedForWalks(_ url: URL) -> Bool {
-        EmbeddedPreview.extensions.contains(DownloadName.finalExtension(of: url)) && !ArchivePath.isInside(url)
+        let ext = DownloadName.finalExtension(of: url)
+        return (EmbeddedPreview.extensions.contains(ext) || ext == "ts") && !ArchivePath.isInside(url)
     }
 
     /// Reads such a file's first bytes, unless kept for its size and date
@@ -2752,6 +2756,11 @@ final class BrowserModel: ObservableObject {
         if isLink {
             target = item.resolvingSymlinksInPath()
             vals = try? target.resourceValues(forKeys: keys)
+        }
+        // ".ts": a video only by its first bytes, read here (off the main thread)
+        if DownloadName.finalExtension(of: item) == "ts" {
+            isTransportStream(item)
+            if isLink { isTransportStream(target) }
         }
         let date = vals?.contentModificationDate
         if vals?.isPackage == true { return nil }
@@ -4957,7 +4966,13 @@ final class BrowserModel: ObservableObject {
         apply(.moved(old, to: new))
         // A new extension can make it a picture, video or archive: the grid
         // shows it then
-        if Self.mediaKind(of: new) != nil || ArchiveName.format(of: name) != nil { refresh(changed: [old.deletingLastPathComponent()]) }
+        // (".ts" is one by its content, read by the listing); the other
+        // pane, showing the folder too, reads it again as well
+        if Self.mediaKind(of: new) != nil || ArchiveName.format(of: name) != nil || DownloadName.finalExtension(of: new) == "ts" {
+            let folder = old.deletingLastPathComponent()
+            refresh(changed: [folder])
+            notifyFolderChanges([folder])
+        }
         return new
     }
 
