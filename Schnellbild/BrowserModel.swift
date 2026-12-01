@@ -3861,6 +3861,9 @@ final class BrowserModel: ObservableObject {
         }
     }
 
+    /// A relist waits for the app's own transfers to be done.
+    private var relistsAfterTransfers = false
+
     /// Counts the drops (`openDropped`).
     private var dropGeneration = 0
 
@@ -5648,8 +5651,21 @@ final class BrowserModel: ObservableObject {
             if force { load(Location(folder: folderURL, query: searchText, selected: selectedEntry?.url), keeping: (marked, selectionChosen)) }
             return
         }
-        guard !relisting else {
+        // The app's own moves under way: a listing read now may miss what
+        // they already moved, before their changes are applied (it would
+        // count those as gone). Read once they are done
+        guard !relisting, Self.transfersUnderWay == 0 else {
             relistQueued = (force || relistQueued?.force == true, searchAgain || relistQueued?.searchAgain == true)
+            if !relisting, !relistsAfterTransfers {
+                relistsAfterTransfers = true
+                Self.whenTransfersDone.append { [weak self] in
+                    guard let self else { return }
+                    self.relistsAfterTransfers = false
+                    guard let again = self.relistQueued else { return }
+                    self.relistQueued = nil
+                    self.relist(force: again.force, searchAgain: again.searchAgain)
+                }
+            }
             return
         }
         relisting = true
