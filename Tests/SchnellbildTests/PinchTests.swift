@@ -55,6 +55,19 @@ final class PinchTests: XCTestCase {
         XCTAssertEqual(m.thumbnailSide, afterKey)
     }
 
+    /// A bogus magnification (infinite, not a number, huge) ends at once.
+    func testABogusPinchEnds() async throws {
+        let m = try await grid()
+        m.pinch(.infinity, began: true)
+        m.pinch(.nan, began: false)
+        XCTAssertEqual(m.thumbnailSide, 150)
+        m.pinch(1e300, began: true)
+        XCTAssertEqual(m.thumbnailSide, 320)
+        XCTAssertEqual(m.tilePinch, 0)
+        m.pinch(-1e300, began: true)
+        XCTAssertEqual(m.thumbnailSide, 80)
+    }
+
     /// A new gesture starts from nothing: what the last one left short of a
     /// step doesn't carry over.
     func testANewPinchStartsAfresh() async throws {

@@ -545,17 +545,20 @@ private struct LicenseTextView: NSViewRepresentable {
             shown = id
             guard let offset = document.starts.first(where: { $0.id == id })?.offset,
                   let text, let scroll, let layout = text.layoutManager else { return }
-            if offset == 0 {
-                scroll.contentView.scroll(to: .zero)
-            } else {
+            var target: CGFloat = 0
+            if offset != 0 {
                 let glyph = layout.glyphIndexForCharacter(at: offset)
                 layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: offset + 1))
                 let line = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
                 // A little room above, with the rule over a project's heading
                 let top = line.minY + text.textContainerOrigin.y - 24
                 let limit = max(0, text.frame.height - scroll.contentView.bounds.height)
-                scroll.contentView.scroll(to: NSPoint(x: 0, y: min(max(0, top), limit)))
+                target = min(max(0, top), limit)
             }
+            // Known before the scroll reports itself (`scrolled`, at once):
+            // the section chosen stays chosen where the text ends before its top
+            jumpedTo = target
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: target))
             scroll.reflectScrolledClipView(scroll.contentView)
             jumpedTo = scroll.contentView.bounds.origin.y
             report()

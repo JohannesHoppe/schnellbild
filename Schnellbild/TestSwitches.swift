@@ -5,6 +5,18 @@ import OfflineMap
 /// `--name` or `--name=value`). Every switch counts only together with
 /// `--ui-testing`, so a user's command line never turns one on. Read once.
 /// (`--open=<path>` is no test switch: `BrowserModel.openFromLaunchArguments`.)
+///
+/// They are part of the shipped app on purpose: the UI tests run against
+/// the bundle as it ships, signed and sandboxed (`SCHNELLBILD_APP`, CI's
+/// `build/shipped/Schnellbild.app`), which a build without them couldn't
+/// be. What a launch with them touches is kept apart from the user's own:
+/// its preferences are a suite of their own (`BrowserModel.makeDefaults`),
+/// so the user's settings, the folders opened to the app and the archive
+/// passwords in the keychain stay out of it; passwords typed in such a
+/// launch are kept in that suite as text (`ArchiveUITests` restarts the
+/// app and expects them), its log in the app's temporary folder. Passing
+/// launch arguments takes a process running as the user, which reaches
+/// those files anyway.
 enum TestSwitches {
     private static let arguments = ProcessInfo.processInfo.arguments
     /// The app runs under a UI test.

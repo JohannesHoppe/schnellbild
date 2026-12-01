@@ -294,15 +294,8 @@ extension ThumbnailCache {
             icon?.accessibilityDescription = fileIcon
             return icon
         }
-        let maxPixel = Int(side * scale)
         // Cancelled with its tile (scrolled away): the archive read leaves the line
-        return await detachedCancellable(priority: .utility) { () -> NSImage? in
-            if VectorPicture.isVector(url) {
-                guard let rendered = await VectorPicture.render(url, longestSide: maxPixel) else { return nil }
-                return NSImage(pixels: rendered.0)
-            }
-            return await decodedThumbnail(of: url, maxPixel: maxPixel).map { NSImage(pixels: $0) }
-        }
+        return await pictureThumbnail(of: url, side: side, scale: scale)
     }
 }
 

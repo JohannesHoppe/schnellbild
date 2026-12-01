@@ -737,6 +737,21 @@ final class OpenFolderTests: XCTestCase {
         XCTAssertEqual(m.selectedMediaEntry?.name, "b.jpg")
     }
 
+    /// A file dropped while the search field has the keys opens in the full
+    /// view, which takes them: the letters are its keys, not a search.
+    func testAFileDroppedWhileSearchingTakesTheKeysFromTheSearchField() async throws {
+        let tree = try TempTree(self)
+        try tree.file("a.jpg")
+        let file = try tree.file("b.jpg")
+        let m = makeModel()
+        m.open(folder: tree.root)
+        await waitUntil { m.isAt(tree.root) }
+        m.searchFocused = true
+        m.openDropped([file])
+        await waitUntil { m.mode == .detail }
+        XCTAssertFalse(m.searchFocused)
+    }
+
     func testDroppingAFolderOpensItAndMissingPathsAreIgnored() async throws {
         let tree = try TempTree(self)
         let sub = try tree.folder("sub")
@@ -1001,6 +1016,24 @@ final class SearchTests: XCTestCase {
         await searchAndWait(m, "sunset")
         XCTAssertEqual(m.names, ["beach-sunset.jpg"])
         XCTAssertEqual(m.relativeLocation(of: m.entries[0]), "vacation/2024")
+    }
+
+    /// A search run again waits for the result selected before; another
+    /// result chosen meanwhile stays selected when that one comes.
+    func testAResultChosenWhileTheSearchRunsAgainStaysSelected() async throws {
+        let tree = try TempTree(self)
+        try tree.file("sunset-a.jpg")
+        try tree.file("vacation/2024/sunset-deep.jpg")
+        let m = makeModel()
+        await openAndWait(m, tree.root)
+        await searchAndWait(m, "sunset")
+        m.selectEntry(named: "sunset-deep.jpg")
+        m.searchDebounce = .milliseconds(500)
+        m.relist(force: true, searchAgain: true)
+        await waitUntil { m.names == ["sunset-a.jpg"] }
+        m.selectEntry(named: "sunset-a.jpg")
+        await waitUntil { m.names.contains("sunset-deep.jpg") }
+        XCTAssertEqual(m.selectedEntry?.name, "sunset-a.jpg", "the user's choice, not the result waited for")
     }
 
     func testSearchMatchesFolderNamesAtAnyDepth() async throws {
@@ -3905,6 +3938,52 @@ final class BossKeyTests: XCTestCase {
         XCTAssertFalse(c.typed(key: b, repeating: false, at: t + 6.2, shortcuts: shortcuts))
         XCTAssertFalse(c.typed(key: b, repeating: false, at: t + 6.4, shortcuts: shortcuts))
         XCTAssertTrue(c.typed(key: b, repeating: false, at: t + 6.6, shortcuts: shortcuts))
+    }
+
+    /// Requests during a window's full screen animation: one reversing a
+    /// request already waiting changes where the window ends up; once the
+    /// animation stops counting (it never reported its end), neither it nor
+    /// the request waiting for it says where the window goes.
+    @MainActor
+    func testFullScreenRequestsDuringTheAnimation() async {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: [.titled],
+                              backing: .buffered, defer: true)
+        let switcher = FullScreenSwitch.shared
+        let limit = FullScreenSwitch.animationLimit
+        defer {
+            FullScreenSwitch.animationLimit = limit
+            NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: window)
+        }
+        NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: window)
+        await waitUntil { switcher.isOrBecomesFullScreen(window) }
+        XCTAssertTrue(switcher.set(false, window: window), "out again once in")
+        XCTAssertFalse(switcher.isOrBecomesFullScreen(window))
+        XCTAssertTrue(switcher.set(true, window: window), "the request waiting reversed: in after all")
+        XCTAssertTrue(switcher.isOrBecomesFullScreen(window))
+        XCTAssertFalse(switcher.set(true, window: window), "the same again changes nothing")
+        FullScreenSwitch.animationLimit = 0
+        XCTAssertFalse(switcher.isOrBecomesFullScreen(window), "the window as it is, not the request that waited")
+    }
+
+    /// A boss key held by its place (⇧⌘. typed as "⌘>") and a named boss
+    /// key with ⇧ count as they engage it, so they also bring the app back.
+    @MainActor
+    func testTheBossKeyByItsPlaceOrWithShiftBringsTheAppBack() {
+        let shortcuts = Shortcuts(defaults: makeTestDefaults())
+        let onKey = KeyChord(.char("."), command: true, shift: true, onKey: true)
+        shortcuts.assign(onKey, to: .bossKey, replacing: KeyChord(.char("x")))
+        let typed = KeyChord(.char(">"), command: true)
+        let t = Date()
+        var c = BossKey.Counter()
+        XCTAssertFalse(c.typed(key: typed, physical: onKey, repeating: false, at: t, shortcuts: shortcuts))
+        XCTAssertFalse(c.typed(key: typed, physical: onKey, repeating: false, at: t + 0.3, shortcuts: shortcuts))
+        XCTAssertTrue(c.typed(key: typed, physical: onKey, repeating: false, at: t + 0.6, shortcuts: shortcuts), "by its place")
+        let enter = KeyChord(.enter)
+        shortcuts.assign(enter, to: .bossKey, replacing: onKey)
+        let shiftEnter = KeyChord(.enter, shift: true)
+        XCTAssertFalse(c.typed(key: shiftEnter, repeating: false, at: t + 2, shortcuts: shortcuts))
+        XCTAssertFalse(c.typed(key: enter, repeating: false, at: t + 2.3, shortcuts: shortcuts))
+        XCTAssertTrue(c.typed(key: shiftEnter, repeating: false, at: t + 2.6, shortcuts: shortcuts), "⇧↩ counts as ↩")
     }
 
     /// The first use explains the boss key once, with its key as set; UI
