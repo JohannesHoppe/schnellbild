@@ -292,7 +292,8 @@ final class HiddenFilesTests: XCTestCase {
         let fresh = folder.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
         let old = folder.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
         for url in [fresh, old] { try Data(count: 5).write(to: url) }
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 86400)], ofItemAtPath: old.path)
+        // Left behind by the app (recorded in an earlier launch)
+        PartialCopies(defaults: .standard).begin(old)
         let shown = model(showing: true)
         await openAndWait(shown, folder)
         XCTAssertEqual(shown.otherFiles.map(\.name), [fresh.lastPathComponent])

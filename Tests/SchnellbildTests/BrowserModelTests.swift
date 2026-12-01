@@ -4424,24 +4424,27 @@ final class SafeTransferTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: target.path), ["a.jpg"], "no cut-off copy left")
 
         let old = target.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
-        let fresh = target.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
+        let foreign = target.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
         let alike = target.appendingPathComponent(LiveFiles.partialCopyPrefix + "mine")
-        for url in [old, fresh, alike] { try Data(count: 5).write(to: url) }
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 86400)], ofItemAtPath: old.path)
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 86400)], ofItemAtPath: alike.path)
-        // One this process is writing stays, however old
+        for url in [old, foreign, alike] { try Data(count: 5).write(to: url) }
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 86400)], ofItemAtPath: foreign.path)
+        // Begun by the app in a launch that ended during the copy: recorded
+        // in the defaults, not under way in this one
+        PartialCopies(defaults: .standard).begin(old)
+        // One this process is writing stays
         let running = target.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
         try Data(count: 5).write(to: running)
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 86400)], ofItemAtPath: running.path)
         PartialCopies.shared.begin(running)
         XCTAssertFalse(LiveFiles.removeIfLeftOver(running), "a copy under way")
         PartialCopies.shared.end(running)
-        XCTAssertTrue(LiveFiles.removeIfLeftOver(running))
+        XCTAssertFalse(LiveFiles.removeIfLeftOver(running), "finished: not a leftover of the app's")
+        try FileManager.default.removeItem(at: running)
         let m = makeModel()
         await openAndWait(m, target)
         XCTAssertEqual(m.names, ["..", "a.jpg"])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path), "a leftover is removed")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: fresh.path), "one written lately may be another Mac's copy")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path), "the app's leftover is removed")
+        XCTAssertFalse(PartialCopies.shared.isLeftOver(old), "and no longer recorded")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: foreign.path), "one the app didn't write stays, however old")
         XCTAssertTrue(FileManager.default.fileExists(atPath: alike.path), "only the exact pattern")
     }
 

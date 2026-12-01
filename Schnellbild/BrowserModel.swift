@@ -382,15 +382,54 @@ struct TransferFailure: LocalizedError {
 }
 
 /// Copies being written under their temporary names in this process: a
-/// listing that meets one leaves it alone.
+/// listing that meets one leaves it alone. Each is also recorded in the
+/// defaults until it is finished or removed, so one left behind when the
+/// app ended is known as the app's own at the next launch; only those are
+/// tidied up (`LiveFiles.removeIfLeftOver`), never an item someone else
+/// gave that name.
 final class PartialCopies: @unchecked Sendable {
     static let shared = PartialCopies()
     private let lock = NSLock()
     private var paths: Set<String> = []
+    private let defaults: UserDefaults
+    static let key = "PartialCopiesWritten"
 
-    func begin(_ url: URL) { lock.withLock { _ = paths.insert(url.standardizedFileURL.path) } }
-    func end(_ url: URL) { lock.withLock { _ = paths.remove(url.standardizedFileURL.path) } }
-    func isRunning(_ url: URL) -> Bool { lock.withLock { paths.contains(url.standardizedFileURL.path) } }
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    func begin(_ url: URL) {
+        let path = BrowserModel.canonicalPath(url)
+        lock.withLock {
+            paths.insert(path)
+            record { $0.insert(path) }
+        }
+    }
+    func end(_ url: URL) {
+        let path = BrowserModel.canonicalPath(url)
+        lock.withLock {
+            paths.remove(path)
+            record { $0.remove(path) }
+        }
+    }
+    func isRunning(_ url: URL) -> Bool { lock.withLock { paths.contains(BrowserModel.canonicalPath(url)) } }
+
+    /// Begun by the app (in this or an earlier launch) and not being
+    /// written now.
+    func isLeftOver(_ url: URL) -> Bool {
+        let path = BrowserModel.canonicalPath(url)
+        return lock.withLock { !paths.contains(path) && Set(defaults.stringArray(forKey: Self.key) ?? []).contains(path) }
+    }
+
+    /// A leftover removed: no longer recorded.
+    func forget(_ url: URL) {
+        let path = BrowserModel.canonicalPath(url)
+        lock.withLock { record { $0.remove(path) } }
+    }
+
+    private func record(_ change: (inout Set<String>) -> Void) {
+        var recorded = Set(defaults.stringArray(forKey: Self.key) ?? [])
+        change(&recorded)
+        defaults.set(recorded.isEmpty ? nil : Array(recorded), forKey: Self.key)
+    }
 }
 
 /// The file system work of the live actions, on any thread.
@@ -728,15 +767,16 @@ enum LiveFiles {
     nonisolated(unsafe) static var copyItem: (URL, URL) throws -> Void = { try FileManager.default.copyItem(at: $0, to: $1) }
 
     /// A copy's temporary item left behind (the app ended during the
-    /// copy): removed when its folder is listed, unless this process is
-    /// writing it or it changed in the last 12 hours (another Mac may be
-    /// copying into a shared folder). Whether it was removed.
+    /// copy): removed when its folder is listed, only when the app recorded
+    /// it as its own (`PartialCopies`) and isn't writing it. An item of that
+    /// name the app didn't write (another Mac copying into a share, a file
+    /// someone named so) stays. Whether it was removed.
     @discardableResult
     static func removeIfLeftOver(_ url: URL) -> Bool {
-        guard isPartialCopy(url.lastPathComponent), !PartialCopies.shared.isRunning(url),
-              let changed = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
-              Date().timeIntervalSince(changed) > 12 * 3600 else { return false }
-        return (try? FileManager.default.removeItem(at: url)) != nil
+        guard isPartialCopy(url.lastPathComponent), PartialCopies.shared.isLeftOver(url) else { return false }
+        let removed = (try? FileManager.default.removeItem(at: url)) != nil
+        if removed || (try? url.checkResourceIsReachable()) != true { PartialCopies.shared.forget(url) }
+        return removed
     }
 
     /// Whether `target` exists as an item other than `source`.
