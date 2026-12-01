@@ -5081,3 +5081,18 @@ final class SearchRunTests: XCTestCase {
         XCTAssertEqual(run.results.first?.linkTarget?.path, "/x/A/Pics")
     }
 }
+
+/// A file that couldn't be opened when its first bytes were wanted is read
+/// again next time, not kept as "nothing".
+final class SnifferTests: XCTestCase {
+    func testAFileThatCouldntBeOpenedIsReadAgain() throws {
+        let tree = try TempTree(self)
+        let file = tree.root.appendingPathComponent("IMG")
+        try Data([0xFF, 0xD8, 0xFF, 0xE0] + [UInt8](repeating: 0, count: 60)).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        addTeardownBlock { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path) }
+        let sniffer = ContentSniffer()
+        XCTAssertNil(sniffer.content(of: file))
+        XCTAssertTrue(sniffer.needsReading(file, size: 64))
+    }
+}
