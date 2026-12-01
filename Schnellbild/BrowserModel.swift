@@ -3840,6 +3840,11 @@ final class BrowserModel: ObservableObject {
             return (exists, isDir.boolValue, isDir.boolValue && BrowserModel.isPackage(first))
         }
         let offMain = fileActions.runsOffMain
+        // A drop whose look waits on a slow share opens nothing once
+        // something else was dropped meanwhile
+        dropGeneration += 1
+        let drop = dropGeneration
+        let current = { [weak self] in self?.dropGeneration == drop }
         Task {
             // Opened to the app by the drop (App Sandbox): held while it is
             // looked at, before anything reads it; a folder or archive it
@@ -3850,11 +3855,17 @@ final class BrowserModel: ObservableObject {
             // The grants kept are opened first (at launch: `--open=`, a drop
             // onto the Dock icon), or a file in one couldn't be read yet
             await FolderAccess.shared.restored()
-            await openDropped(first, offMain ? await Blocking.run(.userInitiated, look) : look(), slideshow: slideshow)
+            let found = offMain ? await Blocking.run(.userInitiated, look) : look()
+            guard current() else { return }
+            await openDropped(first, found, slideshow: slideshow, current: current)
         }
     }
 
-    private func openDropped(_ first: URL, _ found: (exists: Bool, isFolder: Bool, isPackage: Bool), slideshow: Bool) async {
+    /// Counts the drops (`openDropped`).
+    private var dropGeneration = 0
+
+    private func openDropped(_ first: URL, _ found: (exists: Bool, isFolder: Bool, isPackage: Bool), slideshow: Bool,
+                             current: () -> Bool) async {
         guard found.exists else { return }
         // An archive opens like a folder; a package (a Photos library, an
         // app) is one item, as in the Finder: its folder opens, with it selected
@@ -3864,6 +3875,7 @@ final class BrowserModel: ObservableObject {
         let file = opensAsFolder ? nil : first
         // Kept for a restart: what opens as a folder (a launch reopens folders)
         if opensAsFolder { await FolderAccess.shared.grant(first) }
+        guard current() else { return }
         if slideshow {
             open(folder: folder, selecting: file)
             startSlideshow(over: folder, startingAt: isPackage ? nil : file)
