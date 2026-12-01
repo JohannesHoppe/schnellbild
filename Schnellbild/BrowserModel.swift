@@ -986,6 +986,15 @@ struct FileChanges {
         moved(entry.url, from: entry.canonicalPath)
     }
 
+    /// A history location after the changes (as `FileChange.apply(to:)`:
+    /// a removed folder stays), each URL made canonical once.
+    func apply(to location: BrowserModel.Location) -> BrowserModel.Location {
+        var result = location
+        result.folder = url(location.folder) ?? location.folder
+        result.selected = location.selected.flatMap { url($0) }
+        return result
+    }
+
     private func moved(_ url: URL, from start: String) -> URL? {
         guard let path = path(start) else { return nil }
         return path == start ? url : URL(fileURLWithPath: path, isDirectory: url.hasDirectoryPath)
@@ -5005,10 +5014,9 @@ final class BrowserModel: ObservableObject {
 
     /// What the Trash takes: the marked items (grid), else the selected one;
     /// not what is on its way there already.
-    private var trashEntries: [GridEntry] {
-        let entries = mode == .grid ? actionEntries : selectedMediaEntry.map { [$0] } ?? []
-        return entries.filter { canChange($0) && !isBeingTrashed($0.url) }
-    }
+    private var trashEntries: [GridEntry] { trashCandidates.filter(isTrashable) }
+    private var trashCandidates: [GridEntry] { mode == .grid ? actionEntries : selectedMediaEntry.map { [$0] } ?? [] }
+    private func isTrashable(_ entry: GridEntry) -> Bool { canChange(entry) && !trashing.contains(entry.canonicalPath) }
 
     /// Items on their way to the Trash (canonical paths): a second ⌘⌫ while
     /// a slow share still works on them doesn't ask for them again.
@@ -5017,7 +5025,8 @@ final class BrowserModel: ObservableObject {
     private func isBeingTrashed(_ url: URL) -> Bool { trashing.contains(Self.canonicalPath(url)) }
 
     /// The Trash has something to take (the menu item and ⌘⌫).
-    var canTrash: Bool { slideshow == nil && !trashLookupPending && !trashEntries.isEmpty }
+    /// (asked on every publish by the menus: stops at the first item that can go)
+    var canTrash: Bool { slideshow == nil && !trashLookupPending && trashCandidates.contains(where: isTrashable) }
 
     /// The parts of an archive are being looked up before its Trash prompt:
     /// a second ⌘⌫ meanwhile would ask twice for the same item.
@@ -6466,8 +6475,8 @@ final class BrowserModel: ObservableObject {
         allEntries = order.following(allEntries, lookup)
         for run in allSearches { run.apply(changes) }
         pendingResultSelection = pendingResultSelection.flatMap { lookup.url($0) }
-        backStack = backStack.map { location in changes.reduce(location) { $1.apply(to: $0) } }
-        forwardStack = forwardStack.map { location in changes.reduce(location) { $1.apply(to: $0) } }
+        backStack = backStack.map(lookup.apply(to:))
+        forwardStack = forwardStack.map(lookup.apply(to:))
         // (not searching, no subfolders: the grid shows the listing itself)
         entries = isFiltering || deep != nil ? order.following(entries, lookup) : allEntries
         // The Atlas's subfolders: what moved out of the folder leaves them

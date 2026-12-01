@@ -4981,3 +4981,30 @@ final class TileDragTests: XCTestCase {
         XCTAssertNil(TileDrag.current)
     }
 }
+
+/// History locations follow a batch of changes through one lookup, as
+/// they do change by change.
+final class HistoryLookupTests: XCTestCase {
+    func testALocationFollowsABatchAsItFollowsEachChange() {
+        func url(_ path: String, folder: Bool = false) -> URL { URL(fileURLWithPath: path, isDirectory: folder) }
+        let batches: [[FileChange]] = [
+            [.moved(url("/x/A", folder: true), to: url("/x/B", folder: true)), .removed(url("/x/C/c.jpg"))],
+            [.moved(url("/x/A", folder: true), to: url("/y/A", folder: true)), .moved(url("/y/A", folder: true), to: url("/z/A", folder: true))],
+            [.removed(url("/x/A", folder: true))],
+        ]
+        let locations = [
+            BrowserModel.Location(folder: url("/x/A/in", folder: true), selected: url("/x/A/in/a.jpg")),
+            BrowserModel.Location(folder: url("/x/C", folder: true), selected: url("/x/C/c.jpg")),
+            BrowserModel.Location(folder: url("/x", folder: true), selected: url("/x/A", folder: true)),
+        ]
+        for changes in batches {
+            let lookup = FileChanges(changes)
+            for location in locations {
+                let one = changes.reduce(location) { $1.apply(to: $0) }
+                let batch = lookup.apply(to: location)
+                XCTAssertEqual(batch.folder.path, one.folder.path)
+                XCTAssertEqual(batch.selected?.path, one.selected?.path)
+            }
+        }
+    }
+}
