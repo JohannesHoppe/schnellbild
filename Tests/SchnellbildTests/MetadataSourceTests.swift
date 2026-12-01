@@ -558,12 +558,13 @@ final class MetadataSourceTests: XCTestCase {
             withUnsafeBytes(of: UInt32(8 + payload.count).bigEndian, Array.init) + Array(type.utf8) + payload
         }
         func be32(_ v: Int64) -> [UInt8] { withUnsafeBytes(of: UInt32(truncatingIfNeeded: v).bigEndian, Array.init) }
-        let mvhd = box("mvhd", [0, 0, 0, 0] + be32(0) + be32(0) + be32(1000) + be32(10_000))
-        let mdhd = box("mdhd", [0, 0, 0, 0] + be32(0) + be32(0) + be32(100) + be32(300) + [0, 0, 0, 0])
-        let stts = box("stts", [0, 0, 0, 0] + be32(1) + be32(3) + be32(100))
+        func cat(_ parts: [UInt8]...) -> [UInt8] { Array(parts.joined()) }
+        let zero: [UInt8] = [0, 0, 0, 0], unity: [UInt8] = [0, 1, 0, 0]
+        let mvhd = box("mvhd", cat(zero, be32(0), be32(0), be32(1000), be32(10_000)))
+        let mdhd = box("mdhd", cat(zero, be32(0), be32(0), be32(100), be32(300), zero))
+        let stts = box("stts", cat(zero, be32(1), be32(3), be32(100)))
         let media = box("mdia", mdhd + box("minf", box("stbl", stts)))
-        let edits = box("edts", box("elst", [0, 0, 0, 0] + be32(2) + be32(2000) + be32(-1) + [0, 1, 0, 0]
-                                                    + be32(3000) + be32(50) + [0, 1, 0, 0]))
+        let edits = box("edts", box("elst", cat(zero, be32(2), be32(2000), be32(-1), unity, be32(3000), be32(50), unity)))
         let bytes = mvhd + box("trak", edits + media)
         let track = MP4Boxes.boxes(in: bytes, 0..<bytes.count).first { $0.type == "trak" }!
         let starts = MP4Boxes.sampleStarts(bytes, track: track)
@@ -583,12 +584,14 @@ final class MetadataSourceTests: XCTestCase {
         }
         func be32(_ v: UInt32) -> [UInt8] { withUnsafeBytes(of: v.bigEndian, Array.init) }
         func track(_ id: UInt32, _ handler: String, chapters: UInt32? = nil) -> [UInt8] {
-            let tkhd = box("tkhd", [0, 0, 0, 0] + be32(0) + be32(0) + be32(id) + [UInt8](repeating: 0, count: 68))
+            let tkhdParts: [[UInt8]] = [[0, 0, 0, 0], be32(0), be32(0), be32(id), [UInt8](repeating: 0, count: 68)]
+            let tkhd = box("tkhd", Array(tkhdParts.joined()))
             let hdlr = box("hdlr", [0, 0, 0, 0] + be32(0) + Array(handler.utf8) + [UInt8](repeating: 0, count: 13))
             let tref = chapters.map { box("tref", box("chap", be32($0))) } ?? []
             return box("trak", tkhd + tref + box("mdia", hdlr))
         }
-        let bytes = track(1, "vide", chapters: 3) + track(2, "clcp") + track(3, "text") + track(4, "sbtl") + track(5, "soun")
+        let tracks: [[UInt8]] = [track(1, "vide", chapters: 3), track(2, "clcp"), track(3, "text"), track(4, "sbtl"), track(5, "soun")]
+        let bytes = Array(tracks.joined())
         let ids = MP4Subtitles.subtitleTracks(bytes).compactMap { track -> UInt32? in
             MP4Boxes.child("tkhd", of: track, in: bytes).flatMap { bytes.u32($0.payload.lowerBound + 12) }
         }

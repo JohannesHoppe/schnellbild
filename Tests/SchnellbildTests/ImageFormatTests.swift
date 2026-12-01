@@ -304,7 +304,8 @@ final class ImageFormatTests: XCTestCase {
     func testADOSEPSWithoutATIFFShowsThePreviewInItsPostScript() async throws {
         let ps = [UInt8](FormatFixtures.epsi())
         func le32(_ v: Int) -> [UInt8] { [0, 8, 16, 24].map { UInt8((v >> $0) & 0xFF) } }
-        let header: [UInt8] = [0xC5, 0xD0, 0xD3, 0xC6] + le32(30) + le32(ps.count) + le32(0) + le32(0) + le32(0) + le32(0) + [0xFF, 0xFF]
+        let parts: [[UInt8]] = [[0xC5, 0xD0, 0xD3, 0xC6], le32(30), le32(ps.count), le32(0), le32(0), le32(0), le32(0), [0xFF, 0xFF]]
+        let header = Array(parts.joined())
         let url = try file("figure.eps", Data(header + ps))
         XCTAssertEqual(kind(of: url), .image)
         let image = try await decoded(url)
