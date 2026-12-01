@@ -2410,6 +2410,9 @@ final class BrowserModel: ObservableObject {
             switch replayed ?? scanned {
             case .success(let listing):
                 self.otherFiles = listing.others
+                // A folder named like an archive is known as a folder once
+                // listed: it gets its watch now
+                self.updateWatch()
                 // An archive dropped alone, its further volumes in a folder
                 // outside every grant (not related items: "x.part2.rar"):
                 // "Allow Access…" opens them
@@ -5030,6 +5033,7 @@ final class BrowserModel: ObservableObject {
         undoHistory.record(UndoStep(kind: .rename, parts: [.moved(old, to: new, identity: identity)]))
         renameFileTarget = nil
         apply(.moved(old, to: new))
+        hideIfHidden(new)
         // A new extension can make it a picture, video or archive: the grid
         // shows it then
         // (".ts" is one by its content, read by the listing); the other
@@ -6418,7 +6422,17 @@ final class BrowserModel: ObservableObject {
         // (the other pane follows through `onFileChange`)
         renameTarget = nil
         apply(.moved(old, to: new))
+        hideIfHidden(new)
         return new
+    }
+
+    /// Renamed to a hidden name (".x") while hidden items aren't shown: the
+    /// folder is read again here and in the other pane, so it leaves them.
+    private func hideIfHidden(_ new: URL) {
+        guard !HiddenFiles.shown, new.lastPathComponent.hasPrefix(".") else { return }
+        let folder = new.deletingLastPathComponent()
+        refresh(changed: [folder])
+        notifyFolderChanges([folder])
     }
 
     /// Whether a picture or video keeps its kind under a new name, decided

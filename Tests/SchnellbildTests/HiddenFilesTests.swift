@@ -434,6 +434,20 @@ final class HiddenFilesTests: XCTestCase {
         XCTAssertEqual(m.names, ["..", "c.jpg"])
     }
 
+    /// Renamed to a dot name while hidden items aren't shown: it leaves the list.
+    func testAnItemRenamedToADotNameLeaves() async throws {
+        let tree = try TempTree(self)
+        try tree.file("a.jpg")
+        try tree.file("b.jpg")
+        let m = makeModel(FileActionsSpy())
+        m.showHiddenFiles = false
+        await openAndWait(m, tree.root)
+        let entry = try XCTUnwrap(m.entries.first { $0.name == "a.jpg" })
+        try await m.rename(entry, to: ".a.jpg")
+        await waitUntil { !m.isLoading && m.names == ["..", "b.jpg"] }
+        XCTAssertEqual(m.names, ["..", "b.jpg"])
+    }
+
     /// A bookmark opens its folder directly: inside a hidden one, the pane
     /// stays there when hidden items are turned off, though it came from a
     /// folder above.
