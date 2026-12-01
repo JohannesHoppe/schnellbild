@@ -189,6 +189,20 @@ final class ShortcutsTests: XCTestCase {
 
     // MARK: What a typed key does
 
+    /// A menu item carries one key: Schnellbild's own ⌘ key of an action,
+    /// once another key with ⌘ comes first, is carried out here, not left
+    /// to a menu that no longer has it.
+    func testAStandardCommandKeyBesideTheMenusKeyIsCarriedOut() {
+        let s = Shortcuts(defaults: makeTestDefaults())
+        XCTAssertEqual(s.resolve(chord("@r"), in: .grid), .standard, "the menu's own key")
+        s.assign(chord("@l"), to: .reload, replacing: chord("@r"))
+        s.assign(chord("@r"), to: .reload)
+        XCTAssertEqual(s.keys(.reload), [chord("@l"), chord("@r")])
+        XCTAssertEqual(s.menuShortcut(.reload), chord("@l").menuShortcut)
+        XCTAssertEqual(s.resolve(chord("@r"), in: .grid), .custom(.reload))
+        XCTAssertEqual(s.resolve(chord("f8"), in: .grid), .standard, "no ⌘ or ⌃: the key bindings' as ever")
+    }
+
     func testAKeyResolvesByWhereItIsTyped() {
         let s = Shortcuts(defaults: makeTestDefaults())
         XCTAssertEqual(s.resolve(chord("l"), in: .grid), .standard)

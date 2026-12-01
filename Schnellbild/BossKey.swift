@@ -16,6 +16,10 @@ enum BossKey {
     private static var fullScreenWindows: [NSWindow] = []
     private static var hidden = HiddenWindows()
     private static var exitWatch: NSObjectProtocol?
+    /// Counts the engagements: a fallback timer of an earlier one does nothing.
+    private static var engagement = 0
+    /// The windows still on their way out of full screen.
+    private static var leaving: Set<ObjectIdentifier> = []
 
     /// Posted when the app goes quiet or comes back: players set their volume.
     static let changed = Notification.Name("BossKeyChanged")
@@ -59,6 +63,7 @@ enum BossKey {
     static func engage() {
         guard !engaged else { return }
         engaged = true
+        engagement += 1
         counter = Counter()
         NotificationCenter.default.post(name: changed, object: nil)
         hideWindows()
@@ -66,14 +71,23 @@ enum BossKey {
         if fullScreenWindows.isEmpty {
             NSApp.hide(nil)
         } else {
-            // Hidden in full screen, the app would leave its black space on screen
+            // Hidden in full screen, the app would leave its black space on
+            // screen: hidden once the last of them is out
             exitWatch = NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification,
-                                                               object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { hideAfterFullScreen() }
+                                                               object: nil, queue: .main) { note in
+                let window = (note.object as? NSWindow).map(ObjectIdentifier.init)
+                MainActor.assumeIsolated {
+                    if let window { leaving.remove(window) }
+                    if leaving.isEmpty { hideAfterFullScreen() }
+                }
             }
+            leaving = Set(fullScreenWindows.map(ObjectIdentifier.init))
             for window in fullScreenWindows { _ = FullScreenSwitch.shared.set(false, window: window) }
-            // Should the end of the animation never be reported
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { hideAfterFullScreen() } }
+            // Should the end of an animation never be reported (this engagement's own)
+            let this = engagement
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                MainActor.assumeIsolated { if engagement == this { hideAfterFullScreen() } }
+            }
         }
         // Brought forward (Dock, ⌘-Tab): a window macOS shows again stays
         // invisible, and one of them takes the keys
@@ -110,7 +124,8 @@ enum BossKey {
             return
         }
         BrowserModel.testLog("boss key: typed \(KeyChord.from(event)?.stored ?? "nil")\(event.isARepeat ? " (repeat)" : "")")
-        if counter.typed(key: KeyChord.from(event), repeating: event.isARepeat, at: Date(), shortcuts: .shared) { release() }
+        if counter.typed(key: KeyChord.from(event), physical: KeyChord.physical(event), repeating: event.isARepeat,
+                         at: Date(), shortcuts: .shared) { release() }
     }
 
     /// Shows every window again (the boss key three times).
@@ -177,21 +192,25 @@ enum BossKey {
         private var count = 0
         private var last: Date?
 
-        /// True on the third boss key: `key` as typed, one of the boss
-        /// key's keys as set.
+        /// True on the third boss key: `key` as typed, or `physical`, the
+        /// same key by its place (`KeyChord.physical`), one of the boss
+        /// key's keys as set: the keys that engage it (`handleTyped`).
         @MainActor
-        mutating func typed(key: KeyChord?, repeating: Bool, at time: Date, shortcuts: Shortcuts) -> Bool {
+        mutating func typed(key: KeyChord?, physical: KeyChord? = nil, repeating: Bool, at time: Date,
+                            shortcuts: Shortcuts) -> Bool {
             if repeating { return false }
-            return typed(x: key.map { Self.isBossKey($0, shortcuts) } == true, at: time)
+            let boss = [key, physical].contains { $0.map { Self.isBossKey($0, shortcuts) } == true }
+            return typed(x: boss, at: time)
         }
 
-        /// One of the boss key's keys; a letter with ⇧ counts as the
-        /// letter, as when the boss key is pressed (`Shortcuts.resolve`).
+        /// One of the boss key's keys; a key the key bindings take alike
+        /// with and without ⇧ (a letter, Return …) counts with ⇧ as without,
+        /// as when the boss key is pressed (`Shortcuts.resolve`).
         @MainActor
         static func isBossKey(_ key: KeyChord, _ shortcuts: Shortcuts) -> Bool {
             let keys = shortcuts.keys(.bossKey)
             if keys.contains(key) { return true }
-            guard key.shift, case .char(let c) = key.key, c.isLetter else { return false }
+            guard key.shift, Shortcuts.shiftIgnored(key.key) else { return false }
             return keys.contains(KeyChord(key.key, command: key.command, option: key.option, control: key.control))
         }
 

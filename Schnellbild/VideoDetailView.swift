@@ -156,14 +156,28 @@ struct VideoDetailView: View {
         .task(id: Opening(url: url, count: opening)) {
             // The same file under a new name (renamed, or its folder; a
             // download finished): the player goes on, position and pause kept
-            if let playing, playing.url != url, let file = playing.file,
-               avControl != nil || vlcControl != nil, !ArchivePath.isInside(url) {
-                let same = await FileIdentity.of(url, is: file)
-                guard !Task.isCancelled else { return }
+            if let playing, playing.url != url, avControl != nil || vlcControl != nil, !ArchivePath.isInside(url) {
+                // Moved by the app (the model has the player follow), else
+                // renamed outside it: the same file on disk
+                var same = model.activePlayerURL == url
+                if !same, let file = playing.file {
+                    same = await FileIdentity.of(url, is: file)
+                    guard !Task.isCancelled else { return }
+                }
                 if same {
-                    self.playing = (url, file)
+                    self.playing = (url, playing.file)
                     model.activePlayerURL = url
                     vlcControl?.follow(renamedTo: url)
+                    // A download finished under its final name: a player that
+                    // stopped where the data ended goes on with the rest (the
+                    // watcher of the growing download looks at its old name only)
+                    if DownloadName.isPartial(playing.url.lastPathComponent), let player = model.activePlayer,
+                       Self.stoppedAtDataEnd(player), (player.progress ?? 0) < 0.99,
+                       let seconds = player.playedSeconds, seconds > 0 {
+                        BrowserModel.testLog("video: download finished, opened again | \(url.lastPathComponent)")
+                        resumeAt = seconds
+                        opening += 1
+                    }
                     return
                 }
             }
@@ -221,7 +235,7 @@ struct VideoDetailView: View {
             // Opened again where it stood (a download that grew), else left
             // earlier in this folder: on from there
             let resume = reopenAt.map { PlaybackPositions.Place(seconds: $0, playing: true) }
-                ?? model.playbackPositions.place(of: url)
+                ?? model.placeToResume(url)
             positionList = model.playbackPositions.list
             let report: @MainActor (PlaybackControl, Bool) -> Void = { control, playing in
                 model.playbackStateChanged(control, isPlaying: playing)
@@ -329,10 +343,7 @@ struct VideoDetailView: View {
                 guard now != before, now != nil else { return true }
                 size = now
                 let player = model.activePlayer
-                // At its end (where its data ended), or never started (no
-                // place); one paused by the user stays, also without a
-                // length (a WebM a browser records)
-                let stopped = player.map { !$0.isPlaying && ($0.hasEnded || ($0.progress.map { $0 >= 0.97 } ?? ($0.playedSeconds == nil))) } ?? false
+                let stopped = player.map(Self.stoppedAtDataEnd) ?? false
                 guard unplayable != nil || stopped else { return true }
                 // Where it stood: where its data ended, not the length its header states
                 if let seconds = player?.playedSeconds, seconds > 0 { resumeAt = seconds }
@@ -342,6 +353,15 @@ struct VideoDetailView: View {
             }
         }
         .onDisappear { stop() }
+    }
+
+    /// A player of a download that stopped where its data ended (at its end,
+    /// near the length its header states) or never started (no place); one
+    /// paused by the user stays, also near its end or without a length (a
+    /// WebM a browser records).
+    static func stoppedAtDataEnd(_ player: PlaybackControl) -> Bool {
+        !player.isPlaying && !player.pausedByUser
+            && (player.hasEnded || (player.progress.map { $0 >= 0.97 } ?? (player.playedSeconds == nil)))
     }
 
     /// What AVFoundation reported, for the test log and the UI tests' label.

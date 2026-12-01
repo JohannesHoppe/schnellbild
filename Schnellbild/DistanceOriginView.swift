@@ -56,13 +56,16 @@ final class OriginPicker: ObservableObject {
         MapViewport(camera: start, size: size).panned(by: Double(translation.width), Double(translation.height))
     }
 
-    /// Use My Location: one request to macOS, only now.
+    /// Use My Location: one request to macOS, only now. A place typed,
+    /// pasted or clicked while it waits stays: the answer comes too late.
     func useMyLocation() async {
         guard !locating else { return }
         locating = true
         locationProblem = nil
+        let asked = text
         let result = await location.currentLocation()
         locating = false
+        guard text == asked else { return }
         switch result {
         case .success(let point): pick(point)
         case .failure(let failure): locationProblem = failure.message

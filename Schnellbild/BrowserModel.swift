@@ -124,6 +124,9 @@ protocol PlaybackControl: AnyObject {
     /// Plays although its length isn't known (a WebM recorded in a
     /// browser): the slideshow waits for its end instead of skipping it.
     var playsWithoutLength: Bool { get }
+    /// Paused through `pause()` (a key, the control bar) and not played
+    /// since: a download that grows doesn't open such a video again.
+    var pausedByUser: Bool { get }
     /// The picture's size in pixels as shown, once known (the Inspector).
     var videoSize: CGSize? { get }
     /// Sound, 0 … 1 (the app's one volume for all videos).
@@ -157,6 +160,7 @@ extension PlaybackControl {
     var playerVolume: Double? { nil }
     var playerSpeed: Double? { nil }
     var playsWithoutLength: Bool { false }
+    var pausedByUser: Bool { false }
     var videoSize: CGSize? { nil }
     var lengthSeconds: Double? { nil }
     var playedSeconds: Double? { nil }
@@ -1342,7 +1346,12 @@ final class BrowserModel: ObservableObject {
         didSet { listRevision += 1; recomputeDerived(); readCaptureDatesIfNeeded(); readLocationsIfNeeded(); atlasFollow() }
     }
     @Published var selection: Int? {
-        didSet { if !keepingChoice { selectionChosen = !settingDefaultSelection } }
+        didSet {
+            guard !keepingChoice else { return }
+            selectionChosen = !settingDefaultSelection
+            // An item chosen: it stays, a result waited for doesn't take its place
+            if selectionChosen { pendingResultSelection = nil }
+        }
     }
     /// The selection follows its item (a re-sort, a change on disk): whether
     /// the user chose it stays as it was.
@@ -1492,7 +1501,12 @@ final class BrowserModel: ObservableObject {
     /// The query. Every change re-runs the search over folder and file names
     /// in the current folder and all its subfolders.
     @Published var searchText: String = "" {
-        didSet { if Self.trimmed(searchText) != Self.trimmed(oldValue) { applyFilter() } }
+        didSet {
+            guard Self.trimmed(searchText) != Self.trimmed(oldValue) else { return }
+            // Another query: the result waited for belongs to the one before
+            pendingResultSelection = nil
+            applyFilter()
+        }
     }
     /// How names are matched (the switch beside the search field),
     /// remembered per pane: a change searches again.
@@ -1738,6 +1752,15 @@ final class BrowserModel: ObservableObject {
     func videoLeft(_ url: URL, player: PlaybackControl, list: Int) {
         playbackPositions.leave(url, at: player.playedSeconds, length: player.lengthSeconds,
                                 playing: player.isPlaying, list: list)
+    }
+
+    /// Where the video at `url` goes on (`PlaybackPositions`); nil: from
+    /// the beginning. In a slideshow it goes on playing however it was left:
+    /// a video waiting paused would hold the show, which moves on at a
+    /// video's end.
+    func placeToResume(_ url: URL) -> PlaybackPositions.Place? {
+        guard let place = playbackPositions.place(of: url) else { return nil }
+        return slideshow == nil ? place : PlaybackPositions.Place(seconds: place.seconds, playing: true)
     }
     /// The player of the video on screen, for keyboard control
     /// (play/pause, skimming). Set by the video views.
@@ -2382,6 +2405,8 @@ final class BrowserModel: ObservableObject {
             if let idx = self.index(of: target) {
                 self.selection = idx
                 if thenDetail, self.entries[idx].isMedia {
+                    // The full view takes the keys, as `activateSelection` gives them
+                    self.searchFocused = false
                     self.resetTransforms()
                     self.mode = .detail
                 }
@@ -4108,9 +4133,15 @@ final class BrowserModel: ObservableObject {
         }
         guard mode == .grid, viewMode == .grid else { return false }
         if began { tilePinch = 0 }
+        guard magnification.isFinite else { return true }
         tilePinch += magnification
-        while tilePinch >= Self.tilePinchStep { tilePinch -= Self.tilePinchStep; growThumbnails() }
-        while tilePinch <= -Self.tilePinchStep { tilePinch += Self.tilePinchStep; shrinkThumbnails() }
+        // Whole steps; never more than the tiles have sizes (a bogus huge
+        // pinch ends there, its rest dropped)
+        let whole = (tilePinch / Self.tilePinchStep).rounded(.towardZero)
+        let limit: CGFloat = 16
+        let steps = Int(max(-limit, min(limit, whole)))
+        tilePinch = abs(whole) > limit ? 0 : tilePinch - CGFloat(steps) * Self.tilePinchStep
+        for _ in 0..<abs(steps) { if steps > 0 { growThumbnails() } else { shrinkThumbnails() } }
         return true
     }
 
@@ -4625,13 +4656,13 @@ final class BrowserModel: ObservableObject {
             guard !otherSheetOpen else { return false }
             if showHelp { showHelp = false } else { openHelp() }
             return true
-        case .f2, .f6:
+        case .f2 where !presenting, .f6 where !presenting:
             // Rename: F2, and Norton's F6 (in a single pane; ⇧F6 anywhere:
             // in the dual pane F6 moves, the window's, never renames). Also
-            // while typing in the search field; not during a slideshow (the
-            // selection is in the hidden grid).
+            // while typing in the search field; during a slideshow or the
+            // tour they are theirs (the selection is in the hidden grid).
             if key == .f6, inDualPane, !shift { return false }
-            guard !sheetOpen, slideshow == nil else { return false }
+            guard !sheetOpen else { return false }
             return beginRename()
         default:
             guard !textEditing, !sheetOpen else { return false }
@@ -4675,6 +4706,9 @@ final class BrowserModel: ObservableObject {
             // on ".." it goes up; in the full view it goes back to the grid
             guard !command else { return false }
             if mode == .detail { closeDetail(); return true }
+            // A folder the sandbox keeps closed: ↩ is "Allow Access…", the
+            // default button there
+            if loadError?.needsAccess == true { allowAccess(); return true }
             // ".." can't be renamed: ↩ goes up
             if selectedEntry?.kind == .parent { goToParentFolder(); return true }
             return beginRename()
@@ -4775,7 +4809,8 @@ final class BrowserModel: ObservableObject {
     /// Focus the search field, only when it is enabled (a folder is open);
     /// a request on the disabled field would grab focus later.
     func focusSearch() {
-        searchFocused = folderURL != nil
+        // A picture alone in full screen has no search bar to type into
+        searchFocused = folderURL != nil && owner?.pictureAlone != true
         Self.testLog("focus search: \(searchFocused)")
     }
 
@@ -4924,14 +4959,14 @@ final class BrowserModel: ObservableObject {
     private func isBeingTrashed(_ url: URL) -> Bool { trashing.contains(Self.canonicalPath(url)) }
 
     /// The Trash has something to take (the menu item and ⌘⌫).
-    var canTrash: Bool { slideshow == nil && !trashLookupPending && !trashEntries.isEmpty }
+    var canTrash: Bool { !presenting && !trashLookupPending && !trashEntries.isEmpty }
 
     /// The parts of an archive are being looked up before its Trash prompt:
     /// a second ⌘⌫ meanwhile would ask twice for the same item.
     @Published private(set) var trashLookupPending = false
 
     func moveSelectionToTrash() {
-        guard slideshow == nil, !trashLookupPending else { return }   // the selection is in the hidden grid
+        guard !presenting, !trashLookupPending else { return }   // the selection is in the hidden grid
         let items = trashEntries
         // Several (marked): all of them, after one confirmation
         if items.count > 1 { trashMarked(items); return }
@@ -5052,9 +5087,9 @@ final class BrowserModel: ObservableObject {
     /// selection and marks stay where they can.
     func refresh(changed folders: [URL] = []) {
         guard folderURL != nil else { return }
-        // Not while loading, under the full view or a slideshow: read again
-        // once the listing is there, or back in the grid
-        guard !isLoading, mode == .grid, slideshow == nil else { refreshDeferred = true; return }
+        // Not while loading, under the full view, a slideshow or the tour:
+        // read again once the listing is there, or back in the grid
+        guard !isLoading, mode == .grid, !presenting else { refreshDeferred = true; return }
         guard let folderURL, let folderPath else { return }
         // The Atlas's subfolders, changed below the folder: walked again,
         // the folder's own listing stays
@@ -5129,6 +5164,9 @@ final class BrowserModel: ObservableObject {
             self.searchArrivals(in: outermost.map { URL(fileURLWithPath: $0, isDirectory: true) }, below: root, for: run)
         }
     }
+
+    /// The tour ended (`AtlasModel.tour`): what changed meanwhile is read.
+    func tourEnded() { refreshIfDeferred() }
 
     private func refreshIfDeferred() {
         guard refreshDeferred else { return }
@@ -5740,7 +5778,7 @@ final class BrowserModel: ObservableObject {
     /// archive, open to the app (App Sandbox), no slideshow or sheet in the way.
     var canCreateFolder: Bool {
         // In the grid: what it makes is selected there
-        guard let folderURL, mode == .grid, slideshow == nil, !isLoading else { return false }
+        guard let folderURL, mode == .grid, !presenting, !isLoading else { return false }
         return !anySheetOpen && canChangeItems(in: folderURL)
     }
 
@@ -6316,6 +6354,8 @@ final class BrowserModel: ObservableObject {
         let before = entries
         if !marked.isEmpty { marked = Set(marked.compactMap { lookup.path($0) }) }
         playbackPositions.follow(lookup)
+        // The video playing under its new name: its view goes on with it (`VideoDetailView`)
+        if let playing = activePlayerURL, let moved = lookup.url(playing) { activePlayerURL = moved }
         allEntries = order.following(allEntries, lookup)
         for run in allSearches { run.apply(changes) }
         pendingResultSelection = pendingResultSelection.flatMap { lookup.url($0) }
@@ -6399,12 +6439,27 @@ final class BrowserModel: ObservableObject {
             counts.append(kept)
             start += count
         }
-        guard items.count != show.items.count || zip(items, show.items).contains(where: { $0.url != $1.url }) else { return }
+        // What the show waits for and what it leaves out follow too (the
+        // walk brings them under their new names)
+        let startAt = show.startAt.map { lookup.url($0) ?? $0 }
+        let startInside = show.startInside.map { inside in lookup.path(String(inside.dropLast())).map { $0 + "/" } ?? inside }
+        let dismissed = Set(show.dismissed.map { lookup.path($0) ?? $0 })
+        let itemsChanged = items.count != show.items.count || zip(items, show.items).contains(where: { $0.url != $1.url })
+        guard itemsChanged || startAt != show.startAt || startInside != show.startInside || dismissed != show.dismissed else { return }
+        show.startAt = startAt
+        show.startInside = startInside
+        show.dismissed = dismissed
+        guard itemsChanged else {
+            show.seen.formUnion(dismissed)
+            slideshow = show
+            return
+        }
         let shown = show.current.flatMap { lookup.url($0.url) }
         show.items = items
         show.partCounts = counts
         show.seen = Set(items.map { $0.canonicalPath }).union(show.dismissed)
-        show.index = items.isEmpty ? 0 : min(max(index, show.index < 0 ? -1 : 0), items.count - 1)
+        // (waiting for the item to start at, nothing is on screen: -1)
+        show.index = items.isEmpty ? (show.waitingForStart ? -1 : 0) : min(max(index, show.index < 0 ? -1 : 0), items.count - 1)
         slideshow = show
         // Nothing left and nothing more to come (another pane trashed it
         // all): the show ends, no black screen left behind
@@ -6714,8 +6769,10 @@ final class BrowserModel: ObservableObject {
             show.index = i   // the first item of the folder to start in
             show.startInside = nil
             moved = true
-        } else if show.waitingForMore, let i = firstAtEnd {
-            show.index = i
+        } else if show.waitingForMore {
+            // Past the end: on to what came after it, else (only parts that
+            // play before it came) round to the first item, as at the walk's end
+            show.index = firstAtEnd ?? 0
             moved = true
         }
         if moved { show.waitingForMore = false }
@@ -6945,7 +7002,7 @@ final class BrowserModel: ObservableObject {
         show.recount(parts)
         if show.index >= 0 { show.index -= before }
         if show.items.isEmpty {
-            show.index = 0
+            show.index = show.waitingForStart ? -1 : 0
             show.waitingForMore = false
         } else if show.index >= show.items.count {
             // The last one went: round to the first, or on to what the walk brings
@@ -7019,7 +7076,7 @@ final class BrowserModel: ObservableObject {
         guard let window = hostWindow else { return }
         let entering = !FullScreenSwitch.shared.isOrBecomesFullScreen(window)
         // From the full view: the picture's full screen, which leaving the full view ends
-        WindowModel.of(window)?.fullScreenForPicture = entering && mode == .detail && !presenting
+        WindowModel.of(window)?.fullScreenForPicture = entering && mode == .detail && !presenting ? self : nil
         _ = FullScreenSwitch.shared.set(entering, window: window)
     }
 }
@@ -7054,11 +7111,14 @@ final class FullScreenSwitch {
     }
 
     /// Where the window is going while it animates. An animation that never
-    /// reported its end (it failed) stops counting after a while.
+    /// reported its end (it failed) stops counting after `animationLimit`,
+    /// and so does the request that waited for it.
     private func movingTo(_ window: NSWindow) -> Bool? {
-        guard let moving = state(window).moving, Date().timeIntervalSince(moving.since) < 6 else { return nil }
+        guard let moving = state(window).moving, Date().timeIntervalSince(moving.since) < Self.animationLimit else { return nil }
         return moving.to
     }
+    /// The longest an animation counts without reporting its end (seconds).
+    static var animationLimit: TimeInterval = 6
 
     private init() {
         let center = NotificationCenter.default
@@ -7095,7 +7155,9 @@ final class FullScreenSwitch {
     }
 
     func isOrBecomesFullScreen(_ window: NSWindow) -> Bool {
-        state(window).wanted ?? movingTo(window) ?? window.styleMask.contains(.fullScreen)
+        // A request waits only for an animation still under way
+        guard let movingTo = movingTo(window) else { return window.styleMask.contains(.fullScreen) }
+        return state(window).wanted ?? movingTo
     }
 
     /// Returns whether the window ends up changed by this request.
@@ -7103,9 +7165,15 @@ final class FullScreenSwitch {
         BrowserModel.testLog("full screen: set \(on), window \(window != nil), moving \(String(describing: window.flatMap(movingTo))), is \(window?.styleMask.contains(.fullScreen) ?? false)")
         guard let window else { return false }
         if let movingTo = movingTo(window) {
+            // Changed: where the window ends up differs from where it went
+            // before, a request already waiting counted
+            let before = state(window).wanted ?? movingTo
             update(window) { $0.wanted = on }
-            return movingTo != on
+            return before != on
         }
+        // An animation that never reported its end: neither it nor the
+        // request that waited for it holds any more
+        update(window) { $0.moving = nil; $0.wanted = nil }
         // A retry still on its way elsewhere: cancelled, the window stays as asked
         if let retrying = state(window).retrying {
             update(window) { $0.retrying = nil }
@@ -7284,6 +7352,7 @@ final class AVPlaybackControl: PlaybackControl {
                     let tracks = audioOf(found)
                     self.audioItemTracks = tracks.map { ($0, $0.assetTrack.flatMap { languages[$0.trackID] }) }
                     let playing = tracks.firstIndex { $0.isEnabled } ?? 0
+                    self.noteOwnChange()
                     for (index, track) in tracks.enumerated() { track.isEnabled = index == playing }
                 }
             }
@@ -7323,6 +7392,7 @@ final class AVPlaybackControl: PlaybackControl {
         let option = id.flatMap { subtitleOptions.indices.contains($0) ? subtitleOptions[$0] : nil }
         let shown = item.currentMediaSelection.selectedMediaOption(in: legible)
         guard shown != option else { return }
+        noteOwnChange()
         item.select(option, in: legible)
         refreshSubtitles(clearing: option == nil && shown != nil)
     }
@@ -7361,6 +7431,7 @@ final class AVPlaybackControl: PlaybackControl {
     }
 
     func selectAudioTrack(_ id: Int) {
+        noteOwnChange()
         if let audible, let item = player.currentItem, audible.options.indices.contains(id) {
             item.select(audible.options[id], in: audible)
         } else if audioItemTracks.indices.contains(id) {
@@ -7386,7 +7457,10 @@ final class AVPlaybackControl: PlaybackControl {
 
     /// At the end, playing starts over. While getting to the place it goes
     /// on from, it then plays there.
+    private(set) var pausedByUser = false
+
     func play() {
+        pausedByUser = false
         if let place = resumeAt {
             resumeAt = PlaybackPositions.Place(seconds: place.seconds, playing: true)
             return
@@ -7402,6 +7476,7 @@ final class AVPlaybackControl: PlaybackControl {
     }
 
     func pause() {
+        pausedByUser = true
         if let place = resumeAt {
             resumeAt = PlaybackPositions.Place(seconds: place.seconds, playing: false)
             return
@@ -7472,6 +7547,7 @@ final class AVPlaybackControl: PlaybackControl {
             self.compositionTask = nil   // also after a failure: the next change tries again
             guard let made else { return }
             self.composition = made
+            self.noteOwnChange()
             item.videoComposition = made
             self.redrawIfPaused()   // a paused item doesn't draw its frame again by itself
         }
