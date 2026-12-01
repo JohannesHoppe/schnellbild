@@ -87,11 +87,10 @@ jobs:
         if: inputs.twice
         run: python3 -I Scripts/vlckit_manifest.py "$RUNNER_TEMP/vlckit-lgpl" manifest.txt
 
-      # Without extended attributes: the build script dates every file, so
-      # the same framework makes the same zip
-      - name: Pack the framework
+      # Packed by the build script (Scripts/pack_tree.py)
+      - name: The framework's zip
         run: |
-          ditto -c -k --norsrc --noextattr --noqtn --noacl --keepParent "$RUNNER_TEMP/vlckit-lgpl/vlckit/build/VLCKit.xcframework" VLCKit-lgpl.xcframework.zip
+          mv "$RUNNER_TEMP/vlckit-lgpl/VLCKit-lgpl.xcframework.zip" .
           mv "$RUNNER_TEMP/vlckit-lgpl/dist" dist
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

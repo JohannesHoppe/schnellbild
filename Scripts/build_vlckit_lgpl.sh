@@ -9,7 +9,8 @@
 #
 #   Scripts/build_vlckit_lgpl.sh <work dir>
 #
-# Leaves <work dir>/vlckit/build/VLCKit.xcframework and checks that no module in
+# Leaves <work dir>/vlckit/build/VLCKit.xcframework, packed as
+# <work dir>/VLCKit-lgpl.xcframework.zip, and checks that no module in
 # it states the GPL and none of the left-out ones is in it
 # (Scripts/vlckit_licenses.py --no-gpl --local-only). Leaves in <work dir>/dist
 # what is published next to it: the licence texts of every third-party
@@ -225,7 +226,8 @@ export MAKE_JOBS=1
 # input `twice` builds it twice and compares, Scripts/compare_vlckit_builds.sh):
 # - SOURCE_DATE_EPOCH: clang's __DATE__ and __TIME__ (VLC's help writes the
 #   build's time into libVLC) are the commit date of VLC's tree in
-#   SOURCE_RELEASE (its archive's file dates), as are the framework's file dates
+#   SOURCE_RELEASE (its archive's file dates), which every entry of the
+#   framework's zip and the contrib downloads' tar carries (Scripts/pack_tree.py)
 # - ZERO_AR_DATE=1: no dates in the static libraries (ar, libtool, ranlib)
 #   nor in the linker's debug map
 # - VLC_COMPILE_BY, VLC_COMPILE_HOST: VLC's configure writes the user and the
@@ -267,8 +269,6 @@ env ${OFFLINE_ENV[@]+"${OFFLINE_ENV[@]}"} ./buildMobileVLCKit.sh -vx $NETWORK_FL
 FRAMEWORK="$(pwd)/build/VLCKit.xcframework"
 BINARY="$(find "$FRAMEWORK" -path '*VLCKit.framework/Versions/A/VLCKit' -type f | head -1)"
 [ -f "$BINARY" ] || { echo "!! no VLCKit binary in $FRAMEWORK" >&2; exit 1; }
-# Every file of it dated SOURCE_DATE_EPOCH, so its zip is the same too
-find "$FRAMEWORK" -exec touch -h -d "$(date -u -r "$SOURCE_DATE_EPOCH" +%Y-%m-%dT%H:%M:%SZ)" {} +
 
 # What is published with it (vlckit-lgpl.yml)
 DIST="$WORK/dist"
@@ -316,15 +316,13 @@ else
     cp "$WORK/src/$VLC_ARCHIVE" "$DIST/"
 fi
 cat "$ROOT"/Scripts/vlc-patches/*.patch > "$DIST/VLC-schnellbild-changes.patch"
-# In the order of their names, with one owner and no extended attributes,
-# so the same downloads make the same archive
-(cd "$VLC/contrib" && find tarballs | LC_ALL=C sort | tar -cf "$DIST/VLCKit-contrib-sources.tar" -n -T - \
-    --format ustar --uid 0 --gid 0 --uname root --gname wheel --no-xattrs --no-mac-metadata --no-acls --no-fflags)
+python3 -I "$ROOT/Scripts/pack_tree.py" tar "$VLC/contrib/tarballs" "$DIST/VLCKit-contrib-sources.tar" "$SOURCE_DATE_EPOCH"
 if [ -n "$TOOLS_ARCHIVED" ]; then
     cp "$WORK/src/VLC-tools-sources.tar" "$DIST/"
 else
     make -C "$VLC/extras/tools" fetch-all
     (cd "$VLC/extras/tools" && tar -cf "$DIST/VLC-tools-sources.tar" $(ls | grep -E '\.(tar\.(gz|bz2|xz)|tgz|zip)$'))
 fi
-echo "==> $FRAMEWORK"
+python3 -I "$ROOT/Scripts/pack_tree.py" zip "$FRAMEWORK" "$WORK/VLCKit-lgpl.xcframework.zip" "$SOURCE_DATE_EPOCH"
+echo "==> $FRAMEWORK, $WORK/VLCKit-lgpl.xcframework.zip"
 ls -l "$DIST"
