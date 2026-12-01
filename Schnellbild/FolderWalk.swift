@@ -29,7 +29,9 @@ struct FolderWalk {
         /// `visit` asked to stop.
         case stopped
         case cancelled
-        /// Past `limit`: not known what the rest holds.
+        /// Past `limit`, or a folder inside couldn't be read: not known what
+        /// the rest holds. (The folder itself unreadable or gone is walked
+        /// whole: it holds nothing the user can reach.)
         case gaveUp
     }
 
@@ -53,8 +55,17 @@ struct FolderWalk {
         let mine = doubles && deep ? Self.ownKeys.union([.isPackageKey]) : Self.ownKeys
         var options: FileManager.DirectoryEnumerationOptions = [.skipsPackageDescendants]
         if !deep { options.insert(.skipsSubdirectoryDescendants) }
-        guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys.union(mine)),
-                                                        options: options) else { return .whole }
+        // A folder inside that can't be read (no permission, an ACL on a
+        // share) is passed over; the walk then isn't whole
+        final class Missed { var any = false }
+        let missed = Missed()
+        let rootPath = root.standardizedFileURL.path
+        guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys.union(mine)), options: options,
+                                                        errorHandler: { url, _ in
+                                                            if url.standardizedFileURL.path != rootPath { missed.any = true }
+                                                            return true
+                                                        })
+        else { return .whole }
         // AppleDouble files of the folders walked into, visited before the
         // folder's other items; FileManager may list some of them after all
         var pending = doubles ? HiddenFiles.appleDoubleItems(in: root, besides: []) : []
@@ -68,7 +79,7 @@ struct FolderWalk {
             // hold every autoreleased object until it ends
             let ending: Ending? = autoreleasepool {
                 if !pending.isEmpty { return visit(pending.removeFirst()) ? nil : .stopped }
-                guard let url = walk.nextObject() as? URL else { return .whole }
+                guard let url = walk.nextObject() as? URL else { return missed.any ? .gaveUp : .whole }
                 if !added.isEmpty, added.contains(url.path) { return nil }
                 let values = try? url.resourceValues(forKeys: mine)
                 let folder = values?.isDirectory == true && values?.isSymbolicLink != true
@@ -91,13 +102,15 @@ struct FolderWalk {
     /// `run` level by level, with the same rules: hidden items as `HiddenFiles`
     /// says (hidden folders not walked into), no packages walked into, no
     /// links followed, the AppleDouble files while shown, `limit` items at
-    /// most. A folder that can't be read is passed over.
+    /// most. A folder that can't be read is passed over (the walk then
+    /// isn't whole).
     private func runLevelByLevel(cancelled: () -> Bool, _ visit: (URL) -> Bool) -> Ending {
         let mine = Self.ownKeys.union([.isPackageKey])
         let doubles = shown && appleDoubles
         var folders: [URL] = [root]
         var next = 0
         var looked = 0
+        var missed = false
         while next < folders.count {
             if cancelled() { return .cancelled }
             let folder = folders[next]
@@ -106,7 +119,7 @@ struct FolderWalk {
             if next > 4096 { folders.removeFirst(next); next = 0 }
             let ending: Ending? = autoreleasepool {
                 guard let listed = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys.union(mine)),
-                                                                                options: []) else { return nil }
+                                                                                options: []) else { missed = missed || folder != root; return nil }
                 let items = doubles ? HiddenFiles.appleDoubleItems(in: folder, besides: listed) + listed : listed
                 for url in items {
                     if cancelled() { return .cancelled }
@@ -123,11 +136,12 @@ struct FolderWalk {
             }
             if let ending { return ending }
         }
-        return .whole
+        return missed ? .gaveUp : .whole
     }
 
-    /// A folder's own items (hidden ones as `HiddenFiles` says, or those in
-    /// `kept`), with `keys` read along. Throws when the folder can't be
+    /// A folder's own items, every one (hidden ones too: the caller leaves
+    /// out what `HiddenFiles` says), and the AppleDouble files while
+    /// `shown`, with `keys` read along. Throws when the folder can't be
     /// listed.
     static func items(in folder: URL, keys: Set<URLResourceKey>, shown: Bool = HiddenFiles.shown) throws -> [URL] {
         let listed = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: [])

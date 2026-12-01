@@ -5096,3 +5096,22 @@ final class SnifferTests: XCTestCase {
         XCTAssertTrue(sniffer.needsReading(file, size: 64))
     }
 }
+
+/// A folder inside that can't be read leaves a walk not whole: the tile
+/// isn't greyed as holding nothing, as nothing is known about it.
+final class UnreadableSubfolderTests: XCTestCase {
+    func testAFolderThatCantBeReadIsNotKnownEmpty() async throws {
+        let tree = try TempTree(self)
+        let locked = try tree.folder("A/locked")
+        try tree.file("A/locked/x.jpg")
+        try tree.file("A/notes.txt")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        addTeardownBlock { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        let a = tree.root.appendingPathComponent("A")
+        let found = await BrowserModel.containsMedia(a)
+        XCTAssertNil(found)
+        for breadthFirst in [true, false] {
+            XCTAssertEqual(FolderWalk(root: a, breadthFirst: breadthFirst).run { _ in true }, .gaveUp, "\(breadthFirst)")
+        }
+    }
+}
