@@ -5026,6 +5026,57 @@ final class TileDragTests: XCTestCase {
     }
 }
 
+/// Redo Copy copies the item it copied before, never another one that
+/// took its name since.
+@MainActor
+final class RedoCopyTests: XCTestCase {
+    func testRedoCopyRefusesAnotherItemUnderTheSourcesName() async throws {
+        let tree = try TempTree(self)
+        let a = try tree.file("a.jpg", bytes: 10)
+        let target = try tree.folder("Sorted")
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root)
+        m.move([a], into: target, how: .copy)
+        await waitUntil { m.transfersRunning == 0 && FileManager.default.fileExists(atPath: target.appendingPathComponent("a.jpg").path) }
+        m.undo()
+        await waitUntil { !m.undoHistory.running && !FileManager.default.fileExists(atPath: target.appendingPathComponent("a.jpg").path) }
+        XCTAssertEqual(m.undoHistory.redoSteps.count, 1)
+        // Another photo of the same name
+        try FileManager.default.removeItem(at: a)
+        try Data(count: 20).write(to: a)
+        let copiesBefore = spy.copied.count
+        m.redo()
+        await waitUntil { !m.undoHistory.running }
+        XCTAssertEqual(spy.copied.count, copiesBefore, "not copied")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: target.appendingPathComponent("a.jpg").path))
+        XCTAssertFalse(spy.reported.isEmpty)
+    }
+}
+
+/// An Undo the user says no to (its Trash question) puts its step back
+/// where it was, under a step recorded while the question was up.
+@MainActor
+final class UndoOrderTests: XCTestCase {
+    func testAStepRecordedDuringTheTrashQuestionStaysOnTop() async throws {
+        let tree = try TempTree(self)
+        let spy = FileActionsSpy()
+        var actions = spy.actions
+        var m: BrowserModel!
+        actions.confirmTrash = { _, _ in
+            m.undoHistory.record(UndoStep(kind: .rename, parts: [.moved(tree.root.appendingPathComponent("x"), to: tree.root.appendingPathComponent("y"), identity: nil)]))
+            return false
+        }
+        m = BrowserModel(defaults: makeTestDefaults(), fileActions: actions)
+        await openAndWait(m, tree.root)
+        m.newFolderRequested = true
+        _ = try await m.createFolder(named: "New")
+        XCTAssertEqual(m.undoHistory.undoSteps.map(\.kind), [.newFolder])
+        m.undo()
+        XCTAssertEqual(m.undoHistory.undoSteps.map(\.kind), [.newFolder, .rename])
+    }
+}
+
 /// History locations follow a batch of changes through one lookup, as
 /// they do change by change.
 final class HistoryLookupTests: XCTestCase {
