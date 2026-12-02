@@ -4,6 +4,7 @@ import ImageIO
 import PDFKit
 import UniformTypeIdentifiers
 @testable import Schnellbild
+@testable import OfflineMap
 
 /// Every picture format the app lists is a picture to it and is drawn:
 /// ImageIO's formats from a file made in the test (`FormatFixtures`) or,
@@ -183,6 +184,83 @@ final class ImageFormatTests: XCTestCase {
         XCTAssertEqual(size, CGSize(width: 40, height: 20))
         let drawn = await VectorPicture.render(url, longestSide: 40)
         XCTAssertEqual(pixel(try XCTUnwrap(drawn).0, x: 2, y: 2), [255, 0, 0])
+    }
+
+    /// An SVGZ written by gzip, its SVG `body` drawn red at the top left.
+    private func svgz(_ name: String, body: String = "") throws -> URL {
+        let svg = dir.appendingPathComponent("\(name).svg")
+        try Data("""
+        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#ff0000"/>\(body)</svg>
+        """.utf8).write(to: svg)
+        let gzip = Process()
+        gzip.executableURL = URL(fileURLWithPath: "/usr/bin/gzip")
+        gzip.arguments = ["-n", "-S", "z", svg.path]
+        try gzip.run(); gzip.waitUntilExit()
+        XCTAssertEqual(gzip.terminationStatus, 0)
+        return dir.appendingPathComponent("\(name).svgz")
+    }
+
+    /// Whole, an SVGZ is intact by its CRC32 and size.
+    func testAnIntactSVGZIsIntact() throws {
+        let unpacked = try XCTUnwrap(Gzip.unpack(try Data(contentsOf: try svgz("whole"))))
+        XCTAssertEqual(unpacked.integrity, .intact)
+        XCTAssertTrue(String(decoding: unpacked.data, as: UTF8.self).hasSuffix("</svg>"))
+    }
+
+    /// A flipped byte the CRC32 catches: the picture still shows, as far as
+    /// it draws, and the file is flagged damaged.
+    func testADamagedSVGZStillShowsAndIsFlagged() async throws {
+        let url = try svgz("flipped")
+        var data = try Data(contentsOf: url)
+        data[data.count - 8] ^= 0x01   // the trailer's CRC32
+        try data.write(to: url)
+        let unpacked = try XCTUnwrap(Gzip.unpack(data))
+        XCTAssertEqual(unpacked.integrity, .damaged)
+        let drawn = await VectorPicture.drawn(url, longestSide: 40)
+        XCTAssertEqual(drawn.integrity, .damaged)
+        XCTAssertEqual(pixel(try XCTUnwrap(drawn.picture).0, x: 2, y: 2), [255, 0, 0])
+        guard case .success? = await FullImageView.decode(url, pages: nil, page: 0, maxPixel: 40, kept: nil) else {
+            return XCTFail("a damaged SVGZ that draws is shown")
+        }
+        // ISIZE wrong too: the same
+        data[data.count - 8] ^= 0x01
+        data[data.count - 1] ^= 0x40
+        XCTAssertEqual(Gzip.unpack(data)?.integrity, .damaged)
+    }
+
+    /// Cut short, an SVGZ hands on what its deflate data unpacks to; what
+    /// doesn't draw says the file ends too early.
+    func testATruncatedSVGZHandsOnWhatItHas() async throws {
+        let rects = (0..<400).map { "<rect x=\"\($0 % 40)\" y=\"\(($0 * 7) % 20)\" width=\"1\" height=\"1\" fill=\"#\(String(format: "%06x", $0 * 40_503))\"/>" }
+        let url = try svgz("cut", body: rects.joined())
+        let whole = try XCTUnwrap(Gzip.unpack(try Data(contentsOf: url))).data
+        let data = try Data(contentsOf: url)
+        let cut = data.prefix(data.count / 2)
+        try cut.write(to: url)
+        XCTAssertNil(Gzip.decompress(Data(cut)))
+        let unpacked = try XCTUnwrap(Gzip.unpack(Data(cut)))
+        XCTAssertEqual(unpacked.integrity, .truncated)
+        XCTAssertGreaterThan(unpacked.data.count, 100, "the part before the cut")
+        XCTAssertLessThan(unpacked.data.count, whole.count)
+        XCTAssertEqual(unpacked.data, whole.prefix(unpacked.data.count))
+        // Cut in the trailer: all the data, its check missing
+        XCTAssertEqual(Gzip.unpack(data.dropLast(3))?.integrity, .truncated)
+        XCTAssertEqual(Gzip.unpack(data.dropLast(3))?.data, whole)
+        let drawn = await VectorPicture.drawn(url, longestSide: 40)
+        XCTAssertEqual(drawn.integrity, .truncated)
+        let decoded = await FullImageView.decode(url, pages: nil, page: 0, maxPixel: 40, kept: nil)
+        if drawn.picture == nil {
+            guard case .failure(.truncated)? = decoded else { return XCTFail("\(String(describing: decoded))") }
+        } else {
+            guard case .success? = decoded else { return XCTFail("drawn, so shown") }
+        }
+    }
+
+    /// Not gzip at all: nothing.
+    func testBytesThatArentGzipUnpackToNothing() {
+        XCTAssertNil(Gzip.unpack(Data("<svg/>".utf8)))
+        XCTAssertNil(Gzip.unpack(Data()))
+        XCTAssertEqual(CRC32.of(Data("123456789".utf8)), 0xCBF4_3926)
     }
 
     // MARK: Netpbm bitmaps

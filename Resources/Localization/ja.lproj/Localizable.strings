@@ -317,6 +317,7 @@
 "The file can't be read." = "ファイルを読み込めません。";
 "Its format isn't known." = "形式が不明です。";
 "The file ends too early." = "ファイルが途中で終わっています。";
+"The file is damaged." = "ファイルが破損しています。";
 "Its data can't be decoded." = "データをデコードできません。";
 "Space" = "スペース";
 "Rename (F6 too in a single pane)" = "名前を変更（シングルペインでは F6 も）";

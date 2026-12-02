@@ -385,15 +385,15 @@ A file whose extension names another format than its content (a recording named 
 - **Sort into folders:** <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>N</kbd> makes a new folder, then drag tiles onto a folder, or onto `..` to move them up a level. On the same disk they move, onto another they're copied. A name that's taken asks: keep both, skip or cancel, once or for all. The status bar shows while files are being copied or moved.
 - **Undo** renaming, trashing (folders, marked items and archives with all their parts too), moving, copying and new folders, as often as you like: Edit → Undo, <kbd>⌘</kbd> + <kbd>Z</kbd>, or the top of the right-click menu ("Undo Move to Trash"); <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>Z</kbd> redoes. While you type in a field, <kbd>⌘</kbd> + <kbd>Z</kbd> undoes the typing.
 - **Safe by design:** a copy gets its real name only when it's complete, so an interrupted one never leaves a cut-off file. Undo touches only what Schnellbild itself did, never a different file that took the same name. An Undo that can't be carried out (the Trash emptied, the name taken meanwhile) says why and leaves the item where it is, in the Trash too. Inside archives nothing is changed. Quitting while files are still being copied or moved asks first and can wait until they are done.
-- **Other files** (anything that isn't a picture, video or archive) are listed under the grid: rename, trash or drag them like tiles; a double click opens documents (text, PDF, office, audio) in their app, but never apps, scripts, installers, disk images or web pages.
-- Reveal in Finder, open with the default app, move to the Trash (it asks first, with the names), or drag tiles to the Finder or another app.
+- **Other files** (anything that isn't a picture, video or archive) are listed under the grid: rename, trash or drag them like tiles. Schnellbild doesn't open them in other apps; only a web link (`.webloc`, `.url`) to an `http(s)` address opens in your browser.
+- Reveal in Finder, open a picture or video with the default app, move to the Trash (it asks first, with the names), or drag tiles to the Finder or another app.
 
 | Key | Action |
 |---|---|
 | <kbd>↩</kbd> / <kbd>F2</kbd> | rename the selected folder or file (<kbd>F2</kbd> also in the full view) |
 | <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>N</kbd> / <kbd>F7</kbd> | new folder: type its name, <kbd>↩</kbd> creates it, <kbd>⎋</kbd> creates none |
 | <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>R</kbd> | reveal in Finder |
-| <kbd>⌘</kbd> + <kbd>↩</kbd> / <kbd>F4</kbd> | open with the default app |
+| <kbd>⌘</kbd> + <kbd>↩</kbd> / <kbd>F4</kbd> | open a picture or video with the default app |
 | <kbd>⌘</kbd> + <kbd>⌫</kbd> / <kbd>F8</kbd> | move to Trash |
 | <kbd>⌘</kbd> + <kbd>Z</kbd> / <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>Z</kbd> | undo / redo renaming, trashing, moving, copying, a new folder |
 
@@ -422,7 +422,7 @@ A file whose extension names another format than its content (a recording named 
 |---|---|---|
 | <kbd>F1</kbd> | Help | help |
 | <kbd>F3</kbd> | View | open the picture, video or folder (also <kbd>Space</kbd>) |
-| <kbd>F4</kbd> | Edit | open with the default app (also <kbd>⌘</kbd> + <kbd>↩</kbd>) |
+| <kbd>F4</kbd> | Edit | open a picture or video with the default app (also <kbd>⌘</kbd> + <kbd>↩</kbd>) |
 | <kbd>F5</kbd> | Copy | copy the marked items into the other pane (also <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>C</kbd>) |
 | <kbd>F6</kbd> | RenMov | move them into the other pane (also <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>M</kbd>); rename in a single pane (<kbd>⇧</kbd> + <kbd>F6</kbd> always renames, also <kbd>F2</kbd>) |
 | <kbd>F7</kbd> | Mkdir | new folder (also <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>N</kbd>) |
@@ -548,7 +548,7 @@ The MP4 files of 360° cameras (Insta360 `.insv`, GoPro MAX `.360`) play as reco
 
 **Files whose names say nothing** (no extension, or one no app knows, such as `IMG` or `video.xyz`) count by their content: Schnellbild reads their first bytes, in the background for a folder's files and at once for a file you open or drop, and shows the pictures, videos, PDFs and archives among them.
 
-**Everything else** is listed by name and size under the grid; documents among it open with their app on a double click.
+**Everything else** is listed by name and size under the grid; Schnellbild doesn't open it in another app (web links to an `http(s)` address open in your browser).
 
 ## Safe with files from others
 
@@ -559,7 +559,7 @@ Pictures, videos and archives from strangers are exactly what a viewer is for, s
 - **Videos can't go online.** VLC gets exactly one reader per file, the video format its first bytes show (else the one its extension names), never a playlist or stream reader. So a "video" that is really a playlist pointing to the internet plays nothing, and no subtitle files are picked up from next to it. Options another program could plant in Schnellbild's preferences for VLC are removed at every start, and the VLC inside has no script engine. A QuickTime reference movie can't make macOS read other files or the network either.
 - **PDFs are only drawn.** Their links, forms and scripts do nothing.
 - **Metadata read with care.** The files beside a photo (sidecars, GPX tracks, flight logs) are read only when they are plain files of a sensible size, and their XML may not pull in anything else.
-- **Double click opens documents, not programs.** "Open with Default App" opens only pictures, videos, PDFs, folders and archives of the formats Schnellbild reads (ZIP, RAR, 7z), never installer packages or disk images. Other files open only from an allow list of document types (text, PDF, office, audio …); apps, scripts, installers, disk images, Terminal settings and web content that would run in a browser (HTML, web archives, SVG) never. Links and aliases are followed first and must lead to a file of their own extension, so a picture's or an archive's name can't hide one of them. A `.webloc` opens only an `http(s)` address.
+- **Only pictures, videos and web links leave the app.** "Open with Default App" hands over only a picture or video Schnellbild shows (PDFs included), to the app your Mac uses for its type, never the app a file names for itself, never a terminal or script editor, and nothing whose bytes are a program or an archive, whatever its name says. SVG stays in Schnellbild, since its default app is often a browser, which would run its scripts. A web link (`.webloc`, `.url`) opens in your browser only when its address is `http` or `https`. Nothing else is ever opened in another app: no folder, archive, text, document, script, app, installer, disk image or anything unknown. Links and aliases are followed first and must lead to a file of their own extension, so a picture's name can't hide anything else.
 - **A signed, closed app.** Signed with a Developer ID and notarized by Apple, with the Hardened Runtime: only Apple's code and Schnellbild's own libraries can load into it. It registers no URL schemes or document types that a web page or another app could use to make it open something.
 - **Nothing goes online.** No map service, no geocoder, no update check: the map and the place names are inside the app. Your Mac's position is asked for only when you click Use My Location, and it stays in the app.
 - **No crash loops.** If a file ever made Schnellbild quit, it doesn't reopen that folder at the next start.

@@ -191,10 +191,12 @@ struct TrashConsent: Sendable {
 /// can observe them without touching Finder, the Trash, or modal alerts.
 struct FileActions {
     var reveal: @MainActor (URL) -> Void
+    /// A picture or video with the app the Mac uses for it (`LiveFiles.open`:
+    /// nothing else is handed over).
     var openInDefaultApp: @MainActor (URL) -> Void
-    /// An other file (not a picture, video or archive): only documents
-    /// that hold no program, web locations only to web addresses.
-    var openOtherFile: @MainActor (URL) -> Void = { url in Task { if !(await LiveFiles.openOtherFile(url)) { NSSound.beep() } } }
+    /// An other file (not a picture, video or archive): only a web
+    /// location's http(s) address, in the browser (`LiveFiles.open`).
+    var openOtherFile: @MainActor (URL) -> Void = { url in Task { if !(await LiveFiles.open(url)) { NSSound.beep() } } }
     /// Puts text on the general pasteboard (Copy Path).
     var copyText: @MainActor (String) -> Void = { text in
         NSPasteboard.general.clearContents()
@@ -293,7 +295,7 @@ struct FileActions {
 
     static let live = FileActions(
         reveal: { NSWorkspace.shared.activateFileViewerSelecting([$0]) },
-        openInDefaultApp: { url in Task { if !(await LiveFiles.openWithDefaultApp(url)) { NSSound.beep() } } },
+        openInDefaultApp: { url in Task { if !(await LiveFiles.open(url)) { NSSound.beep() } } },
         confirmTrash: { names, detail in
             let yes = String(localized: "Move to Trash")
             if names.count == 1 { return NSAlert.confirm(String(localized: "Move “\(names[0])” to the Trash?"), detail: detail, yes: yes, warning: true) }
@@ -438,24 +440,103 @@ final class PartialCopies: @unchecked Sendable {
 
 /// The file system work of the live actions, on any thread.
 enum LiveFiles {
-    /// Opens a picture, video, archive or folder with the app the Mac uses
-    /// for it. A file someone else made can pretend: a link or alias named
-    /// "Holiday.jpg" may point to an app or a script, which LaunchServices
-    /// would launch. So what is opened is what the item really is: links
-    /// and aliases resolved, and only pictures, videos, PDFs, archives and
-    /// folders (not apps or packages), each with the app for its type
-    /// (`app(for:)`). Links, aliases and the item are read off the main
-    /// thread (an alias may mount its volume); whether it was handed over.
+    /// What Schnellbild hands to another app, decided off the main thread:
+    /// a picture or video the app shows (to the app the Mac uses for its
+    /// type) or the web address of a web location (to the browser).
+    /// Nothing else is ever handed over: no text, no document, no script,
+    /// no app, no folder, no archive.
+    enum Handover: Equatable {
+        /// A picture or video on disk, with the type its app is chosen by.
+        case media(URL, type: UTType)
+        /// An http(s) address read from a .webloc or .url file.
+        case web(URL)
+    }
+
+    /// The one allow list for every item opened in another app (F4, ⌘↩,
+    /// an other file's Open). A picture or video as `mediaKind` decides
+    /// (a name that says nothing known by what its first bytes hold,
+    /// `ContentSniffer`), behind links and aliases, whose bytes hold no
+    /// program and no archive; a web location's http(s) address. Reads
+    /// the disk: off the main thread. `mounting`: an alias may mount the
+    /// volume it leads to (an item the user opens), else not.
+    static func handover(for url: URL, mounting: Bool = true) -> Handover? {
+        guard !ArchivePath.isInside(url) else { return nil }
+        if isWebLocation(url) { return webAddress(in: url).map(Handover.web) }
+        return openableMedia(url, mounting: mounting).map { Handover.media($0.0, type: $0.1) }
+    }
+
+    /// Opens what `handover` allows: a picture or video with the app the
+    /// Mac uses for its type (`app(for:type:)`), a web address in the
+    /// default browser; whether it was handed over.
     @MainActor
     @discardableResult
-    static func openWithDefaultApp(_ url: URL) async -> Bool {
-        let pick = await Blocking.run { () -> (URL, URL)? in
-            guard let target = openableTarget(url), let app = app(for: target) else { return nil }
-            return (target, app)
+    static func open(_ url: URL) async -> Bool {
+        let pick = await Blocking.run { () -> (URL, URL?)? in
+            switch handover(for: url) {
+            case .media(let target, let type):
+                guard let app = app(for: target, type: type) else { return nil }
+                return (target, app)
+            case .web(let address):
+                return (address, browser())
+            case nil:
+                return nil
+            }
         }
         guard let pick else { return false }
         launch(pick.0, pick.1)
         return true
+    }
+
+    /// Whether `open` would hand the item over (the "Open" in an other
+    /// file's menu): an alias is resolved without mounting a volume or
+    /// asking. Reads the disk; off the main thread.
+    static func canOpen(_ url: URL) -> Bool {
+        handover(for: url, mounting: false) != nil
+    }
+
+    /// The picture or video behind links and aliases, with the type its
+    /// app is chosen by; nil for everything else. A link or alias must
+    /// lead to a file of its own extension ("Holiday.jpg" pointing to
+    /// "run.command" is refused). The type is the file's own when it names
+    /// a picture or video (`public.image`, `public.audiovisual-content`,
+    /// PDF), else the one of the content its first bytes show (a JPEG
+    /// named "IMG", a transport stream named ".ts", which the Mac files
+    /// under TypeScript).
+    static func openableMedia(_ url: URL, mounting: Bool = true) -> (URL, UTType)? {
+        guard let target = resolvedItem(url, mounting: mounting), !ArchivePath.isInside(target) else { return nil }
+        guard let values = try? target.resourceValues(forKeys: [.contentTypeKey, .isPackageKey, .isDirectoryKey, .isRegularFileKey, .isAliasFileKey]),
+              values.isRegularFile == true, values.isPackage != true, values.isDirectory != true, values.isAliasFile != true
+        else { return nil }
+        if target.lastPathComponent != url.lastPathComponent,
+           target.pathExtension.lowercased() != url.pathExtension.lowercased() { return nil }
+        guard mediaKind(reading: target) != nil else { return nil }
+        if holdsProgram(target) { return nil }
+        let content = ContentSniffer.shared.content(of: target)
+        // A ZIP, RAR or 7z named like a picture opens in an archiver
+        if content?.archiveFormat != nil { return nil }
+        let media: [UTType] = [.image, .audiovisualContent, .pdf]
+        var type = values.contentType
+        if let own = type, !media.contains(where: own.conforms(to:)) { type = nil }
+        // (a transport stream by ".m2ts": ".ts" is TypeScript to the Mac)
+        if type == nil, let ext = content?.fileExtension { type = UTType(filenameExtension: ext == "ts" ? "m2ts" : ext) }
+        guard let type, media.contains(where: type.conforms(to:)) else { return nil }
+        // Kinds a browser or another app runs or acts on (SVG and HTML
+        // scripts, executables), whatever conforms to an image too
+        if refusedTypes.contains(where: type.conforms(to:)) || refusedExtensions.contains(target.pathExtension.lowercased())
+            || refusedExtensions.contains(url.pathExtension.lowercased()) { return nil }
+        return (target, type)
+    }
+
+    /// The file's media kind, its first bytes read where its name says
+    /// nothing known (`ContentSniffer.isUnknown`, ".ts"): `mediaKind` asks
+    /// only what is kept.
+    static func mediaKind(reading url: URL) -> GridEntry.Kind? {
+        let ext = DownloadName.finalExtension(of: url)
+        if ext == "ts" || ContentSniffer.isUnknown(url.lastPathComponent) {
+            guard let content = ContentSniffer.shared.content(of: url) else { return nil }
+            return ext == "ts" ? (content.name == "MPEG-TS" ? .video : nil) : content.mediaKind
+        }
+        return BrowserModel.mediaKind(of: url)
     }
 
     /// The app the Mac uses for the item's type: the type's default, never
@@ -463,14 +544,19 @@ enum LiveFiles {
     /// (a stick or a ZIP can carry one naming Terminal for "Holiday.jpg").
     /// Never an app that runs what it opens, and nil for an item that is a
     /// program by its bytes (a script or a Mach-O binary named like a
-    /// picture or a text).
-    static func app(for target: URL) -> URL? {
-        guard let values = try? target.resourceValues(forKeys: [.contentTypeKey, .isDirectoryKey]),
-              let type = values.contentType else { return nil }
-        if values.isDirectory != true, holdsProgram(target) { return nil }
+    /// picture).
+    static func app(for target: URL, type: UTType? = nil) -> URL? {
+        guard let type = type ?? (try? target.resourceValues(forKeys: [.contentTypeKey]))?.contentType else { return nil }
+        if holdsProgram(target) { return nil }
         guard let app = NSWorkspace.shared.urlForApplication(toOpen: type) else { return nil }
         if let id = Bundle(url: app)?.bundleIdentifier, runners.contains(id) { return nil }
         return app
+    }
+
+    /// The default browser: a web address goes there, not to an app that
+    /// claims the address for itself.
+    static func browser() -> URL? {
+        URL(string: "https://example.com").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }
     }
 
     /// Apps that run what they open (terminals, script editors).
@@ -491,38 +577,16 @@ enum LiveFiles {
     }
 
     /// Where every live open action hands an item to the workspace: with
-    /// the app that opens it, or nil for a web address (the browser). One
-    /// place, so tests run the open actions to their end with a spy here
-    /// instead of launching anything.
+    /// the app that opens it (for a web address the browser; nil when no
+    /// browser is set). One place, so tests run the open actions to their
+    /// end with a spy here instead of launching anything.
     @MainActor
     static var launch: (URL, URL?) -> Void = { item, app in
         if let app {
             NSWorkspace.shared.open([item], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
-        } else {
+        } else if let scheme = item.scheme?.lowercased(), scheme == "http" || scheme == "https" {
             NSWorkspace.shared.open(item)
         }
-    }
-
-    /// The item behind links and aliases, if it may be opened at all. A
-    /// link or alias must lead to a file of its own extension ("Photos.zip"
-    /// pointing to "setup.pkg" is refused). Archives are only the formats the
-    /// grid opens (zip, rar, 7z and their comic forms): installer packages,
-    /// disk images, xip and Apple archives count as archives to the system
-    /// too, and opening them installs or mounts something.
-    static func openableTarget(_ url: URL) -> URL? {
-        guard let target = resolvedItem(url) else { return nil }
-        guard let values = try? target.resourceValues(forKeys: [.contentTypeKey, .isPackageKey, .isDirectoryKey, .isAliasFileKey]),
-              values.isPackage != true, values.isAliasFile != true || values.isDirectory == true,
-              let type = values.contentType else { return nil }
-        if values.isDirectory == true { return type.conforms(to: .folder) ? target : nil }
-        if target.lastPathComponent != url.lastPathComponent,
-           target.pathExtension.lowercased() != url.pathExtension.lowercased() { return nil }
-        if refusedTypes.contains(where: type.conforms(to:)) || refusedExtensions.contains(target.pathExtension.lowercased()) { return nil }
-        if type.conforms(to: .archive) || ArchiveName.format(of: target.lastPathComponent) != nil {
-            return ArchiveName.format(of: target.lastPathComponent) != nil ? target : nil
-        }
-        let allowed: [UTType] = [.image, .movie, .audiovisualContent, .pdf]
-        return allowed.contains(where: type.conforms(to:)) && !type.conforms(to: .executable) ? target : nil
     }
 
     /// Kinds that run, install or mount something, or show active web
@@ -537,34 +601,6 @@ enum LiveFiles {
         UTType("com.apple.applescript.text"), UTType("com.apple.configprofile"),
         UTType("com.apple.internet-location"), UTType("com.apple.web-internet-location")].compactMap { $0 }
 
-    /// One of the other files (not a picture, video or archive), with the
-    /// app the Mac uses for it. Only kinds that hold no program: text,
-    /// documents, PDFs, sound, spreadsheets and the like; never apps,
-    /// packages, scripts, installers, disk images or anything executable.
-    /// A web location (.webloc, .url) opens its address in the browser,
-    /// and only when it is a web address (http, https): a "link" to a
-    /// file or another app's scheme is refused.
-    /// Read off the main thread, as `openWithDefaultApp`.
-    @MainActor
-    @discardableResult
-    static func openOtherFile(_ url: URL) async -> Bool {
-        let pick = await Blocking.run { () -> (URL, URL?)? in
-            if let web = webAddress(in: url) { return (web, nil) }
-            guard let target = openableDocument(url), let app = app(for: target) else { return nil }
-            return (target, app)
-        }
-        guard let pick else { return false }
-        launch(pick.0, pick.1)
-        return true
-    }
-
-    /// Whether `openOtherFile` would open it (the context menu's "Open"):
-    /// an alias is resolved without mounting a volume or asking. Reads the
-    /// disk; off the main thread.
-    static func canOpenOtherFile(_ url: URL) -> Bool {
-        isWebLocation(url) ? webAddress(in: url) != nil : openableDocument(url, mounting: false) != nil
-    }
-
     /// The item behind links and aliases; nil for an alias that doesn't
     /// resolve. `mounting`: an alias may mount the volume it leads to and
     /// ask for its password (an item the user opens), else not.
@@ -576,6 +612,9 @@ enum LiveFiles {
         return resolved.resolvingSymlinksInPath()
     }
 
+    /// Names never handed over, also where the Mac files them under a
+    /// picture's or a harmless type (SVG opens in a browser, which runs its
+    /// scripts; Terminal settings are XML and can hold a command).
     private static let refusedExtensions: Set<String> = [
         "app", "command", "tool", "terminal", "sh", "zsh", "bash", "csh", "ksh", "py", "pl", "rb", "php",
         "scpt", "scptd", "applescript", "workflow", "action", "shortcut", "pkg", "mpkg", "dmg", "iso",
@@ -590,7 +629,8 @@ enum LiveFiles {
     }
 
     /// The http(s) address a .webloc (a property list) or .url (Windows'
-    /// INI form) holds; nil for anything else.
+    /// INI form) holds, read through `RegularFile` (64 KB at most); nil for
+    /// any other scheme (file:, javascript:, another app's) and anything else.
     static func webAddress(in url: URL) -> URL? {
         guard isWebLocation(url), let file = try? RegularFile.open(url), file.size < 64 * 1024,
               let data = try? file.handle.read(upToCount: 64 * 1024) else { return nil }
@@ -606,26 +646,6 @@ enum LiveFiles {
         guard let address, let web = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
               let scheme = web.scheme?.lowercased(), scheme == "http" || scheme == "https", web.host != nil else { return nil }
         return web
-    }
-
-    /// The file behind links and aliases when it is a document that holds
-    /// no program; nil otherwise.
-    static func openableDocument(_ url: URL, mounting: Bool = true) -> URL? {
-        guard let target = resolvedItem(url, mounting: mounting) else { return nil }
-        guard let values = try? target.resourceValues(forKeys: [.contentTypeKey, .isPackageKey, .isDirectoryKey, .isRegularFileKey]),
-              values.isRegularFile == true, values.isPackage != true, values.isDirectory != true,
-              let type = values.contentType else { return nil }
-        // Web pages, web archives and SVG would open in a browser, which
-        // runs their scripts and loads from the network
-        if refusedTypes.contains(where: type.conforms(to:)) { return nil }
-        // By name too: kinds that run or open something when opened, also
-        // where the Mac files them under a harmless type (Terminal settings
-        // are XML and can hold a command)
-        if refusedExtensions.contains(target.pathExtension.lowercased())
-            || refusedExtensions.contains(url.pathExtension.lowercased()) { return nil }
-        let allowed: [UTType] = [.text, .pdf, .image, .audiovisualContent, .audio, .compositeContent,
-                                 .spreadsheet, .presentation, .rtf, .rtfd, .font, .vCard]
-        return allowed.contains(where: type.conforms(to:)) ? target : nil
     }
 
     static func move(_ from: URL, _ to: URL) throws {
@@ -1411,7 +1431,7 @@ final class BrowserModel: ObservableObject {
     enum KeyInput: Hashable {
         case left, right, up, down, space, enter, escape, backspace, home, end, f1, f2
         /// The Norton Commander keys, a second way next to the Mac ones:
-        /// F3 view, F4 edit (the default app), F5 copy and F6 move to the
+        /// F3 view, F4 edit (a picture's or video's default app), F5 copy and F6 move to the
         /// other pane (the window's), F6 alone / ⇧F6 rename, F7 new folder,
         /// F8 trash, F9 the menus, F10 quit; Insert marks, Tab switches panes.
         /// (Norton's F2, its user menu, stays rename here: the Mac-style key
@@ -4875,7 +4895,7 @@ final class BrowserModel: ObservableObject {
             guard mode == .grid, selectedEntry != nil else { return false }
             activateSelection(); return true
         case .f4:
-            guard mode == .grid || selectedMediaEntry != nil, selectionIsChangeable else { return false }
+            guard mode == .grid || selectedMediaEntry != nil, canOpenInDefaultApp else { return false }
             openInDefaultApp(); return true
         case .insert:
             guard mode == .grid else { return false }
@@ -5074,8 +5094,9 @@ final class BrowserModel: ObservableObject {
         ArchivePath.split(folder) == nil && FolderAccess.shared.mayChange(in: folder)
     }
 
-    /// Opens an other file with its app, when it is a document (see
-    /// `LiveFiles.openOtherFile`); otherwise a beep.
+    /// Opens an other file's web address in the browser, when it is a web
+    /// location (`LiveFiles.open`); otherwise a beep: no other file is
+    /// handed to another app.
     func open(_ file: OtherFile) {
         guard !ArchivePath.isInside(file.url) else { NSSound.beep(); return }   // no file other apps can open
         fileActions.openOtherFile(file.url)
@@ -5125,10 +5146,19 @@ final class BrowserModel: ObservableObject {
         trashFiles([(file.url, false)], consent) { [self] trashed in apply(trashed.map { FileChange.removed($0) }) }
     }
 
+    /// Opens the selected picture or video with the app the Mac uses for
+    /// it; a folder or archive is not handed over (a beep).
     func openInDefaultApp() {
         guard let entry = actionableSelection else { return }
-        guard !ArchivePath.isInside(entry.url) else { NSSound.beep(); return }   // not a file other apps can open
+        guard canOpenInDefaultApp else { NSSound.beep(); return }
         fileActions.openInDefaultApp(entry.url)
+    }
+
+    /// Whether the selection may go to another app (Open with Default App):
+    /// a picture or video on disk, not inside an archive.
+    var canOpenInDefaultApp: Bool {
+        guard let entry = actionableSelection, entry.kind == .image || entry.kind == .video, !entry.isArchive else { return false }
+        return !ArchivePath.isInside(entry.url)
     }
 
     /// Whether the selection is a file on disk the app may change (not

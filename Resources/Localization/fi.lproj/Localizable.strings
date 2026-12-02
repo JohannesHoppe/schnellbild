@@ -317,6 +317,7 @@
 "The file can't be read." = "Tiedostoa ei voi lukea.";
 "Its format isn't known." = "Sen muoto on tuntematon.";
 "The file ends too early." = "Tiedosto päättyy liian aikaisin.";
+"The file is damaged." = "Tiedosto on vioittunut.";
 "Its data can't be decoded." = "Sen tietoja ei voi purkaa.";
 "Space" = "Välilyönti";
 "Rename (F6 too in a single pane)" = "Nimeä uudelleen (yhdessä paneelissa myös F6)";

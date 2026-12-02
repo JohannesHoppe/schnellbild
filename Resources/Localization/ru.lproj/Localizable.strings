@@ -317,6 +317,7 @@
 "The file can't be read." = "Не удаётся прочитать файл.";
 "Its format isn't known." = "Формат неизвестен.";
 "The file ends too early." = "Файл обрывается раньше времени.";
+"The file is damaged." = "Файл повреждён.";
 "Its data can't be decoded." = "Данные не удаётся декодировать.";
 "Space" = "Пробел";
 "Rename (F6 too in a single pane)" = "Переименовать (в одной панели также F6)";

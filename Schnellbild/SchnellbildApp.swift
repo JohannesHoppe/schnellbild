@@ -136,7 +136,7 @@ struct SchnellbildApp: App {
                         .disabled(model.presenting || window.anySheetOpen)
                     Button("Open with Default App") { model.openInDefaultApp() }
                         .keyboardShortcut(shortcuts.menuShortcut(.openDefault))
-                        .disabled(model.presenting || window.anySheetOpen || !model.selectionIsChangeable)
+                        .disabled(model.presenting || window.anySheetOpen || !model.canOpenInDefaultApp)
                     Divider()
                     // The dual pane (D): the marked items into the other pane's folder
                     // (also F5 / F6, as in Norton Commander)

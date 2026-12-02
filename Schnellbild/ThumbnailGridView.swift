@@ -631,9 +631,9 @@ struct OtherFilesList: View {
 struct OtherFileInteractions: ViewModifier {
     let file: OtherFile
     @EnvironmentObject var model: BrowserModel
-    /// Whether "Open" opens it (`LiveFiles.canOpenOtherFile`), looked up off
-    /// the main thread when the row comes up: an alias leads to another
-    /// volume, a web location is read.
+    /// Whether "Open" is offered (`LiveFiles.canOpen`: a web location to an
+    /// http(s) address), looked up off the main thread when the row comes
+    /// up: the web location is read.
     @State private var openable = false
 
     func body(content: Content) -> some View {
@@ -642,18 +642,20 @@ struct OtherFileInteractions: ViewModifier {
             .task(id: file.url) {
                 guard changeable else { return }
                 let url = file.url
-                openable = await Blocking.run(.utility) { LiveFiles.canOpenOtherFile(url) }
+                openable = await Blocking.run(.utility) { LiveFiles.canOpen(url) }
             }
             // Inside an archive there is no file to hand over: the drag carries nothing
             .onDrag { changeable ? TileDrag.provider(file: file.url, paths: [file.url.path]) : NSItemProvider() }
-            // Opened like a document in the Finder, but only documents (no apps, no scripts)
-            .modifier(Clicks(single: {}, double: { model.open(file) }))
+            // Only a web location opens (its http(s) address, in the browser);
+            // no other file is handed to another app
+            .modifier(Clicks(single: {}, double: { if openable { model.open(file) } }))
             .contextMenu {
                 UndoMenuItems(history: model.undoHistory, model: model)
                 if changeable {
-                    Button("Open") { model.open(file) }
-                        .disabled(!openable)
-                    Divider()
+                    if openable {
+                        Button("Open") { model.open(file) }
+                        Divider()
+                    }
                     Button("Rename…") { model.beginRename(file) }
                 }
                 Button("Reveal in Finder") { model.reveal(file) }

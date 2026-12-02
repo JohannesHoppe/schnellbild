@@ -317,6 +317,7 @@
 "The file can't be read." = "Impossible de lire le fichier.";
 "Its format isn't known." = "Son format est inconnu.";
 "The file ends too early." = "Le fichier se termine trop tôt.";
+"The file is damaged." = "Le fichier est endommagé.";
 "Its data can't be decoded." = "Ses données ne peuvent pas être décodées.";
 "Space" = "Espace";
 "Rename (F6 too in a single pane)" = "Renommer (dans un seul panneau, F6 aussi)";

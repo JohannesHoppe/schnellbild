@@ -453,7 +453,14 @@ struct FullImageView: View {
             return .success((NSImage(pixels: rendered.0), rendered.1, rendered.0, nil))
         }
         if VectorPicture.isVector(url) {
-            guard let rendered = await VectorPicture.render(url, longestSide: maxPixel) else { return .failure(.undecodable) }
+            let drawn = await VectorPicture.drawn(url, longestSide: maxPixel)
+            guard let rendered = drawn.picture else {
+                switch drawn.integrity {
+                case .intact: return .failure(.undecodable)
+                case .damaged: return .failure(.damaged)
+                case .truncated: return .failure(.truncated)
+                }
+            }
             return .success((NSImage(pixels: rendered.0), rendered.1, rendered.0, nil))
         }
         var picture: (source: CGImageSource, inMemory: Int)?
@@ -489,6 +496,9 @@ struct FullImageView: View {
         case truncated
         /// The data doesn't hold a picture ImageIO can decode.
         case undecodable
+        /// The file's own check says its data is damaged (an SVGZ's CRC32
+        /// or size), and what is left doesn't draw.
+        case damaged
 
         init?(status: CGImageSourceStatus) {
             switch status {
@@ -506,6 +516,7 @@ struct FullImageView: View {
             case .unknownFormat: String(localized: "Its format isn't known.")
             case .truncated: String(localized: "The file ends too early.")
             case .undecodable: String(localized: "Its data can't be decoded.")
+            case .damaged: String(localized: "The file is damaged.")
             }
         }
     }
@@ -784,28 +795,40 @@ enum VectorPicture {
         return ext == "svg" || ext == "svgz" || PDFPages.isPDF(url)
     }
 
-    /// The picture, from disk or from inside an archive (`MediaData`); an
-    /// SVG compressed with gzip (".svgz") unpacked first (at most
-    /// `Gzip.largestOutput`, 64 MB).
-    private static func image(_ url: URL) async -> NSImage? {
-        guard let data = try? await MediaData.read(url) else { return nil }
-        if BrowserModel.shownExtension(of: url) == "svgz" { return Gzip.decompress(data).flatMap(NSImage.init(data:)) }
-        return NSImage(data: data)
+    /// The picture, from disk or from inside an archive (`MediaData`), with
+    /// what gzip's frame says about it; an SVG compressed with gzip
+    /// (".svgz") unpacked first (at most `Gzip.largestOutput`, 64 MB). A
+    /// file cut short or damaged hands on what its data unpacks to
+    /// (`Gzip.unpack`): drawn when AppKit draws it, its integrity flagged.
+    private static func image(_ url: URL) async -> (NSImage?, Gzip.Integrity) {
+        guard let data = try? await MediaData.read(url) else { return (nil, .intact) }
+        if BrowserModel.shownExtension(of: url) == "svgz" {
+            guard let unpacked = Gzip.unpack(data) else { return (nil, .damaged) }
+            return (unpacked.data.isEmpty ? nil : NSImage(data: unpacked.data), unpacked.integrity)
+        }
+        return (NSImage(data: data), .intact)
     }
 
     /// The picture's own size (points from its width/height or viewBox).
     static func size(of url: URL) async -> CGSize? {
         if PDFPages.isPDF(url) { return await PDFPages.open(url)?.size(of: 0) }
-        guard let image = await image(url), image.size.width > 0, image.size.height > 0 else { return nil }
+        guard let image = await image(url).0, image.size.width > 0, image.size.height > 0 else { return nil }
         return image.size
     }
 
     /// Drawn with its longest side `longestSide` pixels, on its own
     /// background (transparent where the SVG draws nothing); with its size.
     static func render(_ url: URL, longestSide: Int) async -> (CGImage, CGSize)? {
-        if PDFPages.isPDF(url) { return await PDFPages.open(url)?.render(page: 0, longestSide: longestSide) }
-        guard let image = await image(url) else { return nil }
-        return render(image, longestSide: longestSide)
+        await drawn(url, longestSide: longestSide).picture
+    }
+
+    /// `render`'s picture with how whole the file is (an SVGZ's gzip frame:
+    /// a picture cut short or damaged shows as far as it draws).
+    static func drawn(_ url: URL, longestSide: Int) async -> (picture: (CGImage, CGSize)?, integrity: Gzip.Integrity) {
+        if PDFPages.isPDF(url) { return (await PDFPages.open(url)?.render(page: 0, longestSide: longestSide), .intact) }
+        let (image, integrity) = await image(url)
+        guard let image else { return (nil, integrity) }
+        return (render(image, longestSide: longestSide), integrity)
     }
 
     private static func render(_ image: NSImage, longestSide: Int) -> (CGImage, CGSize)? {

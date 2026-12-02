@@ -306,6 +306,8 @@ final class OfflineMapTests: XCTestCase {
             }
             _ = Gzip.decompress(Self.scrambled(gzip, &random))
             _ = Gzip.decompress(gzip.prefix(round % gzip.count))
+            _ = Gzip.unpack(Self.scrambled(gzip, &random))
+            _ = Gzip.unpack(gzip.prefix(round % gzip.count))
         }
     }
 

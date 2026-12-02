@@ -317,6 +317,7 @@
 "The file can't be read." = "Dosya okunamıyor.";
 "Its format isn't known." = "Biçimi bilinmiyor.";
 "The file ends too early." = "Dosya erken bitiyor.";
+"The file is damaged." = "Dosya bozuk.";
 "Its data can't be decoded." = "Verileri çözülemiyor.";
 "Space" = "Boşluk";
 "Rename (F6 too in a single pane)" = "Yeniden adlandır (tek bölmede F6 da)";

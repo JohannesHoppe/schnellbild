@@ -317,6 +317,7 @@
 "The file can't be read." = "無法讀取檔案。";
 "Its format isn't known." = "格式不明。";
 "The file ends too early." = "檔案提早結束。";
+"The file is damaged." = "檔案已損毀。";
 "Its data can't be decoded." = "無法解碼其資料。";
 "Space" = "空白鍵";
 "Rename (F6 too in a single pane)" = "重新命名（單窗格中也可用 F6）";

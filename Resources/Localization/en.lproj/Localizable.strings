@@ -317,6 +317,7 @@
 "The file can't be read." = "The file can't be read.";
 "Its format isn't known." = "Its format isn't known.";
 "The file ends too early." = "The file ends too early.";
+"The file is damaged." = "The file is damaged.";
 "Its data can't be decoded." = "Its data can't be decoded.";
 "Space" = "Space";
 "Rename (F6 too in a single pane)" = "Rename (F6 too in a single pane)";

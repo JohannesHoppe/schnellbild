@@ -317,6 +317,7 @@
 "The file can't be read." = "Filen kan ikke leses.";
 "Its format isn't known." = "Formatet er ukjent.";
 "The file ends too early." = "Filen slutter for tidlig.";
+"The file is damaged." = "Filen er skadet.";
 "Its data can't be decoded." = "Dataene kan ikke dekodes.";
 "Space" = "Mellomrom";
 "Rename (F6 too in a single pane)" = "Gi nytt navn (i ett panel også F6)";

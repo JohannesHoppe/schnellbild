@@ -317,6 +317,7 @@
 "The file can't be read." = "Не вдається прочитати файл.";
 "Its format isn't known." = "Формат невідомий.";
 "The file ends too early." = "Файл обривається передчасно.";
+"The file is damaged." = "Файл пошкоджено.";
 "Its data can't be decoded." = "Дані не вдається декодувати.";
 "Space" = "Пробіл";
 "Rename (F6 too in a single pane)" = "Перейменувати (в одній панелі також F6)";
