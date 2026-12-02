@@ -631,11 +631,27 @@ def tile_to_lat_lon(z, x0, y0, extent, gx, gy):
     return lat, lon
 
 
-def split_border(parts, kind, tile, extent):
-    """The parts of a border feature the European reading keeps. A segment near a region of
-    the overrides is judged by the countries on its two sides (2 km away, or two tile units at
-    small zooms): a country line with one country on both sides is dropped (water on one side
-    shows no other country)."""
+def draws_as_state_border(kind, detail):
+    """Whether the app draws a boundary as a country border (OfflineMap/MapRenderer.swift: kind
+    "country" or kind_detail 2, whatever its kind, e.g. a disputed line or a de facto one)."""
+    return kind == "country" or (isinstance(detail, (int, float)) and not isinstance(detail, bool) and detail == 2)
+
+
+# The steps (fractions of the sample offset) in which a border at small zooms is searched for the
+# side a region of the overrides lies on
+REGION_SIDE_STEPS = [k / 8 for k in range(1, 9)]
+
+
+def split_border(parts, tile, extent):
+    """The parts of a country border (one the app draws as such) the European reading keeps. A
+    segment near a region of the overrides is judged by the countries on its two sides, 2 km away:
+    a line with one country on both sides is dropped (water on one side shows no other country).
+    Tile coordinates are whole units, so a vertex lies up to about a unit off its place and a side
+    is sampled at least two units away; at small zooms that reaches past a narrow region (the
+    Golan Heights are about two units wide at zoom 0, and the sample west of their ceasefire line
+    lands in Israel). There a segment is also dropped when, walking out from it in steps, a region
+    of the overrides shows on one side first and the other side, two units away, is that region's
+    country outside every region: the line separates the region from the rest of its country."""
     z, x0, y0 = tile
     units_per_km = extent * (1 << z) / 40075.0
     kept = []
@@ -650,12 +666,26 @@ def split_border(parts, kind, tile, extent):
                 dx, dy = b[0] - a[0], b[1] - a[1]
                 length = math.hypot(dx, dy)
                 if length > 0:
-                    off = max(2.0 * units_per_km / max(0.05, math.cos(math.radians(lat))), 2.0)
-                    nx, ny = -dy / length * off, dx / length * off
-                    left = political_code(*tile_to_lat_lon(z, x0, y0, extent, mx + nx, my + ny))
-                    right = political_code(*tile_to_lat_lon(z, x0, y0, extent, mx - nx, my - ny))
-                    if kind == "country" and len({left, right} - {""}) == 1:
+                    wanted = 2.0 * units_per_km / max(0.05, math.cos(math.radians(lat)))
+                    off = max(wanted, 2.0)
+                    ux, uy = -dy / length, dx / length
+
+                    def at(side, distance):
+                        return tile_to_lat_lon(z, x0, y0, extent, mx + side * ux * distance, my + side * uy * distance)
+
+                    far = [at(1, off), at(-1, off)]
+                    codes = [political_code(*far[0]), political_code(*far[1])]
+                    if len(set(codes) - {""}) == 1:
                         verdict = "drop"
+                    elif wanted < off and _regions is not None:
+                        for step in REGION_SIDE_STEPS:
+                            near = [_regions.code_at(*at(1, off * step)), _regions.code_at(*at(-1, off * step))]
+                            if bool(near[0]) != bool(near[1]):
+                                side = 0 if near[0] else 1
+                                other = far[1 - side]
+                                if not _regions.code_at(*other) and _countries.code_at(*other) == near[side]:
+                                    verdict = "drop"
+                                break
             if verdict == current_kind:
                 current.append(b)
             else:
@@ -773,9 +803,10 @@ def thin_layer(name, body, tile=(0, 0, 0)):
         if name == "water" and gtype == 1:
             attrs = water_override(attrs)
         pieces = [(attrs, geometry)]
-        if name == "boundaries" and gtype == 2 and kind == "country" and _countries is not None:
+        detail = next((value_of(val) for k, val in attrs if k == "kind_detail"), None)
+        if name == "boundaries" and gtype == 2 and draws_as_state_border(kind, detail) and _countries is not None:
             lines = decode_lines(geometry)
-            kept = split_border(lines, kind, tile, extent)
+            kept = split_border(lines, tile, extent)
             if kept != lines:
                 pieces = [(attrs, encode_lines(kept))] if kept else []
         for piece_attrs, piece_geometry in pieces:
@@ -1064,8 +1095,9 @@ PLACE_OVERRIDES = [
 # https://www.federalregister.gov/documents/2026/09/02/2026-18020/honoring-the-american-history-of-the-great-lakes-and-renaming-lake-ontario-as-lake-america)
 # Lake Ontario; "Arabian Gulf" for the Persian Gulf was floated in May 2025 and not decreed. The
 # names below are the build's own (OpenStreetMap's) where it has them, so a later build can't bring
-# a renaming in; added: Swedish for the Persian Gulf, Italian, Norwegian and Turkish for the Sea of
-# Japan, and in Korean both of its names, "동해 (일본해)" (East Sea, Sea of Japan; Johannes' decision).
+# a renaming in; every entry names each of the app's languages. Added: Norwegian for Lake Ontario,
+# Swedish for the Persian Gulf, Italian, Norwegian and Turkish for the Sea of Japan, and in Korean
+# both of its names, "동해 (일본해)" (East Sea, Sea of Japan; Johannes' decision).
 WATER_NAMES = [
     {"match": {"Gulf of Mexico", "Gulf of America"}, "local": "Golfo de México", "names": {
         "en": "Gulf of Mexico", "de": "Golf von Mexiko", "fr": "Golfe du Mexique", "es": "Golfo de México",
@@ -1076,8 +1108,8 @@ WATER_NAMES = [
     {"match": {"Lake Ontario", "Lake America"}, "local": "Lake Ontario", "names": {
         "en": "Lake Ontario", "de": "Ontariosee", "fr": "Lac Ontario", "es": "Lago Ontario", "it": "Lago Ontario",
         "pt-BR": "Lago Ontário", "nl": "Ontariomeer", "pl": "Jezioro Ontario", "sv": "Ontariosjön", "da": "Ontariosøen",
-        "fi": "Ontariojärvi", "cs": "Ontarijské jezero", "tr": "Ontario Gölü", "ru": "озеро Онтарио", "uk": "Онтаріо",
-        "ja": "オンタリオ湖", "ko": "온타리오호", "zh-Hans": "安大略湖", "zh-Hant": "安大略湖"}},
+        "nb": "Ontariosjøen", "fi": "Ontariojärvi", "cs": "Ontarijské jezero", "tr": "Ontario Gölü", "ru": "озеро Онтарио",
+        "uk": "Онтаріо", "ja": "オンタリオ湖", "ko": "온타리오호", "zh-Hans": "安大略湖", "zh-Hant": "安大略湖"}},
     {"match": {"Persian Gulf", "Arabian Gulf"}, "names": {
         "en": "Persian Gulf", "de": "Persischer Golf", "fr": "Golfe Persique", "es": "Golfo Pérsico",
         "it": "Golfo Persico", "pt-BR": "Golfo Pérsico", "nl": "Perzische Golf", "pl": "Zatoka Perska",
@@ -1299,21 +1331,88 @@ def number(v, default=0.0):
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else default
 
 
-def build_places(source_rows, jobs, places_zoom):
-    # Every place the tiles up to places_zoom carry (min_zoom up to places_zoom + 1). The same
-    # place comes from several tiles and zooms: keep it once (by its Wikidata id, else by kind,
-    # name and position), with the lowest zoom it came from
-    max_min_zoom = places_zoom + 1
-    unique = {}
+def same_place_within(z):
+    """How far apart (degrees, either axis) two copies of one place from zoom z or finer can lie:
+    a tile's coordinates are whole units of 1/4096 of the tile (Protomaps' extent), so each copy
+    is up to half a unit off, a unit of zoom z being 360 / (4096 * 2^z) degrees of longitude and
+    less of latitude; at least 0.001 degrees (about 100 m)."""
+    return max(0.001, 360.0 / (4096 << z))
+
+
+def unique_places(source_rows, max_min_zoom):
+    """Each place the rows carry once (min_zoom up to max_min_zoom), with the lowest zoom it came
+    from (among copies from one zoom the first). The same place comes from several tiles and
+    zooms: matched by its Wikidata id, else by kind and name within `same_place_within` of the
+    coarser copy's zoom, looked up in the one-degree cells around it (the tolerance stays well
+    under a degree), so copies on either side of a cell's edge are one place."""
+    by_id, cells, kept = {}, {}, []
     for row in source_rows:
         lat, lon, kind, detail, min_zoom, rank, capital, wikidata, name, names, z = row
         if number(min_zoom, 99) > max_min_zoom:
             continue
-        key = ("w", kind, wikidata) if isinstance(wikidata, str) and wikidata else ("p", kind, name, round(lat, 3), round(lon, 3))
-        old = unique.get(key)
-        if old is None or z < old[10]:
-            unique[key] = row
-    rows = sorted(unique.values(), key=lambda r: (round(r[0], 6), round(r[1], 6), r[8]))
+        if isinstance(wikidata, str) and wikidata:
+            entry = by_id.get((kind, wikidata))
+            if entry is None:
+                by_id[(kind, wikidata)] = entry = [None]
+                kept.append(entry)
+        else:
+            cx, cy = int(math.floor(lon)), int(math.floor(lat))
+            entry, best = None, None
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for candidate in cells.get((kind, name, cx + dx, cy + dy), ()):
+                        other = candidate[0]
+                        d = max(abs(other[0] - lat), abs(other[1] - lon))
+                        if d > same_place_within(min(z, other[10])):
+                            continue
+                        # the nearest copy; at the same distance the one seen first
+                        if best is None or (d, candidate[1]) < best:
+                            entry, best = candidate, (d, candidate[1])
+            if entry is None:
+                entry = [None, len(kept)]
+                cells.setdefault((kind, name, cx, cy), []).append(entry)
+                kept.append(entry)
+        if entry[0] is None or z < entry[0][10]:
+            entry[0] = row
+    return [entry[0] for entry in kept]
+
+
+def nearest_country(places, within=2.0):
+    """Gives each place without a country the one of the nearest place that has one, within
+    `within` degrees (a degree of longitude counted as cos(latitude) of one, across the
+    antimeridian too). Places are looked up in one-degree cells: as many columns to either side as
+    `within` degrees of distance span at the place's latitude (all 360 near the poles)."""
+    grid = {}
+    for p in places:
+        if p["country"]:
+            grid.setdefault((int(math.floor(p["lon"])) % 360, int(math.floor(p["lat"]))), []).append(p)
+    rows = int(math.ceil(within))
+    missing = 0
+    for p in places:
+        if p["country"]:
+            continue
+        scale = math.cos(math.radians(p["lat"]))
+        columns = min(180, int(math.ceil(within / max(scale, 1e-9))))
+        best, best_d = None, within * within
+        gx, gy = int(math.floor(p["lon"])), int(math.floor(p["lat"]))
+        for cx in sorted({(gx + dx) % 360 for dx in range(-columns, columns + 1)}):
+            for dy in range(-rows, rows + 1):
+                for q in grid.get((cx, gy + dy), ()):
+                    dlon = (q["lon"] - p["lon"] + 180) % 360 - 180
+                    d = (q["lat"] - p["lat"]) ** 2 + (dlon * scale) ** 2
+                    if d <= best_d and (best is None or d < best_d):
+                        best, best_d = q, d
+        if best is not None:
+            p["country"] = best["country"]
+        else:
+            missing += 1
+    print(f"   {missing} places without a country", file=sys.stderr)
+
+
+def build_places(source_rows, jobs, places_zoom):
+    # Every place the tiles up to places_zoom carry (min_zoom up to places_zoom + 1), once
+    max_min_zoom = places_zoom + 1
+    rows = sorted(unique_places(source_rows, max_min_zoom), key=lambda r: (round(r[0], 6), round(r[1], 6), r[8]))
     print(f"   {len(rows)} places (countries, regions, localities up to min_zoom {max_min_zoom})", file=sys.stderr)
     points = [(r[0], r[1]) for r in rows]
     batches = [points[i:i + 5000] for i in range(0, len(points), 5000)]
@@ -1332,27 +1431,7 @@ def build_places(source_rows, jobs, places_zoom):
                        "rank": max(0, min(255, int(number(rank)))), "flags": flags, "country": code})
     # A place outside every country polygon (a small island, a coast drawn coarser than the
     # place lies) takes the country of the nearest place that has one, within two degrees
-    grid = {}
-    for p in places:
-        if p["country"]:
-            grid.setdefault((int(math.floor(p["lon"])), int(math.floor(p["lat"]))), []).append(p)
-    missing = 0
-    for p in places:
-        if p["country"]:
-            continue
-        best, best_d = None, 1e9
-        gx, gy = int(math.floor(p["lon"])), int(math.floor(p["lat"]))
-        for dx in (-2, -1, 0, 1, 2):
-            for dy in (-2, -1, 0, 1, 2):
-                for q in grid.get((gx + dx, gy + dy), ()):
-                    d = (q["lat"] - p["lat"]) ** 2 + ((q["lon"] - p["lon"]) * math.cos(math.radians(p["lat"]))) ** 2
-                    if d < best_d:
-                        best, best_d = q, d
-        if best is not None and best_d <= 4.0:
-            p["country"] = best["country"]
-        else:
-            missing += 1
-    print(f"   {missing} places without a country", file=sys.stderr)
+    nearest_country(places)
     # The political positions' changes to single places, each matching exactly one
     kinds = {k: i for i, k in enumerate(PLACE_KINDS)}
     for rule in PLACE_OVERRIDES:
