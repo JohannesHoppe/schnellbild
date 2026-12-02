@@ -317,6 +317,7 @@
 "The file can't be read." = "파일을 읽을 수 없습니다.";
 "Its format isn't known." = "형식을 알 수 없습니다.";
 "The file ends too early." = "파일이 너무 일찍 끝납니다.";
+"The file is damaged." = "파일이 손상되었습니다.";
 "Its data can't be decoded." = "데이터를 디코딩할 수 없습니다.";
 "Space" = "스페이스";
 "Rename (F6 too in a single pane)" = "이름 변경 (단일 패널에서는 F6도)";

@@ -317,6 +317,7 @@
 "The file can't be read." = "Het bestand kan niet worden gelezen.";
 "Its format isn't known." = "De indeling is onbekend.";
 "The file ends too early." = "Het bestand houdt te vroeg op.";
+"The file is damaged." = "Het bestand is beschadigd.";
 "Its data can't be decoded." = "De gegevens kunnen niet worden gedecodeerd.";
 "Space" = "Spatie";
 "Rename (F6 too in a single pane)" = "Wijzig naam (in één paneel ook F6)";

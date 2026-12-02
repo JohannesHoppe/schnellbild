@@ -317,6 +317,7 @@
 "The file can't be read." = "Soubor nelze přečíst.";
 "Its format isn't known." = "Jeho formát není znám.";
 "The file ends too early." = "Soubor končí předčasně.";
+"The file is damaged." = "Soubor je poškozený.";
 "Its data can't be decoded." = "Jeho data nelze dekódovat.";
 "Space" = "Mezerník";
 "Rename (F6 too in a single pane)" = "Přejmenovat (v jednom panelu i F6)";

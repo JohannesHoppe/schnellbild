@@ -932,7 +932,7 @@ extension WindowModel {
             guard !model.presenting, !sheet else { return false }
             model.revealInFinder()
         case .openDefault:
-            guard !model.presenting, !sheet, model.selectionIsChangeable else { return false }
+            guard !model.presenting, !sheet, model.canOpenInDefaultApp else { return false }
             model.openInDefaultApp()
         case .trash:
             guard model.canTrash, !sheet else { return false }

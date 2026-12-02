@@ -4673,45 +4673,81 @@ final class SafeTransferTests: XCTestCase {
     }
 }
 
-/// Other files open only when they hold no program; a web location only
-/// to a web address.
-final class OpenOtherFileTests: XCTestCase {
-    func testOnlyDocumentsAndWebAddressesOpen() throws {
+/// The allow list for everything handed to another app: pictures and
+/// videos the app shows, and web locations to an http(s) address. Nothing
+/// else, however it is named.
+final class OpenAllowListTests: XCTestCase {
+    private func jpeg() throws -> Data {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let image = try XCTUnwrap(context.makeImage())
+        let data = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
+    func testOnlyPicturesVideosAndWebAddressesAreHandedOver() throws {
         let tree = try TempTree(self)
-        func webloc(_ name: String, _ address: String) throws -> URL {
+        func write(_ name: String, _ data: Data) throws -> URL {
             let url = tree.root.appendingPathComponent(name)
-            let data = try PropertyListSerialization.data(fromPropertyList: ["URL": address], format: .xml, options: 0)
             try data.write(to: url)
             return url
         }
-        func text(_ name: String, _ content: String) throws -> URL {
+        func text(_ name: String, _ content: String) throws -> URL { try write(name, Data(content.utf8)) }
+        func webloc(_ name: String, _ address: String) throws -> URL {
+            try write(name, try PropertyListSerialization.data(fromPropertyList: ["URL": address], format: .xml, options: 0))
+        }
+        // Pictures and videos, also one whose name says nothing (its bytes do)
+        let photo = try write("photo.jpg", try jpeg())
+        guard case .media(let target, let type)? = LiveFiles.handover(for: photo) else { return XCTFail("a picture is handed over") }
+        XCTAssertEqual(target.lastPathComponent, "photo.jpg")
+        XCTAssertTrue(type.conforms(to: .jpeg))
+        XCTAssertNotNil(LiveFiles.handover(for: try write("clip.mp4", Data(count: 64))), "a video")
+        XCTAssertNotNil(LiveFiles.handover(for: try write("scan.pdf", Data("%PDF-1.4\n".utf8))), "a PDF is a picture")
+        guard case .media(_, let sniffed)? = LiveFiles.handover(for: try write("IMG_0001", try jpeg())) else {
+            return XCTFail("a JPEG without an extension is a picture by its bytes")
+        }
+        XCTAssertTrue(sniffed.conforms(to: .jpeg))
+
+        // Web locations: only http(s)
+        XCTAssertEqual(LiveFiles.handover(for: try webloc("site.webloc", "https://example.com/a")), .web(URL(string: "https://example.com/a")!))
+        XCTAssertEqual(LiveFiles.handover(for: try text("site.url", "[InternetShortcut]\r\nURL=http://example.org/\r\n")),
+                       .web(URL(string: "http://example.org/")!))
+        XCTAssertNil(LiveFiles.handover(for: try webloc("file.webloc", "file:///System/Applications/Calculator.app")))
+        XCTAssertNil(LiveFiles.handover(for: try webloc("scheme.webloc", "x-apple.systempreferences:com.apple.preference.security")))
+        XCTAssertNil(LiveFiles.handover(for: try text("script.url", "[InternetShortcut]\nURL=javascript:alert(1)\n")))
+        XCTAssertNil(LiveFiles.handover(for: try text("share.url", "[InternetShortcut]\nURL=smb://server/share\n")))
+
+        // Everything else, never
+        for name in ["run.sh", "run.command", "tool.scpt", "setup.pkg", "disk.dmg", "x.terminal", "notes.txt",
+                     "data.csv", "page.html", "drawing.svg", "saved.webarchive", "unknown.xyz", "README"] {
+            XCTAssertNil(LiveFiles.handover(for: try text(name, "#!/bin/sh\necho hi\n")), name)
+            XCTAssertFalse(LiveFiles.canOpen(tree.root.appendingPathComponent(name)), name)
+        }
+        XCTAssertNil(LiveFiles.handover(for: try text("letter.txt", "Dear Sir")), "text")
+        XCTAssertNil(LiveFiles.handover(for: try write("blob", Data(count: 64))), "an unknown file whose bytes are no picture or video")
+        XCTAssertNil(LiveFiles.handover(for: try text("Holiday.jpg", "#!/bin/sh\nopen -a Calculator\n")), "a script named like a picture")
+        XCTAssertNil(LiveFiles.handover(for: try write("photo2.jpg", Data([0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0]))), "a program named like a picture")
+        XCTAssertNil(LiveFiles.handover(for: try write("photo3.jpg", Data("PK\u{03}\u{04}".utf8) + Data(count: 60))), "an archive named like a picture")
+        let app = try tree.folder("Fake.app/Contents/MacOS").deletingLastPathComponent().deletingLastPathComponent()
+        XCTAssertNil(LiveFiles.handover(for: app))
+        let workflow = try tree.folder("Do.workflow/Contents")
+        XCTAssertNil(LiveFiles.handover(for: workflow.deletingLastPathComponent()))
+        XCTAssertNil(LiveFiles.handover(for: try tree.folder("Photos")), "a folder")
+        XCTAssertNil(LiveFiles.handover(for: try tree.file("comics.zip", bytes: 10)), "an archive")
+
+        // Links lead to what they name
+        let script = try text("evil.command", "#!/bin/sh\n")
+        func link(_ name: String, to target: URL) throws -> URL {
             let url = tree.root.appendingPathComponent(name)
-            try content.write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.createSymbolicLink(at: url, withDestinationURL: target)
             return url
         }
-        XCTAssertEqual(LiveFiles.webAddress(in: try webloc("site.webloc", "https://example.com/a"))?.absoluteString, "https://example.com/a")
-        XCTAssertNil(LiveFiles.webAddress(in: try webloc("app.webloc", "file:///System/Applications/Calculator.app")))
-        XCTAssertNil(LiveFiles.webAddress(in: try webloc("scheme.webloc", "x-apple.systempreferences:com.apple.preference.security")))
-        XCTAssertEqual(LiveFiles.webAddress(in: try text("site.url", "[InternetShortcut]\r\nURL=http://example.org/\r\n"))?.host, "example.org")
-        XCTAssertNil(LiveFiles.webAddress(in: try text("bad.url", "[InternetShortcut]\nURL=smb://server/share\n")))
-        XCTAssertFalse(LiveFiles.canOpenOtherFile(try webloc("app2.webloc", "file:///Applications/")))
-
-        XCTAssertTrue(LiveFiles.canOpenOtherFile(try text("notes.txt", "hello")))
-        XCTAssertTrue(LiveFiles.canOpenOtherFile(try text("data.csv", "a,b")))
-        for name in ["run.command", "run.sh", "tool.scpt", "setup.pkg", "disk.dmg", "x.terminal"] {
-            XCTAssertFalse(LiveFiles.canOpenOtherFile(try text(name, "#!/bin/sh\necho hi\n")), name)
-        }
-        // Web content would open in a browser: its scripts run, it loads from the network
-        for name in ["page.html", "page.htm", "page.xhtml", "saved.webarchive", "drawing.svg", "archive.mhtml"] {
-            XCTAssertFalse(LiveFiles.canOpenOtherFile(try text(name, "<html><script>alert(1)</script></html>")), name)
-        }
-        let app = try tree.folder("Fake.app/Contents/MacOS")
-        XCTAssertFalse(LiveFiles.canOpenOtherFile(app.deletingLastPathComponent().deletingLastPathComponent()))
-        // A link named like a document, pointing to a script
-        let script = try text("evil.command", "#!/bin/sh\n")
-        let link = tree.root.appendingPathComponent("readme.txt")
-        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: script)
-        XCTAssertFalse(LiveFiles.canOpenOtherFile(link))
+        XCTAssertNil(LiveFiles.handover(for: try link("Holiday2.jpg", to: script)))
+        XCTAssertNil(LiveFiles.handover(for: try link("Photos.jpg", to: tree.root.appendingPathComponent("setup.pkg"))))
+        XCTAssertNotNil(LiveFiles.handover(for: try link("photo-link.jpg", to: photo)))
     }
 }
 
@@ -4801,30 +4837,9 @@ final class LinkTests: XCTestCase {
         XCTAssertTrue(entries.contains { $0.name == "Comics.zip" && $0.isArchive })
     }
 
-    /// ⌘↩ opens only what the item really is: archives of the grid's
-    /// formats, never installers, disk images or a link to another kind.
-    func testOpenWithTheDefaultAppRefusesWhatInstallsOrMounts() throws {
-        let tree = try TempTree(self)
-        func link(_ name: String, to target: URL) throws -> URL {
-            let url = tree.root.appendingPathComponent(name)
-            try FileManager.default.createSymbolicLink(at: url, withDestinationURL: target)
-            return url
-        }
-        let zip = try tree.file("real.zip", bytes: 10)
-        XCTAssertNotNil(LiveFiles.openableTarget(zip))
-        XCTAssertNotNil(LiveFiles.openableTarget(try tree.file("photo.jpg", bytes: 10)))
-        for name in ["setup.pkg", "disk.dmg", "Xcode.xip", "backup.aar", "page.html", "drawing.svg"] {
-            XCTAssertNil(LiveFiles.openableTarget(try tree.file(name, bytes: 10)), name)
-        }
-        XCTAssertNil(LiveFiles.openableTarget(try link("Photos.zip", to: tree.root.appendingPathComponent("setup.pkg"))))
-        XCTAssertNil(LiveFiles.openableTarget(try link("Photos2.zip", to: tree.root.appendingPathComponent("disk.dmg"))))
-        XCTAssertNil(LiveFiles.openableTarget(try link("holiday.jpg", to: zip)), "a link must lead to its own kind")
-        XCTAssertNotNil(LiveFiles.openableTarget(try link("comics.zip", to: zip)))
-    }
-
     /// The live open actions, run to the workspace (a spy there): ⌘↩ and
-    /// an other file's Open hand over what the item really is, and nothing
-    /// that runs, however it is named.
+    /// an other file's Open hand over a picture, a video or a web address,
+    /// and nothing else, however it is named.
     func testTheLiveOpenActionsHandOverOnlyWhatMayOpen() async throws {
         let tree = try TempTree(self)
         func link(_ name: String, to target: URL) throws -> URL {
@@ -4840,43 +4855,51 @@ final class LinkTests: XCTestCase {
         try PropertyListSerialization.data(fromPropertyList: ["URL": "https://example.com/"], format: .xml, options: 0).write(to: site)
         let holiday = try link("Holiday.jpg", to: script)
         let readme = try link("readme.txt", to: script)
+        try tree.file("Comics.zip", bytes: 10)
+        try tree.folder("Trip")
         var launched: [(item: URL, app: URL?)] = []
         let saved = LiveFiles.launch
         LiveFiles.launch = { launched.append(($0, $1)) }
         defer { LiveFiles.launch = saved }
 
-        await LiveFiles.openWithDefaultApp(holiday)
-        await LiveFiles.openWithDefaultApp(script)
-        await LiveFiles.openOtherFile(readme)
-        await LiveFiles.openOtherFile(script)
+        for url in [holiday, script, readme, notes, tree.root.appendingPathComponent("Comics.zip"), tree.root.appendingPathComponent("Trip")] {
+            let opened = await LiveFiles.open(url)
+            XCTAssertFalse(opened, url.lastPathComponent)
+        }
         XCTAssertTrue(launched.isEmpty, "\(launched.map(\.item.lastPathComponent))")
-        await LiveFiles.openWithDefaultApp(photo)
-        await LiveFiles.openOtherFile(notes)
-        await LiveFiles.openOtherFile(site)
-        XCTAssertEqual(launched.map(\.item.absoluteString), [photo.absoluteString, notes.absoluteString, "https://example.com/"])
-        XCTAssertEqual(launched.map { $0.app != nil }, [true, true, false], "a web address goes to the browser")
+        await LiveFiles.open(photo)
+        await LiveFiles.open(site)
+        XCTAssertEqual(launched.map(\.item.absoluteString), [photo.absoluteString, "https://example.com/"])
+        XCTAssertNotNil(launched.first?.app)
 
         // Through the model (⌘↩ on the selection, Open on an other file);
         // a link named like a picture that leads elsewhere is an other file
         launched = []
         let m = makeModel()
         await openAndWait(m, tree.root)
-        XCTAssertEqual(m.names, ["..", "photo.jpg"])
+        XCTAssertEqual(m.names, ["..", "Comics.zip", "Trip", "photo.jpg"])
         let others = Dictionary(uniqueKeysWithValues: m.otherFiles.map { ($0.name, $0) })
-        for name in ["Holiday.jpg", "readme.txt", "run.command"] { m.open(try XCTUnwrap(others[name], name)) }
+        for name in ["Holiday.jpg", "readme.txt", "run.command", "notes.txt"] { m.open(try XCTUnwrap(others[name], name)) }
+        for name in ["Trip", "Comics.zip"] {
+            m.selectEntry(named: name)
+            XCTAssertFalse(m.canOpenInDefaultApp, name)
+            m.openInDefaultApp()
+        }
+        try await Task.sleep(nanoseconds: 200_000_000)
         XCTAssertTrue(launched.isEmpty, "\(launched.map(\.item.lastPathComponent))")
         m.selectEntry(named: "photo.jpg")
+        XCTAssertTrue(m.canOpenInDefaultApp)
         m.openInDefaultApp()
-        m.open(try XCTUnwrap(others["notes.txt"]))
+        m.open(try XCTUnwrap(others["site.webloc"]))
         await waitUntil { launched.count >= 2 }
         try await Task.sleep(nanoseconds: 100_000_000)
-        XCTAssertEqual(Set(launched.map(\.item.lastPathComponent)), ["photo.jpg", "notes.txt"])
+        XCTAssertEqual(Set(launched.map { $0.item.isFileURL ? $0.item.lastPathComponent : $0.item.absoluteString }),
+                       ["photo.jpg", "https://example.com/"])
     }
 
     /// The app is the one for the item's type: a file's own "Open With"
     /// choice (made by whoever made the file, as on a stick) is not
-    /// followed, and a program named like a picture or a text isn't
-    /// handed to any app.
+    /// followed, and a program named like a picture isn't handed to any app.
     func testTheAppIsTheTypesNotTheFilesOwnChoice() async throws {
         let tree = try TempTree(self)
         let photo = try tree.file("photo.jpg", bytes: 10)
@@ -4892,11 +4915,9 @@ final class LinkTests: XCTestCase {
 
         let script = tree.root.appendingPathComponent("Holiday.jpg")
         try "#!/bin/sh\necho hi\n".write(to: script, atomically: true, encoding: .utf8)
-        let notes = tree.root.appendingPathComponent("notes.txt")
-        try "#!/bin/zsh\nopen -a Calculator\n".write(to: notes, atomically: true, encoding: .utf8)
         let binary = tree.root.appendingPathComponent("photo2.jpg")
         try Data([0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0]).write(to: binary)
-        for url in [script, notes, binary] {
+        for url in [script, binary] {
             XCTAssertTrue(LiveFiles.holdsProgram(url), url.lastPathComponent)
             XCTAssertNil(LiveFiles.app(for: url), url.lastPathComponent)
         }
@@ -4905,10 +4926,8 @@ final class LinkTests: XCTestCase {
         let saved = LiveFiles.launch
         LiveFiles.launch = { item, _ in launched.append(item) }
         defer { LiveFiles.launch = saved }
-        let opened = await LiveFiles.openWithDefaultApp(script)
-        let openedText = await LiveFiles.openOtherFile(notes)
+        let opened = await LiveFiles.open(script)
         XCTAssertFalse(opened)
-        XCTAssertFalse(openedText)
         XCTAssertTrue(launched.isEmpty)
     }
 
