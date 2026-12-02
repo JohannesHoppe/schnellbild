@@ -412,7 +412,8 @@ final class FolderPreviewCache {
     static let shared = FolderPreviewCache()
 
     /// What is known of one folder, the folder's date it was found with
-    /// (nil: not known yet, taken at the next check) and when that was checked.
+    /// (nil: not known, as for what a search learnt: it holds only until
+    /// the next check) and when that was checked.
     @MainActor
     final class Known<Value>: NSObject {
         let value: Value
@@ -426,7 +427,9 @@ final class FolderPreviewCache {
     }
 
     private let files = NSCache<NSString, Known<[URL]>>()
-    private let hasMedia = NSCache<NSString, Known<Bool>>()
+    /// nil: too many items to tell (`MediaFound.tooMany`), not walked
+    /// again until the folder changes.
+    private let hasMedia = NSCache<NSString, Known<Bool?>>()
     let recheckAfter: TimeInterval
 
     init(recheckAfter: TimeInterval = 30) {
@@ -441,7 +444,8 @@ final class FolderPreviewCache {
     private var generation = 0
     /// Listings under way, shared by the tiles that wait for them; one
     /// nobody waits for any more is stopped.
-    private var running: [NSString: (task: Task<(files: [URL], stamp: Date?), Never>, waiters: Int)] = [:]
+    private var running: [NSString: (task: Task<Listed, Never>, waiters: Int)] = [:]
+    private typealias Listed = (files: [URL], stamp: Date?, media: BrowserModel.MediaFound)
 
     /// The folder's modification date (inside an archive: none, the archive's
     /// index is kept by its own version).
@@ -454,9 +458,8 @@ final class FolderPreviewCache {
     private func holds<Value>(_ known: Known<Value>, for folder: URL) async -> Bool {
         if Date().timeIntervalSince(known.checked) < recheckAfter { return true }
         let now = await Self.stamp(of: folder)
-        guard let now else { return false }
-        if known.stamp == nil { known.stamp = now }
-        guard known.stamp == now else { return false }
+        // (a date taken now would hide a change made since it was found)
+        guard let now, known.stamp == now else { return false }
         known.checked = Date()
         return true
     }
@@ -475,7 +478,7 @@ final class FolderPreviewCache {
             hasMedia.removeObject(forKey: key)
         }
         let started = generation
-        let task: Task<(files: [URL], stamp: Date?), Never>
+        let task: Task<Listed, Never>
         if let under = running[key] {
             task = under.task
             running[key]?.waiters += 1
@@ -483,18 +486,29 @@ final class FolderPreviewCache {
             // The date first: a change during the listing makes the next check list again
             task = Task.detached(priority: .utility) {
                 let stamp = await Self.stamp(of: folder)
-                return (await BrowserModel.folderPreviewFiles(in: folder), stamp)
+                let found = await BrowserModel.folderPreviews(in: folder)
+                return (found.files, stamp, found.media)
             }
             running[key] = (task, 1)
         }
         let found = await withTaskCancellationHandler { await task.value } onCancel: { Task { @MainActor in self.leave(key, task) } }
         let current = generation == started
         if running[key]?.task == task, !task.isCancelled { running[key] = nil }
-        if current, !task.isCancelled { files.setObject(Known(found.files, stamp: found.stamp), forKey: key) }
+        if current, !task.isCancelled {
+            files.setObject(Known(found.files, stamp: found.stamp), forKey: key)
+            // The same walk tells whether it holds media: not walked twice
+            let media: Bool?? = switch found.media {
+            case .some: true
+            case .none: false
+            case .tooMany: .some(nil)
+            case .notKnown: nil
+            }
+            if let media { hasMedia.setObject(Known(media, stamp: found.stamp), forKey: key) }
+        }
         return found.files
     }
 
-    private func leave(_ key: NSString, _ task: Task<(files: [URL], stamp: Date?), Never>) {
+    private func leave(_ key: NSString, _ task: Task<Listed, Never>) {
         guard running[key]?.task == task else { return }
         running[key]?.waiters -= 1
         if running[key]?.waiters == 0 {
@@ -513,6 +527,8 @@ final class FolderPreviewCache {
         let started = generation
         // The preview listing usually answers it already
         let listed = await files(in: folder)
+        // (its walk told: walked whole, or too many items to tell)
+        if listed.isEmpty, generation == started, let known = hasMedia.object(forKey: key) { return known.value }
         guard !listed.isEmpty else {
             guard let found = await BrowserModel.containsMedia(folder) else { return nil }
             if generation == started {
@@ -628,7 +644,8 @@ struct OtherFileInteractions: ViewModifier {
                 let url = file.url
                 openable = await Blocking.run(.utility) { LiveFiles.canOpenOtherFile(url) }
             }
-            .onDrag { TileDrag.provider(file: file.url, paths: changeable ? [file.url.path] : nil) }
+            // Inside an archive there is no file to hand over: the drag carries nothing
+            .onDrag { changeable ? TileDrag.provider(file: file.url, paths: [file.url.path]) : NSItemProvider() }
             // Opened like a document in the Finder, but only documents (no apps, no scripts)
             .modifier(Clicks(single: {}, double: { model.open(file) }))
             .contextMenu {
@@ -694,7 +711,10 @@ struct TileDrag: ViewModifier {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged]) { event in
             let dragging = event.type == .leftMouseDragged
+            let pressed = event.type == .leftMouseDown
             let leftOut = MainActor.assumeIsolated { () -> Bool in
+                // A new press: no tile drag of the app's is under way
+                if pressed { current = nil }
                 guard dragging else { dragStarted = false; return false }
                 guard dragStarted, !byTheUser else { return false }
                 BrowserModel.testLog("\(Date().timeIntervalSince1970) drag event after the drop left out")
@@ -708,27 +728,60 @@ struct TileDrag: ViewModifier {
     /// (every item it carries) for the app's own drop targets (nil: none
     /// of them takes it).
     static func provider(file: URL, paths: [String]?) -> NSItemProvider {
-        provider {
-            let provider = NSItemProvider(object: file as NSURL)
-            if let paths {
-                provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .ownProcess) { done in
-                    done(try? PropertyListEncoder().encode(paths), nil)
-                    return nil
-                }
+        provider { ownProvider(file: file, paths: paths) }
+    }
+
+    /// The provider of a drag of the app's: `paths` kept here with a new
+    /// token (`current`), the token on the drag.
+    static func ownProvider(file: URL, paths: [String]?) -> NSItemProvider {
+        let provider = NSItemProvider(object: file as NSURL)
+        if let paths {
+            let token = UUID().uuidString
+            current = (token, paths)
+            provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .ownProcess) { done in
+                done(Data(token.utf8), nil)
+                return nil
             }
-            return provider
         }
+        return provider
+    }
+
+    /// The tile drag of the app's under way: its token and the paths it
+    /// carries. Another app can offer data of the tile type on its own
+    /// drag, never this token: what a drop moves comes from here.
+    private(set) static var current: (token: String, paths: [String])?
+
+    /// Whether a drag is the app's own tile drag (by its type, while one of
+    /// the app's is under way): only these move; any other drag carrying
+    /// files goes to the window's drop zones, which only open.
+    static func isOwn(_ info: DropInfo) -> Bool {
+        current != nil && info.hasItemsConforming(to: [type])
+    }
+
+    /// Whether the tile drag under way carries an item that isn't in
+    /// `folder` already: dropped there, something moves (the pane's "Into"
+    /// hint shows only then).
+    static func movesInto(_ folder: URL?) -> Bool {
+        guard let folder, let current else { return false }
+        let target = BrowserModel.canonicalPath(folder)
+        return current.paths.contains { BrowserModel.canonicalPath(URL(fileURLWithPath: $0).deletingLastPathComponent()) != target }
     }
 
     /// The files of a tile drag (every marked item it carries). Only drags
-    /// from the app's own tiles are taken this way: a drop from the Finder
-    /// goes to the window's drop zones (browse / slideshow), never moves.
+    /// from the app's own tiles are taken this way (their token matches
+    /// `current`); a drop from the Finder or another app goes to the
+    /// window's drop zones (browse / slideshow), never moves.
     static func loadURLs(_ providers: [NSItemProvider], then use: @escaping @MainActor ([URL]) -> Void) {
         guard let own = providers.first(where: { $0.hasItemConformingToTypeIdentifier(type.identifier) }) else { return }
         own.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in
-            let paths = data.flatMap { try? PropertyListDecoder().decode([String].self, from: $0) } ?? []
-            let urls = paths.map { URL(fileURLWithPath: $0) }
-            DispatchQueue.main.async { MainActor.assumeIsolated { use(urls) } }
+            let token = data.flatMap { String(data: $0, encoding: .utf8) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let token, let current, current.token == token else { return }
+                    Self.current = nil
+                    use(current.paths.map { URL(fileURLWithPath: $0) })
+                }
+            }
         }
     }
 
@@ -904,12 +957,12 @@ private struct TileDropDelegate: DropDelegate {
             targeted = on
             if on { model.dropIntoFolderTargeted = false }
         } else {
-            model.dropIntoFolderTargeted = on && model.paneDropFolder != nil
+            model.dropIntoFolderTargeted = on && TileDrag.movesInto(model.paneDropFolder)
         }
     }
 
     func validateDrop(info: DropInfo) -> Bool {
-        FinderDrop.isFromFinder(info) || info.hasItemsConforming(to: [TileDrag.type])
+        FinderDrop.isFromFinder(info) || TileDrag.isOwn(info)
     }
     func dropEntered(info: DropInfo) {
         if FinderDrop.isFromFinder(info) { FinderDrop.update(window) } else { over(true) }

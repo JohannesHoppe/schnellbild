@@ -199,20 +199,22 @@ enum ArchivePath {
     static func split(_ url: URL) -> (archive: URL, inner: String)? {
         let components = url.standardizedFileURL.pathComponents
         guard components.count > 1 else { return nil }
+        // A file whose content showed an archive, unless a listing has met
+        // a folder there since (the file unpacked under its name)
+        let sniffed = ContentSniffer.shared.archive(containing: url).flatMap { isNotedFolder($0.archive) ? nil : $0 }
         for i in 1..<components.count where ArchiveName.format(of: components[i]) != nil {
             let path = NSString.path(withComponents: Array(components[...i]))
             if isNotedFolder(path) { continue }
             // A file further up whose content showed an archive holds this
             // name inside it ("backup/Trip.zip/" is a folder of "backup")
-            if let sniffed = ContentSniffer.shared.archive(containing: url),
-               BrowserModel.canonicalPath(URL(fileURLWithPath: path)).hasPrefix(sniffed.archive + "/") {
+            if let sniffed, BrowserModel.canonicalPath(URL(fileURLWithPath: path)).hasPrefix(sniffed.archive + "/") {
                 return (URL(fileURLWithPath: sniffed.archive, isDirectory: false), sniffed.inner)
             }
             let archive = URL(fileURLWithPath: path, isDirectory: false)
             return (archive, components[(i + 1)...].joined(separator: "/"))
         }
-        if let found = ContentSniffer.shared.archive(containing: url) {
-            return (URL(fileURLWithPath: found.archive, isDirectory: false), found.inner)
+        if let sniffed {
+            return (URL(fileURLWithPath: sniffed.archive, isDirectory: false), sniffed.inner)
         }
         return nil
     }
@@ -221,19 +223,22 @@ enum ArchivePath {
     nonisolated(unsafe) private static var folders: Set<String> = []
 
     /// A real folder with an archive's name ("Trip.zip/"), met when listing.
+    /// Kept by canonical path, as `split` looks it up (an item that
+    /// doesn't exist keeps "/private" in its standardized path).
     static func noteFolder(_ url: URL) {
-        let path = url.standardizedFileURL.path
+        let path = BrowserModel.canonicalPath(url)
         foldersLock.lock(); folders.insert(path); foldersLock.unlock()
     }
 
     /// An archive file met when listing, where a folder of that name was
     /// before (trashed and replaced).
     static func noteArchive(_ url: URL) {
-        let path = url.standardizedFileURL.path
+        let path = BrowserModel.canonicalPath(url)
         foldersLock.lock(); folders.remove(path); foldersLock.unlock()
     }
 
     private static func isNotedFolder(_ path: String) -> Bool {
+        let path = BrowserModel.canonicalPath(URL(fileURLWithPath: path))
         foldersLock.lock(); defer { foldersLock.unlock() }
         return folders.contains(path)
     }
@@ -255,15 +260,18 @@ enum ArchivePath {
 
     /// Splits only where the archive is a real file, not a folder named
     /// like one. Touches the file system.
+    /// Each folder met is noted and the path split again for an archive
+    /// further in; a split that names a folder it already met ends it.
     static func splitChecked(_ url: URL) -> (archive: URL, inner: String)? {
-        guard let found = split(url) else { return nil }
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: found.archive.path, isDirectory: &isDirectory) else { return nil }
-        if isDirectory.boolValue {
+        var met: Set<String> = []
+        while let found = split(url) {
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: found.archive.path, isDirectory: &isDirectory) else { return nil }
+            guard isDirectory.boolValue else { return found }
             noteFolder(found.archive)
-            return splitChecked(url)   // an archive further in, if any
+            guard met.insert(BrowserModel.canonicalPath(found.archive)).inserted else { return nil }
         }
-        return found
+        return nil
     }
 }
 
@@ -386,8 +394,11 @@ struct RarReader: ArchiveReader {
         var seen = 0
         while true {
             let r = sb_rar_next(rar, &entry)
-            // ERAR_END_ARCHIVE; a download still in progress ends where it has got to
-            if r == 10 { return sb_rar_volume_missing(rar) == 0 && !DownloadName.isPartial(url.lastPathComponent) }
+            // ERAR_END_ARCHIVE; a download still in progress ends where it
+            // has got to, as does a file cut short under its final name
+            if r == 10 {
+                return sb_rar_volume_missing(rar) == 0 && sb_rar_cut_short(rar) == 0 && !DownloadName.isPartial(url.lastPathComponent)
+            }
             if r != 0 {
                 // Encrypted names: a wrong password shows as damaged data
                 if seen == 0, sb_rar_headers_encrypted(rar) != 0 { throw ArchiveError.needsPassword }
@@ -648,6 +659,10 @@ final class PasswordStore: @unchecked Sendable {
     var all: [String] {
         lock.lock(); defer { lock.unlock() }
         loadIfNeeded()
+        // A list the store refused (passwords forgotten while the keychain
+        // was locked) is written again here too, after a while: else they
+        // could come back at the next launch
+        if unstored, let cached, let storedAt, Date().timeIntervalSince(storedAt) >= retryAfter { store(cached) }
         return unsaved + (cached ?? []).filter { !unsaved.contains($0) }
     }
 
@@ -674,7 +689,10 @@ final class PasswordStore: @unchecked Sendable {
     /// Called with the lock held.
     private func store(_ list: [String]) {
         unstored = !save(list)
+        storedAt = Date()
     }
+    /// When the list was last written (or tried).
+    private var storedAt: Date?
 
     /// Reads the store once (again after a failure, after a while); what was
     /// kept unsaved meanwhile goes into it. Called with the lock held.
@@ -770,6 +788,10 @@ final class ArchiveStore: @unchecked Sendable {
         /// can change without the first one changing (a missing volume
         /// arrives), so the folder's date is part of its version.
         var watchesFolder = false
+        /// Read only in part, or one of several volumes: its other volumes'
+        /// versions when read. A volume still being written under its final
+        /// name changes neither the first volume nor the folder.
+        fileprivate var volumes: [(path: String, version: FileVersion?)] = []
         /// The reader it was read with (a ZIP's volumes found once).
         var reader: ArchiveReader?
         /// The archive file's path and version: the byte cache's keys (the
@@ -832,12 +854,14 @@ final class ArchiveStore: @unchecked Sendable {
         /// read again (and asked for) when next asked for.
         var forgotten = false
         var lastUse = 0
+        /// When its index's other volumes were last looked at.
+        var volumesChecked = Date.distantPast
         init(path: String) { queue = DispatchQueue(label: "archive \(path)", qos: .userInitiated) }
     }
 
     /// Size and date of the archive file: a new version (a download that
     /// grew) is read again.
-    private struct FileVersion: Equatable {
+    fileprivate struct FileVersion: Equatable {
         let size: Int64
         let modified: Date?
         init?(_ url: URL) {
@@ -909,11 +933,18 @@ final class ArchiveStore: @unchecked Sendable {
 
     static func reader(for url: URL, format: ArchiveFormat? = nil) -> ArchiveReader? {
         guard let format = format ?? Self.format(of: url) else { return nil }
+        // UnRAR and libarchive open the further volumes by name with a
+        // plain open(2), which waits for ever on a FIFO: every volume must
+        // be a regular file (`RegularFile`), else the archive isn't read
         switch format {
         case .rar:
             ArchiveName.openVolumes(of: url)
+            guard ArchiveName.allFiles(of: url).allSatisfy(RegularFile.canRead) else { return nil }
             return RarReader(url: url)
-        case .zip, .sevenZip: return LibArchiveReader(volumes: ArchiveName.volumes(of: url), format: format)
+        case .zip, .sevenZip:
+            let volumes = ArchiveName.volumes(of: url)
+            guard volumes.allSatisfy(RegularFile.canRead) else { return nil }
+            return LibArchiveReader(volumes: volumes, format: format)
         }
     }
 
@@ -987,7 +1018,8 @@ final class ArchiveStore: @unchecked Sendable {
                 // then counts as read in part
                 var pathBytes = 0
                 complete = try reader.walk(password: candidate, listOnly: true) { item in
-                    pathBytes += item.path.utf8.count
+                    // (a hard link's or copy's source too: kept with it)
+                    pathBytes += item.path.utf8.count + (item.source?.utf8.count ?? 0)
                     guard items.count < Self.indexLimit, pathBytes <= Self.indexPathBytes else { capped = true; return .stop }
                     items.append(item)
                     return .skip
@@ -1016,7 +1048,17 @@ final class ArchiveStore: @unchecked Sendable {
             if let probe = filled.first(where: \.passwordChecked)
                 ?? (solid ? filled.first : filled.min(by: { $0.size < $1.size })) ?? protected.first {
                 let tries: [String] = candidate.map { [$0] } ?? remembered
-                guard let working = tries.first(where: { Self.opens(reader, probe, with: $0) }) else {
+                var cutOff = false
+                guard let working = tries.first(where: {
+                    let result = Self.probe(reader, probe, with: $0)
+                    if result == .cutOff { cutOff = true }
+                    return result == .opens
+                }) else {
+                    // Read only in part (still downloading, a volume
+                    // missing): the probe's data may not be there, which
+                    // fails the right password as it fails a wrong one. Not
+                    // kept as failed: read again once more of it is there
+                    if cutOff || (!complete && !capped) { throw ArchiveError.incomplete }
                     if candidate == nil {   // all were tried
                         lock.lock(); archive.failed = (version, remembered); lock.unlock()
                         throw ArchiveError.needsPassword
@@ -1037,6 +1079,10 @@ final class ArchiveStore: @unchecked Sendable {
             index.reader = reader
             if !complete, !capped { index.cutOff = items.last(where: { !$0.isDirectory && $0.source == nil })?.path }
             index.watchesFolder = !complete || flags.volume || ((reader as? LibArchiveReader)?.volumes.count ?? 1) > 1
+            if index.watchesFolder {
+                let others = format == .rar ? ArchiveName.allFiles(of: url) : (reader as? LibArchiveReader)?.volumes ?? []
+                index.volumes = others.filter { $0.path != url.path }.map { ($0.path, FileVersion(URL(fileURLWithPath: $0.path))) }
+            }
             lock.lock()
             archive.index = index
             archive.version = version
@@ -1061,15 +1107,48 @@ final class ArchiveStore: @unchecked Sendable {
         lock.unlock()
         guard let index, matches else { return nil }
         if index.watchesFolder, Self.folderDate(of: url) != folderDate { return nil }
+        // The other volumes at most every two seconds: an entry read asks
+        // for the index each time, and a share answers each look slowly
+        if !index.volumes.isEmpty {
+            lock.lock()
+            let due = Date().timeIntervalSince(archive.volumesChecked) >= 2
+            if due { archive.volumesChecked = Date() }
+            lock.unlock()
+            if due, index.volumes.contains(where: { FileVersion(URL(fileURLWithPath: $0.path)) != $0.version }) {
+                // Dropped, so the next look reads it again too
+                lock.lock()
+                if archive.index === index { archive.index = nil }
+                lock.unlock()
+                return nil
+            }
+        }
         return index
     }
 
     /// Whether `password` unpacks `probe`: its first bytes when the
     /// password is checked before the data, else all of it.
     static func opens(_ reader: ArchiveReader, _ probe: ArchiveItem, with password: String?) -> Bool {
-        guard let password else { return false }
-        do { return try reader.readEntry(probe.path, password: password, sink: { _ in !probe.passwordChecked }) == nil }
-        catch { return false }
+        Self.probe(reader, probe, with: password) == .opens
+    }
+
+    enum ProbeResult { case opens, refused, cutOff }
+
+    /// What unpacking `probe` with `password` says: it opens, it is refused,
+    /// or the data ends first (a download, a missing volume), which tells
+    /// nothing about the password.
+    static func probe(_ reader: ArchiveReader, _ probe: ArchiveItem, with password: String?) -> ProbeResult {
+        guard let password else { return .refused }
+        do {
+            switch try reader.readEntry(probe.path, password: password, sink: { _ in !probe.passwordChecked }) {
+            case nil: return .opens
+            case .incomplete?: return .cutOff
+            default: return .refused
+            }
+        } catch ArchiveError.incomplete {
+            return .cutOff
+        } catch {
+            return .refused
+        }
     }
 
     // MARK: Reading

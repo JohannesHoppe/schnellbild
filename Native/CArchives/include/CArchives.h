@@ -52,6 +52,8 @@ int sb_rar_read(SBRar *rar, SBRarData data, void *context);
 int sb_rar_skip(SBRar *rar);
 /// A later volume wasn't there (not downloaded yet, or missing).
 int sb_rar_volume_missing(const SBRar *rar);
+/// The archive ended where a header was due past the file's end (cut short).
+int sb_rar_cut_short(const SBRar *rar);
 /// The archive asked for a password (the names or the data are encrypted).
 int sb_rar_password_asked(const SBRar *rar);
 /// The archive's names are encrypted too.

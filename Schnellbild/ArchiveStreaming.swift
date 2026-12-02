@@ -11,7 +11,40 @@ import VLCFrames
 /// the entry again from its start (archive formats can't jump inside a
 /// packed file). Chunks the player has read are kept longer than chunks
 /// only passed on the way (an MP4's index at its end, then its start).
+/// Released without `close()`, it stops the unpacking all the same: the
+/// unpacking thread holds only `ArchiveEntryUnpacking`, not this.
 final class ArchiveEntryStream: @unchecked Sendable {
+    private let unpacking: ArchiveEntryUnpacking
+    var size: Int64 { unpacking.size }
+    var chunkSize: Int { unpacking.chunkSize }
+    var passCount: Int { unpacking.passCount }
+    static let defaultChunkSize = 1 << 20
+
+    init(size: Int64, reader: ArchiveReader, path: String, password: String?, solid: Bool = false,
+         chunkSize: Int = defaultChunkSize, unreadLimit: Int = 48, readLimit: Int = 96) {
+        unpacking = ArchiveEntryUnpacking(size: size, reader: reader, path: path, password: password, solid: solid,
+                                          chunkSize: chunkSize, unreadLimit: unreadLimit, readLimit: readLimit)
+    }
+
+    deinit { unpacking.close() }
+
+    /// Up to `count` bytes from `offset`; empty at the end. Blocks until
+    /// they are unpacked; throws when the entry can't be unpacked so far.
+    /// `abandoned`: the reader no longer wants it (a cancelled request): it
+    /// stops waiting and no longer steers the unpacking.
+    func read(at offset: Int64, count: Int, abandoned: @escaping () -> Bool = { false }) throws -> Data {
+        try unpacking.read(at: offset, count: count, abandoned: abandoned)
+    }
+
+    /// Readers waiting check again whether they are still wanted.
+    func wakeReaders() { unpacking.wakeReaders() }
+
+    func close() { unpacking.close() }
+}
+
+/// The unpacking behind an `ArchiveEntryStream`: its chunks, its passes
+/// and their thread.
+final class ArchiveEntryUnpacking: @unchecked Sendable {
     let size: Int64
     private let reader: ArchiveReader
     private let path: String
@@ -19,7 +52,6 @@ final class ArchiveEntryStream: @unchecked Sendable {
     /// Reaching the entry unpacks those before it (`readEntry`'s `solid`).
     private let solid: Bool
 
-    static let defaultChunkSize = 1 << 20
     let chunkSize: Int
     /// Chunks unpacked but not read yet (read-ahead, or passed on the way).
     private let unreadLimit: Int
@@ -53,8 +85,8 @@ final class ArchiveEntryStream: @unchecked Sendable {
     private var endedAt: Int?
     private var closed = false
 
-    init(size: Int64, reader: ArchiveReader, path: String, password: String?, solid: Bool = false,
-         chunkSize: Int = defaultChunkSize, unreadLimit: Int = 48, readLimit: Int = 96) {
+    init(size: Int64, reader: ArchiveReader, path: String, password: String?, solid: Bool,
+         chunkSize: Int, unreadLimit: Int, readLimit: Int) {
         self.solid = solid
         self.chunkSize = chunkSize
         self.unreadLimit = max(unreadLimit, 2)
@@ -65,13 +97,7 @@ final class ArchiveEntryStream: @unchecked Sendable {
         self.password = password
     }
 
-    deinit { close() }
-
-    /// Up to `count` bytes from `offset`; empty at the end. Blocks until
-    /// they are unpacked; throws when the entry can't be unpacked so far.
-    /// `abandoned`: the reader no longer wants it (a cancelled request): it
-    /// stops waiting and no longer steers the unpacking.
-    func read(at offset: Int64, count: Int, abandoned: @escaping () -> Bool = { false }) throws -> Data {
+    func read(at offset: Int64, count: Int, abandoned: @escaping () -> Bool) throws -> Data {
         guard offset >= 0, offset < size, count > 0 else { return Data() }
         // (no overflow for a size near Int64.max, as an archive may state)
         let end = Int64(count) >= size - offset ? size : offset + Int64(count)
@@ -94,7 +120,6 @@ final class ArchiveEntryStream: @unchecked Sendable {
         return result
     }
 
-    /// Readers waiting check again whether they are still wanted.
     func wakeReaders() {
         condition.lock()
         condition.broadcast()

@@ -177,6 +177,19 @@ final class PDFPagesTests: XCTestCase {
         XCTAssertEqual(m.selectedEntry?.name, "a.jpg", "before the first page: the previous item")
     }
 
+    /// The PDF on screen renamed: it stays on the page turned to.
+    func testARenamedPDFKeepsItsPage() async throws {
+        let m = makeModel(FileActionsSpy())
+        let url = try await openOnPDF(m)
+        m.handleKey(.right, command: false)
+        XCTAssertEqual(m.pdfPage(of: url), 1)
+        let entry = try XCTUnwrap(m.selectedEntry)
+        try await m.rename(entry, to: "report.pdf")
+        let shown = try XCTUnwrap(m.selectedEntry)
+        XCTAssertEqual(shown.name, "report.pdf")
+        XCTAssertEqual(m.pdfPage(of: shown.url), 1)
+    }
+
     func testCommandArrowsLeaveAPDFStraightAway() async throws {
         let m = makeModel()
         let url = try await openOnPDF(m)

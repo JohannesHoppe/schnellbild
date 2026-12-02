@@ -145,6 +145,23 @@ final class DualPaneTests: XCTestCase {
         XCTAssertTrue(w.active === w.left)
     }
 
+    /// An other file renamed to a picture's name: both panes showing its
+    /// folder list it as a picture.
+    func testAnOtherFileRenamedToAPictureShowsInBothPanes() async throws {
+        let tree = try TempTree(self)
+        let folder = try tree.folder("x")
+        try tree.file("x/notes.txt")
+        let w = window(FileActionsSpy())
+        await openAndWait(w.left, folder)
+        w.setDual(true)
+        let right = try XCTUnwrap(w.right)
+        await waitUntil { right.isAt(folder) }
+        let file = try XCTUnwrap(w.left.otherFiles.first { $0.name == "notes.txt" })
+        try await w.left.rename(file, to: "photo.jpg")
+        await waitUntil { w.left.names.contains("photo.jpg") && right.names.contains("photo.jpg") }
+        XCTAssertFalse(right.otherFiles.contains { $0.name == "photo.jpg" })
+    }
+
     /// F5 copies, F6 moves the marked items into the other pane's folder;
     /// both panes show the result.
     func testF5CopiesAndF6MovesToTheOtherPane() async throws {

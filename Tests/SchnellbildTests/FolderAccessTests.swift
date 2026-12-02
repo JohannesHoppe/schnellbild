@@ -14,6 +14,9 @@ final class FolderAccessTests: XCTestCase {
         private let lock = NSLock()
         private var access: [String: Int] = [:]
         var mounted: Set<String> = ["/"]
+        /// Mounted volumes that don't answer (a share asleep): nothing on
+        /// them is said to be missing.
+        var silent: Set<String> = []
         var resolveDelay: TimeInterval = 0
         /// Whether starting access succeeds (it doesn't for a URL whose
         /// access the sandbox gave already, as a drop's may be).
@@ -51,6 +54,9 @@ final class FolderAccessTests: XCTestCase {
                     lock.withLock { probes.append(Thread.isMainThread) }
                     if probeDelay > 0 { Thread.sleep(forTimeInterval: probeDelay) }
                     return lock.withLock { opens }
+                },
+                isMissing: { [self] path in
+                    !lock.withLock { silent }.contains { path.hasPrefix($0 + "/") } && !FileManager.default.fileExists(atPath: path)
                 }
             )
         }
@@ -155,6 +161,19 @@ final class FolderAccessTests: XCTestCase {
         XCTAssertEqual(kept(access), [here.path])
         let covered = await access.retry(covering: asleep)
         XCTAssertFalse(covered)
+    }
+
+    /// A share listed as mounted that doesn't answer (a NAS asleep, the
+    /// network left): its grant isn't resolved but is kept, not dropped.
+    func testAGrantOnAMountedShareThatDoesntAnswerIsKept() async throws {
+        let nas = URL(fileURLWithPath: "/Volumes/NAS/Photos")
+        let fake = FakeSystem()
+        fake.mounted.insert("/Volumes/NAS")
+        fake.silent = ["/Volumes/NAS"]
+        let access = sandbox(fake, saved: [nas])
+        access.restore()
+        await access.restored()
+        XCTAssertEqual(kept(access), [nas.path])
     }
 
     /// A grant on a share mounted outside /Volumes (mount_smbfs to a folder,

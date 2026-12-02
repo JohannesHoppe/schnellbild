@@ -789,6 +789,21 @@ final class OpenFolderTests: XCTestCase {
         await waitUntil { second.isAt(tree.root) }
     }
 
+    /// A package saved as the last folder (one went up into it from inside)
+    /// opens its folder at the next launch, not "not connected".
+    func testALastFolderThatIsAPackageOpensItsFolder() async throws {
+        let tree = try TempTree(self)
+        try tree.file("a.jpg")
+        let package = try tree.folder("Tool.app")
+        XCTAssertTrue(BrowserModel.isPackage(package))
+        let defaults = makeTestDefaults()
+        defaults.set(package.path, forKey: BrowserModel.lastFolderKey)
+        let m = BrowserModel(defaults: defaults)
+        m.restoreLastFolder()
+        await waitUntil { m.isAt(tree.root) }
+        XCTAssertNil(m.unavailableRestore)
+    }
+
     /// A launch that reopened the last folder and didn't last (a file there
     /// may crash the app): the next launch doesn't reopen it, and says so.
     func testAFolderThatEndedTheLastLaunchIsNotReopened() async throws {
@@ -1809,6 +1824,21 @@ final class FileActionTests: XCTestCase {
         XCTAssertEqual(m.names, ["IMG_1.jpg", "IMG_2.jpg"], "Back shows the results under the new name")
     }
 
+    /// The folder renamed from its title while its search still walks: the
+    /// walk goes on under the new path and finds everything.
+    func testRenamingTheFolderWhileItsSearchWalksFindsEverything() async throws {
+        let tree = try TempTree(self)
+        for i in 0..<200 { try tree.file("Trip/d\(i)/e/IMG_\(i).jpg") }
+        let m = makeModel(FileActionsSpy())
+        await openAndWait(m, tree.root.appendingPathComponent("Trip"))
+        m.searchText = "IMG"
+        await waitUntil { m.isSearching }
+        await m.renameCurrentFolder(to: "Trip 2024")
+        await waitUntil { !m.isSearching && m.entries.count == 200 }
+        XCTAssertEqual(m.entries.count, 200)
+        XCTAssertTrue(m.entries.allSatisfy { $0.url.path.contains("/Trip 2024/") })
+    }
+
     /// Dropped onto a folder tile: into it (and out of this listing); onto
     /// ".." a level up; not into itself, not into an archive.
     func testMovingIntoAFolder() async throws {
@@ -1838,6 +1868,49 @@ final class FileActionTests: XCTestCase {
         m.move([sorted.appendingPathComponent("b.jpg")], into: archive)
         await waitUntil { m.transfersRunning == 0 }
         XCTAssertEqual(spy.moved.count, before, "nothing goes into an archive")
+    }
+
+    /// "Not into itself" and "already there" by what the file system
+    /// says: a target reached through a link, or the source's own folder
+    /// in another case, moves and copies nothing.
+    func testNothingGoesIntoItselfOrWhereItIsThroughALink() async throws {
+        let tree = try TempTree(self)
+        let pictures = try tree.folder("Pictures")
+        try tree.folder("Pictures/Sub")
+        let a = try tree.file("Pictures/a.jpg")
+        let link = tree.root.appendingPathComponent("Linked")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: pictures)
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root)
+        m.move([pictures], into: link.appendingPathComponent("Sub"), how: .copy)
+        await waitUntil { m.transfersRunning == 0 }
+        m.move([a], into: link, how: .copy)
+        await waitUntil { m.transfersRunning == 0 }
+        m.move([a], into: link, how: .move)
+        await waitUntil { m.transfersRunning == 0 }
+        XCTAssertTrue(spy.copied.isEmpty, "\(spy.copied)")
+        XCTAssertTrue(spy.moved.isEmpty, "\(spy.moved)")
+        XCTAssertTrue(spy.reported.isEmpty, "\(spy.reported)")
+        XCTAssertEqual(m.undoHistory.undoSteps.count, 0)
+    }
+
+    /// Many items moved at once: each is checked against the others by its
+    /// folders, not against every other item.
+    func testManyItemsGoTogetherAndOneInsideAnotherGoesWithIt() async throws {
+        let tree = try TempTree(self)
+        let sorted = try tree.folder("Sorted")
+        try tree.folder("Trip")
+        let inside = try tree.file("Trip/x.jpg")
+        var sources = [tree.root.appendingPathComponent("Trip"), inside]
+        for i in 0..<300 { sources.append(try tree.file("f\(i).jpg")) }
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root)
+        m.move(sources, into: sorted, how: .move)
+        await waitUntil { m.transfersRunning == 0 }
+        XCTAssertEqual(spy.moved.count, 301, "x.jpg goes with its folder")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sorted.appendingPathComponent("Trip/x.jpg").path))
     }
 
     func testTrashCancelledKeepsFile() async throws {
@@ -3261,25 +3334,30 @@ final class ReviewFixTests: XCTestCase {
     }
 
     /// ".ts" by its content: a transport stream is a video, TypeScript is
-    /// not; a file written anew is looked at again.
+    /// not; a file written anew is looked at again. Read by the listings
+    /// and walks (`isTransportStream`); `mediaKind` only asks what is kept,
+    /// so it never reads the disk (it runs on the main thread).
     func testATSFileIsAVideoOnlyWhenItIsATransportStream() throws {
         let tree = try TempTree(self)
         let clip = try XCTUnwrap(Bundle.module.url(forResource: "clip", withExtension: "ts", subdirectory: "Videos"))
         let recording = try tree.file("Recording.ts")
         try FileManager.default.removeItem(at: recording)
         try FileManager.default.copyItem(at: clip, to: recording)
+        XCTAssertNil(BrowserModel.mediaKind(of: recording), "not read yet: nothing kept")
+        XCTAssertTrue(BrowserModel.isTransportStream(recording))
         XCTAssertEqual(BrowserModel.mediaKind(of: recording), .video)
 
         let code = try tree.file("main.ts")
         try Data("export const answer: number = 42;\n".utf8).write(to: code)
-        XCTAssertNil(BrowserModel.mediaKind(of: code))
+        XCTAssertFalse(BrowserModel.isTransportStream(code))
         XCTAssertNil(BrowserModel.mediaKind(of: code), "the kept answer")
         try FileManager.default.removeItem(at: code)
         try FileManager.default.copyItem(at: clip, to: code)
-        XCTAssertEqual(BrowserModel.mediaKind(of: code), .video, "written anew: read again")
+        XCTAssertTrue(BrowserModel.isTransportStream(code), "written anew: read again")
+        XCTAssertEqual(BrowserModel.mediaKind(of: code), .video)
 
         XCTAssertNil(BrowserModel.mediaKind(of: tree.root.appendingPathComponent("missing.ts")))
-        XCTAssertNil(BrowserModel.mediaKind(of: URL(fileURLWithPath: tree.root.path + "/Holiday.zip/a.ts")), "inside an archive")
+        XCTAssertFalse(BrowserModel.isTransportStream(URL(fileURLWithPath: tree.root.path + "/Holiday.zip/a.ts")), "inside an archive")
     }
 
     /// SVG is a picture like any other, drawn sharp at the size asked for.
@@ -3425,24 +3503,53 @@ final class ReviewFixTests: XCTestCase {
     }
 
     /// A preview listing made before the pictures arrived deeper down (the
-    /// folder's own date stays the same) is let go once the folder is found
-    /// to hold media, so the tile lists again and shows them.
+    /// folder's own date stays the same; here learnt from a search, which
+    /// says nothing of media) is let go once the folder is found to hold
+    /// media, so the tile lists again and shows them.
     func testAnEmptyPreviewListingIsListedAgainWhenMediaTurnUpBelow() async throws {
         let tree = try TempTree(self)
         try tree.folder("A/B/C")
         let top = tree.root.appendingPathComponent("A")
         let cache = FolderPreviewCache()
-        let before = await cache.files(in: top)
-        XCTAssertEqual(before, [])
-        let date = try XCTUnwrap(try top.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+        cache.learn(top, files: [])
         try tree.file("A/B/C/x.svg")
-        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: top.path)
         let cached = await cache.files(in: top)
-        XCTAssertEqual(cached, [], "the folder's own date is the same: the listing holds")
+        XCTAssertEqual(cached, [], "the listing holds")
         let found = await cache.containsMedia(top)
         XCTAssertEqual(found, true)
         let again = await cache.files(in: top)
         XCTAssertEqual(again.map(\.lastPathComponent), ["x.svg"])
+    }
+
+    /// What a search learnt about a folder carries no date of the folder:
+    /// at the next check it is looked at again, so media arriving since
+    /// (the folder left, no watch on it) are found.
+    func testWhatASearchLearntIsCheckedAgain() async throws {
+        let tree = try TempTree(self)
+        try tree.folder("A/B")
+        let top = tree.root.appendingPathComponent("A")
+        let cache = FolderPreviewCache(recheckAfter: 0)
+        cache.learn(top, hasMedia: false)
+        try tree.file("A/B/x.jpg")
+        let found = await cache.containsMedia(top)
+        XCTAssertEqual(found, true)
+    }
+
+    /// The previews' walk tells whether the folder holds media: a folder
+    /// without any is known as such from that one walk.
+    func testThePreviewWalkTellsAFolderHoldsNoMedia() async throws {
+        let tree = try TempTree(self)
+        try tree.file("A/B/notes.txt")
+        let top = tree.root.appendingPathComponent("A")
+        let walked = await BrowserModel.folderPreviews(in: top)
+        XCTAssertEqual(walked.files, [])
+        guard case .none = walked.media else { return XCTFail("\(walked.media)") }
+        let cache = FolderPreviewCache()
+        _ = await cache.files(in: top)
+        // Media arriving now aren't seen: the answer came from the same walk
+        try tree.file("A/B/x.jpg")
+        let found = await cache.containsMedia(top)
+        XCTAssertEqual(found, false)
     }
 
     func testFolderPreviewListIsCachedPerFolder() async throws {
@@ -4490,24 +4597,27 @@ final class SafeTransferTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: target.path), ["a.jpg"], "no cut-off copy left")
 
         let old = target.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
-        let fresh = target.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
+        let foreign = target.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
         let alike = target.appendingPathComponent(LiveFiles.partialCopyPrefix + "mine")
-        for url in [old, fresh, alike] { try Data(count: 5).write(to: url) }
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 86400)], ofItemAtPath: old.path)
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 86400)], ofItemAtPath: alike.path)
-        // One this process is writing stays, however old
+        for url in [old, foreign, alike] { try Data(count: 5).write(to: url) }
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 86400)], ofItemAtPath: foreign.path)
+        // Begun by the app in a launch that ended during the copy: recorded
+        // in the defaults, not under way in this one
+        PartialCopies(defaults: .standard).begin(old)
+        // One this process is writing stays
         let running = target.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
         try Data(count: 5).write(to: running)
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 86400)], ofItemAtPath: running.path)
         PartialCopies.shared.begin(running)
         XCTAssertFalse(LiveFiles.removeIfLeftOver(running), "a copy under way")
         PartialCopies.shared.end(running)
-        XCTAssertTrue(LiveFiles.removeIfLeftOver(running))
+        XCTAssertFalse(LiveFiles.removeIfLeftOver(running), "finished: not a leftover of the app's")
+        try FileManager.default.removeItem(at: running)
         let m = makeModel()
         await openAndWait(m, target)
         XCTAssertEqual(m.names, ["..", "a.jpg"])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path), "a leftover is removed")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: fresh.path), "one written lately may be another Mac's copy")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path), "the app's leftover is removed")
+        XCTAssertFalse(PartialCopies.shared.isLeftOver(old), "and no longer recorded")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: foreign.path), "one the app didn't write stays, however old")
         XCTAssertTrue(FileManager.default.fileExists(atPath: alike.path), "only the exact pattern")
     }
 
@@ -4735,15 +4845,14 @@ final class LinkTests: XCTestCase {
         LiveFiles.launch = { launched.append(($0, $1)) }
         defer { LiveFiles.launch = saved }
 
-        let live = FileActions.live
-        live.openInDefaultApp(holiday)
-        live.openInDefaultApp(script)
-        live.openOtherFile(readme)
-        live.openOtherFile(script)
+        await LiveFiles.openWithDefaultApp(holiday)
+        await LiveFiles.openWithDefaultApp(script)
+        await LiveFiles.openOtherFile(readme)
+        await LiveFiles.openOtherFile(script)
         XCTAssertTrue(launched.isEmpty, "\(launched.map(\.item.lastPathComponent))")
-        live.openInDefaultApp(photo)
-        live.openOtherFile(notes)
-        live.openOtherFile(site)
+        await LiveFiles.openWithDefaultApp(photo)
+        await LiveFiles.openOtherFile(notes)
+        await LiveFiles.openOtherFile(site)
         XCTAssertEqual(launched.map(\.item.absoluteString), [photo.absoluteString, notes.absoluteString, "https://example.com/"])
         XCTAssertEqual(launched.map { $0.app != nil }, [true, true, false], "a web address goes to the browser")
 
@@ -4759,7 +4868,48 @@ final class LinkTests: XCTestCase {
         m.selectEntry(named: "photo.jpg")
         m.openInDefaultApp()
         m.open(try XCTUnwrap(others["notes.txt"]))
-        XCTAssertEqual(launched.map(\.item.lastPathComponent), ["photo.jpg", "notes.txt"])
+        await waitUntil { launched.count >= 2 }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(Set(launched.map(\.item.lastPathComponent)), ["photo.jpg", "notes.txt"])
+    }
+
+    /// The app is the one for the item's type: a file's own "Open With"
+    /// choice (made by whoever made the file, as on a stick) is not
+    /// followed, and a program named like a picture or a text isn't
+    /// handed to any app.
+    func testTheAppIsTheTypesNotTheFilesOwnChoice() async throws {
+        let tree = try TempTree(self)
+        let photo = try tree.file("photo.jpg", bytes: 10)
+        // The binding LaunchServices keeps per file, set to Terminal
+        let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
+        let binding = try PropertyListSerialization.data(fromPropertyList: [
+            "bundleidentifier": "com.apple.Terminal", "path": terminal.path, "version": 0] as [String: Any], format: .binary, options: 0)
+        let set = binding.withUnsafeBytes { setxattr(photo.path, "com.apple.LaunchServices.OpenWith", $0.baseAddress, $0.count, 0, 0) }
+        XCTAssertEqual(set, 0)
+        let app = try XCTUnwrap(LiveFiles.app(for: photo))
+        XCTAssertNotEqual(app.lastPathComponent, "Terminal.app")
+        XCTAssertEqual(app, NSWorkspace.shared.urlForApplication(toOpen: .jpeg))
+
+        let script = tree.root.appendingPathComponent("Holiday.jpg")
+        try "#!/bin/sh\necho hi\n".write(to: script, atomically: true, encoding: .utf8)
+        let notes = tree.root.appendingPathComponent("notes.txt")
+        try "#!/bin/zsh\nopen -a Calculator\n".write(to: notes, atomically: true, encoding: .utf8)
+        let binary = tree.root.appendingPathComponent("photo2.jpg")
+        try Data([0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0]).write(to: binary)
+        for url in [script, notes, binary] {
+            XCTAssertTrue(LiveFiles.holdsProgram(url), url.lastPathComponent)
+            XCTAssertNil(LiveFiles.app(for: url), url.lastPathComponent)
+        }
+        XCTAssertFalse(LiveFiles.holdsProgram(photo))
+        var launched: [URL] = []
+        let saved = LiveFiles.launch
+        LiveFiles.launch = { item, _ in launched.append(item) }
+        defer { LiveFiles.launch = saved }
+        let opened = await LiveFiles.openWithDefaultApp(script)
+        let openedText = await LiveFiles.openOtherFile(notes)
+        XCTAssertFalse(opened)
+        XCTAssertFalse(openedText)
+        XCTAssertTrue(launched.isEmpty)
     }
 
     /// Drives on the drives' level are mounted and ejected by the system:
@@ -4952,5 +5102,191 @@ final class ChangeLogTests: XCTestCase {
         m.moveSelectionToTrash()
         await waitUntil { m.names == ["..", "b.jpg", "d.jpg", "e.jpg"] }
         XCTAssertEqual(m.selectedEntry?.name, "d.jpg")
+    }
+}
+
+/// Drops move only what the app's own tile drag carries: another app can
+/// offer data of the tile type, never the token of the drag under way.
+@MainActor
+final class TileDragTests: XCTestCase {
+    func testOnlyTheAppsOwnTileDragIsTaken() async throws {
+        func foreign(_ data: Data) -> NSItemProvider {
+            let provider = NSItemProvider()
+            provider.registerDataRepresentation(forTypeIdentifier: TileDrag.type.identifier, visibility: .all) { done in
+                done(data, nil)
+                return nil
+            }
+            return provider
+        }
+        var taken: [[URL]] = []
+        let a = URL(fileURLWithPath: "/tmp/a.jpg")
+        TileDrag.loadURLs([foreign(try PropertyListEncoder().encode(["/etc/hosts"]))]) { taken.append($0) }
+        let own = TileDrag.ownProvider(file: a, paths: [a.path])
+        TileDrag.loadURLs([foreign(Data(UUID().uuidString.utf8))]) { taken.append($0) }
+        TileDrag.loadURLs([own]) { taken.append($0) }
+        await waitUntil { !taken.isEmpty }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(taken, [[a]])
+        // Dropped once: the same drag's data takes nothing more
+        TileDrag.loadURLs([own]) { taken.append($0) }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(taken, [[a]])
+        XCTAssertNil(TileDrag.current)
+    }
+}
+
+/// Redo Copy copies the item it copied before, never another one that
+/// took its name since.
+@MainActor
+final class RedoCopyTests: XCTestCase {
+    func testRedoCopyRefusesAnotherItemUnderTheSourcesName() async throws {
+        let tree = try TempTree(self)
+        let a = try tree.file("a.jpg", bytes: 10)
+        let target = try tree.folder("Sorted")
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root)
+        m.move([a], into: target, how: .copy)
+        await waitUntil { m.transfersRunning == 0 && FileManager.default.fileExists(atPath: target.appendingPathComponent("a.jpg").path) }
+        m.undo()
+        await waitUntil { !m.undoHistory.running && !FileManager.default.fileExists(atPath: target.appendingPathComponent("a.jpg").path) }
+        XCTAssertEqual(m.undoHistory.redoSteps.count, 1)
+        // Another photo of the same name
+        try FileManager.default.removeItem(at: a)
+        try Data(count: 20).write(to: a)
+        let copiesBefore = spy.copied.count
+        m.redo()
+        await waitUntil { !m.undoHistory.running }
+        XCTAssertEqual(spy.copied.count, copiesBefore, "not copied")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: target.appendingPathComponent("a.jpg").path))
+        XCTAssertFalse(spy.reported.isEmpty)
+    }
+}
+
+/// An Undo the user says no to (its Trash question) puts its step back
+/// where it was, under a step recorded while the question was up.
+@MainActor
+final class UndoOrderTests: XCTestCase {
+    func testAStepRecordedDuringTheTrashQuestionStaysOnTop() async throws {
+        let tree = try TempTree(self)
+        let spy = FileActionsSpy()
+        var actions = spy.actions
+        var m: BrowserModel!
+        actions.confirmTrash = { _, _ in
+            m.undoHistory.record(UndoStep(kind: .rename, parts: [.moved(tree.root.appendingPathComponent("x"), to: tree.root.appendingPathComponent("y"), identity: nil)]))
+            return false
+        }
+        m = BrowserModel(defaults: makeTestDefaults(), fileActions: actions)
+        await openAndWait(m, tree.root)
+        m.newFolderRequested = true
+        _ = try await m.createFolder(named: "New")
+        XCTAssertEqual(m.undoHistory.undoSteps.map(\.kind), [.newFolder])
+        m.undo()
+        XCTAssertEqual(m.undoHistory.undoSteps.map(\.kind), [.newFolder, .rename])
+    }
+}
+
+/// History locations follow a batch of changes through one lookup, as
+/// they do change by change.
+final class HistoryLookupTests: XCTestCase {
+    func testALocationFollowsABatchAsItFollowsEachChange() {
+        func url(_ path: String, folder: Bool = false) -> URL { URL(fileURLWithPath: path, isDirectory: folder) }
+        let batches: [[FileChange]] = [
+            [.moved(url("/x/A", folder: true), to: url("/x/B", folder: true)), .removed(url("/x/C/c.jpg"))],
+            [.moved(url("/x/A", folder: true), to: url("/y/A", folder: true)), .moved(url("/y/A", folder: true), to: url("/z/A", folder: true))],
+            [.removed(url("/x/A", folder: true))],
+        ]
+        let locations = [
+            BrowserModel.Location(folder: url("/x/A/in", folder: true), selected: url("/x/A/in/a.jpg")),
+            BrowserModel.Location(folder: url("/x/C", folder: true), selected: url("/x/C/c.jpg")),
+            BrowserModel.Location(folder: url("/x", folder: true), selected: url("/x/A", folder: true)),
+        ]
+        for changes in batches {
+            let lookup = FileChanges(changes)
+            for location in locations {
+                let one = changes.reduce(location) { $1.apply(to: $0) }
+                let batch = lookup.apply(to: location)
+                XCTAssertEqual(batch.folder.path, one.folder.path)
+                XCTAssertEqual(batch.selected?.path, one.selected?.path)
+            }
+        }
+    }
+}
+
+/// A name held by a link that leads nowhere is taken: Keep Both is offered,
+/// not a failure.
+final class ConflictTests: XCTestCase {
+    func testADanglingLinkHoldsTheName() throws {
+        let tree = try TempTree(self)
+        let source = try tree.file("a/x.jpg")
+        let target = try tree.folder("b").appendingPathComponent("x.jpg")
+        try FileManager.default.createSymbolicLink(atPath: target.path, withDestinationPath: "/nowhere/at/all")
+        XCTAssertTrue(LiveFiles.conflicts(target, source))
+        XCTAssertFalse(LiveFiles.conflicts(tree.root.appendingPathComponent("b/free.jpg"), source))
+        XCTAssertFalse(LiveFiles.conflicts(source, source), "the item itself")
+    }
+}
+
+/// A search's results follow the app's changes as the grid does: a link
+/// whose folder was renamed leads to it under its new name.
+@MainActor
+final class SearchRunTests: XCTestCase {
+    func testALinkResultFollowsItsFolder() {
+        let link = URL(fileURLWithPath: "/x/Search/Photos link", isDirectory: true)
+        let target = URL(fileURLWithPath: "/x/A/Photos", isDirectory: true)
+        let entry = GridEntry(url: link, kind: .folder, linkTarget: target)
+        let run = SearchRun(matcher: NameMatcher("photos"), root: URL(fileURLWithPath: "/x/Search", isDirectory: true), results: [entry])
+        run.apply(.moved(target, to: URL(fileURLWithPath: "/x/A/Pics", isDirectory: true)))
+        XCTAssertEqual(run.results.first?.url.path, link.path)
+        XCTAssertEqual(run.results.first?.linkTarget?.path, "/x/A/Pics")
+    }
+}
+
+/// A file that couldn't be opened when its first bytes were wanted is read
+/// again next time, not kept as "nothing".
+final class SnifferTests: XCTestCase {
+    func testAFileThatCouldntBeOpenedIsReadAgain() throws {
+        let tree = try TempTree(self)
+        let file = tree.root.appendingPathComponent("IMG")
+        try Data([0xFF, 0xD8, 0xFF, 0xE0] + [UInt8](repeating: 0, count: 60)).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        addTeardownBlock { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path) }
+        let sniffer = ContentSniffer()
+        XCTAssertNil(sniffer.content(of: file))
+        XCTAssertTrue(sniffer.needsReading(file, size: 64))
+    }
+}
+
+/// A folder inside that can't be read leaves a walk not whole: the tile
+/// isn't greyed as holding nothing, as nothing is known about it.
+final class UnreadableSubfolderTests: XCTestCase {
+    func testAFolderThatCantBeReadIsNotKnownEmpty() async throws {
+        let tree = try TempTree(self)
+        let locked = try tree.folder("A/locked")
+        try tree.file("A/locked/x.jpg")
+        try tree.file("A/notes.txt")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        addTeardownBlock { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        let a = tree.root.appendingPathComponent("A")
+        let found = await BrowserModel.containsMedia(a)
+        XCTAssertNil(found)
+        for breadthFirst in [true, false] {
+            XCTAssertEqual(FolderWalk(root: a, breadthFirst: breadthFirst).run { _ in true }, .gaveUp, "\(breadthFirst)")
+        }
+    }
+}
+
+/// Folder tiles count a link as the listing does: by what it points to.
+final class LinkKindTests: XCTestCase {
+    func testALinkNamedLikeAPhotoToAScriptHoldsNoMedia() async throws {
+        let tree = try TempTree(self)
+        let script = try tree.file("elsewhere/run.sh", bytes: 10)
+        let folder = try tree.folder("A")
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("photo.jpg"), withDestinationURL: script)
+        XCTAssertFalse(BrowserModel.leadsToItsKind(folder.appendingPathComponent("photo.jpg")))
+        let files = await BrowserModel.folderPreviewFiles(in: folder)
+        XCTAssertEqual(files, [])
+        let found = await BrowserModel.containsMedia(folder)
+        XCTAssertEqual(found, false)
     }
 }

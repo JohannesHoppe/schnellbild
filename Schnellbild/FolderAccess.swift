@@ -23,8 +23,9 @@ import Security
 /// A grant on a volume that isn't there (a NAS asleep, a USB disk
 /// unplugged) is kept as it is and tried again when a volume mounts or a
 /// place inside it is opened (`retry(covering:)`). One whose volume is
-/// mounted but that no longer resolves, or resolves into the Trash, names
-/// an item that is gone: it is dropped.
+/// mounted but that no longer resolves, while the volume answers that the
+/// item isn't there, or that resolves into the Trash, names an item that is
+/// gone: it is dropped.
 ///
 /// Bookmarks are resolved off the main thread (a share that is mounted but
 /// doesn't answer holds the resolution until its timeout); reading a
@@ -70,6 +71,12 @@ final class FolderAccess {
         /// only under /Volumes.
         var volume: @Sendable (Data) -> String? = { data in
             URL.resourceValues(forKeys: [.volumeURLKey], fromBookmarkData: data)?.volume.map(BrowserModel.canonicalPath)
+        }
+        /// Whether the volume says the item at a path isn't there (no such
+        /// file); a share that doesn't answer says nothing. Waits on the disk.
+        var isMissing: @Sendable (String) -> Bool = { path in
+            var info = stat()
+            return lstat(path, &info) != 0 && (errno == ENOENT || errno == ENOTDIR)
         }
 
         static let live = System(
@@ -235,7 +242,10 @@ final class FolderAccess {
                 // No path at all: no bookmark (damaged data), nothing it could ever open
                 guard let path = system.path(data) else { return .gone }
                 if mounted == nil { mounted = system.mountedVolumes() }
-                return mounted!.contains(system.volume(data) ?? volume(of: path)) ? .gone : .waiting(path: path)
+                // Gone only when its volume answers that it isn't there: a
+                // share listed as mounted that doesn't answer (a NAS asleep,
+                // a network left) keeps it
+                return mounted!.contains(system.volume(data) ?? volume(of: path)) && system.isMissing(path) ? .gone : .waiting(path: path)
             }
             let path = BrowserModel.canonicalPath(url)
             guard !isInTrash(path) else { return .gone }
