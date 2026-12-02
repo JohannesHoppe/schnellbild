@@ -610,6 +610,8 @@
 "Download" = "ダウンロード";
 "Not finished" = "未完了";
 "In progress, the file is growing" = "進行中（ファイルが増え続けています）";
+"Damaged" = "破損";
+"Data" = "データ";
 "This video can't play until its download is finished: the part that tells how to play it lies at the end of the file." = "このビデオはダウンロードが完了するまで再生できません。再生に必要な情報がファイルの末尾にあります。";
 /* About window: the license texts */
 "In Schnellbild" = "Schnellbild での用途";

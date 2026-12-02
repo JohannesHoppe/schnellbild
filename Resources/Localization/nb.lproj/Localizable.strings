@@ -610,6 +610,8 @@
 "Download" = "Nedlasting";
 "Not finished" = "Ikke fullført";
 "In progress, the file is growing" = "Pågår, filen vokser fortsatt";
+"Damaged" = "Skadet";
+"Data" = "Data";
 "This video can't play until its download is finished: the part that tells how to play it lies at the end of the file." = "Videoen kan først spilles av når nedlastingen er fullført: det som trengs for å spille den av, ligger på slutten av filen.";
 /* About window: the license texts */
 "In Schnellbild" = "I Schnellbild";

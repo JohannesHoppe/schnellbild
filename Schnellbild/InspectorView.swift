@@ -28,6 +28,9 @@ struct InspectorView: View {
     /// between two looks); with its size now.
     @State private var growing = false
     @State private var downloadedSize: Int64?
+    /// Whether the file holds all its data (`Integrity`), read after its
+    /// report (the app's decoders note what they found while decoding).
+    @State private var integrity: Integrity?
 
     static let width: CGFloat = 320
     /// The widest the labels' column gets, about two fifths of the rows' width
@@ -244,6 +247,10 @@ struct InspectorView: View {
                 rows[size] = InfoRow(label: String(localized: "Size"), value: FileReport.sizeText(Int(downloadedSize)))
             }
         }
+        // Cut short or damaged: after its kind and format
+        if let row = FileReport.integrityRow(for: entry, integrity: integrity) {
+            rows.insert(row, at: rows.firstIndex { $0.label == String(localized: "Size") } ?? rows.count)
+        }
         if let created { rows.append(InfoRow(label: String(localized: "Created"), value: Self.dateText(created))) }
         if let modified = entry.modDate { rows.append(InfoRow(label: String(localized: "Date Modified"), value: Self.dateText(modified))) }
         rows.append(InfoRow(label: String(localized: "Path"), value: entry.url.path))
@@ -356,6 +363,7 @@ struct InspectorView: View {
             reportRead = false
             facts = nil
             created = nil
+            integrity = nil
             filter = ""
         }
         let kind = entry.kind
@@ -410,6 +418,10 @@ struct InspectorView: View {
         guard !Task.isCancelled else { return }
         (report, facts, created) = found
         reportRead = true
+        // After the report: a picture the app decodes has been decoded by now
+        let integrity = entry.isMedia ? await Integrity.of(url) : nil
+        guard !Task.isCancelled else { return }
+        self.integrity = integrity
         loaded = url
     }
 

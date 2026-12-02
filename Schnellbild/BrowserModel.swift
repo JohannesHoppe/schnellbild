@@ -2132,6 +2132,29 @@ final class BrowserModel: ObservableObject {
     /// The picture whose upscaled version (`Upscaling`) is on screen, for the
     /// badge; nil while the picture is shown as decoded (`FullImageView`).
     @Published var upscaledShown: URL?
+    /// What the item on screen holds of its data (`Integrity`), as the full
+    /// view found it once the picture was decoded or the video opened; for
+    /// the badge. Another item's is no answer.
+    @Published private(set) var shownIntegrity: ShownIntegrity?
+
+    struct ShownIntegrity: Equatable {
+        let url: URL
+        let integrity: Integrity
+    }
+
+    func integrityFound(_ integrity: Integrity, for url: URL) {
+        let found = ShownIntegrity(url: url, integrity: integrity)
+        if shownIntegrity != found { shownIntegrity = found }
+    }
+
+    /// What the badge says of the entry's data: a download not finished or
+    /// an archive's entry past the part read (`unfinishedNote`, as its
+    /// tile), else what the full view found; nil for a whole file.
+    func integrityNote(of entry: GridEntry) -> String? {
+        if let note = entry.unfinishedNote { return note }
+        guard let shown = shownIntegrity, shown.url == entry.url else { return nil }
+        return shown.integrity.note
+    }
 
     /// The histogram and clipping warning (H): over a photo in the full
     /// view and the slideshow, the histogram panel and the clipped pixels

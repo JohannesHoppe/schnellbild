@@ -610,6 +610,8 @@
 "Download" = "Stahování";
 "Not finished" = "Nedokončeno";
 "In progress, the file is growing" = "Probíhá, soubor stále roste";
+"Damaged" = "Poškozené";
+"Data" = "Data";
 "This video can't play until its download is finished: the part that tells how to play it lies at the end of the file." = "Toto video nelze přehrát, dokud se nedokončí stahování: údaje potřebné k přehrání jsou na konci souboru.";
 /* About window: the license texts */
 "In Schnellbild" = "Ve Schnellbildu";

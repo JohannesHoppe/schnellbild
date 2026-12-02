@@ -332,6 +332,13 @@ struct VideoDetailView: View {
                 await playInVLC(from: resume)
             }
         }
+        // Whether the file holds all its data (`Integrity`: its frame read
+        // in a few small parts), for the badge; again when a download grew
+        .task(id: Opening(url: url, count: opening)) {
+            let integrity = await Integrity.of(url)
+            guard !Task.isCancelled else { return }
+            model.integrityFound(integrity, for: url)
+        }
         // A download still growing: once more data has arrived, a video that
         // stopped where the data ended (or couldn't start) opens again, on
         // from where it stood

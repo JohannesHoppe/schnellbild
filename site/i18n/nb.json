@@ -82,7 +82,7 @@
     ],
     [
       "Krasjer ikke",
-      "Ødelagte filer, rare formater og trege disker viser en plassholder, og appen fortsetter å kjøre."
+      "Avkortede eller skadede filer vises så langt de rekker, og appen sier fra; det som ikke kan vises i det hele tatt, får en plassholder, og appen fortsetter å kjøre."
     ]
   ],
   "offlineBadge": "Ingen tilkobling til internett",

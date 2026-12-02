@@ -82,7 +82,7 @@
     ],
     [
       "Ei kaadu",
-      "Rikkinäiset tiedostot, oudot formaatit ja hitaat levyt näyttävät paikkamerkin, ja ohjelma toimii edelleen."
+      "Kesken jääneet tai vioittuneet tiedostot näkyvät niin pitkälle kuin ne riittävät, ja ohjelma kertoo sen; mitä ei voi näyttää lainkaan, saa paikkamerkin, ja ohjelma toimii edelleen."
     ]
   ],
   "offlineBadge": "Ei mitään yhteyttä internetiin",

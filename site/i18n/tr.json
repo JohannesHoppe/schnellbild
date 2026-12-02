@@ -82,7 +82,7 @@
     ],
     [
       "Çökmez",
-      "Bozuk dosyalar, alışılmadık biçimler ve yavaş diskler bir yer tutucu gösterir, uygulama çalışmaya devam eder."
+      "Yarım kalmış veya bozuk dosyalar gidebildiği yere kadar gösterilir ve uygulama bunu belirtir; hiç gösterilemeyen bir yer tutucu alır, uygulama çalışmaya devam eder."
     ]
   ],
   "offlineBadge": "İnternete sıfır bağlantı",

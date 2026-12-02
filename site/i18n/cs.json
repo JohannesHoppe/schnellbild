@@ -82,7 +82,7 @@
     ],
     [
       "Nespadne",
-      "Poškozené soubory, neobvyklé formáty a pomalé disky zobrazí zástupný symbol a aplikace běží dál."
+      "Neúplné nebo poškozené soubory se zobrazí, kam až to jde, a aplikace to řekne; co zobrazit nejde vůbec, dostane zástupný symbol a aplikace běží dál."
     ]
   ],
   "offlineBadge": "Žádné připojení k internetu",

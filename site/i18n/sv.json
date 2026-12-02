@@ -82,7 +82,7 @@
     ],
     [
       "Kraschar inte",
-      "Trasiga filer, udda format och långsamma diskar visar en platshållare, och appen fortsätter att fungera."
+      "Avkortade eller skadade filer visas så långt de räcker, och appen säger det; det som inte går att visa alls får en platshållare, och appen fortsätter att fungera."
     ]
   ],
   "offlineBadge": "Ingen anslutning till internet",

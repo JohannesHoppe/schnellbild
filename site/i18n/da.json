@@ -82,7 +82,7 @@
     ],
     [
       "Går ikke ned",
-      "Ødelagte filer, mærkelige formater og langsomme diske viser en pladsholder, og appen kører videre."
+      "Afkortede eller beskadigede filer vises så langt de rækker, og appen siger det; hvad der slet ikke kan vises, får en pladsholder, og appen kører videre."
     ]
   ],
   "offlineBadge": "Ingen forbindelse til internettet",

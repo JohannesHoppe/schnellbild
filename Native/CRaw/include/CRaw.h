@@ -34,6 +34,9 @@ typedef struct {
     const uint8_t *data;
     size_t size;
     void *opaque;
+    /// What LibRaw said of the raw data while developing it: 0 nothing,
+    /// 1 damaged data (it went on), 2 the data ended early.
+    int data_error;
 } SBRawPicture;
 
 /// Limits handed to LibRaw: the most memory a raw image may take, and
@@ -58,7 +61,8 @@ int sb_raw_thumbnail(const void *bytes, size_t size, SBRawLimits limits, int max
 /// as does a picture of more pixels than `limits.max_pixels`. `facts` (may
 /// be NULL) as for sb_raw_thumbnail. `cancel`: watched during the work
 /// (another thread sets it), nonzero stops it, also inside LibRaw's raw
-/// decoders. Returns 0 or an error.
+/// decoders. `out->data_error` says whether LibRaw found the raw data
+/// damaged or ending early on the way. Returns 0 or an error.
 int sb_raw_develop(const void *bytes, size_t size, SBRawLimits limits, int half, const int *cancel, SBRawPicture *out,
                    SBRawFacts *facts);
 

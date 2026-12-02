@@ -82,7 +82,7 @@
     ],
     [
       "Non va in crash",
-      "File danneggiati, formati strani e dischi lenti mostrano un segnaposto, e l’app continua a funzionare."
+      "I file troncati o danneggiati si vedono fin dove arrivano, e l’app lo dice; ciò che non si può mostrare riceve un segnaposto, e l’app continua a funzionare."
     ]
   ],
   "offlineBadge": "Nessuna connessione a Internet",

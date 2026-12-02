@@ -82,7 +82,7 @@
     ],
     [
       "Stürzt nicht ab",
-      "Kaputte Dateien, seltsame Formate und langsame Laufwerke zeigen einen Platzhalter, und die App läuft weiter."
+      "Unvollständige oder beschädigte Dateien zeigt sie, so weit es geht, und sagt es dazu; was sich gar nicht zeigen lässt, bekommt einen Platzhalter, und die App läuft weiter."
     ]
   ],
   "offlineBadge": "Null Verbindung ins Internet",
