@@ -652,7 +652,10 @@ final class VisualUITests: SchnellbildUITestCase {
         print("VLC switched to software at about \(before) ms (label); last picture luma \(last ?? -1), next \(next ?? -1)")
         if let last, let next {
             XCTAssertGreaterThanOrEqual(next, last - 2, "it went back: luma \(last) → \(next) (0.9 a picture)")
-            XCTAssertLessThanOrEqual(next, last + 3, "it skipped ahead: luma \(last) → \(next) (0.9 a picture)")
+            // A few pictures ahead are the player running on while it stops
+            // (CI's loaded runners: 4 luma steps, about 0.15 s); skipping
+            // ahead to where the stream was read to lies much further on
+            XCTAssertLessThanOrEqual(next, last + 7, "it skipped ahead: luma \(last) → \(next) (0.9 a picture)")
         } else {
             XCTFail("the pictures around the switch are logged")
         }
