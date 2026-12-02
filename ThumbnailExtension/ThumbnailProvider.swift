@@ -1,5 +1,4 @@
 import AppKit
-import ImageIO
 import QuickLookThumbnailing
 import VLCFrames
 
@@ -44,15 +43,10 @@ final class ThumbnailProvider: QLThumbnailProvider {
 
     /// A picture among the downloads not finished: ImageIO reads it by its
     /// content (QuickLook asks this extension only for the video formats it
-    /// claims and for downloads in progress).
+    /// claims and for downloads in progress), within the app's limits.
     private static func picture(of url: URL, width: Int) -> CGImage? {
-        guard DownloadName.isPartial(url.lastPathComponent), let head = VLCSafety.head(of: url),
-              let probe = CGImageSourceCreateWithData(head as CFData, nil), CGImageSourceGetType(probe) != nil,
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                                        kCGImageSourceCreateThumbnailWithTransform: true,
-                                        kCGImageSourceThumbnailMaxPixelSize: max(width, 16)]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        guard DownloadName.isPartial(url.lastPathComponent) else { return nil }
+        return DownloadPicture.thumbnail(of: url, width: width)
     }
 }
 

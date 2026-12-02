@@ -16,15 +16,12 @@ extern "C" {
 typedef struct {
     char make[64];
     char model[64];
-    int raw_width, raw_height;   // the sensor's data
-    int width, height;           // the picture, before turning
-    int flip;                    // LibRaw's: 0, 3 (180°), 5 (90° left), 6 (90° right)
+    int flip;                    // LibRaw's: 0, 3 (180°), 5 (90° left), 6 (90° right), 1, 2, 4, 7 mirrored
     int bits;                    // bits per sample of the raw data, 0 when unknown
     float iso, shutter, aperture, focal_length;
     int64_t timestamp;           // Unix time, 0 when unknown
     int has_gps;
     double latitude, longitude;  // degrees, south and west negative
-    double altitude;             // metres
 } SBRawFacts;
 
 /// A picture LibRaw handed over: `data` holds `size` bytes until
@@ -66,9 +63,6 @@ int sb_raw_develop(const void *bytes, size_t size, SBRawLimits limits, int half,
                    SBRawFacts *facts);
 
 void sb_raw_free(SBRawPicture *picture);
-
-/// LibRaw's version ("0.22.3-Release").
-const char *sb_raw_version(void);
 
 #ifdef __cplusplus
 }

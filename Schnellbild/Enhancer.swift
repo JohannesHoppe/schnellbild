@@ -66,7 +66,9 @@ struct Look: Equatable, Sendable {
     /// channel; darkening mostly scales a pixel by `luminance^(power − 1)`,
     /// which is the curve on its luminance with its hue and saturation kept.
     /// Worked on opaque values, the picture's own alpha put back after (a
-    /// multiply composites with the alpha otherwise).
+    /// multiply composites with the alpha otherwise). Darkening never
+    /// brightens: a value above 1 (an HDR picture in extended light) is
+    /// scaled by the curve's factor at 1, so it keeps its light.
     static func exposed(_ image: CIImage, power: Double) -> CIImage {
         func curve(_ input: CIImage, _ power: Double) -> CIImage {
             let gamma = CIFilter.gammaAdjust()
@@ -75,6 +77,17 @@ struct Look: Equatable, Sendable {
             return gamma.outputImage ?? input
         }
         guard power > 1 else { return curve(image, power) }
+        // x · min(x, 1)^(power − 1): x^power up to 1, x itself above it
+        func darkened(_ input: CIImage, by factorOf: CIImage) -> CIImage {
+            let clamped = CIFilter.colorClamp()
+            clamped.inputImage = factorOf
+            clamped.minComponents = CIVector(x: 0, y: 0, z: 0, w: 0)
+            clamped.maxComponents = CIVector(x: 1, y: 1, z: 1, w: 1)
+            let multiplied = CIFilter.multiplyCompositing()
+            multiplied.inputImage = input
+            multiplied.backgroundImage = curve(clamped.outputImage ?? factorOf, power - 1)
+            return multiplied.outputImage ?? curve(input, power)
+        }
         let opaque = image.unpremultiplyingAlpha().settingAlphaOne(in: image.extent)
         let luminance = CIFilter.colorMatrix()
         luminance.inputImage = opaque
@@ -86,12 +99,9 @@ struct Look: Equatable, Sendable {
         luminance.biasVector = CIVector(x: 0, y: 0, z: 0, w: 1)
         guard let grey = luminance.outputImage else { return curve(image, power) }
         // (multiply compositing keeps values above 1, an HDR picture's light)
-        let scaled = CIFilter.multiplyCompositing()
-        scaled.inputImage = opaque
-        scaled.backgroundImage = curve(grey, power - 1)
         let mixed = CIFilter.dissolveTransition()
-        mixed.inputImage = curve(opaque, power)
-        mixed.targetImage = scaled.outputImage
+        mixed.inputImage = darkened(opaque, by: opaque)
+        mixed.targetImage = darkened(opaque, by: grey)
         mixed.time = Float(darkeningKeepsColour)
         let alpha = CIFilter.blendWithAlphaMask()
         alpha.inputImage = mixed.outputImage
@@ -210,7 +220,8 @@ struct PictureStats: Equatable, Sendable {
         var histogram = [Int](repeating: 0, count: 256)
         var sum = 0.0, chroma = 0.0, count = 0
         var pixels: [SIMD3<Float>] = []
-        let every = max(width * height / 1024, 1)
+        // Rounded up: the 1024 samples spread over the whole picture
+        let every = max((width * height + 1023) / 1024, 1)
         for i in stride(from: 0, to: rgba.count, by: 4) {
             // Only what the picture draws: transparent pixels (a logo's
             // background) are left out, half transparent ones counted with

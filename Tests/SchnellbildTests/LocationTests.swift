@@ -101,6 +101,10 @@ final class LocationTests: XCTestCase {
         XCTAssertEqual(seconds.point.latitude, 48.137222, accuracy: 1e-5)
         XCTAssertNil(GeoPoint.iso6709("garbage"))
         XCTAssertNil(GeoPoint.iso6709("+95.0+011.0/"))
+        // An altitude out of every camera's range (∞) is left out, the place kept
+        let endless = try XCTUnwrap(GeoPoint.iso6709("+48.8584+002.2945+" + String(repeating: "9", count: 400) + "/"))
+        XCTAssertNil(endless.altitude)
+        XCTAssertNil(GeoPoint.iso6709("+48.8584+002.2945+150000/")?.altitude)
     }
 
     // MARK: Distance

@@ -325,15 +325,17 @@ enum SubtitleOverlay {
                 }
             }
             func colour(_ c: ASSStyles.RGBA) -> CGColor { CGColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.a) }
-            // Shadows, then outlines, then fills, as libass composes an event
+            // Shadows, then outlines, then fills, as libass composes an event;
+            // outline and shadow in the video's pixels with ScaledBorderAndShadow: no
+            let borderScale = styles.scaledBorderAndShadow ? yScale : 1
             for piece in pieces where piece.style.shadow > 0 && piece.style.back.a > 0 {
-                let offset = CGFloat(piece.style.shadow) * yScale
+                let offset = CGFloat(piece.style.shadow) * borderScale
                 var move = CGAffineTransform(translationX: offset, y: -offset)
                 guard let moved = piece.path.copy(using: &move) else { continue }
-                fill(moved, colour(piece.style.back), border: CGFloat(piece.style.outline) * yScale, in: context)
+                fill(moved, colour(piece.style.back), border: CGFloat(piece.style.outline) * borderScale, in: context)
             }
             for piece in pieces where piece.style.outline > 0 && piece.style.outlineColour.a > 0 {
-                fill(piece.path, colour(piece.style.outlineColour), border: CGFloat(piece.style.outline) * yScale, in: context)
+                fill(piece.path, colour(piece.style.outlineColour), border: CGFloat(piece.style.outline) * borderScale, in: context)
             }
             for piece in pieces where piece.style.primary.a > 0 {
                 fill(piece.path, colour(piece.style.primary), border: 0, in: context)

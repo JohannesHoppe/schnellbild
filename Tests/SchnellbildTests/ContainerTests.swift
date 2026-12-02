@@ -187,8 +187,9 @@ final class ContainerTests: XCTestCase {
 
     /// A transport stream of 188-byte packets: PAT, PMT (one H.264 stream on
     /// PID 0x101), then a PES start per entry of `frames` (its time, 90 kHz)
-    /// followed by that many packets more of the same frame.
-    private func transportStream(_ frames: [(pts: Int64, more: Int)]) -> Data {
+    /// followed by that many packets more of the same frame; the PES starts
+    /// at the indexes in `untimed` state no time.
+    private func transportStream(_ frames: [(pts: Int64, more: Int)], untimed: Set<Int> = []) -> Data {
         func packet(pid: Int, start: Bool, _ payload: [UInt8]) -> [UInt8] {
             let head: [UInt8] = [0x47, (start ? 0x40 : 0) | UInt8(pid >> 8), UInt8(pid & 0xFF), 0x10]
             return head + payload + Array(repeating: 0xFF, count: 184 - payload.count)
@@ -198,15 +199,49 @@ final class ContainerTests: XCTestCase {
                             0x1B, 0xE1, 0x01, 0xF0, 0x00, 0, 0, 0, 0]
         var out = packet(pid: 0, start: true, pat) + packet(pid: 0x100, start: true, pmt)
         let filler = packet(pid: 0x101, start: false, [0, 0, 0])
-        for frame in frames {
+        for (number, frame) in frames.enumerated() {
             let p = frame.pts
             let time: [UInt8] = [0x21 | UInt8((p >> 29) & 0x0E), UInt8((p >> 22) & 0xFF), UInt8(((p >> 14) & 0xFE) | 1),
                                  UInt8((p >> 7) & 0xFF), UInt8(((p << 1) & 0xFE) | 1)]
-            let pes: [UInt8] = [0, 0, 1, 0xE0, 0, 0, 0x80, 0x80, 5] + time + [0, 0, 1, 0x65, 0x88]
+            let pes: [UInt8] = untimed.contains(number) ? [0, 0, 1, 0xE0, 0, 0, 0x80, 0x00, 0, 0, 0, 1, 0x65, 0x88]
+                : [0, 0, 1, 0xE0, 0, 0, 0x80, 0x80, 5] + time + [0, 0, 1, 0x65, 0x88]
             out += packet(pid: 0x101, start: true, pes)
             for _ in 0..<frame.more { out += filler }
         }
         return Data(out)
+    }
+
+    /// A PES start without a time (the second field of a pair; a PTS is
+    /// needed only every 0.7 s) carries on the frame before it: its packets
+    /// belong to that frame and reach the decoder with it.
+    func testAPESWithoutATimeCarriesOnTheFrame() throws {
+        let frames: [(pts: Int64, more: Int)] = [(0, 1), (0, 1), (3600, 1), (7200, 0)]
+        let index = try TransportIndex(MemoryBytes(transportStream(frames, untimed: [1])))
+        let found = try index.frames(inChunk: 0)
+        XCTAssertEqual(found.map(\.time), [0, 3600, 7200])
+        let first = try index.annexB(of: try XCTUnwrap(found.first))
+        let slices = (0..<(first.count - 3)).filter { first[$0..<($0 + 4)] == [0, 0, 1, 0x65] }
+        XCTAssertEqual(slices.count, 2, "both fields' slices")
+        let second = try index.annexB(of: found[1])
+        XCTAssertEqual((0..<(second.count - 3)).filter { second[$0..<($0 + 4)] == [0, 0, 1, 0x65] }.count, 1)
+    }
+
+    /// A stream whose length by its bytes would lie beyond Int64 (the
+    /// head's frames far apart in time, a file of 2^62 bytes): the
+    /// duration is held at the clock's range, no trap.
+    func testADurationByTheBytesBeyondInt64IsHeld() throws {
+        final class Padded: ByteReading, @unchecked Sendable {
+            let data: Data
+            init(_ data: Data) { self.data = data }
+            var length: Int64 { 1 << 62 }
+            func read(at offset: Int64, count: Int) throws -> Data {
+                guard offset < Int64(data.count) else { return Data(count: min(count, 1 << 20)) }
+                return data.subdata(in: Int(offset)..<min(data.count, Int(offset) + count))
+            }
+        }
+        let stream = transportStream([(0, 0), ((1 << 32) - 1, 0)])
+        let index = try TransportIndex(Padded(stream))
+        XCTAssertEqual(index.duration, 1 << 33)
     }
 
     /// A chunk in which no frame starts (a frame larger than a chunk) is
@@ -360,6 +395,75 @@ final class ContainerTests: XCTestCase {
         XCTAssertEqual(huge.ticks(.max), MatroskaIndex.largestTime)
         XCTAssertEqual(huge.ticks(.min), -MatroskaIndex.largestTime)
         XCTAssertEqual(huge.ticks(MatroskaIndex.largestTime), MatroskaIndex.largestTime)
+    }
+
+    /// A BlockGroup shorter than its first child's header (`A0 81 A1 88`:
+    /// a group of one byte, whose Block's size byte lies past the group but
+    /// inside the cluster) ends the group's walk, and the cluster's frames
+    /// after it are still read.
+    func testABlockGroupShorterThanItsChildsHeader() throws {
+        let video = element([0xE0], element([0xB0], [64]) + element([0xBA], [48]))
+        let entry = element([0xAE], element([0xD7], [1]) + element([0x83], [1]) + element([0x86], Array("V_MPEG4/ISO/AVC".utf8))
+                            + element([0x63, 0xA2], [1, 2, 3]) + video)
+        // The group's one byte, then an element 0x88 of 7 bytes that holds the rest
+        let group: [UInt8] = [0xA0, 0x81, 0xA1, 0x88, 0x87] + Array(repeating: 0, count: 7)
+        let block = element([0xA3], [0x81, 0, 40, 0x80, 1, 2])
+        let cluster = element([0x1F, 0x43, 0xB6, 0x75], element([0xE7], [0]) + group + block)
+        let header = element([0x1A, 0x45, 0xDF, 0xA3], element([0x42, 0x82], Array("matroska".utf8)))
+        let segment: [UInt8] = [0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
+            + element([0x16, 0x54, 0xAE, 0x6B], entry) + cluster
+        let index = try MatroskaIndex(MemoryBytes(Data(header + segment)))
+        let frames = try index.frames(inCluster: 0, track: 1)
+        XCTAssertEqual(frames.map(\.time), [40])
+    }
+
+    /// A frame duration that isn't a whole number of timestamp units
+    /// (23.976 and 59.94 frames a second at the default 1 ms) gives the
+    /// time scale its nanoseconds: the frame lasts exactly its DefaultDuration,
+    /// and the frames' times stay exact.
+    func testAnNTSCFrameDurationIsExact() throws {
+        for (duration, bytes) in [(41_708_333, [0x02, 0x7C, 0x6B, 0x2D] as [UInt8]), (16_683_333, [0xFE, 0x91, 0x45])] {
+            let data = matroska(info: element([0x2A, 0xD7, 0xB1], [0x0F, 0x42, 0x40]) + element([0x44, 0x89], float(1000)),
+                                defaultDuration: bytes, clusterTime: [10], relative: 5)
+            let index = try MatroskaIndex(MemoryBytes(data))
+            let track = try XCTUnwrap(index.tracks.first)
+            XCTAssertEqual(Double(index.frameTicks(of: track)) / Double(index.timescale), Double(duration) / 1e9, accuracy: 1e-12)
+            let time = try XCTUnwrap(index.frames(inCluster: 0, track: 1).first).time
+            XCTAssertEqual(Double(index.ticks(time)) / Double(index.timescale), 0.015, accuracy: 1e-12)
+            XCTAssertEqual(index.units(ofTicks: index.ticks(time)), time)
+        }
+    }
+
+    /// DisplayWidth / DisplayHeight (pixels) give the pixels' shape: a DVD's
+    /// 720 × 480 shown as 16:9 has pixels of 32:27; the same as the frame,
+    /// another unit or none give no shape (square pixels).
+    func testTheDisplaySizeGivesThePixelShape() {
+        var track = MatroskaIndex.Track()
+        (track.width, track.height) = (720, 480)
+        XCTAssertNil(MatroskaIndex.pixelAspectRatio(of: track))
+        (track.displayWidth, track.displayHeight) = (853, 480)
+        let shape = MatroskaIndex.pixelAspectRatio(of: track)
+        XCTAssertEqual(Double(shape?.horizontal ?? 0) / Double(shape?.vertical ?? 1), 853.0 / 720, accuracy: 1e-9)
+        (track.displayWidth, track.displayHeight) = (16, 9)
+        XCTAssertEqual(MatroskaIndex.pixelAspectRatio(of: track).map { [$0.horizontal, $0.vertical] }, [32, 27])
+        (track.displayWidth, track.displayHeight) = (720, 480)
+        XCTAssertNil(MatroskaIndex.pixelAspectRatio(of: track))
+        (track.displayWidth, track.displayHeight, track.displayUnit) = (16, 9, 3)
+        XCTAssertNil(MatroskaIndex.pixelAspectRatio(of: track), "a display aspect ratio isn't read as pixels")
+    }
+
+    /// The parameter sets in a real avcC record, and records cut short.
+    func testTheParameterSetsOfAnAVCCRecord() throws {
+        let index = try MatroskaIndex(MemoryBytes(try clip("clip.mkv")))
+        let record = try XCTUnwrap(index.tracks.first?.codecPrivate)
+        let sets = try XCTUnwrap(MatroskaIndex.parameterSets(in: record, hevc: false))
+        XCTAssertEqual(sets.count, 2)
+        XCTAssertEqual(sets.first?.first.map { $0 & 0x1F }, 7, "an SPS")
+        XCTAssertEqual(sets.last?.first.map { $0 & 0x1F }, 8, "a PPS")
+        for cut in 0..<record.count {
+            _ = MatroskaIndex.parameterSets(in: record.prefix(cut), hevc: false)
+            _ = MatroskaIndex.parameterSets(in: record.prefix(cut), hevc: true)
+        }
     }
 
     // MARK: Many clusters

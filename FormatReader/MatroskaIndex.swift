@@ -25,6 +25,11 @@ final class MatroskaIndex: @unchecked Sendable {
         var codecPrivate = Data()
         var width = 0
         var height = 0
+        /// DisplayWidth / DisplayHeight and their DisplayUnit (0: pixels):
+        /// the picture's shape where its pixels aren't square.
+        var displayWidth: UInt64 = 0
+        var displayHeight: UInt64 = 0
+        var displayUnit: UInt64 = 0
         var defaultDuration: UInt64 = 0   // nanoseconds per frame, 0 if not given
         /// Its frames are compressed or encrypted (ContentEncodings: header
         /// stripping, zlib …): not as the decoder takes them.
@@ -63,17 +68,25 @@ final class MatroskaIndex: @unchecked Sendable {
     var durationSeconds: Double { Double(durationUnits) * Double(timestampScale) / 1e9 }
     /// CoreMedia's time scale for the file's times, with `ticksPerUnit`:
     /// a timestamp unit of `timestampScale` ns is exactly `ticksPerUnit`
-    /// ticks of 1 / `timescale` s (10⁹ ns and the scale, each divided by
-    /// their greatest common divisor), so a scale that doesn't divide 10⁹
-    /// (1 000 003 ns) loses nothing. 1 000 at the default of 1 ms, a tick a unit.
+    /// ticks of 1 / `timescale` s (10⁹ ns, the scale and the video tracks'
+    /// DefaultDurations, each divided by their greatest common divisor), so
+    /// a scale that doesn't divide 10⁹ (1 000 003 ns) loses nothing, nor
+    /// does a frame duration that isn't a whole number of units (23.976
+    /// frames a second: 41 708 333 ns). 1 000 at the default of 1 ms with
+    /// whole milliseconds a frame, a tick a unit.
     var timescale: Int32 { Int32(1_000_000_000 / commonDivisor) }
     /// CoreMedia ticks per timestamp unit (at least 1).
     var ticksPerUnit: Int64 { Int64(clamping: max(1, timestampScale) / commonDivisor) }
 
     private var commonDivisor: UInt64 {
-        var a: UInt64 = 1_000_000_000, b = max(1, timestampScale)
-        while b != 0 { (a, b) = (b, a % b) }
-        return a
+        func gcd(_ a: UInt64, _ b: UInt64) -> UInt64 {
+            var (a, b) = (a, b)
+            while b != 0 { (a, b) = (b, a % b) }
+            return a
+        }
+        return tracks.reduce(gcd(1_000_000_000, max(1, timestampScale))) { divisor, track in
+            track.type == 1 && track.defaultDuration > 0 ? gcd(divisor, track.defaultDuration) : divisor
+        }
     }
 
     /// A time in timestamp units as CoreMedia ticks, held within
@@ -97,6 +110,58 @@ final class MatroskaIndex: @unchecked Sendable {
     func frameTicks(of track: Track) -> Int64 {
         guard track.defaultDuration > 0 else { return max(1, ticks(1)) }
         return max(1, min(Int64(clamping: track.defaultDuration / commonDivisor), Self.largestTime))
+    }
+
+    /// The shape of the track's pixels (horizontal to vertical spacing)
+    /// from its DisplayWidth / DisplayHeight in pixels, reduced; nil when
+    /// they aren't given, are in another unit or make square pixels.
+    static func pixelAspectRatio(of track: Track) -> (horizontal: Int, vertical: Int)? {
+        guard track.displayUnit == 0, track.displayWidth > 0, track.displayHeight > 0, track.width > 0, track.height > 0,
+              track.displayWidth <= 1 << 30, track.displayHeight <= 1 << 30, track.width <= 1 << 30, track.height <= 1 << 30
+        else { return nil }
+        var h = track.displayWidth * UInt64(track.height), v = track.displayHeight * UInt64(track.width)
+        var (a, b) = (h, v)
+        while b != 0 { (a, b) = (b, a % b) }
+        h /= a
+        v /= a
+        guard h != v, h <= UInt64(Int32.max), v <= UInt64(Int32.max) else { return nil }
+        return (Int(h), Int(v))
+    }
+
+    /// The parameter sets (SPS, PPS; HEVC's VPS too) in an avcC or hvcC
+    /// record, nil when it is cut short or holds none.
+    static func parameterSets(in record: Data, hevc: Bool) -> [[UInt8]]? {
+        let bytes = [UInt8](record)
+        var sets: [[UInt8]] = []
+        var at = 0
+        func take() -> Bool {
+            guard at + 2 <= bytes.count else { return false }
+            let length = Int(bytes[at]) << 8 | Int(bytes[at + 1])
+            at += 2
+            guard length > 0, at + length <= bytes.count else { return false }
+            sets.append(Array(bytes[at..<(at + length)]))
+            at += length
+            return true
+        }
+        if hevc {
+            guard bytes.count > 22 else { return nil }
+            at = 23
+            for _ in 0..<Int(bytes[22]) {
+                guard at + 3 <= bytes.count else { return nil }
+                let count = Int(bytes[at + 1]) << 8 | Int(bytes[at + 2])
+                at += 3
+                for _ in 0..<count { guard take() else { return nil } }
+            }
+        } else {
+            guard bytes.count > 5 else { return nil }
+            at = 6
+            for _ in 0..<Int(bytes[5] & 0x1F) { guard take() else { return nil } }
+            guard at < bytes.count else { return nil }
+            let pictures = Int(bytes[at])
+            at += 1
+            for _ in 0..<pictures { guard take() else { return nil } }
+        }
+        return sets.isEmpty ? nil : sets
     }
 
     private let source: ByteReading
@@ -214,7 +279,10 @@ final class MatroskaIndex: @unchecked Sendable {
             var reader = DataReader(data: try bytes(at: offset, count: 12))
             guard let element = reader.element(checkingSize: false), let size = element.size else { return nil }
             let contents = offset + Int64(reader.position)
-            guard size <= UInt64(min(limit ?? end, end) - contents) else { return nil }
+            // A header running past the bound (a parent shorter than its
+            // child's header) ends the walk like a child running past it
+            let bound = min(limit ?? end, end)
+            guard contents <= bound, size <= UInt64(bound - contents) else { return nil }
             return (element, contents, contents + Int64(size))
         }
 
@@ -358,6 +426,9 @@ final class MatroskaIndex: @unchecked Sendable {
                         switch video.id {
                         case 0xB0: track.width = Int(clamping: try reader.uint(video))
                         case 0xBA: track.height = Int(clamping: try reader.uint(video))
+                        case 0x54B0: track.displayWidth = try reader.uint(video)
+                        case 0x54BA: track.displayHeight = try reader.uint(video)
+                        case 0x54B2: track.displayUnit = try reader.uint(video)
                         default: try reader.skip(video)
                         }
                     }
