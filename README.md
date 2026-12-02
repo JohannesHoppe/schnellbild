@@ -46,7 +46,7 @@ Schnellbild follows your Mac's language: English, Deutsch, Français, Español, 
 
 ## Contents
 
-[Browse folders](#browse-folders), [List view](#list-view), [Atlas: map, globe, timeline, tour](#atlas-your-photos-on-the-map-and-the-globe), [Sort](#sort), [Search](#search-including-subfolders), [Full view](#full-view), [Zoom and rotate](#zoom-and-rotate), [Slideshow and playlist](#slideshow), [Videos](#videos), [Finder previews](#finder-previews-for-more-videos), [Auto enhance](#auto-enhance-and-adjustments), [Histogram and clipping](#histogram-and-clipping), [File info](#file-info), [Rename, trash, undo](#rename-reveal-trash-sort-into-folders), [Dual pane](#dual-pane-sort-your-holiday-photos), [Archives](#archives-as-folders), [Boss key](#boss-key), [All keys at hand](#all-keys-at-hand), [Your own keys](#your-own-keys), [Settings](#settings), [Accessibility](#accessibility), [Formats](#supported-file-formats), [Safety](#safe-with-files-from-others)
+[Browse folders](#browse-folders), [List view](#list-view), [Atlas: map, globe, timeline, tour](#atlas-your-photos-on-the-map-and-the-globe), [Sort](#sort), [Search](#search-including-subfolders), [Full view](#full-view), [Zoom and rotate](#zoom-and-rotate), [Upscale small pictures](#upscale-small-pictures), [Slideshow and playlist](#slideshow), [Videos](#videos), [Finder previews](#finder-previews-for-more-videos), [Auto enhance](#auto-enhance-and-adjustments), [Histogram and clipping](#histogram-and-clipping), [File info](#file-info), [Rename, trash, undo](#rename-reveal-trash-sort-into-folders), [Dual pane](#dual-pane-sort-your-holiday-photos), [Archives](#archives-as-folders), [Boss key](#boss-key), [All keys at hand](#all-keys-at-hand), [Your own keys](#your-own-keys), [Settings](#settings), [Accessibility](#accessibility), [Formats](#supported-file-formats), [Safety](#safe-with-files-from-others)
 
 ## Features
 
@@ -222,6 +222,18 @@ Zoom with the keyboard or a trackpad pinch, drag to pan, rotate in steps of 90°
 | <kbd>0</kbd> / <kbd>1</kbd> | fit to window / a photo's real size (100 %; a photo smaller than the window stays fitted, a video always) |
 | <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd> | rotate left / right |
 
+### Upscale small pictures
+
+A small picture in a large window, or one you zoom into, turns soft when it is only blown up. With **Upscale small pictures** (on unless you turn it off: <kbd>U</kbd>, View → Upscale Small Pictures, or the switch under the sliders), macOS's own super resolution scaler makes it four times larger first, and Schnellbild scales that down to the size on screen. Edges and fine lines stay sharp, and the scaler adds no detail the picture doesn't have. It works on photos and other still pictures up to 1920 pixels a side that are shown larger than their pixels; videos, PDFs, SVGs, animations and pictures with transparency stay as they are.
+
+The picture shows at once as before, and the upscaled one takes its place a moment later, with "Upscaled" in the badge under it; the pictures before and after it are upscaled ahead while you look. Zoom, rotation, auto enhance and the sliders work on the upscaled picture. Only the view changes, never your files. While it works the scaler takes about a gigabyte of memory, which macOS gets back a few seconds later.
+
+The switch is there on macOS 26 and later, where macOS offers the scaler, and stays as you leave it. The first time a picture needs it, macOS downloads Apple's model for it once (the full view and the sliders show how far along it is, or why it failed; turn the switch off and on to try again). Schnellbild itself sends nothing and stays without network access; the pictures are upscaled on your Mac.
+
+| Key | Action |
+|---|---|
+| <kbd>U</kbd> | upscale small pictures on / off (macOS 26 and later) |
+
 ### Slideshow
 
 <p align="center"><picture>
@@ -256,7 +268,7 @@ It starts where you are: from the full view at the picture you're looking at; in
 | <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> | in a video 1 % of its length back / ahead |
 | <kbd>⌘</kbd> + <kbd>◀</kbd> / <kbd>⌘</kbd> + <kbd>▶</kbd> | previous / next item |
 | <kbd>▲</kbd> / <kbd>▼</kbd> | pictures zoomed in: look further up / down; videos: volume up / down |
-| <kbd>F</kbd> / <kbd>I</kbd> / <kbd>E</kbd> / <kbd>A</kbd> | full screen, file info, auto enhance, sliders, as in the full view |
+| <kbd>F</kbd> / <kbd>I</kbd> / <kbd>E</kbd> / <kbd>A</kbd> / <kbd>U</kbd> | full screen, file info, auto enhance, sliders, upscaling small pictures, as in the full view |
 | <kbd>V</kbd> / <kbd>⌃</kbd> + <kbd>⌘</kbd> + <kbd>S</kbd> / <kbd>⌃</kbd> + <kbd>⌘</kbd> + <kbd>A</kbd> / <kbd>&lt;</kbd> / <kbd>&gt;</kbd> | subtitles, audio track and speed of a video, as in the full view |
 | <kbd>⎋</kbd> / <kbd>↩</kbd> / <kbd>⌫</kbd> | end the slideshow (with the playlist open: close the playlist first) |
 

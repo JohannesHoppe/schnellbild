@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "Uitgebeten hooglichten %@";
 "Shadows clipped %@" = "Dichtgelopen schaduwen %@";
 "Hide the histogram" = "Histogram verbergen";
+"Upscale small pictures" = "Kleine afbeeldingen opschalen";
+"Upscale Small Pictures" = "Kleine afbeeldingen opschalen";
+"Upscale" = "Opschalen";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "Afbeeldingen tot 1920 pixels per zijde die groter worden getoond dan hun pixels, schaalt macOS 4× op";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "Kleine afbeeldingen groter getoond: door macOS 4× opgeschaald, aan / uit (de bestanden worden niet gewijzigd)";
+"macOS is downloading the model for upscaling: %@" = "macOS downloadt het model voor opschalen: %@";
+"The model for upscaling couldn't be downloaded: %@" = "Het model voor opschalen kon niet worden gedownload: %@";
+"macOS offers no upscaling here." = "macOS biedt hier geen opschalen aan.";
+"macOS stopped the download." = "macOS heeft de download gestopt.";
+"Upscaled" = "Opgeschaald";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "De schaler van macOS werkt hier niet, dus de afbeeldingen worden getoond zoals ze zijn.";

@@ -130,6 +130,11 @@
       "text": "<p><kbd>H</kbd> mostra l’istogramma di una foto, con i canali rosso, verde e blu e la luminosità. Le luci bruciate, bianco puro senza più nulla da recuperare, diventano rosse sull’immagine, le ombre chiuse blu, come in Lightroom. Il pannello indica quanta parte dell’immagine è tagliata, misurata sul file stesso: il miglioramento automatico e i cursori non la cambiano. In un file a 16 bit o HDR conta come tagliato solo il suo massimo.</p>"
     },
     {
+      "title": "Immagini piccole, a risoluzione più alta con macOS",
+      "text": "<p>Un’immagine piccola in una finestra grande, o ingrandita con lo zoom, diventa sfocata se viene solo allargata. Se non lo disattivi (<kbd>U</kbd>), lo strumento di macOS ne aumenta prima la risoluzione di quattro volte: bordi e linee sottili restano nitidi, e non viene aggiunto alcun dettaglio che l’immagine non abbia. Per immagini fino a 1920 pixel per lato, da macOS 26. La prima volta macOS scarica una sola volta il modello di Apple; Schnellbild non invia nulla, e i tuoi file restano come sono.</p>",
+      "alt": "Un’immagine piccola a risoluzione più alta nella vista completa"
+    },
+    {
       "title": "Cos’è davvero il file",
       "text": "<p><kbd>I</kbd> o <kbd>⌘</kbd> + <kbd>I</kbd> apre le info accanto all’immagine: quando e dove è stata scattata, con una piccola mappa e la località vicina, fotocamera e obiettivo, formato, risoluzione, codec, bitrate, profondità di bit e profilo colore, e ogni chiave di metadati (EXIF, GPS, IPTC, XMP, QuickTime) da filtrare e copiare. Date e luoghi arrivano anche dai file XMP affiancati, dai dati GPS di una GoPro o di un drone DJI, dai file clip di Sony e dalle tracce GPX nella cartella.</p><p>Se l’estensione del file non corrisponde al contenuto, compare un avviso. I file con un nome che non dice nulla contano per il contenuto, e i download ancora in corso (.part, .crdownload…) si vedono fin dove sono arrivati.</p>",
       "alt": "Le info sul file accanto a una foto"

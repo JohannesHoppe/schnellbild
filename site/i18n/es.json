@@ -130,6 +130,11 @@
       "text": "<p><kbd>H</kbd> muestra el histograma de una foto, con los canales rojo, verde y azul y la luminosidad. Las luces quemadas, blanco puro sin nada que recuperar, se ven en rojo sobre la imagen, las sombras empastadas en azul, como en Lightroom. El panel indica cuánto de la imagen está recortado, medido en el propio archivo: la mejora automática y los controles no lo cambian. En un archivo de 16 bits o HDR solo cuenta como recortado su propio máximo.</p>"
     },
     {
+      "title": "Imágenes pequeñas, escaladas por macOS",
+      "text": "<p>Una imagen pequeña en una ventana grande, o ampliada con el zoom, se ve borrosa si solo se agranda. Salvo que lo desactives (<kbd>U</kbd>), el escalador propio de macOS la hace primero cuatro veces más grande: los bordes y las líneas finas siguen nítidos, y no se añade ningún detalle que la imagen no tenga. Para imágenes de hasta 1920 píxeles por lado, desde macOS 26. La primera vez, macOS descarga una sola vez el modelo de Apple; Schnellbild no envía nada, y tus archivos se quedan como están.</p>",
+      "alt": "Una imagen pequeña escalada en la vista completa"
+    },
+    {
       "title": "Qué es de verdad el archivo",
       "text": "<p><kbd>I</kbd> o <kbd>⌘</kbd> + <kbd>I</kbd> abre la información junto a la imagen: cuándo y dónde se tomó, con un pequeño mapa y la localidad cercana, cámara y objetivo, formato, resolución, códecs, tasa de bits, profundidad de bits y perfil de color, y cada clave de metadatos (EXIF, GPS, IPTC, XMP, QuickTime) para filtrar y copiar. Fechas y lugares también salen de archivos XMP adjuntos, de los datos GPS de una GoPro o un dron DJI, de los archivos de clip de Sony y de los tracks GPX de la carpeta.</p><p>Si la extensión del archivo no coincide con su contenido, lo indica. Los archivos cuyo nombre no dice nada cuentan por su contenido, y las descargas en curso (.part, .crdownload…) se muestran hasta donde han llegado.</p>",
       "alt": "La información del archivo junto a una foto"

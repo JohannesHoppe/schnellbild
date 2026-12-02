@@ -130,6 +130,11 @@
       "text": "<p><kbd>H</kbd> toont het histogram van een foto, met de kanalen rood, groen en blauw en de helderheid. Uitgebeten hooglichten, zuiver wit zonder iets om terug te halen, worden rood op de foto, dichtgelopen schaduwen blauw, zoals in Lightroom. Het paneel zegt hoeveel van de foto geclipt is, gemeten aan het bestand zelf: automatisch verbeteren en de schuifregelaars veranderen dat niet. In een 16-bit- of HDR-bestand telt alleen het eigen maximum als geclipt.</p>"
     },
     {
+      "title": "Kleine afbeeldingen, opgeschaald door macOS",
+      "text": "<p>Een kleine afbeelding in een groot venster, of ingezoomd, wordt zacht als ze alleen wordt vergroot. Tenzij je het uitzet (<kbd>U</kbd>), maakt de eigen schaler van macOS haar eerst vier keer zo groot: randen en fijne lijnen blijven scherp, en er komt geen detail bij dat de afbeelding niet heeft. Voor afbeeldingen tot 1920 pixels per zijde, vanaf macOS 26. De eerste keer downloadt macOS eenmalig het model van Apple; Schnellbild zelf verstuurt niets, en je bestanden blijven zoals ze zijn.</p>",
+      "alt": "Een kleine afbeelding opgeschaald in de volledige weergave"
+    },
+    {
       "title": "Wat het bestand echt is",
       "text": "<p><kbd>I</kbd> of <kbd>⌘</kbd> + <kbd>I</kbd> opent de bestandsinfo naast de afbeelding: wanneer en waar hij gemaakt is, met een kaartje en de plaats in de buurt, camera en objectief, formaat, resolutie, codecs, bitrate, bitdiepte en kleurprofiel, en elke metadatasleutel (EXIF, GPS, IPTC, XMP, QuickTime) om te filteren en te kopiëren. Tijd en plaats komen ook uit XMP-sidecars, de gps-gegevens van een GoPro of DJI-drone, de clipbestanden van Sony en gpx-tracks in de map.</p><p>Past de extensie niet bij de inhoud, dan krijg je een melding. Bestanden met een nietszeggende naam tellen naar hun inhoud, en downloads die nog bezig zijn (.part, .crdownload …) tonen wat er al binnen is.</p>",
       "alt": "De bestandsinfo naast een foto"

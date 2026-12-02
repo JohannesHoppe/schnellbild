@@ -130,6 +130,11 @@
       "text": "<p><kbd>H</kbd> shows the histogram of a photo, with the red, green and blue channels and the brightness. Burned-out highlights, pure white with nothing left to recover, turn red on the picture, crushed shadows blue, as in Lightroom. The panel says how much of the picture is clipped. The figures come from the file itself: auto enhance and the sliders don't change it. In a 16-bit or HDR file only its own maximum counts as clipped.</p>"
     },
     {
+      "title": "Small pictures, upscaled by macOS",
+      "text": "<p>A small picture in a large window, or zoomed in, turns soft when it is only blown up. On unless you turn it off (<kbd>U</kbd>), macOS's own scaler makes it four times larger first: edges and fine lines stay sharp, and no detail is added that the picture doesn't have. For pictures up to 1920 pixels a side, on macOS 26 and later. The first time a picture needs it, macOS downloads Apple's model for it once; Schnellbild itself sends nothing, and your files stay as they are.</p>",
+      "alt": "A small picture upscaled in the full view"
+    },
+    {
       "title": "What the file really is",
       "text": "<p><kbd>I</kbd> or <kbd>⌘</kbd> + <kbd>I</kbd> opens the file info beside the picture: when and where it was taken, with a small map and the town nearby, camera and lens, format, resolution, codecs, bitrate, bit depth and colour profile, and every metadata key (EXIF, GPS, IPTC, XMP, QuickTime) to filter and copy. Times and places also come from XMP sidecars, a GoPro's or DJI drone's GPS data, Sony's clip files and GPX tracks in the folder.</p><p>A file whose extension doesn't match its content gets a note. Files whose name says nothing count by their content, and downloads still in progress (.part, .crdownload …) show as far as they have arrived.</p>",
       "alt": "The file info next to a photo"

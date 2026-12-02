@@ -82,7 +82,8 @@ GLOBE_SHOT = "atlas-globe-near"
 VIEW_SHOTS = ["grid", "list", "atlas", "atlas-globe-near"]
 # The website's feature pictures, in the order of the features (site/i18n); a feature
 # whose picture has no master in docs/screenshots yet is shown as text alone
-FEATURE_SHOTS = ["full", "atlas", "video", "archives", "dualpane", "search", "adjust", "histogram", "inspector", "help", "settings-theme"]
+FEATURE_SHOTS = ["full", "atlas", "video", "archives", "dualpane", "search", "adjust", "histogram", "upscale",
+                 "inspector", "help", "settings-theme"]
 OG_SIZE = (1200, 630)
 OG_LIMIT = 300_000
 PORT = 8917

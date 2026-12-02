@@ -132,6 +132,9 @@ struct ShortcutsHelpView: View {
                 Row(.pair(.zoomFit, .zoomActual), action: "Fit to window / 100 %"),
                 Row(.pair(.rotateLeft, .rotateRight), action: "Rotate left / right"),
                 Row(.action(.histogram), action: "Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue"),
+            ] + (ShortcutAction.upscale.isAvailable ? [
+                Row(.action(.upscale), action: "Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)"),
+            ] : []) + [
                 Row(.action(.fullRename), action: "Rename"),
                 Row(.action(.closeFullView), action: "Back to grid"),
             ]),

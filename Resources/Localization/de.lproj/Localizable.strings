@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "Ausgefressene Lichter %@";
 "Shadows clipped %@" = "Abgesoffene Schatten %@";
 "Hide the histogram" = "Histogramm ausblenden";
+"Upscale small pictures" = "Kleine Bilder hochskalieren";
+"Upscale Small Pictures" = "Kleine Bilder hochskalieren";
+"Upscale" = "Hochskalieren";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "Bilder bis 1920 Pixel je Seite, die größer gezeigt werden als ihre Pixel, skaliert macOS auf das Vierfache hoch";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "Kleine Bilder, größer gezeigt: von macOS 4× hochskaliert, ein / aus (die Dateien werden nicht geändert)";
+"macOS is downloading the model for upscaling: %@" = "macOS lädt das Modell zum Hochskalieren: %@";
+"The model for upscaling couldn't be downloaded: %@" = "Das Modell zum Hochskalieren konnte nicht geladen werden: %@";
+"macOS offers no upscaling here." = "macOS bietet hier kein Hochskalieren an.";
+"macOS stopped the download." = "macOS hat den Download abgebrochen.";
+"Upscaled" = "Hochskaliert";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "Der Skalierer von macOS funktioniert hier nicht, daher werden die Bilder gezeigt, wie sie sind.";

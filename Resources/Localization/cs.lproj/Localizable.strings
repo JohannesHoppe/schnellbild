@@ -734,3 +734,14 @@
 "Highlights clipped %@" = "Přepálená světla %@";
 "Shadows clipped %@" = "Slité stíny %@";
 "Hide the histogram" = "Skrýt histogram";
+"Upscale small pictures" = "Zvýšit rozlišení malých obrázků";
+"Upscale Small Pictures" = "Zvýšit rozlišení malých obrázků";
+"Upscale" = "Zvýšit rozlišení";
+"Pictures up to 1920 pixels a side, shown larger than their pixels, are upscaled 4× by macOS" = "Obrázkům do 1920 pixelů na stranu, zobrazeným větší než jejich pixely, zvýší macOS rozlišení 4×";
+"Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)" = "Malé obrázky zobrazené větší: macOS jim zvýší rozlišení 4×, zapnout / vypnout (soubory se nemění)";
+"macOS is downloading the model for upscaling: %@" = "macOS stahuje model pro zvýšení rozlišení: %@";
+"The model for upscaling couldn't be downloaded: %@" = "Model pro zvýšení rozlišení se nepodařilo stáhnout: %@";
+"macOS offers no upscaling here." = "macOS zde zvýšení rozlišení nenabízí.";
+"macOS stopped the download." = "macOS stahování zastavil.";
+"Upscaled" = "Ve vyšším rozlišení";
+"macOS's scaler isn't working here, so pictures are shown as they are." = "Nástroj macOS pro zvýšení rozlišení tady nefunguje, obrázky se proto zobrazují tak, jak jsou.";
