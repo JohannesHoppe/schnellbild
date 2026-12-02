@@ -167,6 +167,7 @@ final class MapPoliticsTests: XCTestCase {
         XCTAssertEqual(MapRenderer.name(of: japan, languages: .preferring(["it"])), "Mar del Giappone")
         let ontario = try waterLabel("Lake Ontario", z: 6, at: Coordinate(latitude: 43.6, longitude: -77.9))
         XCTAssertEqual(MapRenderer.name(of: ontario, languages: .preferring(["de"])), "Ontariosee")
+        XCTAssertEqual(MapRenderer.name(of: ontario, languages: .preferring(["nb"])), "Ontariosjøen")
     }
 
     // MARK: Borders
@@ -198,6 +199,36 @@ final class MapPoliticsTests: XCTestCase {
         let dx = Double(b.x - a.x), dy = Double(b.y - a.y)
         let t = max(0, min(1, ((Double(p.x - a.x)) * dx + Double(p.y - a.y) * dy) / max(1e-9, dx * dx + dy * dy)))
         return hypot(Double(p.x) - Double(a.x) - t * dx, Double(p.y) - Double(a.y) - t * dy)
+    }
+
+    /// The nearest line the renderer draws as a country border (kind "country" or kind_detail 2,
+    /// whatever its kind) to a point in the tile of zoom `z`, in kilometres (nil: none in the tile).
+    func stateBorder(near c: Coordinate, z: Int) throws -> Double? {
+        let renderer = try renderer()
+        let u = WebMercator.unitPoint(c), n = Double(1 << z)
+        let key = TileKey(z: z, x: Int(Double(u.x) * n), y: Int(Double(u.y) * n))
+        guard let layer = renderer.sourceTile(key)?.layers["boundaries"] else { return nil }
+        let px = (Double(u.x) * n - Double(key.x)) * layer.extent, py = (Double(u.y) * n - Double(key.y)) * layer.extent
+        let kmPerUnit = 40_075 * cos(c.latitude * .pi / 180) / n / layer.extent
+        var best: Double?
+        for feature in layer.features where feature["kind"]?.string == "country" || feature["kind_detail"]?.number == 2 {
+            for i in feature.partEnds.indices {
+                let part = Array(feature.part(i))
+                for (a, b) in zip(part, part.dropFirst()) {
+                    best = min(best ?? .infinity, Self.distance(CGPoint(x: px, y: py), a, b) * kmPerUnit)
+                }
+            }
+        }
+        return best
+    }
+
+    func testNoLineOfAnOccupationIsDrawnAsAStateBorderAtAnyZoom() throws {
+        for z in 0...7 {
+            // The Golan Heights' ceasefire line
+            XCTAssertGreaterThan(try stateBorder(near: Coordinate(latitude: 33.05, longitude: 35.85), z: z) ?? .infinity, 5, "zoom \(z)")
+            // Northern Cyprus' line around Kokkina (Erenköy)
+            XCTAssertGreaterThan(try stateBorder(near: Coordinate(latitude: 35.17, longitude: 32.62), z: z) ?? .infinity, 3, "zoom \(z)")
+        }
     }
 
     func testNoLineOfAnOccupationIsDrawnAsAStateBorder() throws {
