@@ -19,6 +19,10 @@ struct InspectorView: View {
     @State private var playerSize: String?
     @State private var streams: StreamFacts?
     @State private var filter = ""
+    /// The file whose report is shown: read again (a download growing, the
+    /// file rewritten), it keeps the filter and the sections until the new
+    /// report is in.
+    @State private var loaded: URL?
     @State private var expanded: Set<String> = []
     /// A download not finished whose file is growing (its size changed
     /// between two looks); with its size now.
@@ -57,7 +61,7 @@ struct InspectorView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .frame(width: Self.width)
+        .frame(maxWidth: Self.width)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(.regularMaterial)
         .accessibilityElement(children: .contain)
@@ -248,11 +252,10 @@ struct InspectorView: View {
 
     static func dateText(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }
 
-    /// "3:05", "1:02:07".
+    /// "3:05", "1:02:07": as the video's control bar shows its length
+    /// (`VideoProgressBar.clock`), so the two agree.
     nonisolated static func duration(_ seconds: Double) -> String {
-        // Held in Int's range (a crafted length may be anything)
-        let length = Duration.seconds(seconds.isFinite ? Int(min(max(seconds, 0), 1e15).rounded()) : 0)
-        return length.formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+        VideoProgressBar.clock(seconds)
     }
 
     // MARK: All metadata
@@ -297,7 +300,8 @@ struct InspectorView: View {
                     get: { searching || expanded.contains(group.name) },
                     set: { open in if open { expanded.insert(group.name) } else { expanded.remove(group.name) } })) {
                     VStack(alignment: .leading, spacing: 4) {
-                        ForEach(group.entries) { item in
+                        // By place: a key may come more than once (two covers, a title in two languages)
+                        ForEach(Array(group.entries.enumerated()), id: \.offset) { _, item in
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(verbatim: item.key).font(.caption).foregroundStyle(.secondary)
                                 Text(verbatim: item.value)
@@ -346,12 +350,14 @@ struct InspectorView: View {
     // MARK: Reading
 
     private func load() async {
-        report = nil
-        reportRead = false
-        facts = nil
-        created = nil
-        filter = ""
         let url = entry.url
+        if loaded != url {
+            report = nil
+            reportRead = false
+            facts = nil
+            created = nil
+            filter = ""
+        }
         let kind = entry.kind
         let modified = entry.modDate
         let found = await detachedCancellable(priority: .utility) { () -> (MediaReport?, FileFacts?, Date?) in
@@ -375,7 +381,7 @@ struct InspectorView: View {
                     let pages = PDFPages.isPDF(url) ? await PDFPages.open(url) : nil
                     let size = PDFPages.isPDF(url) ? pages?.size(of: 0) : await VectorPicture.size(of: url)
                     guard let size, size.width.isFinite, size.height.isFinite else {
-                        return (nil, nil, created)
+                        return (await adopting(nil), nil, created)
                     }
                     let shown = "\(Int(max(0, min(size.width, 1e15)))) × \(Int(max(0, min(size.height, 1e15)))) px"
                     // An Illustrator file shown by the picture it carries says so
@@ -383,9 +389,10 @@ struct InspectorView: View {
                     if pages?.isPreview == true, BrowserModel.shownExtension(of: url) == "ai" {
                         facts = FileFacts(format: FileFacts.previewFormat(of: url))
                     }
-                    return (MediaReport(media: [InfoRow(label: String(localized: "Resolution"), value: shown)]), facts, created)
+                    // Its time and place from a sidecar or a GPX track, as the Atlas and the sorts have them
+                    return (await adopting(MediaReport(media: [InfoRow(label: String(localized: "Resolution"), value: shown)])), facts, created)
                 }
-                guard let source = await MediaData.imageSource(url) else { return (nil, nil, created) }
+                guard let source = await MediaData.imageSource(url) else { return (await adopting(nil), nil, created) }
                 return (await adopting(PictureMetadata.report(source, named: url)), FileFacts.picture(source, named: url), created)
             case .video:
                 // Inside an archive there are no first bytes to read without unpacking
@@ -403,6 +410,7 @@ struct InspectorView: View {
         guard !Task.isCancelled else { return }
         (report, facts, created) = found
         reportRead = true
+        loaded = url
     }
 
     private struct FileKey: Hashable {

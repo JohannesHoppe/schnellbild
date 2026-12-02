@@ -133,6 +133,35 @@ final class GlobeTileTests: XCTestCase {
         XCTAssertEqual(flaky.lock.withLock { flaky.asked.filter { $0 == key(9) }.count }, 1, "not in the data: asked once")
     }
 
+    /// Two views of one renderer (both panes of the Atlas, two windows)
+    /// asking for more than the atlas holds together: neither takes the
+    /// other's tiles, so nothing is made over and over; a view gone gives
+    /// its tiles up for the other.
+    func testTwoViewersKeepTheirOwnTiles() throws {
+        let counting = Counting()
+        let atlas = try atlas(capacity: 4, counting)
+        final class View {}
+        let a = View(), b = View()
+        let mine = [key(0), key(1)], yours = [key(2), key(3)]
+        atlas.request(mine, for: ObjectIdentifier(a))
+        waitFor(atlas, mine)
+        atlas.request(yours, for: ObjectIdentifier(b))
+        waitFor(atlas, yours)
+        for _ in 0..<5 {
+            atlas.request(mine + [key(4)], for: ObjectIdentifier(a))
+            atlas.request(yours + [key(5)], for: ObjectIdentifier(b))
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        XCTAssertTrue(atlas.kept.isSuperset(of: mine + yours), "neither view's tiles taken by the other")
+        XCTAssertEqual(counting.lock.withLock { counting.made.filter { (mine + yours).contains($0) }.count }, 4, "none made again")
+        // B is gone: A's further tiles take its place
+        atlas.forget(ObjectIdentifier(b))
+        let more = mine + [key(4), key(5)]
+        atlas.request(more, for: ObjectIdentifier(a))
+        waitFor(atlas, more)
+        XCTAssertEqual(atlas.kept, Set(more))
+    }
+
     // MARK: Plans
 
     let size = CGSize(width: 1200, height: 800)
@@ -201,6 +230,23 @@ final class GlobeTileTests: XCTestCase {
         let p = plan(MapCamera(center: Coordinate(latitude: 30, longitude: 10), zoom: 2))
         XCTAssertTrue(p.satellite.isEmpty)
         XCTAssertTrue(p.map.isEmpty)
+    }
+
+    /// Over the satellite picture the map's tiles are planned for a camera
+    /// ahead that flattens (a glide into the morph range), not for a round
+    /// view without one.
+    func testTheMapsTilesForACameraAheadThatFlattens() {
+        let round = MapCamera(center: Coordinate(latitude: 46, longitude: 9), zoom: GlobeProjection.morphStart(for: size) - 0.2)
+        var flattening = round
+        flattening.zoom = GlobeProjection.flatZoom(for: size) - 0.3
+        let scene = GlobeScene(camera: round, size: size)
+        XCTAssertFalse(GlobeTextures.needsMap(scene, satellite: true))
+        XCTAssertTrue(GlobeTextures.needsMap(scene, ahead: [flattening], satellite: true))
+        XCTAssertTrue(plan(round).map.isEmpty)
+        let ahead = GlobeTilePlan.plan(for: scene, ahead: [flattening], satellite: true, map: true,
+                                       satelliteCapacity: GlobeTextures.satelliteCapacity, mapCapacity: GlobeTextures.mapCapacity)
+        XCTAssertFalse(ahead.map.isEmpty, "the tiles where it is going")
+        XCTAssertTrue(ahead.mapRequired.isEmpty, "none for the round view itself")
     }
 
     func testTheMapsTilesWhileFlattening() {

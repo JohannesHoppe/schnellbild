@@ -63,6 +63,11 @@ final class SubtitleLinesTests: XCTestCase {
         XCTAssertEqual(SubtitleReader.plainText("a < b and c > d"), ["a < b and c > d"])
         XCTAssertEqual(SubtitleReader.plainText("{not a block} <"), ["{not a block} <"])
         XCTAssertEqual(SubtitleReader.plainText("<b>bold</b> and <font color=\"#ff0000\">red</font>"), ["bold and red"])
+        // SSA's escapes, as VLC's subsdec reads SubRip: \N and \n break the line, \h a space that doesn't
+        XCTAssertEqual(SubtitleReader.plainText("Hello\\NWorld", escapes: true), ["Hello", "World"])
+        XCTAssertEqual(SubtitleReader.plainText("Hello\\nWorld", escapes: true), ["Hello", "World"])
+        XCTAssertEqual(SubtitleReader.plainText("a\\hb", escapes: true), ["a\u{00A0}b"])
+        XCTAssertEqual(SubtitleReader.plainText("Hello\\NWorld"), ["Hello\\NWorld"], "3GPP text keeps them")
     }
 
     /// An ASS line's text is what the overlay draws: one parser for both.
@@ -79,6 +84,28 @@ final class SubtitleLinesTests: XCTestCase {
         XCTAssertEqual(ASSStyles.colour("&H00FFFFFF"), ASSStyles.RGBA(r: 1, g: 1, b: 1, a: 1))
         XCTAssertEqual(ASSStyles.colour("&H000000FF")?.r, 1)
         XCTAssertEqual(ASSStyles.colour("&H80000000")?.a ?? 0, 1 - 128.0 / 255, accuracy: 0.001)
+        // A signed decimal colour, modulo 2³² as libass reads it: -2147483640 is &H80000008
+        XCTAssertEqual(ASSStyles.colour("-2147483640"), ASSStyles.colour("&H80000008"))
+    }
+
+    /// Style values libass reads otherwise than the obvious way: a
+    /// Fontsize of 0 or below is none, SSA's outline is its BackColour,
+    /// and ScaledBorderAndShadow says whether outlines scale.
+    func testASSStyleFieldsAsLibassReadsThem() {
+        let v4 = ASSStyles.parse("""
+            [Script Info]
+            ScaledBorderAndShadow: no
+            [V4 Styles]
+            Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour
+            Style: Default,Arial,0,&H00FFFFFF,&H000000FF,&H0000FF00,&H40FF0000
+            Style: Small,Arial,-18,&H00FFFFFF,&H000000FF,&H0000FF00,&H40FF0000
+            """)
+        XCTAssertEqual(v4.style("Default").size, ASSStyles.Style().size)
+        XCTAssertEqual(v4.style("Small").size, ASSStyles.Style().size)
+        XCTAssertEqual(v4.style("Default").outlineColour, ASSStyles.colour("&H40FF0000"))
+        XCTAssertFalse(v4.scaledBorderAndShadow)
+        XCTAssertTrue(script.scaledBorderAndShadow, "a script that doesn't say")
+        XCTAssertEqual(script.style("Default").outlineColour, ASSStyles.colour("&H00000000"), "V4+ keeps its own")
     }
 
     // MARK: ASS override tags

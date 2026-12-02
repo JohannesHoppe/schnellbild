@@ -6,7 +6,9 @@ name: Map data check
 
 on:
   push:
-    paths: [ 'Scripts/build_map_data.py', 'Scripts/_build_common.py', 'Scripts/map_data.env', '.github/workflows/map-data-check.yml' ]
+    # Branches only: a tag push (releases, data pre-releases) changes no file
+    branches: [ '**' ]
+    paths: [ 'Scripts/build_map_data.py', 'Scripts/_build_common.py', 'Scripts/tests/test_map_data.py', 'Scripts/tests/test_build_common.py', 'Scripts/map_data.env', '.github/workflows/map-data-check.yml' ]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +21,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Tests of the builder's parts
+        run: |
+          python3 -I -m unittest discover -s Scripts/tests -p 'test_map_data.py' -v
+          python3 -I -m unittest discover -s Scripts/tests -p 'test_build_common.py' -v
 
       - name: Cache, archive and Protomaps held to the pins
         run: python3 -I Scripts/build_map_data.py --self-test

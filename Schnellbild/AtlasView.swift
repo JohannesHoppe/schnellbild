@@ -41,7 +41,7 @@ struct AtlasView: View {
             if atlas.tour == nil { header.padding(10) }
         }
         .overlay {
-            if atlas.tour == nil, atlas.isComplete, atlas.placed.isEmpty {
+            if atlas.tour == nil, atlas.isDone, atlas.placed.isEmpty {
                 Text(atlas.items.isEmpty ? "No photos or videos here" : "None of these photos and videos has a location")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -80,7 +80,7 @@ private struct AtlasMap: View {
             // In the tour the Sun stands where it stood when the station's first photo was taken
             GlobeView(camera: Binding(get: { camera.camera }, set: { atlas.camera = $0 }), interactive: atlas.tour == nil,
                       lighting: true, sunDate: atlas.tour?.currentStation?.start ?? AtlasModel.testSunDate,
-                      onFlatOnly: { atlas.flatOnly = true }) { proxy in
+                      onFlatOnly: { atlas.flatOnly = true }, onUserMove: { atlas.userMoved() }) { proxy in
                 if atlas.tour != nil {
                     TourRoute(atlas: atlas, proxy: proxy, palette: palette)
                 } else {
@@ -367,7 +367,11 @@ private struct AtlasStrip: View, Equatable {
 private struct AtlasTimelineView: View {
     @ObservedObject var atlas: AtlasModel
     @EnvironmentObject var model: BrowserModel
+    /// Where a drag across the track began (a fraction of it), and whether it went beyond a click
     @State private var dragStart: Double?
+    @State private var dragMoved = false
+    /// Where the handle being dragged lay when the drag began (a fraction of the track)
+    @State private var handleOrigin: Double?
 
     var body: some View {
         VStack(spacing: 4) {
@@ -435,13 +439,17 @@ private struct AtlasTimelineView: View {
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
                 let f = Double(drag.location.x / width)
                 if dragStart == nil { dragStart = Double(drag.startLocation.x / width) }
-                if abs(drag.translation.width) > 3, let start = dragStart {
-                    let a = AtlasTimeline.date(at: min(start, f), span: span), b = AtlasTimeline.date(at: max(start, f), span: span)
-                    atlas.range = a...b
-                }
+                guard let start = dragStart else { return }
+                let chosen = AtlasTimeline.dragRange(start: start, current: f, width: width)
+                if chosen != nil { dragMoved = true }
+                // Once it went beyond a click it is a drag to its end: back at its start, no range
+                guard dragMoved else { return }
+                atlas.range = chosen.map { AtlasTimeline.date(at: $0.lowerBound, span: span)...AtlasTimeline.date(at: $0.upperBound, span: span) }
             }.onEnded { drag in
+                let moved = dragMoved
                 dragStart = nil
-                if abs(drag.translation.width) <= 3 {
+                dragMoved = false
+                if !moved {
                     atlas.jump(to: AtlasTimeline.date(at: Double(drag.location.x / width), span: span))
                 }
             })
@@ -479,8 +487,12 @@ private struct AtlasTimelineView: View {
             .contentShape(Rectangle())
             .offset(x: fraction * width - 8)
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                let f = min(1, max(0, Double((fraction * width + drag.translation.width) / width)))
+                // From where the handle lay when the drag began: `fraction` follows the drag already
+                if handleOrigin == nil { handleOrigin = fraction }
+                let f = AtlasTimeline.handleFraction(origin: handleOrigin ?? fraction, translation: drag.translation.width, width: width)
                 move(isStart: isStart, to: AtlasTimeline.date(at: f, span: span), span: span)
+            }.onEnded { _ in
+                handleOrigin = nil
             })
             .toolTip(isStart ? String(localized: "Start of the time shown: drag to the right to leave out what came before") : String(localized: "End of the time shown: drag to the left to leave out what came after"))
             .accessibilityElement()
@@ -508,7 +520,7 @@ private struct AtlasTimelineView: View {
 // MARK: - Tour
 
 /// The route so far as a line in the accent colour, the stations as dots.
-private struct TourRoute: View {
+struct TourRoute: View {
     @ObservedObject var atlas: AtlasModel
     let proxy: MapProxy
     let palette: MapPalette
@@ -522,8 +534,11 @@ private struct TourRoute: View {
                 for coordinate in Self.stepped(atlas.routeSoFar) {
                     guard proxy.isVisible(coordinate) else { previous = nil; continue }
                     let p = proxy.point(for: coordinate)
-                    // A jump of more than the view's width on the flat map is the antimeridian: lifted there
-                    if let previous, abs(p.x - previous.x) <= proxy.size.width * 2 { path.addLine(to: p) } else { path.move(to: p) }
+                    if let previous, !Self.crossesSeam(from: previous, to: p, worldWidth: proxy.viewport.worldSize) {
+                        path.addLine(to: p)
+                    } else {
+                        path.move(to: p)
+                    }
                     previous = p
                 }
             }
@@ -541,6 +556,14 @@ private struct TourRoute: View {
             }
         }
         .allowsHitTesting(false)
+    }
+
+    /// Whether a step of the route jumps across the antimeridian on the flat
+    /// map: each point is drawn on the copy of the world nearest the middle,
+    /// so there it jumps by about a world's width; a step of the route itself
+    /// is far shorter than half of one (the pen is lifted there).
+    static func crossesSeam(from a: CGPoint, to b: CGPoint, worldWidth: Double) -> Bool {
+        abs(Double(b.x - a.x)) > worldWidth / 2
     }
 
     /// The route with a point every half degree or so on its long legs.
@@ -697,7 +720,7 @@ private struct TourPicture: View {
                 if VideoDetailView.playsInVLC(item.url) {
                     TourVLCVideo(url: item.url, paused: paused)
                 } else {
-                    TourVideo(url: item.url, paused: paused)
+                    TourAVVideo(url: item.url, paused: paused)
                 }
             }
         }
@@ -718,25 +741,35 @@ private struct TourPicture: View {
 /// A video only VLC plays (MKV, WebM …) at a station: as `TourVideo`,
 /// through VLC with the full view's safeguards (`VLCSafety`: one reader by
 /// the file's first bytes), its sound at zero.
+/// Only a regular file is handed to VLC (`RegularFile`, through
+/// `VLCSafety.head`): a FIFO named like a video would keep it waiting.
 private struct TourVLCVideo: View {
     let url: URL
     let paused: Bool
     @State private var control: VLCPlaybackControl?
+    /// The tour's pause as it is now (the task reads it once the file's first bytes are there)
+    @State private var pausedNow: Bool
+
+    init(url: URL, paused: Bool) {
+        self.url = url
+        self.paused = paused
+        _pausedNow = State(initialValue: paused)
+    }
 
     var body: some View {
         ZStack {
             if let control { VLCVideoView(control: control) }
         }
         .task(id: url) {
-            // The file's first bytes off the main thread (a share can be slow)
-            let head = await Blocking.run { VLCSafety.head(of: url) }
-            guard !Task.isCancelled else { return }
+            // The file's first bytes off the main thread (a share can be slow); none: not a regular file, not played
+            guard let head = await Blocking.run(.userInitiated, { VLCSafety.head(of: url) }), !Task.isCancelled else { return }
             let made = VLCPlaybackControl(source: .file(url, head: head), onStateChange: { _, _ in })
             made.setVolume(0)
-            if paused { made.pause() }
+            if pausedNow { made.pause() }
             control = made
         }
         .onChange(of: paused) { _, paused in
+            pausedNow = paused
             if paused { control?.pause() } else { control?.play() }
         }
         .onDisappear {
@@ -744,6 +777,25 @@ private struct TourVLCVideo: View {
             control = nil
         }
         .accessibilityIdentifier("tourVideo.vlc")
+    }
+}
+
+/// A video AVFoundation plays at a station, opened only once it is known
+/// to be a regular file (`RegularFile`, off the main thread): AVFoundation
+/// would wait for a writer of a FIFO named like a video without end.
+private struct TourAVVideo: View {
+    let url: URL
+    let paused: Bool
+    @State private var readable: URL?
+
+    var body: some View {
+        ZStack {
+            if readable == url { TourVideo(url: url, paused: paused) }
+        }
+        .task(id: url) {
+            let ok = await Blocking.run(.userInitiated) { RegularFile.canRead(url) }
+            if ok, !Task.isCancelled { readable = url }
+        }
     }
 }
 
@@ -773,7 +825,7 @@ private struct TourVideo: NSViewRepresentable {
     func makeNSView(context: Context) -> PlayerView {
         let view = PlayerView()
         // A movie someone else made: it may not make AVFoundation read other files or the network
-        let asset = AVURLAsset(url: url, options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
+        let asset = AVURLAsset(url: url, options: VideoDetailView.assetOptions(for: url))
         view.player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
         if !paused { view.player.play() }
         return view

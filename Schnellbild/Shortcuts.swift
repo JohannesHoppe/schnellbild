@@ -699,8 +699,12 @@ final class Shortcuts: ObservableObject {
             // playlist: another action's key goes through `perform`
             let takenByList = !action.scope.contains(.list) && listKeys.contains { $0.standardKeys.contains(chord) }
             // (a key by its place reaches neither the key bindings nor the
-            // menus as such: carried out here)
-            return action.standardKeys.contains(chord) && !takenByList && !chord.isOnKey ? .standard : .custom(action)
+            // menus as such: carried out here; so is a key with ⌘ or ⌃ other
+            // than the one its menu item carries, `menuShortcut`)
+            let menuKey = keys(action).first { $0.menuShortcut != nil }
+            let besideTheMenu = chord.menuShortcut != nil && menuKey != chord
+            return action.standardKeys.contains(chord) && !takenByList && !chord.isOnKey && !besideTheMenu
+                ? .standard : .custom(action)
         }
         if here.contains(where: { $0.standardKeys.contains(chord) }) { return .blocked }
         // A key with ⇧ that no action has, which the key bindings (and the

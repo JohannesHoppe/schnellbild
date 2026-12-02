@@ -102,10 +102,6 @@ void fill(LibRaw &raw, SBRawFacts *facts) {
     const libraw_imgother_t &o = raw.imgdata.other;
     strncpy(facts->make, id.make, sizeof facts->make - 1);
     strncpy(facts->model, id.model, sizeof facts->model - 1);
-    facts->raw_width = s.raw_width;
-    facts->raw_height = s.raw_height;
-    facts->width = s.width;
-    facts->height = s.height;
     facts->flip = s.flip;
     facts->bits = raw.imgdata.color.raw_bps;
     facts->iso = o.iso_speed;
@@ -120,7 +116,6 @@ void fill(LibRaw &raw, SBRawFacts *facts) {
             facts->has_gps = 1;
             facts->latitude = latitude;
             facts->longitude = longitude;
-            facts->altitude = isfinite(gps.altitude) ? (gps.altref == 1 ? -gps.altitude : gps.altitude) : 0;
         }
     }
 }
@@ -230,6 +225,3 @@ extern "C" void sb_raw_free(SBRawPicture *picture) {
     }
 }
 
-extern "C" const char *sb_raw_version(void) {
-    return LibRaw::version();
-}

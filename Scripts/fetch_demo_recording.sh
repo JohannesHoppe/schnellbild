@@ -5,6 +5,8 @@
 # makes the website's demo videos and the App Store's app preview from it:
 #   Scripts/fetch_demo_recording.sh <folder>
 set -euo pipefail
+# A relative argument names a path of the caller's: made absolute before the cd
+for arg in "$@"; do shift; case "$arg" in /*|'') set -- "$@" "$arg" ;; *) set -- "$@" "$PWD/$arg" ;; esac; done
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 DEST="${1:?usage: fetch_demo_recording.sh <folder>}"
@@ -14,6 +16,7 @@ BASE="$RELEASES/$TAG"
 mkdir -p "$DEST"
 while read -r name sha; do
     case "$name" in ''|'#'*|RELEASE_TAG=*) continue ;; esac
-    fetch_verified "$name" "$BASE/$name" "$sha" "$DEST/$name"
+    # Under its own name only once checked
+    fetch_pinned "$DEST" "$BASE" "$name" "$sha"
 done < "$ROOT/Scripts/demo_video.env"
 finished=1

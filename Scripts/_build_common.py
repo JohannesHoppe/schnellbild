@@ -27,7 +27,8 @@ def read_env(name):
 def download(url, path, sha=None, pins=None, user_agent=None, timeout=120):
     """Downloads <url> to <path> through <path>.part, resuming a .part left behind with a
     Range request (a server that sends the whole file again starts it over), in up to four
-    attempts against transient errors. With <sha> the file must have that SHA-256: another
+    attempts against transient errors; a body that ends before its Content-Length is such an
+    error (the next attempt resumes it). With <sha> the file must have that SHA-256: another
     stops the build (<pins>: the file in Scripts/ that pins it). False when the server
     can't be reached or doesn't have the file; <path> is then not there."""
     part = path + ".part"
@@ -41,12 +42,17 @@ def download(url, path, sha=None, pins=None, user_agent=None, timeout=120):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
                 mode = "ab" if have and r.status == 206 else "wb"
+                length = r.headers.get("Content-Length")
+                expected = (have if mode == "ab" else 0) + int(length) if length and length.isdigit() else None
                 with open(part, mode) as f:
                     while True:
                         chunk = r.read(1 << 20)
                         if not chunk:
                             break
                         f.write(chunk)
+            got = os.path.getsize(part)
+            if expected is not None and got != expected:
+                raise IOError(f"the transfer ended at {got} of {expected} bytes")
             break
         except urllib.error.HTTPError as e:
             if e.code == 416:  # the .part is whole already

@@ -73,6 +73,17 @@ enum SubtitleReader {
         }
     }
 
+    /// The subtitle track VLC turns on by itself when it opens the file
+    /// (its place among the subtitle tracks, as `lines` counts them): in
+    /// Matroska a forced track, else the first one flagged default (a flag
+    /// left out means default); nil when none is or the file isn't
+    /// Matroska. Reads only the file's head.
+    static func defaultSubtitleIndex(of url: URL) -> Int? {
+        guard let bytes = FileBytes(url), let head = bytes.read(at: 0, count: Int(min(400, bytes.size))),
+              VLCSafety.container(in: Data(head))?.demux == "mkv" else { return nil }
+        return MatroskaSubtitles.defaultSubtitleIndex(bytes)
+    }
+
     /// A time in a file's units, held in UInt64's range (none before 0).
     static func units(_ value: Double) -> UInt64 {
         guard value.isFinite, value > 0 else { return 0 }
@@ -82,8 +93,9 @@ enum SubtitleReader {
     /// SubRip's text, split into lines: its tags (`<i>`, `</font>`,
     /// `<font …>`) and ASS's override blocks some files carry (`{\an8}`)
     /// taken out; a `<` or `{` that opens neither (`I <3 you`, `a < b`) is
-    /// text.
-    static func plainText(_ text: String) -> [String] {
+    /// text. With `escapes` (SubRip, as VLC's subsdec reads it), SSA's
+    /// `\N` and `\n` break the line and `\h` is a space that doesn't.
+    static func plainText(_ text: String, escapes: Bool = false) -> [String] {
         let characters = Array(text)
         var out = ""
         var i = 0
@@ -101,6 +113,10 @@ enum SubtitleReader {
             }
             out.append(c)
             i += 1
+        }
+        if escapes {
+            out = out.replacingOccurrences(of: "\\N", with: "\n").replacingOccurrences(of: "\\n", with: "\n")
+                .replacingOccurrences(of: "\\h", with: "\u{00A0}")
         }
         return out.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -137,6 +153,10 @@ struct ASSStyles: Equatable {
     /// 0 and 3: long lines broken into lines of about the same width, 1: at
     /// the end of each line, 2: not at all (and `\n` breaks a line).
     var wrapStyle = 0
+    /// ScaledBorderAndShadow: outlines and shadows in the script's pixels
+    /// (scaled with the picture) or, with "no", in the video's own. A
+    /// script that doesn't say is scaled.
+    var scaledBorderAndShadow = true
     var styles: [String: Style] = [:]
 
     /// The style an event names; for a name the script doesn't define, its
@@ -169,6 +189,7 @@ struct ASSStyles: Equatable {
                 if key == "playresy" { playResY = number(value) }
                 if key == "playresx" { playResX = number(value) }
                 if key == "wrapstyle" { result.wrapStyle = Int(value) ?? 0 }
+                if key == "scaledborderandshadow" { result.scaledBorderAndShadow = value.lowercased() != "no" }
             } else if section.contains("styles") {
                 let fields = value.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
                 if key == "format" { format = fields.map { $0.lowercased() } }
@@ -182,7 +203,8 @@ struct ASSStyles: Equatable {
                         switch field {
                         case "name": name = v
                         case "fontname": style.font = v
-                        case "fontsize": style.size = number(v) ?? style.size
+                        // A size of 0 or below is none (as `\fs`): CoreText takes it for its own 100 pt
+                        case "fontsize": style.size = number(v).flatMap { $0 > 0 ? $0 : nil } ?? style.size
                         case "primarycolour": style.primary = colour(v) ?? style.primary
                         case "outlinecolour": style.outlineColour = colour(v) ?? style.outlineColour
                         case "backcolour": style.back = colour(v) ?? style.back
@@ -203,6 +225,8 @@ struct ASSStyles: Equatable {
                         default: break
                         }
                     }
+                    // SSA (V4) has no outline colour: libass draws the outline in BackColour
+                    if !section.contains("v4+") { style.outlineColour = style.back }
                     result.styles[name.lowercased()] = style
                 }
             }
@@ -230,7 +254,8 @@ struct ASSStyles: Equatable {
         a > 8 ? a - 5 : a > 4 ? a + 2 : a
     }
 
-    /// `&HAABBGGRR` (alpha 00 opaque) or a decimal number.
+    /// `&HAABBGGRR` (alpha 00 opaque) or a decimal number, signed too
+    /// (taken modulo 2³², as libass reads it).
     static func colour(_ text: String) -> RGBA? {
         var t = text.uppercased().replacingOccurrences(of: "&H", with: "").replacingOccurrences(of: "&", with: "")
         let value: UInt32?
@@ -238,7 +263,7 @@ struct ASSStyles: Equatable {
             if t.count > 8 { t = String(t.suffix(8)) }
             value = UInt32(t, radix: 16)
         } else {
-            value = UInt32(t)
+            value = Int64(t).map { UInt32(truncatingIfNeeded: $0) }
         }
         guard let value else { return nil }
         return RGBA(r: Double(value & 0xFF) / 255, g: Double(value >> 8 & 0xFF) / 255,
@@ -473,6 +498,31 @@ enum MatroskaSubtitles {
         /// ContentCompAlgo: 0 zlib, 3 header stripping; nil none.
         var compression: UInt64?
         var stripped = Data()
+        /// FlagDefault (1 when the file leaves it out) and FlagForced.
+        var isDefault = true
+        var isForced = false
+    }
+
+    /// See `SubtitleReader.defaultSubtitleIndex`: the segment's top level
+    /// up to its first cluster, for the Tracks.
+    static func defaultSubtitleIndex(_ source: ByteSource) -> Int? {
+        var reader = EBMLFile(source: WindowedBytes(source))
+        guard let ebml = reader.header(at: 0), ebml.id == 0x1A45DFA3, let ebmlSize = ebml.size,
+              let segment = reader.header(at: ebml.dataStart + ebmlSize), segment.id == 0x18538067 else { return nil }
+        let segmentEnd = segment.size.map { min(segment.dataStart + $0, source.size) } ?? source.size
+        var at = segment.dataStart
+        var seen = 0
+        while at < segmentEnd, seen < 10_000, let element = reader.header(at: at), element.id != 0x1F43B675 {
+            seen += 1
+            if element.id == 0x1654AE6B {
+                guard let data = reader.body(element) else { return nil }
+                let subtitles = parseTracks(data).filter { $0.type == 0x11 }
+                return subtitles.firstIndex(where: \.isForced) ?? subtitles.firstIndex(where: \.isDefault)
+            }
+            guard let size = element.size else { return nil }
+            at = element.dataStart + size
+        }
+        return nil
     }
 
     static func lines(_ source: ByteSource, subtitleIndex index: Int, from: Double, to: Double,
@@ -680,7 +730,7 @@ enum MatroskaSubtitles {
             return SubtitleLine(start: time, end: end, text: [],
                                 style: String(fields[2]).trimmingCharacters(in: .whitespaces), ass: event)
         }
-        return SubtitleLine(start: time, end: end, text: SubtitleReader.plainText(text), style: nil)
+        return SubtitleLine(start: time, end: end, text: SubtitleReader.plainText(text, escapes: true), style: nil)
     }
 
     /// zlib (RFC 1950): its two-byte header, then deflate.
@@ -717,6 +767,8 @@ enum MatroskaSubtitles {
                 case 0x86: track.codec = String(decoding: value.prefix { $0 != 0 }, as: UTF8.self)
                 case 0x63A2: track.privateData = value
                 case 0x6D80: parseEncodings(value, into: &track)
+                case 0x88:   track.isDefault = number != 0
+                case 0x55AA: track.isForced = number != 0
                 default: break
                 }
             }
@@ -900,12 +952,7 @@ enum MP4Subtitles {
                       over: () -> Bool = { false }) -> SubtitleTrackLines? {
         guard let movie = MP4Boxes.movieIndex(source) else { return nil }
         let bytes = movie
-        let tracks = MP4Boxes.boxes(in: bytes, 0..<bytes.count).filter { $0.type == "trak" }.filter { track in
-            guard let media = MP4Boxes.child("mdia", of: track, in: bytes),
-                  let handler = MP4Boxes.child("hdlr", of: media, in: bytes),
-                  let type = bytes.fourCC(handler.payload.lowerBound + 8) else { return false }
-            return ["sbtl", "text", "subt"].contains(type)
-        }
+        let tracks = subtitleTracks(bytes)
         guard index >= 0, index < tracks.count,
               let samples = MP4Boxes.sampleRanges(bytes, track: tracks[index], format: "tx3g", fileSize: source.size) else { return nil }
         let starts = MP4Boxes.sampleStarts(bytes, track: tracks[index])
@@ -929,5 +976,30 @@ enum MP4Subtitles {
             lines.append(SubtitleLine(start: start, end: end, text: SubtitleReader.plainText(text), style: nil))
         }
         return SubtitleTrackLines(kind: .text, lines: lines.filter { $0.end > from && $0.start <= to })
+    }
+
+    /// The tracks VLC lists as subtitles, in its order (the index the
+    /// player's choice names): the text and subtitle tracks, CEA-608
+    /// closed captions (`clcp`) and VobSub (`subp`) among them, but not a
+    /// QuickTime chapter track (a text track another track's `tref/chap`
+    /// names). Only the 3GPP timed text ones are read; the others give nil.
+    static func subtitleTracks(_ bytes: [UInt8]) -> [MP4Boxes.Box] {
+        let tracks = MP4Boxes.boxes(in: bytes, 0..<bytes.count).filter { $0.type == "trak" }
+        var chapters = Set<UInt32>()
+        for track in tracks {
+            guard let chap = MP4Boxes.descend(["tref", "chap"], from: track, in: bytes) else { continue }
+            for at in stride(from: chap.payload.lowerBound, to: chap.payload.upperBound - 3, by: 4) {
+                if let id = bytes.u32(at) { chapters.insert(id) }
+            }
+        }
+        return tracks.filter { track in
+            guard let media = MP4Boxes.child("mdia", of: track, in: bytes),
+                  let handler = MP4Boxes.child("hdlr", of: media, in: bytes),
+                  let type = bytes.fourCC(handler.payload.lowerBound + 8),
+                  ["sbtl", "text", "subt", "clcp", "subp"].contains(type) else { return false }
+            if let header = MP4Boxes.child("tkhd", of: track, in: bytes), let version = bytes.u8(header.payload.lowerBound),
+               let id = bytes.u32(header.payload.lowerBound + (version == 1 ? 20 : 12)), chapters.contains(id) { return false }
+            return true
+        }
     }
 }

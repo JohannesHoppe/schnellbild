@@ -99,5 +99,8 @@ final class FileFactsTests: XCTestCase {
         XCTAssertNil(StreamFacts.bitrate(bytes: 1_000_000, seconds: nil))
         XCTAssertEqual(InspectorView.duration(185), "3:05")
         XCTAssertEqual(InspectorView.duration(3727), "1:02:07")
+        // As the control bar shows it: an hour once it rounds to one, rounded up as there
+        XCTAssertEqual(InspectorView.duration(3599.6), "1:00:00")
+        XCTAssertEqual(InspectorView.duration(65.4), VideoProgressBar.clock(65.4))
     }
 }

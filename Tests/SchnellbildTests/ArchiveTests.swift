@@ -256,6 +256,77 @@ final class ArchiveTests: XCTestCase {
         XCTAssertEqual(data.count, 5000)
     }
 
+    /// A RAR5 cut short under its final name (a download stopped, a partial
+    /// copy) is read in part, never as whole, wherever it was cut (RAR5
+    /// always ends with its end header).
+    func testARarCutShortIsNeverReadAsWhole() async throws {
+        let tree = try TempTree(self)
+        for name in ["rar5-subdirs.rar", "rar5-solid.rar"] {
+            let whole = try Data(contentsOf: fixture(name))
+            let full = tree.root.appendingPathComponent("whole-" + name)
+            try whole.write(to: full)
+            let index = try await ArchiveStore.shared.index(of: full)
+            XCTAssertTrue(index.complete, name)
+            for cut in stride(from: 40, to: whole.count - 1, by: 3) {
+                let url = tree.root.appendingPathComponent("cut\(cut)-" + name)
+                try whole.prefix(cut).write(to: url)
+                if let index = try? await ArchiveStore.shared.index(of: url) {
+                    XCTAssertFalse(index.complete, "\(name) cut at \(cut)")
+                }
+            }
+        }
+    }
+
+    /// A protected ZIP still downloading whose probe entry hasn't arrived
+    /// (zeros where its data will be): no password can be told right or
+    /// wrong, so the right one isn't turned down.
+    func testAProtectedZipStillDownloadingDoesNotRefuseTheRightPassword() async throws {
+        let tree = try TempTree(self)
+        try Data(repeating: 7, count: 5000).write(to: try tree.file("src/a.jpg"))
+        try zip(["-P", "secret", "-r", "../locked.zip", "."], in: tree.root.appendingPathComponent("src"))
+        var bytes = try Data(contentsOf: tree.root.appendingPathComponent("locked.zip"))
+        // The entry's encryption header and data, after its local header
+        let start = 30 + Int(bytes[26]) + Int(bytes[27]) << 8 + Int(bytes[28]) + Int(bytes[29]) << 8
+        bytes.replaceSubrange(start..<(start + 5012), with: Data(count: 5012))
+        let loading = tree.root.appendingPathComponent("loading.zip.crdownload")
+        try bytes.write(to: loading)
+        do {
+            _ = try await ArchiveStore.shared.index(of: loading, trying: "secret")
+            XCTFail("its data isn't there")
+        } catch ArchiveError.incomplete {
+        } catch {
+            XCTFail("\(error)")
+        }
+    }
+
+    /// A split ZIP whose middle volume is still being written under its
+    /// final name: read in part, then whole once the volume is complete
+    /// (looked at again after two seconds),
+    /// though neither the first volume nor the folder changed.
+    func testAVolumeFinishingInPlaceIsReadAgain() async throws {
+        let tree = try TempTree(self)
+        for name in ["a.jpg", "b.jpg", "c.jpg"] { try tree.file("src/\(name)", bytes: 100_000) }
+        try zip(["-s", "64k", "-r", "../split.zip", "."], in: tree.root.appendingPathComponent("src"))
+        let z02 = tree.root.appendingPathComponent("split.z02")
+        let whole = try Data(contentsOf: z02)
+        let handle = try FileHandle(forWritingTo: z02)
+        try handle.truncate(atOffset: UInt64(whole.count / 4))
+        try handle.close()
+        let split = tree.root.appendingPathComponent("split.zip")
+        let folderDate = try tree.root.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        let partial = try await ArchiveStore.shared.index(of: split)
+        XCTAssertEqual(paths(partial), ["a.jpg", "b.jpg"])
+        let writer = try FileHandle(forWritingTo: z02)
+        try writer.write(contentsOf: whole)
+        try writer.close()
+        XCTAssertEqual(try URL(fileURLWithPath: tree.root.path).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, folderDate)
+        try await Task.sleep(nanoseconds: 2_100_000_000)   // the volumes are looked at every 2 s
+        let index = try await ArchiveStore.shared.index(of: split)
+        XCTAssertFalse(index === partial, "read again")
+        XCTAssertTrue(index.complete)
+        XCTAssertEqual(paths(index), ["a.jpg", "b.jpg", "c.jpg"])
+    }
+
     /// Split ("x.z01", "x.z02" … "x.zip") and unfinished ("x.zip.crdownload").
     func testSplitAndUnfinishedZip() async throws {
         let tree = try TempTree(self)
@@ -352,6 +423,24 @@ final class ArchiveTests: XCTestCase {
         saves = 0
         store.remember("new")
         XCTAssertEqual(saves, 0, "saved: not written again")
+    }
+
+    /// Forgetting them all while the store refuses (a locked keychain): the
+    /// empty list is written again when the passwords are next asked for,
+    /// so they don't come back at the next launch.
+    func testForgettingThemAllIsWrittenAgainWhenTheStoreRefused() {
+        var stored = ["old"]
+        var accepts = false
+        let store = PasswordStore(load: { stored }, save: { list in
+            if accepts { stored = list }
+            return accepts
+        }, retryAfter: 0)
+        XCTAssertEqual(store.all, ["old"])
+        store.forgetAll()
+        XCTAssertEqual(stored, ["old"], "refused")
+        accepts = true
+        XCTAssertEqual(store.all, [])
+        XCTAssertEqual(stored, [], "written again")
     }
 
     /// Names beyond ASCII ("Übersicht.jpg") in a ZIP with UTF-8 names.

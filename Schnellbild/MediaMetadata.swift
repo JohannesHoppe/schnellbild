@@ -115,9 +115,11 @@ enum PictureMetadata {
     static func report(_ source: CGImageSource, named url: URL? = nil) -> MediaReport {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         var props = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any] ?? [:]
-        // A picture the app decoded (QOI, PCX, LibRaw): the file's own
-        // bits, not those of the picture handed to ImageIO
-        if let url, PictureDecoders.decodes(url), let decoded = PictureDecoders.facts(of: url, source: source) {
+        // A picture the app decoded (QOI, PCX, LibRaw, also LibRaw's in
+        // ImageIO's place for one of its RAW formats): the file's own bits,
+        // not those of the picture handed to ImageIO (as `FileFacts.picture`)
+        if let url, PictureDecoders.decodes(url) || RawDecoder.isImageIORaw(url),
+           let decoded = PictureDecoders.facts(of: url, source: source) {
             props[kCGImagePropertyDepth] = decoded.depth
         }
         var report = MediaReport()
@@ -148,8 +150,12 @@ enum PictureMetadata {
         if let t = number(kCGImagePropertyExifExposureTime), t > 0 {
             rows.append(InfoRow(label: String(localized: "Shutter Speed"), value: shutter(t)))
         }
-        if let iso = number(kCGImagePropertyExifISOSpeedRatings) ?? number(kCGImagePropertyExifRecommendedExposureIndex),
-           iso.isFinite, iso > 0, iso < 1e7 {
+        // EXIF's ISO field holds at most 65 535 (a camera at ISO 102 400 writes
+        // that, or 0) with the real value in RecommendedExposureIndex / ISOSpeed
+        let ratings = number(kCGImagePropertyExifISOSpeedRatings)
+        let stated = number(kCGImagePropertyExifRecommendedExposureIndex) ?? number(kCGImagePropertyExifISOSpeed)
+        let capped = ratings.map { $0 == 0 || $0 >= 65_535 } ?? true
+        if let iso = capped ? stated ?? ratings : ratings, iso.isFinite, iso > 0, iso < 1e7 {
             rows.append(InfoRow(label: "ISO", value: Int(iso.rounded()).formatted()))
         }
         if let focal = number(kCGImagePropertyExifFocalLength), focal > 0 {
@@ -379,7 +385,7 @@ enum VideoMetadata {
     /// from its header; nil for a container it doesn't read (then the
     /// player's facts stand in).
     static func report(_ url: URL) async -> MediaReport? {
-        let asset = AVURLAsset(url: url, options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
+        let asset = AVURLAsset(url: url, options: VideoDetailView.assetOptions(for: url))
         guard let (duration, tracks) = try? await asset.load(.duration, .tracks), !tracks.isEmpty else { return nil }
         let items = await allMetadata(asset)
         var report = MediaReport()

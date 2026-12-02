@@ -150,6 +150,11 @@ final class MetadataSourceTests: XCTestCase {
         let movie = try XCTUnwrap(MP4Boxes.read(MemoryBytes(try bytes("android.mp4"))))
         assertPlace(movie.location?.point, 59.9075, 10.7531)
         XCTAssertEqual(movie.created, try utc("2023-05-04T09:08:07Z"))
+        // A fast-start download of a large video cut inside the 64-bit header
+        // of its mdat: the index before it is read as it is
+        var cut = try bytes("android.mp4")
+        cut.append(contentsOf: [0, 0, 0, 1] + Array("mdat".utf8) + [0, 0, 0, 1])
+        XCTAssertEqual(MP4Boxes.read(MemoryBytes(cut))?.created, try utc("2023-05-04T09:08:07Z"))
         let folder = try folder(["android.mp4": "VID_20230504.mp4"])
         let facts = await CaptureReader.facts(of: folder.appendingPathComponent("VID_20230504.mp4"))
         assertPlace(facts.place?.location.point, 59.9075, 10.7531)
@@ -422,6 +427,14 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertEqual(ClockReading.offset("-03:30"), -12_600)
         XCTAssertNil(ClockReading.offset("05:00"))
         XCTAssertNil(ClockReading.offset("+25:00"))
+        // Within ±18:00, as a time zone can be
+        XCTAssertEqual(ClockReading.offset("-18:00"), -64_800)
+        XCTAssertNil(ClockReading.offset("+18:30"))
+        XCTAssertNil(ClockReading.parse("2024-06-18T10:00:00+18:30"))
+        XCTAssertEqual(ClockReading.parse("2024-06-18T10:00:00+18:00")?.offset, 64_800)
+        // A leap second stays in its own day, as the second before it
+        let leap = try XCTUnwrap(ClockReading.parse("2016-12-31T23:59:60Z"))
+        XCTAssertEqual(leap.floating, try XCTUnwrap(ClockReading.parse("2016-12-31T23:59:59Z")).floating)
 
         // EXIF: OffsetTimeOriginal goes with DateTimeOriginal
         let exif = CaptureReader.picture([kCGImagePropertyExifDictionary: [
@@ -534,6 +547,55 @@ final class MetadataSourceTests: XCTestCase {
                 _ = movie.xmp.flatMap { XMPMetadata.read(Data($0)) }
             }
         }
+    }
+
+    /// A track's samples start where its edit list puts them in the movie:
+    /// an empty edit of 2 s (movie time scale 1000) first, then the media
+    /// from 0.5 s on (media time scale 100): the samples at 0, 1 and 2 s of
+    /// the media lie at 1.5, 2.5 and 3.5 s of the movie.
+    func testSampleStartsFollowTheEditList() {
+        func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
+            withUnsafeBytes(of: UInt32(8 + payload.count).bigEndian, Array.init) + Array(type.utf8) + payload
+        }
+        func be32(_ v: Int64) -> [UInt8] { withUnsafeBytes(of: UInt32(truncatingIfNeeded: v).bigEndian, Array.init) }
+        func cat(_ parts: [UInt8]...) -> [UInt8] { Array(parts.joined()) }
+        let zero: [UInt8] = [0, 0, 0, 0], unity: [UInt8] = [0, 1, 0, 0]
+        let mvhd = box("mvhd", cat(zero, be32(0), be32(0), be32(1000), be32(10_000)))
+        let mdhd = box("mdhd", cat(zero, be32(0), be32(0), be32(100), be32(300), zero))
+        let stts = box("stts", cat(zero, be32(1), be32(3), be32(100)))
+        let media = box("mdia", mdhd + box("minf", box("stbl", stts)))
+        let edits = box("edts", box("elst", cat(zero, be32(2), be32(2000), be32(-1), unity, be32(3000), be32(50), unity)))
+        let bytes = mvhd + box("trak", edits + media)
+        let track = MP4Boxes.boxes(in: bytes, 0..<bytes.count).first { $0.type == "trak" }!
+        let starts = MP4Boxes.sampleStarts(bytes, track: track)
+        XCTAssertEqual(starts.count, 3)
+        for (got, want) in zip(starts, [1.5, 2.5, 3.5]) { XCTAssertEqual(got, want, accuracy: 1e-9) }
+        // Without an edit list: the media's own times
+        let plain = mvhd + box("trak", media)
+        let plainTrack = MP4Boxes.boxes(in: plain, 0..<plain.count).first { $0.type == "trak" }!
+        XCTAssertEqual(MP4Boxes.sampleStarts(plain, track: plainTrack), [0, 1, 2])
+    }
+
+    /// The subtitle tracks are counted as VLC lists them: closed captions
+    /// (`clcp`) among them, a chapter track (named by `tref/chap`) not.
+    func testMP4SubtitleTracksAreCountedAsVLCListsThem() {
+        func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
+            withUnsafeBytes(of: UInt32(8 + payload.count).bigEndian, Array.init) + Array(type.utf8) + payload
+        }
+        func be32(_ v: UInt32) -> [UInt8] { withUnsafeBytes(of: v.bigEndian, Array.init) }
+        func track(_ id: UInt32, _ handler: String, chapters: UInt32? = nil) -> [UInt8] {
+            let tkhdParts: [[UInt8]] = [[0, 0, 0, 0], be32(0), be32(0), be32(id), [UInt8](repeating: 0, count: 68)]
+            let tkhd = box("tkhd", Array(tkhdParts.joined()))
+            let hdlr = box("hdlr", [0, 0, 0, 0] + be32(0) + Array(handler.utf8) + [UInt8](repeating: 0, count: 13))
+            let tref = chapters.map { box("tref", box("chap", be32($0))) } ?? []
+            return box("trak", tkhd + tref + box("mdia", hdlr))
+        }
+        let tracks: [[UInt8]] = [track(1, "vide", chapters: 3), track(2, "clcp"), track(3, "text"), track(4, "sbtl"), track(5, "soun")]
+        let bytes = Array(tracks.joined())
+        let ids = MP4Subtitles.subtitleTracks(bytes).compactMap { track -> UInt32? in
+            MP4Boxes.child("tkhd", of: track, in: bytes).flatMap { bytes.u32($0.payload.lowerBound + 12) }
+        }
+        XCTAssertEqual(ids, [2, 4])
     }
 
     func testCraftedBoxes() {
@@ -748,6 +810,40 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertFalse(log.track.isEmpty)
     }
 
+    /// An Adobe export's XMP: the photo's own Description says when it was
+    /// made; the items of its xmpMM:Pantry and xmpMM:Ingredients (the
+    /// documents placed in it) state other times and places, which aren't
+    /// the photo's.
+    func testNestedResourcesInXMPArentThePhotos() throws {
+        let xmp = """
+        <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:exif="http://ns.adobe.com/exif/1.0/"
+         xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:stRef="http://ns.adobe.com/xap/1.0/sType/ResourceRef#"
+         xmp:CreateDate="2024-01-01T10:00:00">
+        <xmpMM:Pantry><rdf:Bag>
+          <rdf:li><rdf:Description exif:DateTimeOriginal="2019-05-05T08:00:00" exif:GPSLatitude="48,51.5N" exif:GPSLongitude="2,17.7E"/></rdf:li>
+          <rdf:li rdf:parseType="Resource"><exif:DateTimeOriginal>2018-01-01T08:00:00</exif:DateTimeOriginal></rdf:li>
+        </rdf:Bag></xmpMM:Pantry>
+        <xmpMM:Ingredients><rdf:Bag><rdf:li stRef:filePath="a.psd" exif:DateTimeOriginal="2017-01-01T08:00:00"/></rdf:Bag></xmpMM:Ingredients>
+        </rdf:Description></rdf:RDF></x:xmpmeta>
+        """
+        let facts = try XCTUnwrap(XMPMetadata.read(Data(xmp.utf8)))
+        XCTAssertEqual(facts.time, ClockReading.parse("2024-01-01T10:00:00"))
+        XCTAssertNil(facts.location, "the ingredient's place isn't the photo's")
+    }
+
+    /// A log of 999 blocks with a fix each: its track reads at most
+    /// `trackBlocks` of them, not every block (the stride rounded up).
+    func testADJITrackReadsAtMostItsBlocks() throws {
+        var text = ""
+        for i in 0..<999 {
+            text += "\(i + 1)\n00:00:00,000 --> 00:00:00,033\n2022-08-07 13:40:40,774,808\n[latitude: 41.420000] [longitude: 2.230000] [altitude: \(i).0]\n\n"
+        }
+        let log = try XCTUnwrap(DJIFlightLog.read(Data(text.utf8)))
+        XCTAssertLessThanOrEqual(log.track.count, DJIFlightLog.trackBlocks)
+        XCTAssertGreaterThan(log.track.count, DJIFlightLog.trackBlocks / 2)
+    }
+
     func testCraftedGPMF() {
         func klv(_ key: String, _ type: Character, _ size: UInt8, _ count: UInt16, _ data: [UInt8]) -> [UInt8] {
             var out = Array(key.utf8) + [type.asciiValue ?? 0, size] + withUnsafeBytes(of: count.bigEndian, Array.init) + data
@@ -780,6 +876,13 @@ final class MetadataSourceTests: XCTestCase {
         let fix = GPMF.fixes(in: scale + wild).first
         XCTAssertEqual(fix?.point.latitude, 48)
         XCTAssertNil(fix?.time)
+        // A dilution that is no number is none
+        let nanDilution = klv("GPSP", "f", 4, 1, withUnsafeBytes(of: Float.nan.bitPattern.bigEndian, Array.init)) + good
+        XCTAssertEqual(GPMF.fixes(in: nanDilution).first?.point.latitude, 48)
+        XCTAssertNil(GPMF.fixes(in: nanDilution).first?.dilution)
+        // A GPS time on a day its month doesn't have is none, not rolled on
+        XCTAssertNil(GPMF.gpsTime(Array("240231000000.000".utf8)))
+        XCTAssertNotNil(GPMF.gpsTime(Array("240229000000.000".utf8)))
         // Random bytes
         var random = SplitMix(state: 7)
         for _ in 0..<5_000 {
@@ -944,6 +1047,52 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertEqual(Companions.of(photo, names: slow).tracks.first?.modified, Date(timeIntervalSince1970: 1_000_000),
                        "until the listing is checked again")
         XCTAssertEqual(Companions.of(photo, names: quick).tracks.first?.modified, Date(timeIntervalSince1970: 2_000_000))
+    }
+
+    /// A folder that can't be listed a moment (no read permission, a
+    /// share's hiccup) while its date can be read is listed again at the
+    /// next look, not kept as empty until the folder changes.
+    func testAFolderListingThatFailedIsListedAgain() throws {
+        let tree = try TempTree(self)
+        let folder = try tree.folder("f")
+        let sidecar = folder.appendingPathComponent("a.xmp")
+        try Data("<x/>".utf8).write(to: sidecar)
+        let photo = folder.appendingPathComponent("a.jpg")
+        let names = FolderNames(recheck: 0)
+        XCTAssertEqual(chmod(folder.path, 0o300), 0)
+        addTeardownBlock { chmod(folder.path, 0o700) }
+        XCTAssertTrue(Companions.of(photo, names: names).xmp.isEmpty, "not listed")
+        XCTAssertEqual(chmod(folder.path, 0o700), 0)
+        XCTAssertEqual(Companions.of(photo, names: names).xmp.map(\.name), ["a.xmp"], "listed at the next look")
+    }
+
+    /// A GPX file that gave no track (unreadable a moment) is read again
+    /// once the time to retry has passed.
+    func testATrackThatFailedIsReadAgain() {
+        let parses = Labels()
+        let tracks = TrackFiles(retry: 0, read: { url in parses.add(url.path); return nil })
+        let file = Companions.File(url: URL(fileURLWithPath: "/tmp/walk.gpx"), modified: Date(timeIntervalSince1970: 5))
+        _ = tracks.track(file)
+        _ = tracks.track(file)
+        XCTAssertEqual(parses.all.count, 2)
+        let waiting = TrackFiles(retry: 3600, read: { url in parses.add(url.path); return nil })
+        _ = waiting.track(file)
+        _ = waiting.track(file)
+        XCTAssertEqual(parses.all.count, 3, "within the time to retry: known")
+    }
+
+    /// Facts read while the file couldn't be opened aren't kept: it is
+    /// read again, and gets its time and place once it can be.
+    func testFactsOfAFileThatCouldntBeOpenedArentKept() async {
+        let reads = Labels()
+        let cache = LocationCache(companions: { _ in Companions() }) { url, _, _ in
+            reads.add(url.path)
+            return CaptureFacts(unread: true)
+        }
+        let url = URL(fileURLWithPath: "/tmp/stalled.jpg")
+        _ = await cache.facts(of: url, modified: Date(timeIntervalSince1970: 1))
+        _ = await cache.facts(of: url, modified: Date(timeIntervalSince1970: 1))
+        XCTAssertEqual(reads.all.count, 2)
     }
 
     /// A GPX file asked for by several photos at once is parsed once.

@@ -156,6 +156,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     private var playWhenParsed = false
     /// `play()` was called on the player: its own track lists hold from then on.
     private var started = false
+    /// VLC has reported "playing": its own choice of sound track is made.
+    private var hasPlayed = false
 
     /// How long the first picture waits for the tracks: a file that takes
     /// longer to read (a slow share) starts in hardware, and subtitles
@@ -167,6 +169,11 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     static let parseDelay = TestSwitches.milliseconds("--vlc-parse-delay=")
     /// When the reading began (test log).
     private var parseBegan = Date()
+    /// The subtitle track VLC would turn on by itself (its place among the
+    /// subtitle tracks, `SubtitleReader.defaultSubtitleIndex`), read from
+    /// the file beside the parse; the model sees it as on before playing.
+    private var defaultSubtitleRead: Task<Int?, Never>?
+    private var defaultSubtitleIndex: Int?
     /// Where the first opening starts (ms), until VLC reports a time past
     /// the start or the user seeks: VLCKit's position and time come only
     /// with VLC's reports, which a video opened paused doesn't send.
@@ -178,11 +185,12 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// show make VLC decode in software from the first picture on, with the
     /// track chosen (`tracksKnown`); at most `parseWait`.
     private func readTracksFirst(_ media: VLCMedia) {
-        guard case .file = source else { return }
+        guard case .file(let url, _) = source else { return }
         media.delegate = self
         parseBegan = Date()
         parsing = media.parse(options: VLCMediaParsingOptions(rawValue: 0), timeout: 5000) == 0
         guard parsing else { return }
+        defaultSubtitleRead = Task { await Blocking.run(.userInitiated) { SubtitleReader.defaultSubtitleIndex(of: url) } }
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.parseWait)
             self?.parseTookTooLong()
@@ -195,6 +203,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     private func parseTookTooLong() {
         guard parsing else { return }
         parsing = false
+        guard player.delegate != nil else { return }   // stopped meanwhile
         BrowserModel.testLog("vlc: tracks not read within \(Self.parseWait), playing")
         if playWhenParsed { startPlaying() }
     }
@@ -202,6 +211,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     nonisolated func mediaDidFinishParsing(_ aMedia: VLCMedia) {
         Task { @MainActor in
             if let delay = Self.parseDelay { try? await Task.sleep(for: delay) }
+            // (within `parseWait` like the parse: `tracksKnown` comes too late after it)
+            self.defaultSubtitleIndex = await self.defaultSubtitleRead?.value
             self.tracksKnown()
         }
     }
@@ -216,11 +227,13 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         BrowserModel.testLog("vlc: tracks read before playing (parse status \(media.parsedStatus.rawValue)), "
             + "\(tracks.subtitles.count) subtitle tracks, in \(Int(Date().timeIntervalSince(parseBegan) * 1000)) ms "
             + "| \(BrowserModel.testClock) ms")
+        let reported = tracks
         onTracksChanged(self)
         // The model chooses only what differs from the tracks reported, which
-        // name none on before playing: no choice is subtitles off (else VLC
-        // would turn on the file's default track)
-        if wantedSubtitle == nil, !tracks.subtitles.isEmpty { wantedSubtitle = .some(nil) }
+        // name the file's default subtitle track on before playing (none when
+        // it has none): no choice keeps that one, or none (else VLC would
+        // turn on a track of its choosing)
+        if wantedSubtitle == nil, !reported.subtitles.isEmpty { wantedSubtitle = .some(reported.subtitleID) }
         if case .some(.some(let id)) = wantedSubtitle, tracks.subtitles.contains(where: { $0.id == id }) {
             softwareDecoding = true
             subtitleOnceOpen = id
@@ -359,16 +372,46 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     }
 
     /// Playing or paused with its clock run on, with no length (VLC knows
-    /// none for a WebM a browser recorded).
+    /// none for a WebM a browser recorded). The state is libVLC's own:
+    /// VLCKit's `state` also takes libVLC's buffering and track events,
+    /// which come after "playing", as the player's state.
     var playsWithoutLength: Bool {
-        (player.state == .playing || player.state == .paused) && (player.media?.length.intValue ?? 0) <= 0 && player.time.intValue > 0
+        let state = LibVLCVideo.nativePlayer(of: player).flatMap { native in LibVLCVideo.playerState.map { $0(native) } }
+        let running = state.map { $0 == LibVLCVideo.playing || $0 == LibVLCVideo.paused }
+            ?? (player.state == .playing || player.state == .paused)
+        return running && lengthMs <= 0 && player.time.intValue > 0
     }
 
+    /// The media handed to the player and not opened by VLC yet (`decodeInSoftware`):
+    /// its state still says "stopped" from the media before.
+    private var awaitingOpen = false
+
     /// Ended or stopped: playing opens the video again.
-    private var atEnd: Bool { player.state == .ended || player.state == .stopped }
+    private var atEnd: Bool { !awaitingOpen && (player.state == .ended || player.state == .stopped) }
+
+    /// The video's length (ms): the media's, else the one the same file had
+    /// before it was opened again (`decodeInSoftware`), until the new
+    /// media's is known; 0 while none is.
+    private var lengthMs: Int {
+        let ms = Int(player.media?.length.intValue ?? 0)
+        return ms > 0 ? ms : carriedLengthMs
+    }
+    private var carriedLengthMs = 0
+
+    /// Where the picture stands (ms): a seek VLC hasn't reported yet (made
+    /// while paused) at its target, as in `progress`; the place it was
+    /// opened at until VLC reports a time; else VLC's time.
+    private var standingMs: Int {
+        let length = lengthMs
+        let seekTarget = length > 0 ? pendingSeek.flatMap { pending in progress == pending.target ? pending.target : nil } : nil
+        return seekTarget.map { Int(($0 * Double(length)).rounded()) } ?? (resumeMs > 0 ? resumeMs : max(timeNow, 0))
+    }
+
+    private(set) var pausedByUser = false
 
     /// At the end, playing starts over.
     func play() {
+        pausedByUser = false
         BrowserModel.testLog("vlc play, state \(player.state.rawValue), position \(player.position)")
         isPlaying = true
         pauseOnceOpen = false   // (resumed paused, played before its first picture)
@@ -379,6 +422,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         // Not played yet: the media as prepared (its tracks chosen)
         if !started { startPlaying(); return }
         if atEnd {
+            // (a running line of the app's from the end doesn't carry into the replay)
+            endHandover()
             player.media = makeMedia()
             if let media = player.media { output.use(media) }
         }
@@ -390,8 +435,10 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// it opens as it would and stays paused on its first picture.
     func pause() {
         isPlaying = false
+        pausedByUser = true
         if reopening { return }
-        if !started { pauseOnceOpen = true; return }
+        // (a media VLC hasn't opened yet takes no pause: it pauses once open)
+        if !started || awaitingOpen { pauseOnceOpen = true; return }
         player.pause()
     }
 
@@ -486,16 +533,12 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         softwareDecoding = true
         let current = Int(player.currentVideoSubTitleIndex)
         if let wanted = wantedSubtitle { subtitleOnceOpen = wanted } else { subtitleOnceOpen = current >= 0 ? current : nil }
-        let ended = reachedEnd || player.position >= 0.999
-        let lengthMs = Int(player.media?.length.intValue ?? 0)
-        // A seek VLC hasn't reported yet (made while paused) holds its target, as in `progress`
-        let seekTarget = lengthMs > 0 ? pendingSeek.flatMap { pending in progress == pending.target ? pending.target : nil } : nil
-        let stoppedAt = ended ? 0
-            : seekTarget.map { Int(($0 * Double(lengthMs)).rounded()) } ?? (resumeMs > 0 ? resumeMs : max(timeNow, 0))
-        let track = subtitleToOpen
-        // The app reads the running line only from a file; a stream from an
-        // archive opens with the track, which VLC shows from its next line
-        let index = isFile ? track.flatMap(subtitleIndex(of:)) : nil
+        let ended = hasEnded || (started && atEnd)
+        let lengthMs = self.lengthMs
+        let stoppedAt = ended ? 0 : standingMs
+        // The subtitle tracks as listed now (a stopped player lists none): the
+        // track is the one chosen last once it has stopped, also while stopping
+        let subtitleTracks = tracks.subtitles
         // Pictures of the stopped media are told apart by the output VLC
         // opens for the new one, which it does when their form changes
         // (VideoToolbox's to FFmpeg's), not for a video FFmpeg decoded already
@@ -519,15 +562,23 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             if let target = self.seekWhileReopening, lengthMs > 0 { time = Int((target * Double(lengthMs)).rounded()) }
             self.seekWhileReopening = nil
             let playing = self.isPlaying
+            let track = self.subtitleToOpen
+            // The app reads the running line only from a file; a stream from an
+            // archive opens with the track, which VLC shows from its next line
+            let index = self.isFile ? track.flatMap { track in subtitleTracks.firstIndex { $0.id == track } } : nil
             BrowserModel.testLog("vlc: last picture before opening again: \(self.output.lastProbe)")
             // From the start VLC reads every line itself; else the app hands over
             let handingOver = time > 0 && track != nil && index != nil
-            let media = self.makeMedia(subtitles: handingOver ? Self.noSubtitles : track)
+            let media = self.makeMedia(subtitles: handingOver || track == nil ? Self.noSubtitles : track)
             if time > 0 { media.addOption(":start-time=\(String(format: "%.3f", Double(time) / 1000))") }
             self.player.media = media
             self.output.use(media, newFormat: newFormat)
             self.openedInSoftware = true
             self.pauseOnceOpen = !playing
+            // Until the new media states its own, the length and place are the ones it opens at
+            self.carriedLengthMs = lengthMs
+            self.resumeMs = time
+            self.awaitingOpen = true
             if handingOver, let track, let index {
                 self.beginHandover(track: track, index: index, at: Double(time) / 1000, holdingPictures: true)
             }
@@ -566,6 +617,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         var began = Date()
     }
     private var handover: Handover?
+    /// The track and time (seconds) the last handover began with (the unit tests read it).
+    private(set) var handoverBegan: (track: Int, at: Double)?
     private var handoverTask: Task<Void, Never>?
     /// The running line being drawn (`followHandover`).
     private var overlayTask: Task<Void, Never>?
@@ -582,6 +635,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// layer until the running line is drawn over them.
     private func beginHandover(track: Int, index: Int, at time: Double, holdingPictures: Bool = false) {
         endHandover()
+        handoverBegan = (track, time)
         guard case .file(let url, _) = source else {
             player.currentVideoSubTitleIndex = Int32(track)
             return
@@ -643,7 +697,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     private func followHandover() -> Duration {
         let soon = Duration.milliseconds(20)
         guard var handover else { return soon }
-        let now = max(Double(timeNow) / 1000, handover.from)
+        let now = max(Double(standingMs) / 1000, handover.from)
         if !handover.selected, now >= handover.selectAt {
             handover.selected = true
             player.currentVideoSubTitleIndex = Int32(handover.track)
@@ -737,19 +791,26 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         }
         var tracks = VideoTracks()
         guard started else {
-            // Read before playing: the media's own list, the tracks it opens with chosen
+            // Read before playing: the media's own subtitle tracks, the one it
+            // opens with on (else the file's default, as VLC would turn it on).
+            // The sound tracks come once it plays, with the one VLC chose by
+            // the file's flags: the model chooses among them then
             func ids(_ type: String) -> [Any] {
                 info.filter { $0[VLCMediaTracksInformationType] as? String == type }.compactMap { $0[VLCMediaTracksInformationId] }
             }
-            tracks.audio = list(ids(VLCMediaTracksInformationTypeAudio), VLCMediaTracksInformationTypeAudio)
             tracks.subtitles = list(ids(VLCMediaTracksInformationTypeText), VLCMediaTracksInformationTypeText)
-            tracks.subtitleID = softwareDecoding ? subtitleOnceOpen : nil
+            let fileDefault = defaultSubtitleIndex.flatMap { tracks.subtitles.indices.contains($0) ? tracks.subtitles[$0].id : nil }
+            tracks.subtitleID = softwareDecoding ? subtitleOnceOpen : fileDefault
             return tracks
         }
-        tracks.audio = list(player.audioTrackIndexes, VLCMediaTracksInformationTypeAudio)
+        // The sound tracks once it plays: as VLC finds them one by one it
+        // plays the first, and the one the file flags default only later
+        if hasPlayed {
+            tracks.audio = list(player.audioTrackIndexes, VLCMediaTracksInformationTypeAudio)
+            let audio = Int(player.currentAudioTrackIndex)
+            tracks.audioID = audio >= 0 ? audio : nil
+        }
         tracks.subtitles = list(player.videoSubTitlesIndexes, VLCMediaTracksInformationTypeText)
-        let audio = Int(player.currentAudioTrackIndex)
-        tracks.audioID = audio >= 0 ? audio : nil
         let subtitle = Int(player.currentVideoSubTitleIndex)
         tracks.subtitleID = subtitle >= 0 ? subtitle : nil
         // The app draws the track's lines until VLC takes it: it is on
@@ -761,7 +822,9 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// the new track's running line (`beginHandover`).
     func selectSubtitleTrack(_ id: Int?) {
         wantedSubtitle = .some(id)
-        let time = Double(timeNow) / 1000
+        // (while it opens again the choice goes to the new media: `decodeInSoftware`)
+        guard !reopening else { return }
+        let time = Double(standingMs) / 1000
         if let id, softwareDecoding, started, time > 0.2, Int(player.currentVideoSubTitleIndex) != id,
            (player.videoSubTitlesIndexes as? [NSNumber])?.contains(where: { $0.intValue == id }) == true {
             if let index = subtitleIndex(of: id) {
@@ -824,7 +887,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     }
 
     var lengthSeconds: Double? {
-        let ms = player.media?.length.intValue ?? 0
+        let ms = lengthMs
         return ms > 0 ? Double(ms) / 1000 : nil
     }
 
@@ -855,7 +918,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             guard let endedShortAt, let length = lengthSeconds else { return 1 }
             return endedShortAt / length
         }
-        let length = player.media?.length.intValue ?? 0
+        let length = lengthMs
         guard length > 0 else { return nil }
         // Opened where the user left it: VLC reports nothing while paused
         if resumeMs > 0 { return min(Double(resumeMs) / Double(length), 1) }
@@ -870,8 +933,9 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         return reported
     }
 
-    /// From the end the media is opened again; VLC ignores a position set
-    /// before it plays, so it's applied once playback has started.
+    /// From the end (or opened again in software) the media is opened anew;
+    /// VLC ignores a position set before it plays, so it's applied once
+    /// playback has started.
     private var positionOnceOpen: Float?
 
     func seek(toProgress progress: Double) {
@@ -882,6 +946,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         pendingSeek = (target, Date())
         if reopening {
             seekWhileReopening = target
+        } else if awaitingOpen {
+            positionOnceOpen = Float(target)
         } else if atEnd {
             positionOnceOpen = Float(target)
             play()
@@ -940,18 +1006,24 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
 
     private func stateChanged(to state: VLCMediaPlayerState) {
         BrowserModel.testLog("vlc state \(state.rawValue)")
+        if state != .stopped { awaitingOpen = false }
         switch state {
         case .playing:
             reachedEnd = false
-            isPlaying = true
+            hasPlayed = true
             player.audio?.volume = Int32((volume * 100).rounded())
             if let position = positionOnceOpen {
                 positionOnceOpen = nil
                 player.position = position
             }
+            // Opened to stay paused (resumed paused, paused while opening
+            // again): it pauses here and is reported paused
             if pauseOnceOpen {
                 pauseOnceOpen = false
+                isPlaying = false
                 player.pause()
+            } else {
+                isPlaying = true
             }
             tracksFound()
         case .ended:

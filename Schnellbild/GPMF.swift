@@ -97,7 +97,7 @@ enum GPMF {
             case "GPSF":
                 fixState = numbers(bytes, item)?.first.flatMap(whole)
             case "GPSP":
-                dilution = numbers(bytes, item)?.first.map { $0 / 100 }
+                dilution = numbers(bytes, item)?.first.flatMap { $0.isFinite ? $0 / 100 : nil }
             case "GPSU":
                 utc = gpsTime(Array(bytes[item.data]))
             case "GPS5", "GPS9":
@@ -237,7 +237,10 @@ enum GPMF {
               hour < 24, minute < 60, seconds < 61 else { return nil }
         var components = DateComponents(year: 2000 + year, month: month, day: day, hour: hour, minute: minute, second: 0)
         components.timeZone = TimeZone(identifier: "UTC")
-        guard let base = Calendar(identifier: .gregorian).date(from: components) else { return nil }
+        let calendar = Calendar(identifier: .gregorian)
+        // A day the month doesn't have (31 February) is no time, not one rolled into the next month
+        guard let base = calendar.date(from: components),
+              calendar.dateComponents(in: TimeZone(identifier: "UTC")!, from: base).day == day else { return nil }
         return base.addingTimeInterval(seconds)
     }
 }

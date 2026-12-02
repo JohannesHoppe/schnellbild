@@ -48,7 +48,13 @@ struct ItemIdentity: Sendable, Equatable {
         let base = folder.standardizedFileURL.path
         var folders = [""]
         while let inner = folders.popLast() {
-            for item in FolderWalk.names(in: inner.isEmpty ? base : base + "/" + inner) ?? [] {
+            // A folder that can't be read is no empty folder: a mark no name
+            // can be keeps it from matching one
+            guard let names = FolderWalk.names(in: inner.isEmpty ? base : base + "/" + inner) else {
+                paths.append(inner + "/\u{0}unreadable")
+                continue
+            }
+            for item in names {
                 // The Finder's view settings, written when it shows the folder
                 if item.name == ".DS_Store" { continue }
                 let path = inner.isEmpty ? item.name : inner + "/" + item.name
@@ -109,10 +115,26 @@ final class FileHistory: ObservableObject {
     /// would act on the same items).
     @Published fileprivate(set) var running = false
 
+    /// Counts the steps recorded (`putBack`).
+    private(set) var recorded = 0
+
     func record(_ step: UndoStep) {
         guard !step.parts.isEmpty else { return }
         undoSteps.append(step)
         redoSteps.removeAll()
+        recorded += 1
+    }
+
+    /// A step taken off for an Undo or Redo the user said no to (the Trash
+    /// question), back where it was: under a step recorded while the
+    /// question was up. A Redo step goes when a step was recorded meanwhile
+    /// (as recording drops the redo steps).
+    fileprivate func putBack(_ step: UndoStep, undoing: Bool, at index: Int, recordedBefore: Int) {
+        if undoing {
+            undoSteps.insert(step, at: min(index, undoSteps.count))
+        } else if recorded == recordedBefore {
+            redoSteps.insert(step, at: min(index, redoSteps.count))
+        }
     }
 
     fileprivate func popUndo() -> UndoStep? { undoSteps.popLast() }
@@ -126,17 +148,21 @@ extension BrowserModel {
     /// Trash, a trashed item back out of the Trash to where it was.
     func undo() {
         Self.testLog("\(Date().timeIntervalSince1970) undo: \(undoHistory.undoSteps.last.map { "\($0.kind) \($0.parts.map { URL(fileURLWithPath: $0.source).lastPathComponent })" } ?? "nothing"), running \(undoHistory.running)")
-        guard !undoHistory.running, let step = undoHistory.popUndo() else { return }
-        run(step, undoing: true)
+        guard !undoHistory.running else { return }
+        let place = undoHistory.undoSteps.count - 1
+        guard let step = undoHistory.popUndo() else { return }
+        run(step, undoing: true, from: place)
     }
 
     /// Does again what was undone last.
     func redo() {
-        guard !undoHistory.running, let step = undoHistory.popRedo() else { return }
-        run(step, undoing: false)
+        guard !undoHistory.running else { return }
+        let place = undoHistory.redoSteps.count - 1
+        guard let step = undoHistory.popRedo() else { return }
+        run(step, undoing: false, from: place)
     }
 
-    private func run(_ step: UndoStep, undoing: Bool) {
+    private func run(_ step: UndoStep, undoing: Bool, from place: Int) {
         let parts = undoing ? Array(step.parts.reversed()) : step.parts
         // What goes to the Trash (a copy, a new folder undone; a trash done
         // again) is asked for first, as every Move to Trash is; a no leaves
@@ -146,18 +172,22 @@ extension BrowserModel {
         if trashed.isEmpty {
             consent = nil
         } else {
+            let recordedBefore = undoHistory.recorded
             guard let given = fileActions.askTrash(trashed.map(\.lastPathComponent), Self.trashDetail(step.kind, undoing: undoing)) else {
-                if undoing { undoHistory.pushUndo(step) } else { undoHistory.pushRedo(step) }
+                undoHistory.putBack(step, undoing: undoing, at: place, recordedBefore: recordedBefore)
                 return
             }
             consent = given
         }
         undoHistory.running = true
         let spy = fileActions.runsOffMain ? nil : fileActions
-        let work: @Sendable () -> (done: [UndoStep.Part], changes: [FileChange], folders: [URL], error: Error?) = {
+        let work: @Sendable () -> (done: [UndoStep.Part], changes: [FileChange], folders: [URL], copies: [UndoStep.Part], error: Error?) = {
             var done: [UndoStep.Part] = []
             var changes: [FileChange] = []
             var folders: [URL] = []
+            /// Copies made by a move to another volume whose original couldn't
+            /// be removed (`TransferError`): shown, and a whole one can be undone
+            var copies: [UndoStep.Part] = []
             /// The item at `url` must be the one the step recorded.
             func check(_ url: URL, _ identity: ItemIdentity?) throws {
                 guard let identity else { return }
@@ -174,7 +204,13 @@ extension BrowserModel {
                 if taken {
                     throw RenameError.alreadyExists(b.lastPathComponent)
                 }
-                if let spy { try MainActor.assumeIsolated { try spy.move(a, b) } } else { try LiveFiles.move(a, b) }
+                do {
+                    if let spy { try MainActor.assumeIsolated { try spy.move(a, b) } } else { try LiveFiles.move(a, b) }
+                } catch let error as TransferError {
+                    folders.append(b.deletingLastPathComponent())
+                    if case .originalKept = error { copies.append(.copied(a, to: b, identity: ItemIdentity.of(b, withContents: true))) }
+                    throw error
+                }
             }
             func trash(_ url: URL) throws -> URL? {
                 // (asked above for every part that trashes)
@@ -196,8 +232,10 @@ extension BrowserModel {
                     case (.copied(let source, let copy, let identity), true):
                         try check(copy, identity)
                         _ = try trash(copy)
-                        changes.append(.removed(copy)); done.append(.copied(source, to: copy, identity: nil))
-                    case (.copied(let source, let copy, _), false):
+                        // (Redo copies that very source again, not another item that took its name)
+                        changes.append(.removed(copy)); done.append(.copied(source, to: copy, identity: ItemIdentity.of(source, withContents: true)))
+                    case (.copied(let source, let copy, let identity), false):
+                        try check(source, identity)
                         if let spy { try MainActor.assumeIsolated { try spy.copy(source, copy) } } else { try LiveFiles.copy(source, copy) }
                         folders.append(copy.deletingLastPathComponent())
                         done.append(.copied(source, to: copy, identity: ItemIdentity.of(copy, withContents: true)))
@@ -236,10 +274,10 @@ extension BrowserModel {
                         if let inTrash { done.append(.trashed(original, inTrash: inTrash, identity: ItemIdentity.of(inTrash))) }
                     }
                 } catch {
-                    return (done, changes, folders, error)
+                    return (done, changes, folders, copies, error)
                 }
             }
-            return (done, changes, folders, nil)
+            return (done, changes, folders, copies, nil)
         }
         onFiles(work) { [self] result in
             undoHistory.running = false
@@ -249,10 +287,17 @@ extension BrowserModel {
                 let carried = UndoStep(kind: step.kind, parts: done)
                 if undoing { undoHistory.pushRedo(carried) } else { undoHistory.pushUndo(carried) }
             }
+            // A copy made instead of a move: undone as a copy
+            if !result.copies.isEmpty { undoHistory.pushUndo(UndoStep(kind: .copy, parts: result.copies)) }
             // A step that failed (half way) keeps its other part to try
             // again, or is forgotten so the steps before it can be reached
             if let error = result.error {
-                let rest = step.parts.filter { part in !done.contains { $0.source == part.source } }
+                var rest = step.parts.filter { part in !done.contains { $0.source == part.source } }
+                // The part that made a copy instead isn't tried again: its
+                // name is taken by the copy now
+                if error is TransferError, let failed = (undoing ? rest.last : rest.first)?.source {
+                    rest.removeAll { $0.source == failed }
+                }
                 if fileActions.keepFailedUndo(error, !rest.isEmpty), !rest.isEmpty {
                     let left = UndoStep(kind: step.kind, parts: rest)
                     if undoing { undoHistory.pushUndo(left) } else { undoHistory.pushRedo(left) }

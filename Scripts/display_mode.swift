@@ -48,10 +48,19 @@ case "set" where args.count > 2:
     }
     var config: CGDisplayConfigRef?
     guard CGBeginDisplayConfiguration(&config) == .success, let config else { fail("No display configuration") }
-    CGConfigureDisplayWithDisplayMode(config, display, mode, nil)
+    let configured = CGConfigureDisplayWithDisplayMode(config, display, mode, nil)
+    guard configured == .success else {
+        CGCancelDisplayConfiguration(config)
+        fail("Configuring \(describe(mode)) failed: \(configured.rawValue)")
+    }
     let result = CGCompleteDisplayConfiguration(config, .forSession)
     guard result == .success else { fail("Switching to \(describe(mode)) failed: \(result.rawValue)") }
     Thread.sleep(forTimeInterval: 2)
+    // A switch the display refused leaves the old mode in use
+    guard let now = current(), now.width == mode.width, now.height == mode.height,
+          now.pixelWidth == mode.pixelWidth, now.pixelHeight == mode.pixelHeight else {
+        fail("Asked for \(describe(mode)), in use: \(current().map(describe) ?? "none")")
+    }
 
 default:
     fail("Usage: display_mode list | set <w> <h> | set largest")

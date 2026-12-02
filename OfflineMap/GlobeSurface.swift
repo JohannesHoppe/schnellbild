@@ -163,6 +163,7 @@ final class GlobeSurfaceView: NSView, MTKViewDelegate, CameraHolding {
     private func detach() {
         if let texturesObserver { NotificationCenter.default.removeObserver(texturesObserver) }
         texturesObserver = nil
+        renderer?.textures.forget(viewer: ObjectIdentifier(self))
         metal?.delegate = nil
         metal?.removeFromSuperview()
         metal = nil
@@ -195,6 +196,8 @@ final class GlobeSurfaceView: NSView, MTKViewDelegate, CameraHolding {
         view.autoResizeDrawable = true
         view.delegate = self
         view.autoresizingMask = [.width, .height]
+        // On the flat map already: the globe stays hidden under it (a frame now would show its textures unready)
+        view.isHidden = bounds.width > 0 && bounds.height > 0 && projection.isFlat
         addSubview(view, positioned: .above, relativeTo: flat)
         metal = view
         texturesObserver = NotificationCenter.default.addObserver(forName: GlobeTextures.didChange, object: renderer.textures, queue: .main) { [weak self] _ in
@@ -294,9 +297,10 @@ final class GlobeSurfaceView: NSView, MTKViewDelegate, CameraHolding {
             if flat.camera != camera { flat.camera = camera }
             prewarm()
             if let metal, !metal.isHidden {
+                // The globe lies over the flat map until its tiles are there: it follows the camera meanwhile
+                redraw()
                 if !handoffPending {
                     handoffPending = true
-                    redraw()
                     waitForFlatTiles(since: Date())
                 }
             }
@@ -370,7 +374,7 @@ final class GlobeSurfaceView: NSView, MTKViewDelegate, CameraHolding {
         guard let renderer, let way = wayOut() else { return }
         var next = scene
         next.camera = way
-        renderer.textures.prepare(for: next)
+        renderer.textures.prepare(for: next, viewer: ObjectIdentifier(self))
     }
 
     /// On the flat map within `prewarmSteps` of the zoom where the globe
@@ -437,7 +441,7 @@ final class GlobeSurfaceView: NSView, MTKViewDelegate, CameraHolding {
                   let buffer = renderer.queue.makeCommandBuffer(), bounds.width > 0 else { return }
             let scene = scene
             let ready = renderer.textures.isReady(for: scene)
-            renderer.textures.prepare(for: scene, ahead: ahead())
+            renderer.textures.prepare(for: scene, ahead: ahead(), viewer: ObjectIdentifier(self))
             renderer.encode(scene, pass: pass, into: buffer)
             if revealPending, ready {
                 // This frame shows the globe whole: the flat map goes once it is on screen
@@ -587,6 +591,8 @@ final class GlobeSurfaceView: NSView, MTKViewDelegate, CameraHolding {
         }
         dragSteps.append((event.timestamp, dx, dy))
         dragSteps.removeAll { event.timestamp - $0.0 > 0.1 }
+        // A double click's zoom glide gives way to the drag that follows it
+        stopMotion()
         moved(to: pan(by: dx, dy))
         NSCursor.closedHand.set()
     }

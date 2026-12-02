@@ -549,6 +549,29 @@ final class CraftedArchiveTests: XCTestCase {
         huge.close()
     }
 
+    /// A stream released without `close()` stops its unpacking: the pass's
+    /// thread doesn't keep it alive with its chunks.
+    func testAStreamReleasedWithoutCloseStopsItsPass() throws {
+        final class Endless: ArchiveReader, @unchecked Sendable {
+            let ended = DispatchSemaphore(value: 0)
+            func walk(password: String?, listOnly: Bool, _ visit: (ArchiveItem) -> ArchiveVisit) throws -> Bool {
+                defer { ended.signal() }
+                guard case .read(let sink, let done) = visit(ArchiveItem(path: "movie.mkv", isDirectory: false, size: 1 << 40,
+                                                                          modified: nil, encrypted: false)) else { return true }
+                let bytes = [UInt8](repeating: 1, count: 4096)
+                while bytes.withUnsafeBytes({ sink($0) }) {}
+                done(nil)
+                return true
+            }
+        }
+        let reader = Endless()
+        var stream: ArchiveEntryStream? = ArchiveEntryStream(size: 1 << 40, reader: reader, path: "movie.mkv", password: nil,
+                                                             chunkSize: 4096, unreadLimit: 4, readLimit: 4)
+        XCTAssertEqual(try stream?.read(at: 0, count: 10).count, 10)
+        stream = nil
+        XCTAssertEqual(reader.ended.wait(timeout: .now() + 5), .success, "the pass ended")
+    }
+
     /// An entry that fails part way through its 4th chunk of 4096 bytes on
     /// the first pass (a read error on a share), and reads whole after.
     private final class FailsOnce: ArchiveReader, @unchecked Sendable {
@@ -662,6 +685,51 @@ final class CraftedArchiveTests: XCTestCase {
         let split = try XCTUnwrap(ArchivePath.split(inside))
         XCTAssertEqual(split.archive.path, BrowserModel.canonicalPath(backup))
         XCTAssertEqual(split.inner, "Trip.zip/a.jpg")
+    }
+
+    /// A file known as an archive by its content that has become a folder
+    /// (unpacked under its name) is a folder: checking a path through it
+    /// ends, also when spelled through /private.
+    func testASniffedArchiveThatBecameAFolderEndsTheCheck() throws {
+        let tree = try TempTree(self)
+        let fotos = try tree.file("Fotos")
+        try Data([0x50, 0x4B, 0x03, 0x04] + [UInt8](repeating: 0, count: 60)).write(to: fotos)
+        XCTAssertEqual(ContentSniffer.shared.content(of: fotos)?.archiveFormat, .zip)
+        try FileManager.default.removeItem(at: fotos)
+        try FileManager.default.createDirectory(at: fotos, withIntermediateDirectories: false)
+        XCTAssertNil(ArchivePath.splitChecked(fotos))
+        XCTAssertNil(ArchivePath.splitChecked(fotos.appendingPathComponent("a.jpg")))
+        XCTAssertNil(ArchivePath.split(fotos.appendingPathComponent("a.jpg")), "a folder once met")
+    }
+
+    func testAFolderNamedLikeAnArchiveEndsTheCheckThroughPrivate() throws {
+        let tree = try TempTree(self)
+        let trip = try tree.folder("Trip.zip")
+        let canonical = BrowserModel.canonicalPath(trip)
+        let spelled = URL(fileURLWithPath: canonical.hasPrefix("/private/") ? canonical : "/private" + canonical)
+        XCTAssertNil(ArchivePath.splitChecked(spelled.appendingPathComponent("missing.jpg")))
+        XCTAssertNil(ArchivePath.splitChecked(trip.appendingPathComponent("missing.jpg")))
+        // An archive further in is still found
+        let inner = try tree.file("Trip.zip/inner.zip", bytes: 10)
+        XCTAssertEqual(ArchivePath.splitChecked(inner.appendingPathComponent("a.jpg"))?.inner, "a.jpg")
+    }
+
+    /// A further volume that is a FIFO (UnRAR and libarchive open those by
+    /// name and would wait for a writer for ever): the archive isn't read.
+    func testAFIFOAmongTheVolumesIsNeverOpened() throws {
+        let tree = try TempTree(self)
+        let zip = try tree.file("x.zip", bytes: 10)
+        let rar = try tree.file("y.part1.rar", bytes: 10)
+        let sevenZip = try tree.file("z.7z.001", bytes: 10)
+        XCTAssertNotNil(ArchiveStore.reader(for: zip, format: .zip))
+        XCTAssertNotNil(ArchiveStore.reader(for: rar, format: .rar))
+        XCTAssertNotNil(ArchiveStore.reader(for: sevenZip, format: .sevenZip))
+        for name in ["x.z01", "y.part2.rar", "z.7z.002"] {
+            XCTAssertEqual(mkfifo(tree.root.appendingPathComponent(name).path, 0o600), 0)
+        }
+        XCTAssertNil(ArchiveStore.reader(for: zip, format: .zip))
+        XCTAssertNil(ArchiveStore.reader(for: rar, format: .rar))
+        XCTAssertNil(ArchiveStore.reader(for: sevenZip, format: .sevenZip))
     }
 
     /// A sink that ends the walk ends it there: the reader doesn't go on to

@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 import OfflineMap
 @testable import Schnellbild
@@ -408,6 +409,12 @@ final class AtlasTests: XCTestCase {
         XCTAssertTrue(m.presenting)
         XCTAssertEqual(w.shortcutContext, .tour)
         XCTAssertEqual(m.atlas.tour?.stations.count, 8)
+        // The grid's file actions wait: its selection is hidden behind the tour
+        XCTAssertFalse(m.canTrash)
+        XCTAssertFalse(m.canCreateFolder)
+        w.typeKey(.f2)
+        XCTAssertNil(m.renameTarget, "F2 is no rename during the tour")
+        XCTAssertTrue(m.touring)
         XCTAssertTrue(w.typeKey(.space))
         XCTAssertEqual(m.atlas.tour?.paused, true)
         XCTAssertTrue(w.typeKey(.right))
@@ -482,6 +489,22 @@ final class AtlasTests: XCTestCase {
         XCTAssertEqual(m.atlas.tour?.stations.count, 8)
         XCTAssertTrue(w.typeKey(.escape))
         XCTAssertFalse(m.touring)
+    }
+
+    /// The folder changed by another pane during the tour is read again
+    /// once the tour ends: the grid behind it doesn't move meanwhile.
+    func testAChangeDuringTheTourIsReadOnceItEnds() async throws {
+        let (w, m, _, tree) = try window()
+        await openAndWait(m, tree.root)
+        XCTAssertTrue(w.typeKey(.char("t")))
+        await waitUntil { m.touring }
+        try tree.file("extra.jpg")
+        m.refresh(changed: [tree.root])
+        XCTAssertFalse(m.isLoading, "not read under the tour")
+        XCTAssertTrue(m.touring)
+        XCTAssertTrue(w.typeKey(.escape))
+        XCTAssertFalse(m.touring)
+        await waitUntil { m.names.contains("extra.jpg") }
     }
 
     func testTheArrowsReachTheStripAndBack() async throws {
@@ -785,6 +808,128 @@ final class AtlasTests: XCTestCase {
         XCTAssertGreaterThan(missed - size.width * TourFlight.placeShare, 30, "the flat map's place on the globe: \(missed)")
     }
 
+    /// The tour keeps the tilt and heading chosen (a setting), the station
+    /// still where the card leaves room; the flight turns the same.
+    func testTheTourKeepsTheTiltChosen() throws {
+        let atlas = AtlasModel(browser: nil) { _ in [:] }
+        let size = CGSize(width: 960, height: 600)
+        atlas.mapSize = size
+        var station = TourPlanner.stations(from: [item("c.jpg", "2026-06-16 10:00:00", (61, 5))])[0]
+        station.items = [item("c.jpg", "2026-06-16 10:00:00", (61, 5)), item("d.jpg", "2026-06-16 11:00:00", (63, 31))]
+        station.coordinate = Coordinate(latitude: 62, longitude: 18)
+        atlas.moveByUser(to: MapCamera(center: Coordinate(latitude: 50, longitude: 10), zoom: 3, pitch: 40, heading: 20))
+        let camera = atlas.camera(for: station)
+        XCTAssertEqual(camera.pitch, 40, accuracy: 1e-9)
+        XCTAssertEqual(camera.heading, 20, accuracy: 1e-9)
+        let projection = GlobeProjection(camera: camera, size: size)
+        XCTAssertFalse(projection.isFlat)
+        let p = projection.point(for: station.coordinate)
+        XCTAssertEqual(p.x, size.width * TourFlight.placeShare, accuracy: 1.5)
+        XCTAssertEqual(p.y, size.height / 2, accuracy: 1.5)
+        let middle = TourFlight.camera(from: atlas.camera, to: camera, at: 0.5, size: size)
+        XCTAssertEqual(middle.pitch, 40, accuracy: 1e-9)
+        XCTAssertEqual(middle.heading, 20, accuracy: 1e-9)
+    }
+
+    // MARK: The timeline's drags
+
+    /// A handle dragged 20 pt goes 20 pt, however often the timeline is
+    /// drawn again on the way (each change of the drag gives its whole way
+    /// from the start; the handle's drawn place already holds the earlier part).
+    func testATimelineHandleFollowsThePointer() {
+        let width: CGFloat = 200
+        var drawnAt = 0.2
+        for step in 1...20 {
+            drawnAt = AtlasTimeline.handleFraction(origin: 0.2, translation: CGFloat(step), width: width)
+        }
+        XCTAssertEqual(drawnAt * Double(width), 60, accuracy: 1e-9, "40 pt + 20 pt")
+        XCTAssertEqual(AtlasTimeline.handleFraction(origin: 0.9, translation: 100, width: width), 1)
+        XCTAssertEqual(AtlasTimeline.handleFraction(origin: 0.1, translation: -100, width: width), 0)
+        XCTAssertEqual(AtlasTimeline.handleFraction(origin: 0.3, translation: 10, width: 0), 0.3)
+    }
+
+    /// A drag across the track is a click within 3 pt of its start; beyond,
+    /// a range from the start to the pointer; back at the start, no range.
+    func testADragAcrossTheTrackChoosesARange() throws {
+        XCTAssertNil(AtlasTimeline.dragRange(start: 0.5, current: 0.51, width: 200), "2 pt: a click")
+        let range = try XCTUnwrap(AtlasTimeline.dragRange(start: 0.5, current: 0.3, width: 200))
+        XCTAssertEqual(range.lowerBound, 0.3, accuracy: 1e-12)
+        XCTAssertEqual(range.upperBound, 0.5, accuracy: 1e-12)
+        XCTAssertNil(AtlasTimeline.dragRange(start: 0.5, current: 0.505, width: 200), "back near the start: none")
+    }
+
+    /// The route lifts the pen where a step jumps across the antimeridian
+    /// on the flat map (by about a world's width), not on a long step of its own.
+    func testTheRouteLiftsThePenOnlyAtTheSeam() {
+        XCTAssertTrue(TourRoute.crossesSeam(from: CGPoint(x: 990, y: 0), to: CGPoint(x: 10, y: 0), worldWidth: 1024))
+        XCTAssertFalse(TourRoute.crossesSeam(from: CGPoint(x: 100, y: 0), to: CGPoint(x: 400, y: 0), worldWidth: 1024))
+        XCTAssertFalse(TourRoute.crossesSeam(from: CGPoint(x: -3000, y: 0), to: CGPoint(x: 5000, y: 0), worldWidth: 4_194_304),
+                       "a long step zoomed in")
+    }
+
+    // MARK: The subfolders' walk
+
+    /// T while the subfolders are still walked and nothing has a place yet:
+    /// the tour waits for the walk, as for the reading, not a beep.
+    func testTWhileTheSubfoldersAreWalkedStartsTheTourOnceTheyAre() {
+        let atlas = AtlasModel(browser: nil) { _ in [:] }
+        atlas.mapSize = CGSize(width: 960, height: 600)
+        atlas.walking = true
+        XCTAssertTrue(atlas.startTour())
+        XCTAssertNil(atlas.tour, "waits for the walk")
+        XCTAssertFalse(atlas.isDone, "no \"No photos or videos here\" while it walks")
+        atlas.load(trip)
+        XCTAssertNil(atlas.tour, "the walk still brings items")
+        atlas.walking = false
+        XCTAssertEqual(atlas.tour?.stations.count, 8)
+        atlas.endTour()
+    }
+
+    /// The window closed while the Atlas walks the subfolders: the walk
+    /// stops, and switching the preference in another window doesn't start one.
+    func testClosingTheWindowStopsTheSubfoldersWalk() async throws {
+        let (w, m, _) = try await atlasOfTheTree()
+        w.windowClosed()
+        XCTAssertFalse(m.showsDeep)
+        XCTAssertFalse(m.deepWalking)
+        m.atlasSubfolders = false
+        m.atlasSubfolders = true
+        XCTAssertFalse(m.showsDeep, "no walk for a closed window")
+    }
+
+    /// Opening an item the pane doesn't list (gone meanwhile) opens nothing,
+    /// not whatever happens to be selected.
+    func testOpeningAnItemNotListedOpensNothing() async throws {
+        let (_, m, _, tree) = try window()
+        await openAndWait(m, tree.root)
+        m.viewMode = .atlas
+        await waitUntil { m.atlas.items.count == 14 && m.atlas.isComplete }
+        m.atlas.open(tree.root.appendingPathComponent("gone.jpg"))
+        XCTAssertEqual(m.mode, .grid)
+    }
+
+    /// A photo in the strip edited in place (a new modification date, the
+    /// same time and no place): the strip hears of it, so its thumbnail is
+    /// made again for the new date.
+    func testTheStripFollowsAFileEditedInPlace() async throws {
+        let url = URL(fileURLWithPath: "/trip/noplace.jpg")
+        let atlas = AtlasModel(browser: nil) { files in
+            Dictionary(uniqueKeysWithValues: files.map {
+                ($0.url, CaptureFacts(time: CaptureTime(ClockReading(floating: Date(timeIntervalSince1970: 1_780_000_000), offset: 7200),
+                                                        source: .file), place: nil, track: nil))
+            })
+        }
+        let first = Date(timeIntervalSince1970: 1_780_000_000)
+        atlas.entriesChanged([GridEntry(url: url, kind: .image, modDate: first)], context: "trip")
+        await waitUntil { atlas.isComplete && atlas.strip.items.count == 1 }
+        var told = 0
+        let watching = atlas.strip.objectWillChange.sink { told += 1 }
+        atlas.entriesChanged([GridEntry(url: url, kind: .image, modDate: first.addingTimeInterval(5))], context: "trip")
+        await waitUntil { atlas.isComplete && atlas.modified(url) == first.addingTimeInterval(5) && told > 0 }
+        XCTAssertGreaterThan(told, 0)
+        watching.cancel()
+    }
+
     /// An item without any time (no capture time, no file date) comes first
     /// in the order of time but stays out of the timeline's span.
     func testItemsWithoutATimeStayOutOfTheTimeline() throws {
@@ -1025,6 +1170,8 @@ final class AtlasTests: XCTestCase {
         atlas.camera = atlas.held(MapCamera.world)
         XCTAssertFalse(atlas.userMovedMap, "the view's own hold")
         atlas.camera = MapCamera(center: Coordinate(latitude: 40, longitude: 100), zoom: 2)
+        XCTAssertFalse(atlas.userMovedMap, "a camera the view reports is not a move by itself")
+        atlas.userMoved()
         XCTAssertTrue(atlas.userMovedMap, "a drag before the first fit")
         atlas.load(trip)
         XCTAssertEqual(atlas.camera.center.longitude, 100, accuracy: 1e-9, "not fitted away")

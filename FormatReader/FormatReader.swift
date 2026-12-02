@@ -135,24 +135,34 @@ final class VideoFormatReader: NSObject, MEFormatReader, @unchecked Sendable {
     static func matroska(_ reader: ByteReading) throws -> (CMTime, [VideoTrackSource]) {
         let index = try MatroskaIndex(reader)
         let timescale = CMTimeScale(index.timescale)
+        var numbers = Set<UInt64>()
         let sources = index.tracks.compactMap { track -> VideoTrackSource? in
             // (frames compressed in the file, e.g. header stripping, would decode to nothing)
             guard track.type == 1, track.width > 0, track.height > 0, !track.codecPrivate.isEmpty, !track.encoded else { return nil }
+            // Its number is its track ID: 0 (CoreMedia's invalid ID), one
+            // beyond Int32 or one taken already is no track of its own
+            guard (1...UInt64(Int32.max)).contains(track.number), numbers.insert(track.number).inserted else { return nil }
             let codec: CMVideoCodecType, atom: String
             switch track.codecID {
             case "V_MPEG4/ISO/AVC": (codec, atom) = (kCMVideoCodecType_H264, "avcC")
             case "V_MPEGH/ISO/HEVC": (codec, atom) = (kCMVideoCodecType_HEVC, "hvcC")
             default: return nil
             }
-            let extensions = [kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: [atom: track.codecPrivate as CFData]] as CFDictionary
+            var extensions: [CFString: Any] = [kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: [atom: track.codecPrivate as CFData]]
+            if let aspect = pixelAspectRatio(of: track, hevc: codec == kCMVideoCodecType_HEVC) {
+                extensions[kCMFormatDescriptionExtension_PixelAspectRatio] = [
+                    kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing: aspect.horizontal,
+                    kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing: aspect.vertical,
+                ]
+            }
             var format: CMVideoFormatDescription?
             guard CMVideoFormatDescriptionCreate(allocator: nil, codecType: codec, width: Int32(clamping: track.width),
-                                                 height: Int32(clamping: track.height), extensions: extensions,
+                                                 height: Int32(clamping: track.height), extensions: extensions as CFDictionary,
                                                  formatDescriptionOut: &format) == noErr, let format else { return nil }
             let number = track.number
             // Times in CoreMedia ticks (`MatroskaIndex.timescale`), exact for any TimestampScale
             let source = VideoTrackSource(
-                id: CMPersistentTrackID(clamping: number), format: format, timescale: timescale,
+                id: CMPersistentTrackID(number), format: format, timescale: timescale,
                 frameDuration: index.frameTicks(of: track),
                 duration: index.ticks(index.durationUnits), partCount: index.clusters.count,
                 frames: { cluster in
@@ -166,6 +176,21 @@ final class VideoFormatReader: NSObject, MEFormatReader, @unchecked Sendable {
             return index.hasFrames(track: number) ? source : nil
         }
         return (CMTime(seconds: index.durationSeconds, preferredTimescale: 1000), sources)
+    }
+
+    /// A Matroska track's pixel shape: its DisplayWidth / DisplayHeight
+    /// where they make one, else the sample aspect ratio its SPS states
+    /// (read by CoreMedia from the parameter sets in its avcC / hvcC record,
+    /// as for a transport stream); nil for square pixels.
+    static func pixelAspectRatio(of track: MatroskaIndex.Track, hevc: Bool) -> (horizontal: Int, vertical: Int)? {
+        if let display = MatroskaIndex.pixelAspectRatio(of: track) { return display }
+        guard let sets = MatroskaIndex.parameterSets(in: track.codecPrivate, hevc: hevc),
+              let format = makeFormat(sets, codec: hevc ? .hevc : .h264),
+              let aspect = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_PixelAspectRatio) as? [CFString: Any],
+              let h = (aspect[kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing] as? NSNumber)?.intValue,
+              let v = (aspect[kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing] as? NSNumber)?.intValue,
+              h > 0, v > 0, h != v else { return nil }
+        return (h, v)
     }
 
     /// A transport stream: its video stream, chunk by chunk; each frame
@@ -287,6 +312,18 @@ final class VideoTrackReader: NSObject, METrackReader, @unchecked Sendable {
 
     func firstPart() -> Int? { part(from: 0, step: 1) }
 
+    /// A time in the track's ticks: ±∞ (also a sum or a conversion that
+    /// overflowed to it) as the furthest time either way, not as 0.
+    func ticks(_ time: CMTime) -> Int64 {
+        if time.isPositiveInfinity { return .max }
+        if time.isNegativeInfinity { return .min }
+        guard time.isNumeric else { return 0 }
+        let converted = CMTimeConvertScale(time, timescale: timescale, method: .default)
+        if converted.isPositiveInfinity { return .max }
+        if converted.isNegativeInfinity { return .min }
+        return converted.value
+    }
+
     /// The presentation time of the last frame shown (the last part with frames).
     func lastFrameTime() -> Int64? {
         guard let part = part(from: source.partCount - 1, step: -1), let frames = frames(inPart: part) else { return nil }
@@ -313,9 +350,7 @@ final class VideoTrackReader: NSObject, METrackReader, @unchecked Sendable {
                               completionHandler: @escaping ((any MESampleCursor)?, (any Error)?) -> Void) {
         queue.async { [self] in
             // The last frame shown at or before the time; past the end, the last frame
-            var target = presentationTimeStamp.isPositiveInfinity ? Int64.max
-                : presentationTimeStamp.isNegativeInfinity ? Int64.min
-                : CMTimeConvertScale(presentationTimeStamp, timescale: timescale, method: .default).value
+            var target = ticks(presentationTimeStamp)
             // Quick Look asks for its thumbnail at 10 s: a video that ends before
             // (its last frame, not only its stated duration) gives a picture a quarter in.
             // Who asks isn't known here, so any other time past the end gets it too.
@@ -403,19 +438,31 @@ final class VideoCursor: NSObject, MESampleCursor, @unchecked Sendable {
                                 sampleLocation: AVSampleCursorStorageRange(offset: frame.offset, length: Int64(frame.length)))
     }
 
-    /// The frame's data gathered by the container, one frame per buffer.
+    /// The frames' data gathered by the container, from this frame up to
+    /// `endSampleCursor`'s within its part (one frame without one); an end
+    /// before this frame fails with `MEError.noSamples`.
     func loadSampleBufferContainingSamples(to endSampleCursor: (any MESampleCursor)?,
                                            completionHandler: @escaping (CMSampleBuffer?, (any Error)?) -> Void) {
         let now = position
-        let frame = now.frame
-        let timing = CMSampleTimingInfo(duration: currentSampleDuration, presentationTimeStamp: presentationTime(now),
-                                        decodeTimeStamp: decodeTime(now))
+        var last = now.index
+        if let end = (endSampleCursor as? VideoCursor)?.position {
+            guard end.part > now.part || (end.part == now.part && end.index >= now.index) else {
+                return completionHandler(nil, MEError(.noSamples))
+            }
+            last = end.part == now.part ? end.index : now.frames.frames.count - 1
+        }
+        let samples = (now.index...last).map { index -> (frame: IndexedFrame, timing: CMSampleTimingInfo) in
+            var p = now
+            p.index = index
+            return (p.frame, CMSampleTimingInfo(duration: currentSampleDuration, presentationTimeStamp: presentationTime(p),
+                                                decodeTimeStamp: decodeTime(p)))
+        }
         let track = track
         track.queue.async {
             do {
                 guard let sampleData = track.source.sampleData else { throw MEError(.locationNotAvailable) }
-                completionHandler(try Self.sampleBuffer(try sampleData(frame), keyframe: frame.keyframe, timing: timing,
-                                                        format: track.source.format), nil)
+                let parts = try samples.map { (data: try sampleData($0.frame), keyframe: $0.frame.keyframe, timing: $0.timing) }
+                completionHandler(try Self.sampleBuffer(parts, format: track.source.format), nil)
             } catch {
                 completionHandler(nil, error)
             }
@@ -423,6 +470,14 @@ final class VideoCursor: NSObject, MESampleCursor, @unchecked Sendable {
     }
 
     static func sampleBuffer(_ data: Data, keyframe: Bool, timing: CMSampleTimingInfo, format: CMFormatDescription) throws -> CMSampleBuffer {
+        try sampleBuffer([(data, keyframe, timing)], format: format)
+    }
+
+    /// One sample buffer of the frames, each with its own size, timing and sync.
+    static func sampleBuffer(_ samples: [(data: Data, keyframe: Bool, timing: CMSampleTimingInfo)],
+                             format: CMFormatDescription) throws -> CMSampleBuffer {
+        guard !samples.isEmpty, samples.allSatisfy({ !$0.data.isEmpty }) else { throw MEError(.internalFailure) }
+        let data = samples.reduce(into: Data()) { $0 += $1.data }
         var block: CMBlockBuffer?
         guard !data.isEmpty,
               CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: data.count, blockAllocator: nil,
@@ -432,19 +487,40 @@ final class VideoCursor: NSObject, MESampleCursor, @unchecked Sendable {
               data.withUnsafeBytes({ CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block, offsetIntoDestination: 0,
                                                                    dataLength: data.count) }) == noErr
         else { throw MEError(.internalFailure) }
-        var timing = timing, size = data.count
+        var timings = samples.map(\.timing), sizes = samples.map(\.data.count)
         var sample: CMSampleBuffer?
-        guard CMSampleBufferCreateReady(allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: 1,
-                                        sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleSizeEntryCount: 1,
-                                        sampleSizeArray: &size, sampleBufferOut: &sample) == noErr, let sample
+        guard CMSampleBufferCreateReady(allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: samples.count,
+                                        sampleTimingEntryCount: timings.count, sampleTimingArray: &timings, sampleSizeEntryCount: sizes.count,
+                                        sampleSizeArray: &sizes, sampleBufferOut: &sample) == noErr, let sample
         else { throw MEError(.internalFailure) }
-        if !keyframe, let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
-           CFArrayGetCount(attachments) > 0 {
-            let dictionary = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
-            CFDictionarySetValue(dictionary, Unmanaged.passUnretained(kCMSampleAttachmentKey_NotSync).toOpaque(),
-                                 Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+        if samples.contains(where: { !$0.keyframe }), let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
+           CFArrayGetCount(attachments) == samples.count {
+            for (i, item) in samples.enumerated() where !item.keyframe {
+                let dictionary = unsafeBitCast(CFArrayGetValueAtIndex(attachments, i), to: CFMutableDictionary.self)
+                CFDictionarySetValue(dictionary, Unmanaged.passUnretained(kCMSampleAttachmentKey_NotSync).toOpaque(),
+                                     Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+            }
         }
         return sample
+    }
+
+    /// Whether a frame before this one in decode order may be shown after
+    /// `cursor`'s: one before it in its part, or in the part with frames
+    /// before (frames are reordered within a few of each other).
+    func samplesWithEarlierDTSsMayHaveLaterPTSs(than cursor: any MESampleCursor) -> Bool {
+        let p = position, other = track.ticks(cursor.presentationTimeStamp)
+        if p.frames.frames[..<p.index].contains(where: { $0.time > other }) { return true }
+        guard let before = track.part(from: p.part - 1, step: -1), let frames = track.frames(inPart: before) else { return false }
+        return frames.frames.contains { $0.time > other }
+    }
+
+    /// Whether a frame after this one in decode order may be shown before
+    /// `cursor`'s: one after it in its part, or in the part with frames after.
+    func samplesWithLaterDTSsMayHaveEarlierPTSs(than cursor: any MESampleCursor) -> Bool {
+        let p = position, other = track.ticks(cursor.presentationTimeStamp)
+        if p.frames.frames[(p.index + 1)...].contains(where: { $0.time < other }) { return true }
+        guard let after = track.part(from: p.part + 1, step: 1), let frames = track.frames(inPart: after) else { return false }
+        return frames.frames.contains { $0.time < other }
     }
 
     /// Moves `p` to another part's frames (the next one with frames that
@@ -523,7 +599,7 @@ final class VideoCursor: NSObject, MESampleCursor, @unchecked Sendable {
     func stepByDecodeTime(_ deltaDecodeTime: CMTime, completionHandler: @escaping (CMTime, Bool, (any Error)?) -> Void) {
         track.queue.async { [self] in
             var p = position
-            let goal = CMTimeConvertScale(CMTimeAdd(decodeTime(p), deltaDecodeTime), timescale: track.timescale, method: .default).value
+            let goal = track.ticks(CMTimeAdd(decodeTime(p), deltaDecodeTime))
             let pinned = seek(&p, to: goal, byDecodeTime: true)
             position = p
             completionHandler(decodeTime(p), pinned, nil)
@@ -533,7 +609,7 @@ final class VideoCursor: NSObject, MESampleCursor, @unchecked Sendable {
     func stepByPresentationTime(_ deltaPresentationTime: CMTime, completionHandler: @escaping (CMTime, Bool, (any Error)?) -> Void) {
         track.queue.async { [self] in
             var p = position
-            let goal = CMTimeConvertScale(CMTimeAdd(presentationTime(p), deltaPresentationTime), timescale: track.timescale, method: .default).value
+            let goal = track.ticks(CMTimeAdd(presentationTime(p), deltaPresentationTime))
             let pinned = seek(&p, to: goal, byDecodeTime: false)
             position = p
             completionHandler(presentationTime(p), pinned, nil)

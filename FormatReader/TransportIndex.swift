@@ -82,7 +82,9 @@ final class TransportIndex: @unchecked Sendable {
         if let found = last, found >= headEnd {
             duration = found + frameDuration
         } else if headEnd > 0, head.count > 0, Int64(head.count) < length {
-            duration = Int64((Double(headEnd + frameDuration) * Double(length) / Double(head.count)).rounded())
+            // Held before it becomes an Int64: a hostile stream's estimate can lie beyond its range
+            let estimate = (Double(headEnd + frameDuration) * Double(length) / Double(head.count)).rounded()
+            duration = estimate.isFinite ? Int64(max(0, min(estimate, Double(Int64(1) << 33)))) : Int64(1) << 33
         } else {
             duration = max(0, last ?? 0) + frameDuration
         }
@@ -116,11 +118,16 @@ final class TransportIndex: @unchecked Sendable {
             while i + packetSize <= data.count {
                 let at = position + Int64(i)
                 if let packet = Self.packet(data, at: i, sync: syncOffset), packet.pid == videoPID {
-                    if packet.start {
+                    let payload = packet.start ? Array(data[packet.payload]) : []
+                    let header = packet.start ? Self.pesHeader(payload) : nil
+                    if packet.start, let header, header.pts == nil, open != nil {
+                        // A PES without a time carries on the frame (the second
+                        // field of a pair: a PTS is needed only every 0.7 s)
+                        if open!.head.count < 4096 { open!.head += payload.dropFirst(header.length) }
+                    } else if packet.start {
                         close(at: at)
                         if at >= stop { break scan }
-                        let payload = Array(data[packet.payload])
-                        if let header = Self.pesHeader(payload), let pts = header.pts {
+                        if let header, let pts = header.pts {
                             open = (at, pts, header.dts ?? pts, packet.randomAccess, Array(payload.dropFirst(header.length)))
                         }
                     } else if open != nil, open!.head.count < 4096 {
@@ -192,18 +199,27 @@ final class TransportIndex: @unchecked Sendable {
         guard frame.length > 0, frame.length <= Self.largestFrame, frame.offset >= 0, frame.offset < length else { throw ParseError.tooLarge }
         let data = [UInt8](try source.read(at: frame.offset, count: frame.length))
         var result: [UInt8] = []
-        var i = 0, first = true, limit = Int.max
+        // Each PES of the frame (a later one without a time: its second
+        // field) up to the length its header states
+        var i = 0, started = false, limit = Int.max
         while i + packetSize <= data.count {
             if let packet = Self.packet(data, at: i, sync: syncOffset), packet.pid == videoPID {
                 var payload = data[packet.payload]
-                if first {
-                    guard packet.start, let header = Self.pesHeader(Array(payload)), header.length <= payload.count else { return [] }
-                    if header.packetLength > 0 { limit = max(0, header.packetLength + 6 - header.length) }
+                if packet.start {
+                    guard let header = Self.pesHeader(Array(payload)), header.length <= payload.count else {
+                        if started { break } else { return [] }
+                    }
+                    if started, header.pts != nil { break }
+                    limit = header.packetLength > 0 ? result.count + max(0, header.packetLength + 6 - header.length) : Int.max
                     payload = payload.dropFirst(header.length)
-                    first = false
-                } else if packet.start { break }
-                result += payload
-                if result.count >= limit { result.removeSubrange(limit...); break }
+                    started = true
+                } else if !started {
+                    return []
+                }
+                if result.count < limit {
+                    result += payload
+                    if result.count > limit { result.removeSubrange(limit...) }
+                }
             }
             i += packetSize
         }

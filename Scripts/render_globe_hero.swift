@@ -224,6 +224,12 @@ ctx.draw(globe, in: CGRect(x: 0, y: -(full.height - top - size.height) * scale, 
 ctx.translateBy(x: 0, y: CGFloat(h))
 ctx.scaleBy(x: CGFloat(scale), y: -CGFloat(scale))
 func colour(_ c: MapColor, _ alpha: CGFloat = 1) -> CGColor { c.cgColor.copy(alpha: alpha) ?? c.cgColor }
+// A shadow as the Atlas view's (SwiftUI's radius r, y points down): CoreGraphics
+// takes a shadow's offset and blur in device pixels with y up, whatever the
+// flip and scale above
+func shadow(radius: CGFloat, y: CGFloat, alpha: CGFloat) {
+    ctx.setShadow(offset: CGSize(width: 0, height: -y * CGFloat(scale)), blur: 2 * radius * CGFloat(scale), color: CGColor(gray: 0, alpha: alpha))
+}
 func rounded(_ r: CGRect, _ radius: CGFloat) -> CGPath { CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil) }
 // Nearer tiles (lower in the view) in front
 for tile in tiles.sorted(by: { $0.point.y < $1.point.y }) {
@@ -232,7 +238,7 @@ for tile in tiles.sorted(by: { $0.point.y < $1.point.y }) {
     if tile.photos.count > 1 {
         for offset in [6.0, 3.0] {
             ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: 1), blur: 4, color: CGColor(gray: 0, alpha: 0.3))
+            shadow(radius: 2, y: 1, alpha: 0.3)
             ctx.addPath(rounded(card.offsetBy(dx: offset, dy: -offset), 6))
             ctx.setFillColor(colour(palette.frame, 0.9))
             ctx.fillPath()
@@ -240,7 +246,7 @@ for tile in tiles.sorted(by: { $0.point.y < $1.point.y }) {
         }
     }
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: 1), blur: 6, color: CGColor(gray: 0, alpha: 0.4))
+    shadow(radius: 3, y: 1, alpha: 0.4)
     ctx.addPath(rounded(card, 6))
     ctx.setFillColor(colour(palette.frame))
     ctx.fillPath()

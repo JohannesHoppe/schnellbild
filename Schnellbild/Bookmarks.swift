@@ -80,7 +80,7 @@ struct BookmarkItems: View {
         if !bookmarks.folders.isEmpty {
             Divider()
             ForEach(Array(bookmarks.folders.enumerated()), id: \.element) { index, folder in
-                let item = Button(bookmarks.title(of: folder)) { model.open(folder: folder) }
+                let item = Button(bookmarks.title(of: folder)) { model.openDirectly(folder) }
                     .help(folder.path)
                 if shortcuts, index < 9 {
                     item.keyboardShortcut(keys.menuShortcut(ShortcutAction.bookmarks[index]))

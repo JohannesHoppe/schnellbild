@@ -1,7 +1,9 @@
 // Draws the media fixtures the visual UI tests measure (UITests/Fixtures):
-// an underexposed and an overexposed video and photo, an even grey video,
-// a photo taken upright, red, green and blue bands, plus broken files.
-// Always the same output, no external images.
+// an underexposed and an overexposed video and photo, a mid-grey video (with
+// the warm patch in its middle that every frame here has), a photo taken
+// upright, red, green and blue bands, plus broken files. No external images;
+// the same pictures on every run (the movie files differ in the time
+// AVAssetWriter writes into them and in the encoder's bytes).
 //
 //   swift Scripts/make_test_fixtures.swift UITests/Fixtures
 import AVFoundation

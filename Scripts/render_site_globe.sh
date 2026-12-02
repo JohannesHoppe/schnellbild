@@ -15,6 +15,8 @@
 # world trip's photos in build/world-photos (Scripts/fetch_world_photos.sh build/world-photos)
 # and cwebp (Homebrew's webp).
 set -euo pipefail
+# A relative argument names a path of the caller's: made absolute before the cd
+for arg in "$@"; do shift; case "$arg" in /*|'') set -- "$@" "$arg" ;; *) set -- "$@" "$PWD/$arg" ;; esac; done
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 OUT="${1:-$ROOT/docs/hero}"

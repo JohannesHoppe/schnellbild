@@ -261,7 +261,7 @@ enum MP4Boxes {
         var count = 0
         var sawFileType = false
         var fragmentsSkipped = false
-        while at < source.size, count < largestBoxCount {
+        walk: while at < source.size, count < largestBoxCount {
             count += 1
             guard let head = source.read(at: at, count: min(32, Int(source.size - at))), head.count >= 8,
                   let size32 = head.u32(0), let type = head.fourCC(4) else { break }
@@ -270,7 +270,7 @@ enum MP4Boxes {
             switch size32 {
             case 0: size = source.size - at
             case 1:
-                guard let size64 = head.u64(8) else { return nil }
+                guard let size64 = head.u64(8) else { break walk }   // cut inside the header: the boxes before it stand
                 header = 16
                 size = size64
             default: size = UInt64(size32)
@@ -351,8 +351,10 @@ enum MP4Boxes {
         return MediaLocation(point: found.point, altitude: found.altitude)
     }
 
-    /// Each sample's start in seconds, from the media header's time scale and
-    /// the time-to-sample table (`mdhd`, `stts`).
+    /// Each sample's start in seconds into the movie, from the media
+    /// header's time scale and the time-to-sample table (`mdhd`, `stts`),
+    /// moved by the track's edit list (`editShift`). `bytes`: the `moov`
+    /// box's payload.
     static func sampleStarts(_ bytes: [UInt8], track: Box) -> [Double] {
         guard let media = child("mdia", of: track, in: bytes), let header = child("mdhd", of: media, in: bytes),
               let version = bytes.u8(header.payload.lowerBound),
@@ -362,16 +364,53 @@ enum MP4Boxes {
               let count = bytes.u32(table.payload.lowerBound + 4), Int(count) <= (table.payload.count - 8) / 8 else { return [] }
         var starts: [Double] = []
         var time: UInt64 = 0
+        let shift = editShift(bytes, track: track, mediaScale: scale)
         for i in 0..<Int(count) {
             guard let samples = bytes.u32(table.payload.lowerBound + 8 + 8 * i),
                   let delta = bytes.u32(table.payload.lowerBound + 12 + 8 * i) else { return [] }
             for _ in 0..<samples {
                 guard starts.count < largestSampleCount else { return starts }
-                starts.append(Double(time) / Double(scale))
+                starts.append(Double(time) / Double(scale) + shift)
                 time += UInt64(delta)
             }
         }
         return starts
+    }
+
+    /// How far the track's media time lies from the movie's, in seconds,
+    /// by its edit list (`edts/elst`): the empty edits it begins with
+    /// (movie time scale, `mvhd`) later, less where its first edit starts
+    /// in the media. 0 without one or for one that doesn't add up.
+    static func editShift(_ bytes: [UInt8], track: Box, mediaScale: UInt32) -> Double {
+        guard mediaScale > 0, let list = descend(["edts", "elst"], from: track, in: bytes),
+              let version = bytes.u8(list.payload.lowerBound), let count = bytes.u32(list.payload.lowerBound + 4),
+              let header = boxes(in: bytes, 0..<bytes.count).first(where: { $0.type == "mvhd" }),
+              let movieVersion = bytes.u8(header.payload.lowerBound),
+              let movieScale = bytes.u32(header.payload.lowerBound + (movieVersion == 1 ? 20 : 12)), movieScale > 0 else { return 0 }
+        let entrySize = version == 1 ? 20 : 12
+        var shift = 0.0
+        var at = list.payload.lowerBound + 8
+        for _ in 0..<min(Int(count), 64) {
+            guard at + entrySize <= list.payload.upperBound else { return 0 }
+            let duration: UInt64?, mediaTime: Int64?
+            if version == 1 {
+                duration = bytes.u64(at)
+                mediaTime = bytes.u64(at + 8).map { Int64(bitPattern: $0) }
+            } else {
+                duration = bytes.u32(at).map(UInt64.init)
+                mediaTime = bytes.u32(at + 4).map { Int64(Int32(bitPattern: $0)) }
+            }
+            guard let duration, let mediaTime else { return 0 }
+            if mediaTime == -1 {
+                shift += Double(duration) / Double(movieScale)
+            } else {
+                shift -= Double(mediaTime) / Double(mediaScale)
+                break
+            }
+            at += entrySize
+        }
+        // Held to a day either way: a crafted list says anything
+        return shift.isFinite ? min(max(shift, -86_400), 86_400) : 0
     }
 
     /// The file ranges of a GPMF track's samples (`hdlr` "meta", sample

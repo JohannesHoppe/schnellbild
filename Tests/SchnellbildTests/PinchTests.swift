@@ -55,6 +55,19 @@ final class PinchTests: XCTestCase {
         XCTAssertEqual(m.thumbnailSide, afterKey)
     }
 
+    /// A bogus magnification (infinite, not a number, huge) ends at once.
+    func testABogusPinchEnds() async throws {
+        let m = try await grid()
+        m.pinch(.infinity, began: true)
+        m.pinch(.nan, began: false)
+        XCTAssertEqual(m.thumbnailSide, 150)
+        m.pinch(1e300, began: true)
+        XCTAssertEqual(m.thumbnailSide, 320)
+        XCTAssertEqual(m.tilePinch, 0)
+        m.pinch(-1e300, began: true)
+        XCTAssertEqual(m.thumbnailSide, 80)
+    }
+
     /// A new gesture starts from nothing: what the last one left short of a
     /// step doesn't carry over.
     func testANewPinchStartsAfresh() async throws {
@@ -185,5 +198,22 @@ final class PinchTests: XCTestCase {
         XCTAssertLessThan(abs(out.width), halfWidth, "the picture still covers the middle")
         XCTAssertEqual(BrowserModel.panOffset(offset, zoomedFrom: 2, to: 1), .zero, "at fit: no pan")
         XCTAssertEqual(BrowserModel.panOffset(offset, zoomedFrom: 2, to: 1.005), .zero, "a hair above fit is fit")
+    }
+
+    /// Panning a zoomed picture (↑ / ↓, a drag) stops where its edge meets
+    /// the view's: a 400 × 300 picture fitted into 800 × 600 at twice the
+    /// size overhangs 400 × 300 on each side, so it moves at most that far;
+    /// turned a quarter, the overhangs swap; not zoomed, it doesn't move.
+    func testPanningStopsAtThePicturesEdges() {
+        let native = CGSize(width: 400, height: 300), view = CGSize(width: 800, height: 600)
+        let far = CGSize(width: 10_000, height: -10_000)
+        XCTAssertEqual(FullImageView.heldPan(far, native: native, container: view, scale: 2, quarterTurned: false),
+                       CGSize(width: 400, height: -300))
+        XCTAssertEqual(FullImageView.heldPan(CGSize(width: 100, height: 50), native: native, container: view, scale: 2, quarterTurned: false),
+                       CGSize(width: 100, height: 50), "within the edges: as it is")
+        XCTAssertEqual(FullImageView.heldPan(far, native: native, container: view, scale: 1, quarterTurned: false), .zero)
+        // Turned: 450 × 600 at 1.5 (fitted 600 × 450, the quarter turn's 0.75 fit, twice zoomed) → 900 × 1200
+        XCTAssertEqual(FullImageView.heldPan(far, native: native, container: view, scale: 1.5, quarterTurned: true),
+                       CGSize(width: 50, height: -300))
     }
 }

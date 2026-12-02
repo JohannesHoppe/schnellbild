@@ -419,9 +419,13 @@ final class ContentSniffer: @unchecked Sendable {
         // their bytes hold one the app shows (`EmbeddedPreview`), never an
         // archive (a Krita file is a ZIP)
         let ext = DownloadName.finalExtension(of: url)
+        // Not opened (no permission, a share timing out): no answer kept,
+        // so it is read again next time
+        let head = EmbeddedPreview.extensions.contains(ext) ? nil : VLCSafety.head(of: url)
+        if head == nil, !RegularFile.canRead(url) { return nil }
         let content = EmbeddedPreview.extensions.contains(ext)
             ? EmbeddedPreview.content(of: url, ext: ext, size: Int(info.st_size))
-            : VLCSafety.head(of: url).flatMap(FileFacts.content(in:))
+            : head.flatMap(FileFacts.content(in:))
         lock.withLock {
             if answers.count >= limit {
                 // The archives found stay: one may be open, its paths go through `ArchivePath`

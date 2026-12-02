@@ -292,7 +292,8 @@ final class HiddenFilesTests: XCTestCase {
         let fresh = folder.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
         let old = folder.appendingPathComponent(LiveFiles.partialCopyPrefix + UUID().uuidString)
         for url in [fresh, old] { try Data(count: 5).write(to: url) }
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 86400)], ofItemAtPath: old.path)
+        // Left behind by the app (recorded in an earlier launch)
+        PartialCopies(defaults: .standard).begin(old)
         let shown = model(showing: true)
         await openAndWait(shown, folder)
         XCTAssertEqual(shown.otherFiles.map(\.name), [fresh.lastPathComponent])
@@ -431,6 +432,35 @@ final class HiddenFilesTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertTrue(m.isAt(hidden), "dropped on the window: the user's own choice")
         XCTAssertEqual(m.names, ["..", "c.jpg"])
+    }
+
+    /// Renamed to a dot name while hidden items aren't shown: it leaves the list.
+    func testAnItemRenamedToADotNameLeaves() async throws {
+        let tree = try TempTree(self)
+        try tree.file("a.jpg")
+        try tree.file("b.jpg")
+        let m = makeModel(FileActionsSpy())
+        m.showHiddenFiles = false
+        await openAndWait(m, tree.root)
+        let entry = try XCTUnwrap(m.entries.first { $0.name == "a.jpg" })
+        try await m.rename(entry, to: ".a.jpg")
+        await waitUntil { !m.isLoading && m.names == ["..", "b.jpg"] }
+        XCTAssertEqual(m.names, ["..", "b.jpg"])
+    }
+
+    /// A bookmark opens its folder directly: inside a hidden one, the pane
+    /// stays there when hidden items are turned off, though it came from a
+    /// folder above.
+    func testABookmarkedHiddenFolderStaysWhenTurnedOff() async throws {
+        let tree = try mixedTree()
+        let hidden = tree.root.appendingPathComponent(".hidden", isDirectory: true)
+        let m = model(showing: true)
+        await openAndWait(m, tree.root)
+        m.openDirectly(hidden)
+        await waitUntil { m.isAt(hidden) }
+        m.showHiddenFiles = false
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(m.isAt(hidden))
     }
 
     func testTurnedOffInsideAHiddenFolderGoesToTheFolderAbove() async throws {

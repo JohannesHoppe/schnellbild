@@ -299,6 +299,35 @@ final class ImageFormatTests: XCTestCase {
         XCTAssertNil(kind(of: try file("wmf.eps", Data(wmfOnly))))
     }
 
+    /// A DOS EPS whose header lists no TIFF (a WMF only, or nothing) but
+    /// whose PostScript carries an EPSI preview: a picture, shown by it.
+    func testADOSEPSWithoutATIFFShowsThePreviewInItsPostScript() async throws {
+        let ps = [UInt8](FormatFixtures.epsi())
+        func le32(_ v: Int) -> [UInt8] { [0, 8, 16, 24].map { UInt8((v >> $0) & 0xFF) } }
+        let parts: [[UInt8]] = [[0xC5, 0xD0, 0xD3, 0xC6], le32(30), le32(ps.count), le32(0), le32(0), le32(0), le32(0), [0xFF, 0xFF]]
+        let header = Array(parts.joined())
+        let url = try file("figure.eps", Data(header + ps))
+        XCTAssertEqual(kind(of: url), .image)
+        let image = try await decoded(url)
+        XCTAssertEqual([image.width, image.height], [FormatFixtures.width, FormatFixtures.height])
+    }
+
+    /// An EPS larger than the most read whole (`ArchiveStore.largestRead`),
+    /// its EPSI preview at the start: read from its first bytes, so it shows.
+    /// A DOS EPS's TIFF is read where its header says.
+    func testALargeEPSShowsItsPreviewFromItsStart() async throws {
+        let url = try file("large.eps", FormatFixtures.epsi())
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: UInt64(ArchiveStore.largestRead) + (1 << 20))
+        try handle.close()
+        XCTAssertEqual(kind(of: url), .image)
+        let image = try await decoded(url)
+        XCTAssertEqual([image.width, image.height], [FormatFixtures.width, FormatFixtures.height])
+        let dos = try file("dos.eps", FormatFixtures.dosEPS())
+        let tiff = try XCTUnwrap(EmbeddedPreview.previewData(of: dos))
+        XCTAssertEqual(tiff, EmbeddedPreview.dosTIFF(in: try Data(contentsOf: dos)))
+    }
+
     /// Damaged headers and previews read as nothing, never past the data.
     func testDamagedPreviewsReadAsNothing() {
         var header = [UInt8](repeating: 0, count: 30)

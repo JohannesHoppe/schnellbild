@@ -151,10 +151,32 @@ def motif(name):
     return re.fullmatch(r"(.+?)-(light|dark)(?:-(.+))?", name).group(1)
 
 
+def pinned():
+    """Scripts/screenshots.env: its RELEASE_TAG and {zip name: SHA-256}."""
+    tag, lines = None, {}
+    if ORIGINALS_ENV.exists():
+        for line in ORIGINALS_ENV.read_text().splitlines():
+            if line.startswith("RELEASE_TAG="):
+                tag = line.removeprefix("RELEASE_TAG=")
+            elif " " in line and not line.startswith("#"):
+                name, digest = line.split(" ", 1)
+                lines[name] = digest
+    return tag, lines
+
+
+def missing_originals():
+    """The languages Scripts/screenshots.env pins that have no PNGs in build/screenshots."""
+    codes = [n.removeprefix("screenshots-").removesuffix(".zip") for n in pinned()[1]]
+    return [c for c in codes if not any((ORIGINALS / c).glob("*.png"))]
+
+
 def originals():
-    """The originals that get variants (`kept`), from build/screenshots."""
+    """The originals that get variants (`kept`), from build/screenshots: every language
+    Scripts/screenshots.env pins, or the variants of one left out would be deleted."""
     if not any(ORIGINALS.glob("*/*.png")):
         sys.exit("build/screenshots is empty: Scripts/fetch_screenshots.sh")
+    if missing := missing_originals():
+        sys.exit(f"build/screenshots lacks {', '.join(missing)} (Scripts/screenshots.env pins them): Scripts/fetch_screenshots.sh")
     return sorted((p for p in ORIGINALS.glob("*/*.png") if kept(p.stem)), key=lambda p: p.name)
 
 
@@ -210,7 +232,9 @@ def shot_problems():
     problems += [f"docs/screenshots/sized: {name} has variants of {len(h)} originals" for name, h in sorted(names.items()) if len(h) > 1]
     problems += [f"{path.relative_to(ROOT)}: screenshots only as variants in docs/screenshots/sized"
                  for path in sorted(SHOTS.glob("*")) if path.is_file() and not path.name.startswith("video-motion-")]
-    if any(ORIGINALS.glob("*/*.png")):
+    if any(ORIGINALS.glob("*/*.png")) and (missing := missing_originals()):
+        problems.append(f"build/screenshots lacks {', '.join(missing)}: Scripts/fetch_screenshots.sh")
+    elif any(ORIGINALS.glob("*/*.png")):
         wanted = {path for original in originals() for _, path in shot_variants(original)}
         problems += [f"{path.relative_to(ROOT)} is missing" for path in sorted(wanted) if not path.exists()]
         problems += [f"{path.relative_to(ROOT)} belongs to no original" for path in sorted(SIZED.glob("*")) if path not in wanted]
@@ -271,6 +295,16 @@ def publish(folders):
                     info.external_attr = 0o644 << 16
                     z.writestr(info, png.read_bytes())
             zips.append(out)
+        # The languages not published in this run stay pinned: their zips are in the release
+        # Scripts/screenshots.env names, copied into this one when it is another
+        old_tag, lines = pinned()
+        for name, digest in sorted(lines.items()):
+            if old_tag == tag or any(z.name == name for z in zips):
+                continue
+            subprocess.run(["gh", "release", "download", old_tag, "-p", name, "-D", tmp], check=True)
+            if hashlib.sha256((Path(tmp) / name).read_bytes()).hexdigest() != digest:
+                sys.exit(f"{old_tag}/{name} doesn't match its SHA-256 in Scripts/screenshots.env")
+            zips.append(Path(tmp) / name)
         exists = subprocess.run(["gh", "release", "view", tag], capture_output=True).returncode == 0
         if not exists:
             subprocess.run(["gh", "release", "create", tag, "--prerelease", "--latest=false",
@@ -280,9 +314,6 @@ def publish(folders):
                                        "Scripts/make_site_images.py makes the website's variants from them."],
                            check=True)
         subprocess.run(["gh", "release", "upload", tag, "--clobber", *map(str, zips)], check=True)
-        lines = {}
-        if exists and ORIGINALS_ENV.exists() and ORIGINALS_ENV.read_text().startswith(f"RELEASE_TAG={tag}\n"):
-            lines = dict(l.split(" ", 1) for l in ORIGINALS_ENV.read_text().splitlines()[1:] if " " in l and not l.startswith("#"))
         for z in zips:
             lines[z.name] = hashlib.sha256(z.read_bytes()).hexdigest()
         header = ("# The screenshots' originals (Scripts/make_site_images.py publish makes the pre-release,\n"
@@ -295,7 +326,7 @@ def publish(folders):
             dest.mkdir(parents=True)
             for png in folder.glob("*.png"):
                 shutil.copy2(png, dest / png.name)
-    print(f"{len(zips)} languages in the pre-release {tag}, Scripts/screenshots.env written; next: shots, then build_site.py")
+    print(f"{len(languages)} languages published, {len(zips)} in the pre-release {tag}, Scripts/screenshots.env written; next: shots, then build_site.py")
 
 
 def icons():

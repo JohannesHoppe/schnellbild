@@ -46,6 +46,8 @@ struct SBRar {
     bool hasPassword = false;
     bool passwordAsked = false;
     bool volumeMissing = false;
+    // Ended where a header was due past the file's end: cut short
+    bool cutShort = false;
     bool headersEncrypted = false;
     bool solid = false;
     bool volume = false;
@@ -155,6 +157,16 @@ extern "C" int sb_rar_next(SBRar *rar, SBRarEntry *entry) {
         r = RARReadHeaderEx(rar->handle, header.get());
     }
     // The last file's code, handed back with this header (see the top)
+    // UnRAR ends a file cut short (a download stopped under its final
+    // name) as it ends a whole one. A whole one ends with its end header
+    // (RAR5 always writes one); a RAR 1.5 to 4 archive may have none and
+    // then ends exactly at the file's end. A cut one ends inside a header,
+    // or where the next header would lie past the file's end
+    if (r == ERAR_END_ARCHIVE) {
+        Archive &arc = ((DataSet *)rar->handle)->Arc;
+        if (arc.GetHeaderType() != HEAD_ENDARC
+            && (arc.Format == RARFMT50 || arc.CurBlockPos != arc.FileLength())) rar->cutShort = true;
+    }
     bool passwordError = r == ERAR_BAD_PASSWORD || r == ERAR_MISSING_PASSWORD;
     if (r != ERAR_SUCCESS && r != ERAR_END_ARCHIVE && header->FileNameW[0] != 0
         && r == rar->lastProcessed && !(passwordError && rar->headersEncrypted)) r = ERAR_SUCCESS;
@@ -229,6 +241,7 @@ extern "C" int sb_rar_skip(SBRar *rar) {
 }
 
 extern "C" int sb_rar_volume_missing(const SBRar *rar) { return rar->volumeMissing; }
+extern "C" int sb_rar_cut_short(const SBRar *rar) { return rar->cutShort; }
 extern "C" int sb_rar_password_asked(const SBRar *rar) { return rar->passwordAsked; }
 extern "C" int sb_rar_headers_encrypted(const SBRar *rar) { return rar->headersEncrypted; }
 extern "C" int sb_rar_solid(const SBRar *rar) { return rar->solid; }

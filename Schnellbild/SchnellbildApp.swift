@@ -90,9 +90,10 @@ struct SchnellbildApp: App {
             }
             CommandMenu("Go") {
                 Group {
+                    // (not over the tour, which has the window as a slideshow would)
                     Button("Start Slideshow") { model.startSlideshow() }
                         .keyboardShortcut(shortcuts.menuShortcut(.startSlideshow))
-                        .disabled(model.folderURL == nil || window.anySheetOpen)
+                        .disabled(model.folderURL == nil || window.anySheetOpen || model.touring)
                     Divider()
                     Button("Back") { model.navigateBack() }
                         .keyboardShortcut(shortcuts.menuShortcut(.back))
@@ -104,10 +105,10 @@ struct SchnellbildApp: App {
                         .keyboardShortcut(shortcuts.menuShortcut(.enclosingFolder))
                         .disabled(!model.canGoUp || window.anySheetOpen)
                     Divider()
-                    // (not in a slideshow or the tour: the search bar is hidden there)
+                    // (not in a slideshow, the tour or a picture alone: the search bar is hidden there)
                     Button("Search") { model.focusSearch() }
                         .keyboardShortcut(shortcuts.menuShortcut(.search))
-                        .disabled(window.anySheetOpen || model.presenting)
+                        .disabled(window.anySheetOpen || model.presenting || window.pictureAlone)
                 }
                 .disabled(away)
             }
@@ -175,9 +176,11 @@ struct SchnellbildApp: App {
                         .disabled(model.folderURL == nil || model.mode != .grid || model.presenting || window.anySheetOpen)
                     Divider()
                     Toggle("Dual Pane", isOn: Binding(get: { window.dual }, set: { window.setDual($0) }))
-                        // As the key: not during a slideshow, not over a sheet (of either pane)
-                        .disabled(window.panes.contains { $0.slideshow != nil || $0.anySheetOpen })
+                        .keyboardShortcut(shortcuts.menuShortcut(.toggleDual))
+                        // As the key: not during a slideshow or the tour, not over a sheet (of either pane)
+                        .disabled(window.panes.contains { $0.presenting || $0.anySheetOpen })
                     Toggle("Mini Keyboard", isOn: Binding(get: { model.showMiniKeyboard }, set: { model.showMiniKeyboard = $0 }))
+                        .keyboardShortcut(shortcuts.menuShortcut(.miniKeyboard))
                     // (H; over a photo in the full view or the slideshow)
                     Toggle("Histogram and Clipping", isOn: Binding(get: { model.showHistogram }, set: { if $0 != model.showHistogram { model.toggleHistogram() } }))
                         .keyboardShortcut(shortcuts.menuShortcut(.histogram))
@@ -324,7 +327,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// a picture or video in the full view, inside its folder, a folder or
 /// archive opened), in the window in front. Opened at launch, before a
 /// window has started, they wait for it and open instead of the last folder
-/// (`take`).
+/// (`take`). With every browser window minimized they open in one of
+/// them, brought back; with none open (Settings or About alone) in a new one.
 @MainActor
 enum OpenedFiles {
     /// A window has started (its folder or these files opened).
@@ -333,8 +337,15 @@ enum OpenedFiles {
 
     static func open(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
-        guard launched, let window = WindowModel.current else { waiting = urls; return }
+        guard launched else { waiting = urls; return }
+        guard let window = WindowModel.current ?? WindowModel.all.first(where: { !$0.closed && $0.nsWindow != nil }) else {
+            // The new window takes them as it starts (`started`)
+            waiting = urls
+            WindowOpener.open?()
+            return
+        }
         NSApp.activate(ignoringOtherApps: true)
+        if window.nsWindow?.isMiniaturized == true { window.nsWindow?.deminiaturize(nil) }
         window.nsWindow?.makeKeyAndOrderFront(nil)
         window.active.openDropped(urls)
     }
@@ -353,7 +364,9 @@ enum OpenedFiles {
     /// came meanwhile open in it.
     static func started(_ window: WindowModel) {
         launched = true
-        if !waiting.isEmpty { open(waiting) }
+        let urls = waiting
+        waiting = []
+        if !urls.isEmpty { window.active.openDropped(urls) }
     }
 }
 

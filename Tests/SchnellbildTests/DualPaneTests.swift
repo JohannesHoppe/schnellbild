@@ -145,6 +145,23 @@ final class DualPaneTests: XCTestCase {
         XCTAssertTrue(w.active === w.left)
     }
 
+    /// An other file renamed to a picture's name: both panes showing its
+    /// folder list it as a picture.
+    func testAnOtherFileRenamedToAPictureShowsInBothPanes() async throws {
+        let tree = try TempTree(self)
+        let folder = try tree.folder("x")
+        try tree.file("x/notes.txt")
+        let w = window(FileActionsSpy())
+        await openAndWait(w.left, folder)
+        w.setDual(true)
+        let right = try XCTUnwrap(w.right)
+        await waitUntil { right.isAt(folder) }
+        let file = try XCTUnwrap(w.left.otherFiles.first { $0.name == "notes.txt" })
+        try await w.left.rename(file, to: "photo.jpg")
+        await waitUntil { w.left.names.contains("photo.jpg") && right.names.contains("photo.jpg") }
+        XCTAssertFalse(right.otherFiles.contains { $0.name == "photo.jpg" })
+    }
+
     /// F5 copies, F6 moves the marked items into the other pane's folder;
     /// both panes show the result.
     func testF5CopiesAndF6MovesToTheOtherPane() async throws {
@@ -359,7 +376,15 @@ final class DualPaneTests: XCTestCase {
         try tree.file("a.jpg")
         let w = window(FileActionsSpy())
         await openAndWait(w.left, tree.root)
+        // Set before the right pane is made: it starts with them
+        w.left.adoptVolume(0.8)
+        w.left.adoptSpeed(1.5)
+        w.left.adoptShowSubtitles(false)
         w.setDual(true)
+        XCTAssertEqual(w.right?.volume ?? -1, 0.8, accuracy: 0.001)
+        XCTAssertEqual(w.right?.playbackSpeed, 1.5)
+        XCTAssertEqual(w.right?.showSubtitles, false)
+        w.left.setVolume(1)
         let right = try XCTUnwrap(w.right)
         w.left.showMiniKeyboard = true
         XCTAssertTrue(right.showMiniKeyboard)
@@ -367,6 +392,24 @@ final class DualPaneTests: XCTestCase {
         XCTAssertFalse(w.left.showMiniKeyboard)
         w.left.changeVolume(by: -0.1)
         XCTAssertEqual(right.volume, 0.9, accuracy: 0.001)
+    }
+
+    /// A picture alone in full screen has no search bar: ⌘F leaves the keys
+    /// with the picture, so Space and the letters stay its keys.
+    func testAPictureAloneInFullScreenKeepsTheKeysOnCommandF() async throws {
+        let tree = try TempTree(self)
+        try tree.file("a.jpg")
+        let w = window(FileActionsSpy())
+        await openAndWait(w.left, tree.root)
+        w.left.selectEntry(named: "a.jpg")
+        w.left.activateSelection()
+        w.inFullScreen = true
+        XCTAssertTrue(w.pictureAlone)
+        w.left.handleKey(.char("f"), command: true)
+        XCTAssertFalse(w.left.searchFocused)
+        w.inFullScreen = false
+        w.left.focusSearch()
+        XCTAssertTrue(w.left.searchFocused, "with the search bar shown")
     }
 
     /// The Trash takes what F5 / F6 take: one marked item is the one, not

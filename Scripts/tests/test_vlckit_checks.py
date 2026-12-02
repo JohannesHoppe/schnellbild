@@ -78,6 +78,16 @@ class GPLSymbols(unittest.TestCase):
         self.assertEqual(set(found), {"libmpeg2", "x264"})
 
 
+class ModuleLicences(unittest.TestCase):
+    """vlckit_licenses.py --no-gpl: every module states the LGPL."""
+
+    def test_a_module_with_any_other_licence_text_fails(self):
+        found = {"codec_a": "GNU Lesser General Public License", "codec_b": "GPLv2",
+                 "codec_c": "", "codec_d": "Copyright (C) VideoLAN", "codec_e": "unknown",
+                 "codec_f": "GNU General Public License"}
+        self.assertEqual(licenses.not_lgpl(found), ["codec_b", "codec_c", "codec_d", "codec_e", "codec_f"])
+
+
 class Headers(unittest.TestCase):
     """vlckit_contrib.states_gpl: a source file's licence header."""
 
@@ -95,6 +105,17 @@ class Headers(unittest.TestCase):
         self.assertFalse(contrib.states_gpl("/* SPDX-License-Identifier: BSD-3-Clause OR GPL-2.0 */\n"))
         self.assertFalse(contrib.states_gpl("// SPDX-License-Identifier: MIT\n"))
         self.assertFalse(contrib.states_gpl("/* Copyright (c) 2016, Alliance for Open Media. */\n"))
+
+    def test_gpl_headers_written_otherwise_are_found(self):
+        self.assertTrue(contrib.states_gpl("// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only\n"))
+        self.assertTrue(contrib.states_gpl("/*\n * under the terms of the GNU General\n * Public License version 2\n */\n"))
+        self.assertTrue(contrib.states_gpl("/*\n *  GNU GENERAL PUBLIC LICENSE, version 2\n */\n"))
+        self.assertTrue(contrib.states_gpl("/* Licensed under the GPLv2 */\n"))
+        self.assertTrue(contrib.states_gpl("/* This code is GPL 2 or 3, at your choice. */\n"))
+        self.assertTrue(contrib.states_gpl(GPL2_HEADER + "/* Alternatively, use the table below. */\n"))
+        self.assertFalse(contrib.states_gpl("#if CONFIG_GPL\n/* --enable-gpl */\n"))
+        self.assertFalse(contrib.states_gpl("/* SPDX-License-Identifier: (GPL-2.0 OR MIT) */\n"))
+        self.assertFalse(contrib.states_gpl("/* Dual licensed under the GPL v2 or the MIT license */\n"))
 
 
 class Members(unittest.TestCase):
@@ -201,6 +222,18 @@ class Contrib(unittest.TestCase):
         problems, _, report = self.run_check({"_ff_foo", "_ff_foo_neon"}, names=("libavcodec.a",))
         self.assertTrue(any("ffmpeg/libavcodec/foo.c states the GPL" in p for p in problems), problems)
         self.assertIn("libavcodec.a(foo.o) ffmpeg/libavcodec/aarch64/foo.S", report)
+
+    def test_a_gpl_source_that_doesnt_name_its_symbol_is_checked(self):
+        # Two foo.o in the archive: the LGPL C file names ff_foo_neon (it
+        # points at it), the GPL assembly makes the name through a macro
+        ffmpeg = os.path.join(self.build, "ffmpeg")
+        self.write(os.path.join(ffmpeg, "libavcodec", "foo.c"), LGPL_HEADER + "void ff_foo_init(void) { f = ff_foo_neon; }\n")
+        self.write(os.path.join(ffmpeg, "libavcodec", "foo.S"), GPL2_HEADER + "function ff_\\name\\()_neon\n")
+        self.write(os.path.join(ffmpeg, "libavcodec", "foo.o"), "")
+        self.write(os.path.join(self.lib, "libavcodec.a"), "")
+        self.nm["libavcodec.a"] = "\n/l/libavcodec.a(foo.o):\n0 T _ff_foo_init\n\n/l/libavcodec.a(foo.o):\n0 T _ff_foo_neon\n"
+        problems, _, _ = self.run_check({"_ff_foo_init", "_ff_foo_neon"}, names=("libavcodec.a",))
+        self.assertTrue(any("ffmpeg/libavcodec/foo.S states the GPL" in p for p in problems), problems)
 
     def test_a_built_gpl_source_of_the_same_name_not_linked_passes(self):
         # Both crc.o built, only the C one's object in the binary

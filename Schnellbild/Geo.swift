@@ -302,7 +302,8 @@ extension GeoPoint {
               let lat = sexagesimal(latDigits, degreeDigits: 2), let lon = sexagesimal(lonDigits, degreeDigits: 3),
               let point = GeoPoint(latitude: latSign == "-" ? -lat : lat, longitude: lonSign == "-" ? -lon : lon)
         else { return nil }
-        return (point, group(5).flatMap(Double.init))
+        // An altitude as every other source's: a finite number within 100 km
+        return (point, group(5).flatMap(Double.init).flatMap { $0.isFinite && abs($0) < 100_000 ? $0 : nil })
     }
 
     /// ISO 6709's DD(D).dd, DD(D)MM.mm or DD(D)MMSS.ss, by the number of

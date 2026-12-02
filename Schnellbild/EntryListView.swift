@@ -51,18 +51,19 @@ struct EntryListView: View {
                 .contentShape(Rectangle())
                 .contextMenu { UndoMenuItems(history: model.undoHistory, model: model) }
                 .modifier(ClickableArea(pane: ObjectIdentifier(model), view: "list"))
-                .onChange(of: model.selection, initial: true) { oldValue, newValue in
+                .onChange(of: model.selection, initial: true) { _, newValue in
                     guard let newValue, model.entries.indices.contains(newValue) else { return }
                     if model.clickedSelection == newValue { model.clickedSelection = nil; return }
-                    // The pinned header lies over the rows' top: a row scrolled
-                    // into view upwards would stand under it, so going up the
-                    // row before it is scrolled to (for the first, the list's top)
+                    // The pinned header lies over the rows' top. The row comes
+                    // into view from wherever the wheel left it, then the row
+                    // before it does too: a row that came in at the top (or
+                    // stood under the header) ends up below the header, one
+                    // further down stays where it is (for the first, the list's top)
                     if newValue == 0 {
                         proxy.scrollTo(Self.top)
-                    } else if let oldValue, newValue < oldValue {
-                        proxy.scrollTo(model.entries[newValue - 1].id)
                     } else {
                         proxy.scrollTo(model.entries[newValue].id)
+                        proxy.scrollTo(model.entries[newValue - 1].id)
                     }
                 }
             }

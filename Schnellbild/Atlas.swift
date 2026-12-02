@@ -395,6 +395,27 @@ enum AtlasTimeline {
         span.lowerBound.addingTimeInterval(span.upperBound.timeIntervalSince(span.lowerBound) * min(1, max(0, fraction)))
     }
 
+    /// Where a dragged handle of the range lies on a track `width` points
+    /// wide (0 … 1): where it lay when the drag began (`origin`) moved by the
+    /// drag's whole way so far (`translation`, as each change of a drag
+    /// gives it), never by where the handle has been drawn since.
+    static func handleFraction(origin: Double, translation: CGFloat, width: CGFloat) -> Double {
+        guard width > 0 else { return min(1, max(0, origin)) }
+        return min(1, max(0, origin + Double(translation / width)))
+    }
+
+    /// How far a drag across the track goes before it chooses a range
+    /// rather than counting as a click.
+    static let clickSlop: CGFloat = 3
+
+    /// The range (as fractions of the track) a drag across it chooses, from
+    /// where it began (`start`) to where it is (`current`); nil within
+    /// `clickSlop` of its start: no range.
+    static func dragRange(start: Double, current: Double, width: CGFloat) -> ClosedRange<Double>? {
+        guard abs(current - start) * Double(width) > Double(clickSlop) else { return nil }
+        return min(start, current)...max(start, current)
+    }
+
     /// Where a time lies in the span (0 … 1).
     static func fraction(of date: Date, span: ClosedRange<Date>) -> Double {
         let length = span.upperBound.timeIntervalSince(span.lowerBound)
@@ -590,6 +611,9 @@ enum TourFlight {
         let both = distance > 0 ? log2(max(1, Double(min(size.width, size.height)) * 0.7) / (distance * WebMercator.tileSize)) : middle
         let dip = max(0, middle - both)
         let zoom = start.zoom + (end.zoom - start.zoom) * s - dip * sin(.pi * s)
-        return MapCamera(center: WebMercator.coordinate(unit: unit), zoom: max(0, zoom))
+        // The tilt and heading turn from the start's to the end's (the short way round)
+        let heading = start.heading + (end.heading - start.heading).wrappedLongitude * s
+        return MapCamera(center: WebMercator.coordinate(unit: unit), zoom: max(0, zoom),
+                         pitch: start.pitch + (end.pitch - start.pitch) * s, heading: heading)
     }
 }

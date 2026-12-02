@@ -124,6 +124,9 @@ protocol PlaybackControl: AnyObject {
     /// Plays although its length isn't known (a WebM recorded in a
     /// browser): the slideshow waits for its end instead of skipping it.
     var playsWithoutLength: Bool { get }
+    /// Paused through `pause()` (a key, the control bar) and not played
+    /// since: a download that grows doesn't open such a video again.
+    var pausedByUser: Bool { get }
     /// The picture's size in pixels as shown, once known (the Inspector).
     var videoSize: CGSize? { get }
     /// Sound, 0 … 1 (the app's one volume for all videos).
@@ -157,6 +160,7 @@ extension PlaybackControl {
     var playerVolume: Double? { nil }
     var playerSpeed: Double? { nil }
     var playsWithoutLength: Bool { false }
+    var pausedByUser: Bool { false }
     var videoSize: CGSize? { nil }
     var lengthSeconds: Double? { nil }
     var playedSeconds: Double? { nil }
@@ -190,7 +194,7 @@ struct FileActions {
     var openInDefaultApp: @MainActor (URL) -> Void
     /// An other file (not a picture, video or archive): only documents
     /// that hold no program, web locations only to web addresses.
-    var openOtherFile: @MainActor (URL) -> Void = { if !LiveFiles.openOtherFile($0) { NSSound.beep() } }
+    var openOtherFile: @MainActor (URL) -> Void = { url in Task { if !(await LiveFiles.openOtherFile(url)) { NSSound.beep() } } }
     /// Puts text on the general pasteboard (Copy Path).
     var copyText: @MainActor (String) -> Void = { text in
         NSPasteboard.general.clearContents()
@@ -289,7 +293,7 @@ struct FileActions {
 
     static let live = FileActions(
         reveal: { NSWorkspace.shared.activateFileViewerSelecting([$0]) },
-        openInDefaultApp: { LiveFiles.openWithDefaultApp($0) },
+        openInDefaultApp: { url in Task { if !(await LiveFiles.openWithDefaultApp(url)) { NSSound.beep() } } },
         confirmTrash: { names, detail in
             let yes = String(localized: "Move to Trash")
             if names.count == 1 { return NSAlert.confirm(String(localized: "Move “\(names[0])” to the Trash?"), detail: detail, yes: yes, warning: true) }
@@ -382,15 +386,54 @@ struct TransferFailure: LocalizedError {
 }
 
 /// Copies being written under their temporary names in this process: a
-/// listing that meets one leaves it alone.
+/// listing that meets one leaves it alone. Each is also recorded in the
+/// defaults until it is finished or removed, so one left behind when the
+/// app ended is known as the app's own at the next launch; only those are
+/// tidied up (`LiveFiles.removeIfLeftOver`), never an item someone else
+/// gave that name.
 final class PartialCopies: @unchecked Sendable {
     static let shared = PartialCopies()
     private let lock = NSLock()
     private var paths: Set<String> = []
+    private let defaults: UserDefaults
+    static let key = "PartialCopiesWritten"
 
-    func begin(_ url: URL) { lock.withLock { _ = paths.insert(url.standardizedFileURL.path) } }
-    func end(_ url: URL) { lock.withLock { _ = paths.remove(url.standardizedFileURL.path) } }
-    func isRunning(_ url: URL) -> Bool { lock.withLock { paths.contains(url.standardizedFileURL.path) } }
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    func begin(_ url: URL) {
+        let path = BrowserModel.canonicalPath(url)
+        lock.withLock {
+            paths.insert(path)
+            record { $0.insert(path) }
+        }
+    }
+    func end(_ url: URL) {
+        let path = BrowserModel.canonicalPath(url)
+        lock.withLock {
+            paths.remove(path)
+            record { $0.remove(path) }
+        }
+    }
+    func isRunning(_ url: URL) -> Bool { lock.withLock { paths.contains(BrowserModel.canonicalPath(url)) } }
+
+    /// Begun by the app (in this or an earlier launch) and not being
+    /// written now.
+    func isLeftOver(_ url: URL) -> Bool {
+        let path = BrowserModel.canonicalPath(url)
+        return lock.withLock { !paths.contains(path) && Set(defaults.stringArray(forKey: Self.key) ?? []).contains(path) }
+    }
+
+    /// A leftover removed: no longer recorded.
+    func forget(_ url: URL) {
+        let path = BrowserModel.canonicalPath(url)
+        lock.withLock { record { $0.remove(path) } }
+    }
+
+    private func record(_ change: (inout Set<String>) -> Void) {
+        var recorded = Set(defaults.stringArray(forKey: Self.key) ?? [])
+        change(&recorded)
+        defaults.set(recorded.isEmpty ? nil : Array(recorded), forKey: Self.key)
+    }
 }
 
 /// The file system work of the live actions, on any thread.
@@ -400,12 +443,51 @@ enum LiveFiles {
     /// "Holiday.jpg" may point to an app or a script, which LaunchServices
     /// would launch. So what is opened is what the item really is: links
     /// and aliases resolved, and only pictures, videos, PDFs, archives and
-    /// folders (not apps or packages), each with the app for its type.
+    /// folders (not apps or packages), each with the app for its type
+    /// (`app(for:)`). Links, aliases and the item are read off the main
+    /// thread (an alias may mount its volume); whether it was handed over.
     @MainActor
-    static func openWithDefaultApp(_ url: URL) {
-        guard let target = openableTarget(url) else { NSSound.beep(); return }
-        guard let app = NSWorkspace.shared.urlForApplication(toOpen: target) else { NSSound.beep(); return }
-        launch(target, app)
+    @discardableResult
+    static func openWithDefaultApp(_ url: URL) async -> Bool {
+        let pick = await Blocking.run { () -> (URL, URL)? in
+            guard let target = openableTarget(url), let app = app(for: target) else { return nil }
+            return (target, app)
+        }
+        guard let pick else { return false }
+        launch(pick.0, pick.1)
+        return true
+    }
+
+    /// The app the Mac uses for the item's type: the type's default, never
+    /// the item's own "Open With" choice, which whoever made the file sets
+    /// (a stick or a ZIP can carry one naming Terminal for "Holiday.jpg").
+    /// Never an app that runs what it opens, and nil for an item that is a
+    /// program by its bytes (a script or a Mach-O binary named like a
+    /// picture or a text).
+    static func app(for target: URL) -> URL? {
+        guard let values = try? target.resourceValues(forKeys: [.contentTypeKey, .isDirectoryKey]),
+              let type = values.contentType else { return nil }
+        if values.isDirectory != true, holdsProgram(target) { return nil }
+        guard let app = NSWorkspace.shared.urlForApplication(toOpen: type) else { return nil }
+        if let id = Bundle(url: app)?.bundleIdentifier, runners.contains(id) { return nil }
+        return app
+    }
+
+    /// Apps that run what they open (terminals, script editors).
+    private static let runners: Set<String> = [
+        "com.apple.Terminal", "com.googlecode.iterm2", "com.apple.ScriptEditor2", "com.apple.Automator",
+        "com.apple.ScriptMenuApp", "com.apple.shortcuts", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty",
+        "org.alacritty", "com.mitchellh.ghostty", "com.github.wez.wezterm"]
+
+    /// Whether the file starts as a program: a script ("#!") or a Mach-O
+    /// or universal binary. Read through `RegularFile` (a FIFO is refused).
+    static func holdsProgram(_ url: URL) -> Bool {
+        guard let file = try? RegularFile.open(url), let head = try? file.handle.read(upToCount: 4), head.count >= 2 else { return false }
+        if head.starts(with: [0x23, 0x21]) { return true }
+        guard head.count == 4 else { return false }
+        let magics: Set<[UInt8]> = [[0xfe, 0xed, 0xfa, 0xce], [0xfe, 0xed, 0xfa, 0xcf], [0xce, 0xfa, 0xed, 0xfe],
+                                    [0xcf, 0xfa, 0xed, 0xfe], [0xca, 0xfe, 0xba, 0xbe], [0xbe, 0xba, 0xfe, 0xca]]
+        return magics.contains(Array(head))
     }
 
     /// Where every live open action hands an item to the workspace: with
@@ -462,15 +544,17 @@ enum LiveFiles {
     /// A web location (.webloc, .url) opens its address in the browser,
     /// and only when it is a web address (http, https): a "link" to a
     /// file or another app's scheme is refused.
+    /// Read off the main thread, as `openWithDefaultApp`.
     @MainActor
-    static func openOtherFile(_ url: URL) -> Bool {
-        if let web = webAddress(in: url) {
-            launch(web, nil)
-            return true
+    @discardableResult
+    static func openOtherFile(_ url: URL) async -> Bool {
+        let pick = await Blocking.run { () -> (URL, URL?)? in
+            if let web = webAddress(in: url) { return (web, nil) }
+            guard let target = openableDocument(url), let app = app(for: target) else { return nil }
+            return (target, app)
         }
-        guard let target = openableDocument(url),
-              let app = NSWorkspace.shared.urlForApplication(toOpen: target) else { return false }
-        launch(target, app)
+        guard let pick else { return false }
+        launch(pick.0, pick.1)
         return true
     }
 
@@ -687,20 +771,23 @@ enum LiveFiles {
     nonisolated(unsafe) static var copyItem: (URL, URL) throws -> Void = { try FileManager.default.copyItem(at: $0, to: $1) }
 
     /// A copy's temporary item left behind (the app ended during the
-    /// copy): removed when its folder is listed, unless this process is
-    /// writing it or it changed in the last 12 hours (another Mac may be
-    /// copying into a shared folder). Whether it was removed.
+    /// copy): removed when its folder is listed, only when the app recorded
+    /// it as its own (`PartialCopies`) and isn't writing it. An item of that
+    /// name the app didn't write (another Mac copying into a share, a file
+    /// someone named so) stays. Whether it was removed.
     @discardableResult
     static func removeIfLeftOver(_ url: URL) -> Bool {
-        guard isPartialCopy(url.lastPathComponent), !PartialCopies.shared.isRunning(url),
-              let changed = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
-              Date().timeIntervalSince(changed) > 12 * 3600 else { return false }
-        return (try? FileManager.default.removeItem(at: url)) != nil
+        guard isPartialCopy(url.lastPathComponent), PartialCopies.shared.isLeftOver(url) else { return false }
+        let removed = (try? FileManager.default.removeItem(at: url)) != nil
+        if removed || (try? url.checkResourceIsReachable()) != true { PartialCopies.shared.forget(url) }
+        return removed
     }
 
-    /// Whether `target` exists as an item other than `source`.
+    /// Whether `target` exists as an item other than `source` (a link
+    /// that leads nowhere holds the name too).
     static func conflicts(_ target: URL, _ source: URL) -> Bool {
-        guard FileManager.default.fileExists(atPath: target.path) else { return false }
+        var info = stat()
+        guard lstat(target.path, &info) == 0 else { return false }
         let key: Set<URLResourceKey> = [.fileResourceIdentifierKey]
         guard let a = try? target.resourceValues(forKeys: key).fileResourceIdentifier,
               let b = try? source.resourceValues(forKeys: key).fileResourceIdentifier else { return true }
@@ -903,6 +990,15 @@ struct FileChanges {
     /// The same for an entry, by the canonical path it carries.
     func url(of entry: GridEntry) -> URL? {
         moved(entry.url, from: entry.canonicalPath)
+    }
+
+    /// A history location after the changes (as `FileChange.apply(to:)`:
+    /// a removed folder stays), each URL made canonical once.
+    func apply(to location: BrowserModel.Location) -> BrowserModel.Location {
+        var result = location
+        result.folder = url(location.folder) ?? location.folder
+        result.selected = location.selected.flatMap { url($0) }
+        return result
     }
 
     private func moved(_ url: URL, from start: String) -> URL? {
@@ -1227,8 +1323,11 @@ final class SearchRun {
         if let root, let moved = lookup.path(root) { self.root = moved }
         results = results.compactMap { entry in
             guard let url = lookup.url(of: entry) else { return nil }
-            if url == entry.url { return entry }
-            let moved = entry.moved(to: url)
+            // A link's folder moved or renamed by the app: the link leads
+            // there (as `EntryOrder.following`)
+            let target = entry.linkTarget.flatMap { lookup.url($0) }
+            if url == entry.url { return target == entry.linkTarget ? entry : entry.moved(to: url, target: target) }
+            let moved = entry.moved(to: url, target: target)
             // Moved out of the searched folder: no longer a result here
             return stays(moved) ? moved : nil
         }
@@ -1342,7 +1441,12 @@ final class BrowserModel: ObservableObject {
         didSet { listRevision += 1; recomputeDerived(); readCaptureDatesIfNeeded(); readLocationsIfNeeded(); atlasFollow() }
     }
     @Published var selection: Int? {
-        didSet { if !keepingChoice { selectionChosen = !settingDefaultSelection } }
+        didSet {
+            guard !keepingChoice else { return }
+            selectionChosen = !settingDefaultSelection
+            // An item chosen: it stays, a result waited for doesn't take its place
+            if selectionChosen { pendingResultSelection = nil }
+        }
     }
     /// The selection follows its item (a re-sort, a change on disk): whether
     /// the user chose it stays as it was.
@@ -1458,9 +1562,14 @@ final class BrowserModel: ObservableObject {
     /// When each photo or video was taken (EXIF / QuickTime metadata), read
     /// only while sorting by `.captured`. Files without it sort by their
     /// modification date.
-    private var captureDates: [URL: Date] = [:] { didSet { orderRevision += 1 } }
-    /// Files whose capture date was already read (found or not).
-    private var captureDatesRead: Set<URL> = []
+    /// (the order changes with them only while sorting by them)
+    private var captureDates: [URL: Date] = [:] { didSet { if sortKey == .captured { orderRevision += 1 } } }
+    /// Files whose capture date was already read (found or not), with
+    /// their modification date then: a file changed since is read again.
+    private var captureDatesRead: [URL: Date?] = [:]
+    private func captureDateIsRead(_ url: URL, _ modified: Date?) -> Bool {
+        captureDatesRead[url].map { $0 == modified } ?? false
+    }
     private var captureDateTask: Task<Void, Never>?
 
     /// Where `.distance` measures from (an item's place, or coordinates or a
@@ -1469,9 +1578,10 @@ final class BrowserModel: ObservableObject {
     /// Where each photo or video was taken, read only while sorting by
     /// `.distance` (through `LocationCache`, by path and modification date).
     /// Files without a place go to the end.
-    private var locations: [URL: GeoPoint] = [:] { didSet { orderRevision += 1 } }
-    /// Files whose place was read (found or not), and those waiting.
-    private var locationsRead: Set<URL> = []
+    private var locations: [URL: GeoPoint] = [:] { didSet { if sortKey == .distance { orderRevision += 1 } } }
+    /// Files whose place was read (found or not), with their modification
+    /// date then, and those waiting.
+    private var locationsRead: [URL: Date?] = [:]
     private var locationsQueued: Set<URL> = []
     private var locationPending: [(url: URL, modified: Date?)] = []
     private var locationTask: Task<Void, Never>?
@@ -1492,7 +1602,12 @@ final class BrowserModel: ObservableObject {
     /// The query. Every change re-runs the search over folder and file names
     /// in the current folder and all its subfolders.
     @Published var searchText: String = "" {
-        didSet { if Self.trimmed(searchText) != Self.trimmed(oldValue) { applyFilter() } }
+        didSet {
+            guard Self.trimmed(searchText) != Self.trimmed(oldValue) else { return }
+            // Another query: the result waited for belongs to the one before
+            pendingResultSelection = nil
+            applyFilter()
+        }
     }
     /// How names are matched (the switch beside the search field),
     /// remembered per pane: a change searches again.
@@ -1706,7 +1821,9 @@ final class BrowserModel: ObservableObject {
     /// The window showing this pane closed: nothing goes on playing in it,
     /// and it stops listening (a model kept for the next window). The
     /// slideshow and the tour end there without leaving full screen (the
-    /// window is gone), and the Atlas stops reading.
+    /// window is gone), the walk of the Atlas's subfolders stops (a
+    /// window that takes the model reads its folder afresh) and the Atlas
+    /// stops reading.
     func leaveWindow() {
         if slideshow != nil {
             slideshowEnteredFullScreen = false
@@ -1716,9 +1833,10 @@ final class BrowserModel: ObservableObject {
         if isSearching { stopSearch() }
         // The history's searches too: searched again when gone back to
         for run in allSearches where !run.finished { run.stop(incomplete: true) }
+        inWindow = false
+        stopDeep()
         atlasIfMade?.leaveWindow()
         bossKeyObserver = nil
-        inWindow = false
         updateWatch()
     }
 
@@ -1735,6 +1853,15 @@ final class BrowserModel: ObservableObject {
     func videoLeft(_ url: URL, player: PlaybackControl, list: Int) {
         playbackPositions.leave(url, at: player.playedSeconds, length: player.lengthSeconds,
                                 playing: player.isPlaying, list: list)
+    }
+
+    /// Where the video at `url` goes on (`PlaybackPositions`); nil: from
+    /// the beginning. In a slideshow it goes on playing however it was left:
+    /// a video waiting paused would hold the show, which moves on at a
+    /// video's end.
+    func placeToResume(_ url: URL) -> PlaybackPositions.Place? {
+        guard let place = playbackPositions.place(of: url) else { return nil }
+        return slideshow == nil ? place : PlaybackPositions.Place(seconds: place.seconds, playing: true)
     }
     /// The player of the video on screen, for keyboard control
     /// (play/pause, skimming). Set by the video views.
@@ -2124,7 +2251,7 @@ final class BrowserModel: ObservableObject {
         let ext = DownloadName.finalExtension(of: url)
         if imageExtensions.contains(ext) { return .image }
         if videoExtensions.contains(ext) { return .video }
-        if ext == "ts" { return isTransportStream(url) ? .video : nil }
+        if ext == "ts" { return ContentSniffer.shared.known(url)?.name == "MPEG-TS" ? .video : nil }
         // PostScript, Illustrator, ZIP documents: by what their first bytes
         // held, read by the listing off the main thread (no disk access here)
         if EmbeddedPreview.extensions.contains(ext) { return EmbeddedPreview.isPicture(url, ext: ext) ? .image : nil }
@@ -2135,8 +2262,10 @@ final class BrowserModel: ObservableObject {
     /// stream (a TV or IPTV recording): such a file is a video only when its
     /// first bytes show a transport stream (a sync byte every 188 or 192
     /// bytes, as VLC opens it: `VLCSafety.container`), read once and kept
-    /// by `ContentSniffer`. Inside archives never (no first bytes without
-    /// unpacking).
+    /// by `ContentSniffer`; `mediaKind` asks only what is kept, the
+    /// listings and walks read it (off the main thread). Inside archives
+    /// never (no first bytes without unpacking).
+    @discardableResult
     nonisolated static func isTransportStream(_ url: URL) -> Bool {
         ContentSniffer.shared.content(of: url)?.name == "MPEG-TS"
     }
@@ -2257,7 +2386,7 @@ final class BrowserModel: ObservableObject {
         // what they didn't reach is read when it is wanted again
         captureDateTask?.cancel()
         captureDateTask = nil
-        captureDatesRead = Set(captureDates.keys)
+        captureDatesRead = captureDatesRead.filter { captureDates[$0.key] != nil }
         stopReadingLocations()
         leaveSearch()
         stopDeep()
@@ -2284,11 +2413,15 @@ final class BrowserModel: ObservableObject {
             await FolderAccess.shared.restored()
             // The folder's date first: a change during the listing shows as one later (`relist`)
             let stamp = await FolderPreviewCache.stamp(of: url)
+            let listedAt = self.changeLog.now
             let scanned = await Self.listing(url, password: password, kept: shownHidden)
             Self.testLog("listed \(url.path): \((try? scanned.get()).map { "\($0.entries.count) entries" } ?? "failed"), covered \(FolderAccess.shared.covers(url))")
             guard self.loadGeneration == generation else { return }   // a newer navigation won
             self.listedStamp = stamp
-            var full = (try? scanned.get().entries) ?? []
+            // Changes made while it was read (the other pane renamed,
+            // trashed or moved something here): carried out on the listing
+            let replayed = self.changeLog.since(listedAt).flatMap { $0.isEmpty ? nil : Self.replaying($0, on: scanned, in: url) }
+            var full = (try? (replayed ?? scanned).get().entries) ?? []
             let parent = Self.parentFolder(of: url).map { GridEntry(url: $0, kind: .parent) }
             if let parent { full.insert(parent, at: 0) }
             var ordered = await self.ordered(full)
@@ -2303,9 +2436,12 @@ final class BrowserModel: ObservableObject {
                     self.selectionChosen = kept.chosen
                 }
             }
-            switch scanned {
+            switch replayed ?? scanned {
             case .success(let listing):
                 self.otherFiles = listing.others
+                // A folder named like an archive is known as a folder once
+                // listed: it gets its watch now
+                self.updateWatch()
                 // An archive dropped alone, its further volumes in a folder
                 // outside every grant (not related items: "x.part2.rar"):
                 // "Allow Access…" opens them
@@ -2382,6 +2518,8 @@ final class BrowserModel: ObservableObject {
             if let idx = self.index(of: target) {
                 self.selection = idx
                 if thenDetail, self.entries[idx].isMedia {
+                    // The full view takes the keys, as `activateSelection` gives them
+                    self.searchFocused = false
                     self.resetTransforms()
                     self.mode = .detail
                 }
@@ -2507,20 +2645,22 @@ final class BrowserModel: ObservableObject {
             defer { restoringLastFolder = false }
             // (a folder outside the grants kept can't be looked at before they are open)
             await FolderAccess.shared.restored()
-            let exists = await Blocking.run {
+            // (a package: its folder opens with it selected)
+            let found = await Blocking.run { () -> (exists: Bool, package: Bool) in
                 // A folder inside an archive: the archive file must still be there
                 if let (archive, _) = ArchivePath.splitChecked(URL(fileURLWithPath: path)) {
-                    return FileManager.default.fileExists(atPath: archive.path)
+                    return (FileManager.default.fileExists(atPath: archive.path), false)
                 }
                 var isDir: ObjCBool = false
-                return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
-                    && !BrowserModel.isPackage(URL(fileURLWithPath: path))
+                let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+                return (exists, exists && BrowserModel.isPackage(URL(fileURLWithPath: path)))
             }
             // Unless the user opened something meanwhile (then it isn't reopened)
             guard folderURL == nil else { defaults.removeObject(forKey: key); return }
-            if exists {
+            if found.exists {
                 unavailableRestore = nil
-                open(folder: URL(fileURLWithPath: path))
+                let url = URL(fileURLWithPath: path)
+                if found.package { open(folder: url.deletingLastPathComponent(), selecting: url) } else { open(folder: url) }
                 // Confirmed once its listing is shown and the app has run a
                 // while after it (its tiles decoding), not while it is read
                 confirmRestoreFrom = loadGeneration
@@ -2567,9 +2707,11 @@ final class BrowserModel: ObservableObject {
     }
 
     /// Files a walk reads the first bytes of itself (off the main thread):
-    /// those shown by what they hold (`EmbeddedPreview.extensions`), on disk.
+    /// those shown by what they hold (`EmbeddedPreview.extensions`, ".ts"),
+    /// on disk.
     nonisolated static func isSniffedForWalks(_ url: URL) -> Bool {
-        EmbeddedPreview.extensions.contains(DownloadName.finalExtension(of: url)) && !ArchivePath.isInside(url)
+        let ext = DownloadName.finalExtension(of: url)
+        return (EmbeddedPreview.extensions.contains(ext) || ext == "ts") && !ArchivePath.isInside(url)
     }
 
     /// Reads such a file's first bytes, unless kept for its size and date
@@ -2675,6 +2817,11 @@ final class BrowserModel: ObservableObject {
             target = item.resolvingSymlinksInPath()
             vals = try? target.resourceValues(forKeys: keys)
         }
+        // ".ts": a video only by its first bytes, read here (off the main thread)
+        if DownloadName.finalExtension(of: item) == "ts" {
+            isTransportStream(item)
+            if isLink { isTransportStream(target) }
+        }
         let date = vals?.contentModificationDate
         if vals?.isPackage == true { return nil }
         if vals?.isDirectory == true {
@@ -2776,23 +2923,40 @@ final class BrowserModel: ObservableObject {
     /// first ones further down, at the shallowest depth that has any (a
     /// folder holding one folder holding the pictures, however deep).
     nonisolated static func folderPreviewFiles(in folder: URL) async -> [URL] {
+        await folderPreviews(in: folder).files
+    }
+
+    /// What the previews' walk found out about the folder holding media
+    /// (as `containsMedia` counts it), so the tile doesn't walk it again.
+    enum MediaFound: Sendable {
+        case some, none
+        /// Past `probeLimit` with nothing found: not known, and not worth
+        /// walking again until the folder changes.
+        case tooMany
+        /// Cancelled, or an archive (its index answers).
+        case notKnown
+    }
+
+    /// A folder tile's previews, and from the same walk whether it holds media.
+    nonisolated static func folderPreviews(in folder: URL) async -> (files: [URL], media: MediaFound) {
         let limit = previewCount
         if await ArchivePath.readsFromArchive(folder) {
             // An archive: its first pictures at any depth
-            return (try? await ArchiveStore.shared.pictures(below: folder, limit: limit)) ?? []
+            let files = (try? await ArchiveStore.shared.pictures(below: folder, limit: limit)) ?? []
+            return (files, files.isEmpty ? .notKnown : .some)
         }
-        let walked = await FolderProbes.run { cancelled -> (files: [URL], archive: URL?)? in
-            func first(deep: Bool, lookingAt most: Int) -> (files: [URL], archive: URL?) {
+        let walked = await FolderProbes.run { cancelled -> (files: [URL], archive: URL?, ending: FolderWalk.Ending)? in
+            func first(deep: Bool, lookingAt most: Int) -> (files: [URL], archive: URL?, ending: FolderWalk.Ending) {
                 var found: [URL] = []
                 var archive: URL?
-                FolderWalk(root: folder, keys: [.isRegularFileKey, .isSymbolicLinkKey, .isAliasFileKey], deep: deep, limit: most,
-                           appleDoubles: false, breadthFirst: true)
+                let ending = FolderWalk(root: folder, keys: [.isRegularFileKey, .isSymbolicLinkKey, .isAliasFileKey], deep: deep, limit: most,
+                                        appleDoubles: false, breadthFirst: true)
                     .run(cancelled: cancelled) { url in
                         guard isPreviewSource(url) else { return true }
                         if mediaKind(of: url) != nil { found.append(url) } else if archive == nil { archive = url }
                         return found.count < limit
                     }
-                return (found, archive)
+                return (found, archive, ending)
             }
             // The first ones the disk lists at the top, not the first by
             // name: a big folder on a network share isn't listed to its end
@@ -2802,16 +2966,21 @@ final class BrowserModel: ObservableObject {
             // None at the top: the first ones further down, so a folder of
             // folders previews what's inside them too (a huge tree: give up, not hang)
             let below = first(deep: true, lookingAt: probeLimit(for: folder))
-            return below.files.isEmpty ? (below.files, top.archive ?? below.archive) : below
+            return below.files.isEmpty ? (below.files, top.archive ?? below.archive, below.ending) : below
         }
-        guard let walked else { return [] }
+        guard let walked else { return ([], .notKnown) }
         // Media only inside archives (which `containsMedia` counts): the
         // first archive's pictures, as its own tile shows them
         if walked.files.isEmpty, let archive = walked.archive {
             ArchivePath.noteArchive(archive)
-            return await folderPreviewFiles(in: archive)
+            return (await folderPreviewFiles(in: archive), .some)
         }
-        return walked.files
+        if !walked.files.isEmpty { return (walked.files, .some) }
+        switch walked.ending {
+        case .whole: return ([], .none)
+        case .gaveUp: return ([], .tooMany)
+        case .stopped, .cancelled: return ([], .notKnown)
+        }
     }
 
     /// What makes a folder hold media for its tile, for its previews and for
@@ -2821,7 +2990,21 @@ final class BrowserModel: ObservableObject {
         // (the walks run off the main thread: a file shown by what its bytes
         // hold is read here, so a folder of Illustrator files gets its fan)
         readForWalk(url)
-        return (mediaKind(of: url) != nil || ArchiveName.format(ofFile: url) != nil) && isFile(url)
+        return (mediaKind(of: url) != nil || ArchiveName.format(ofFile: url) != nil) && isFile(url) && leadsToItsKind(url)
+    }
+
+    /// A symbolic link counts by what it points to, as the listing does
+    /// (`entry(for:)`): one leading to another kind ("photo.jpg" to a
+    /// script, "Photos.zip" to an installer) is none. True for anything
+    /// that isn't a link.
+    nonisolated static func leadsToItsKind(_ url: URL) -> Bool {
+        guard (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true else { return true }
+        let target = url.resolvingSymlinksInPath()
+        if ArchiveName.format(of: url.lastPathComponent) != nil {
+            return ArchiveName.format(of: target.lastPathComponent) == ArchiveName.format(of: url.lastPathComponent)
+                && target.pathExtension.lowercased() == url.pathExtension.lowercased()
+        }
+        return mediaKind(of: target) == mediaKind(of: url)
     }
 
     /// How many pictures a folder tile fans out.
@@ -3098,7 +3281,8 @@ final class BrowserModel: ObservableObject {
         guard sortKey == .distance, distanceOrigin != nil else { return }
         var added = false
         // (a walk's batch: only what it added can be new)
-        for entry in entriesAdded ?? listsShown where entry.isMedia && !locationsRead.contains(entry.url) && !locationsQueued.contains(entry.url) {
+        for entry in entriesAdded ?? listsShown where entry.isMedia && locationsRead[entry.url].map({ $0 == entry.modDate }) != true
+            && !locationsQueued.contains(entry.url) {
             added = true
             locationsQueued.insert(entry.url)
             locationPending.append((entry.url, entry.modDate))
@@ -3129,8 +3313,8 @@ final class BrowserModel: ObservableObject {
                 for file in chunk {
                     self.locationsQueued.remove(file.url)
                     if let point = found[file.url] {
-                        self.locationsRead.insert(file.url)
-                        if let point { read[file.url] = point }
+                        self.locationsRead[file.url] = file.modified
+                        if let point { read[file.url] = point } else if self.locations[file.url] != nil { self.locations[file.url] = nil }
                     }
                 }
                 if !read.isEmpty { self.locations.merge(read) { _, new in new } }
@@ -3216,7 +3400,7 @@ final class BrowserModel: ObservableObject {
     func readCaptureDatesIfNeeded() {
         guard sortKey == .captured else { return }
         var missing: [URL: Date?] = [:]
-        for entry in entriesAdded ?? listsShown where entry.isMedia && !captureDatesRead.contains(entry.url) { missing[entry.url] = entry.modDate }
+        for entry in entriesAdded ?? listsShown where entry.isMedia && !captureDateIsRead(entry.url, entry.modDate) { missing[entry.url] = entry.modDate }
         readCaptureDates(of: missing)
     }
 
@@ -3227,7 +3411,7 @@ final class BrowserModel: ObservableObject {
     /// A list row showing a file's Date Taken: read with the other rows
     /// coming into view (not the whole folder's headers).
     func wantCaptureDate(of entry: GridEntry) {
-        guard !captureDatesRead.contains(entry.url) else { return }
+        guard !captureDateIsRead(entry.url, entry.modDate) else { return }
         wantedCaptureDates[entry.url] = entry.modDate
         guard !captureDateRequestPending else { return }
         captureDateRequestPending = true
@@ -3244,9 +3428,9 @@ final class BrowserModel: ObservableObject {
 
     /// Files and their dates as listed.
     private func readCaptureDates(of files: [URL: Date?]) {
-        let missing = files.filter { !captureDatesRead.contains($0.key) }
+        let missing = files.filter { !captureDateIsRead($0.key, $0.value) }
         guard !missing.isEmpty else { return }
-        captureDatesRead.formUnion(missing.keys)
+        for (url, modified) in missing { captureDatesRead[url] = modified }
         let previous = captureDateTask
         captureDateTask = Task { [weak self] in
             await Self.after(previous)
@@ -3254,7 +3438,11 @@ final class BrowserModel: ObservableObject {
             guard let self, !Task.isCancelled else { return }
             // The list view's Date Taken column shows them
             if !found.isEmpty { self.objectWillChange.send() }
-            self.captureDates.merge(found) { _, new in new }
+            // (one changed since it was read before: its old date goes)
+            var dates = self.captureDates
+            for url in missing.keys where found[url] == nil { dates[url] = nil }
+            dates.merge(found) { _, new in new }
+            if dates != self.captureDates { self.captureDates = dates }
             if self.sortKey == .captured { self.resort() }
         }
     }
@@ -3285,7 +3473,8 @@ final class BrowserModel: ObservableObject {
             }
             for _ in 0..<8 { addNext() }
             for await (url, date) in group {
-                if let date { result[url] = date }
+                // (as `LocationCache.points`: nothing kept once cancelled)
+                if let date, !Task.isCancelled { result[url] = date }
                 addNext()
             }
             return result
@@ -3588,7 +3777,8 @@ final class BrowserModel: ObservableObject {
                     // archive holds media for a folder tile as a picture does
                     let media = mediaKind(of: url) != nil
                     if media || ArchiveName.format(ofFile: url) != nil, let values = try? url.resourceValues(forKeys: keys),
-                       values.isDirectory != true, values.isAliasFile != true || values.isSymbolicLink == true {
+                       values.isDirectory != true, values.isAliasFile != true || values.isSymbolicLink == true,
+                       values.isSymbolicLink != true || leadsToItsKind(url) {
                         if media { facts.met(media: url) } else { facts.met(archive: url) }
                     }
                     // Each batch is merged into the whole list on the main
@@ -3638,8 +3828,10 @@ final class BrowserModel: ObservableObject {
         for folder in facts.withoutMedia {
             cache.learn(folder, hasMedia: false)
             cache.learn(folder, files: [])
-            noteFolder(folder, empty: true)
         }
+        // One write for all (each write publishes and redraws the pane)
+        let empty = facts.withoutMedia.map(Self.canonicalPath)
+        if !emptyFolders.isSuperset(of: empty) { emptyFolders.formUnion(empty) }
     }
 
     /// The search as typed, in the mode chosen beside the field.
@@ -3697,6 +3889,11 @@ final class BrowserModel: ObservableObject {
             return (exists, isDir.boolValue, isDir.boolValue && BrowserModel.isPackage(first))
         }
         let offMain = fileActions.runsOffMain
+        // A drop whose look waits on a slow share opens nothing once
+        // something else was dropped meanwhile
+        dropGeneration += 1
+        let drop = dropGeneration
+        let current = { [weak self] in self?.dropGeneration == drop }
         Task {
             // Opened to the app by the drop (App Sandbox): held while it is
             // looked at, before anything reads it; a folder or archive it
@@ -3707,11 +3904,20 @@ final class BrowserModel: ObservableObject {
             // The grants kept are opened first (at launch: `--open=`, a drop
             // onto the Dock icon), or a file in one couldn't be read yet
             await FolderAccess.shared.restored()
-            await openDropped(first, offMain ? await Blocking.run(.userInitiated, look) : look(), slideshow: slideshow)
+            let found = offMain ? await Blocking.run(.userInitiated, look) : look()
+            guard current() else { return }
+            await openDropped(first, found, slideshow: slideshow, current: current)
         }
     }
 
-    private func openDropped(_ first: URL, _ found: (exists: Bool, isFolder: Bool, isPackage: Bool), slideshow: Bool) async {
+    /// A relist waits for the app's own transfers to be done.
+    private var relistsAfterTransfers = false
+
+    /// Counts the drops (`openDropped`).
+    private var dropGeneration = 0
+
+    private func openDropped(_ first: URL, _ found: (exists: Bool, isFolder: Bool, isPackage: Bool), slideshow: Bool,
+                             current: () -> Bool) async {
         guard found.exists else { return }
         // An archive opens like a folder; a package (a Photos library, an
         // app) is one item, as in the Finder: its folder opens, with it selected
@@ -3721,6 +3927,7 @@ final class BrowserModel: ObservableObject {
         let file = opensAsFolder ? nil : first
         // Kept for a restart: what opens as a folder (a launch reopens folders)
         if opensAsFolder { await FolderAccess.shared.grant(first) }
+        guard current() else { return }
         if slideshow {
             open(folder: folder, selecting: file)
             startSlideshow(over: folder, startingAt: isPackage ? nil : file)
@@ -4108,9 +4315,15 @@ final class BrowserModel: ObservableObject {
         }
         guard mode == .grid, viewMode == .grid else { return false }
         if began { tilePinch = 0 }
+        guard magnification.isFinite else { return true }
         tilePinch += magnification
-        while tilePinch >= Self.tilePinchStep { tilePinch -= Self.tilePinchStep; growThumbnails() }
-        while tilePinch <= -Self.tilePinchStep { tilePinch += Self.tilePinchStep; shrinkThumbnails() }
+        // Whole steps; never more than the tiles have sizes (a bogus huge
+        // pinch ends there, its rest dropped)
+        let whole = (tilePinch / Self.tilePinchStep).rounded(.towardZero)
+        let limit: CGFloat = 16
+        let steps = Int(max(-limit, min(limit, whole)))
+        tilePinch = abs(whole) > limit ? 0 : tilePinch - CGFloat(steps) * Self.tilePinchStep
+        for _ in 0..<abs(steps) { if steps > 0 { growThumbnails() } else { shrinkThumbnails() } }
         return true
     }
 
@@ -4379,10 +4592,10 @@ final class BrowserModel: ObservableObject {
         didSet { atlasIfMade?.walking = deepWalking }
     }
 
-    /// Whether the pane should list the subfolders now: the Atlas shown, the
-    /// preference on, a folder read and no search.
+    /// Whether the pane should list the subfolders now: in a window, the
+    /// Atlas shown, the preference on, a folder read and no search.
     private var wantsDeep: Bool {
-        viewMode == .atlas && atlasSubfolders && !isFiltering && !isLoading && loadError == nil && folderPath != nil
+        inWindow && viewMode == .atlas && atlasSubfolders && !isFiltering && !isLoading && loadError == nil && folderPath != nil
     }
 
     /// Starts or ends the walk of the subfolders as the view, the
@@ -4435,12 +4648,14 @@ final class BrowserModel: ObservableObject {
         // A long list is sorted off the main thread; what the walk brings
         // meanwhile is merged in when it is there
         guard list.count > Self.mainThreadSortLimit else { showDeepList(sorted(list), keeping: url); return }
-        let order = entryOrder
+        let order = entryOrder, revision = orderRevision
         deep.sorting += 1
         let round = deep.sorting
         Task { [weak self] in
             let ordered = await Blocking.run(.userInitiated) { order.sorted(list) }
             guard let self, self.deep === deep, deep.sorting == round else { return }
+            // Sorted another way meanwhile: sorted again, not shown in the old order
+            guard self.orderRevision == revision else { self.showDeep(keeping: self.selectedEntry?.url ?? url); return }
             deep.sorted = round
             // What came, went or moved meanwhile (the walk's batches, changes on disk)
             let now = self.allEntries.filter(\.isMedia) + deep.items
@@ -4500,7 +4715,12 @@ final class BrowserModel: ObservableObject {
                 let current = self.changeLog.replay(fresh, since: stamp).filter { Self.isSameOrInside($0.canonicalPath, walk.root) }
                 self.showMerged(self.entryOrder.merged(self.entries, current), current, walk)
             }
-            if !walk.pending.isEmpty { self.flushDeep(walk) } else if walk.finishing { self.deepFinished(walk) }
+            if !walk.pending.isEmpty { self.flushDeep(walk) }
+            // The walk ended meanwhile: finished once nothing is being merged
+            if walk.finishing, !walk.merging {
+                walk.finishing = false
+                self.deepFinished(walk)
+            }
         }
     }
 
@@ -4539,9 +4759,15 @@ final class BrowserModel: ObservableObject {
             showDeep(keeping: selectedEntry?.url)
         } else {
             flushDeep(walk)
+            // The last batch now merged off the main thread: finished once
+            // it is in (its items may be the ones to select)
+            if walk.merging { walk.finishing = true; return }
         }
-        walk.selectInside = nil
-        walk.selectAt = nil
+        // (a sort under way shows the last items: what is to be selected waits for it)
+        if walk.sorting == walk.sorted {
+            walk.selectInside = nil
+            walk.selectAt = nil
+        }
         deepWalking = false
         // Changed again below the folder while it walked: once more, after a
         // pause (a folder written to all along is walked now and then, not
@@ -4625,13 +4851,13 @@ final class BrowserModel: ObservableObject {
             guard !otherSheetOpen else { return false }
             if showHelp { showHelp = false } else { openHelp() }
             return true
-        case .f2, .f6:
+        case .f2 where !presenting, .f6 where !presenting:
             // Rename: F2, and Norton's F6 (in a single pane; ⇧F6 anywhere:
             // in the dual pane F6 moves, the window's, never renames). Also
-            // while typing in the search field; not during a slideshow (the
-            // selection is in the hidden grid).
+            // while typing in the search field; during a slideshow or the
+            // tour they are theirs (the selection is in the hidden grid).
             if key == .f6, inDualPane, !shift { return false }
-            guard !sheetOpen, slideshow == nil else { return false }
+            guard !sheetOpen else { return false }
             return beginRename()
         default:
             guard !textEditing, !sheetOpen else { return false }
@@ -4675,6 +4901,9 @@ final class BrowserModel: ObservableObject {
             // on ".." it goes up; in the full view it goes back to the grid
             guard !command else { return false }
             if mode == .detail { closeDetail(); return true }
+            // A folder the sandbox keeps closed: ↩ is "Allow Access…", the
+            // default button there
+            if loadError?.needsAccess == true { allowAccess(); return true }
             // ".." can't be renamed: ↩ goes up
             if selectedEntry?.kind == .parent { goToParentFolder(); return true }
             return beginRename()
@@ -4777,7 +5006,8 @@ final class BrowserModel: ObservableObject {
     /// Focus the search field, only when it is enabled (a folder is open);
     /// a request on the disabled field would grab focus later.
     func focusSearch() {
-        searchFocused = folderURL != nil
+        // A picture alone in full screen has no search bar to type into
+        searchFocused = folderURL != nil && owner?.pictureAlone != true
         Self.testLog("focus search: \(searchFocused)")
     }
 
@@ -4794,7 +5024,9 @@ final class BrowserModel: ObservableObject {
     func revealInFinder() {
         guard let entry = actionableSelection else { return }
         // Inside an archive: the archive file
-        fileActions.reveal(ArchivePath.isInside(entry.url) ? ArchivePath.split(entry.url)!.archive : entry.url)
+        // (one split: what it says can change between two, other threads note folders)
+        let split = ArchivePath.split(entry.url)
+        fileActions.reveal(split.map { $0.inner.isEmpty ? entry.url : $0.archive } ?? entry.url)
     }
 
     // MARK: The status bar's path
@@ -4879,9 +5111,16 @@ final class BrowserModel: ObservableObject {
         undoHistory.record(UndoStep(kind: .rename, parts: [.moved(old, to: new, identity: identity)]))
         renameFileTarget = nil
         apply(.moved(old, to: new))
+        hideIfHidden(new)
         // A new extension can make it a picture, video or archive: the grid
         // shows it then
-        if Self.mediaKind(of: new) != nil || ArchiveName.format(of: name) != nil { refresh(changed: [old.deletingLastPathComponent()]) }
+        // (".ts" is one by its content, read by the listing); the other
+        // pane, showing the folder too, reads it again as well
+        if Self.mediaKind(of: new) != nil || ArchiveName.format(of: name) != nil || DownloadName.finalExtension(of: new) == "ts" {
+            let folder = old.deletingLastPathComponent()
+            refresh(changed: [folder])
+            notifyFolderChanges([folder])
+        }
         return new
     }
 
@@ -4914,10 +5153,9 @@ final class BrowserModel: ObservableObject {
 
     /// What the Trash takes: the marked items (grid), else the selected one;
     /// not what is on its way there already.
-    private var trashEntries: [GridEntry] {
-        let entries = mode == .grid ? actionEntries : selectedMediaEntry.map { [$0] } ?? []
-        return entries.filter { canChange($0) && !isBeingTrashed($0.url) }
-    }
+    private var trashEntries: [GridEntry] { trashCandidates.filter(isTrashable) }
+    private var trashCandidates: [GridEntry] { mode == .grid ? actionEntries : selectedMediaEntry.map { [$0] } ?? [] }
+    private func isTrashable(_ entry: GridEntry) -> Bool { canChange(entry) && !trashing.contains(entry.canonicalPath) }
 
     /// Items on their way to the Trash (canonical paths): a second ⌘⌫ while
     /// a slow share still works on them doesn't ask for them again.
@@ -4926,14 +5164,15 @@ final class BrowserModel: ObservableObject {
     private func isBeingTrashed(_ url: URL) -> Bool { trashing.contains(Self.canonicalPath(url)) }
 
     /// The Trash has something to take (the menu item and ⌘⌫).
-    var canTrash: Bool { slideshow == nil && !trashLookupPending && !trashEntries.isEmpty }
+    /// (asked on every publish by the menus: stops at the first item that can go)
+    var canTrash: Bool { !presenting && !trashLookupPending && trashCandidates.contains(where: isTrashable) }
 
     /// The parts of an archive are being looked up before its Trash prompt:
     /// a second ⌘⌫ meanwhile would ask twice for the same item.
     @Published private(set) var trashLookupPending = false
 
     func moveSelectionToTrash() {
-        guard slideshow == nil, !trashLookupPending else { return }   // the selection is in the hidden grid
+        guard !presenting, !trashLookupPending else { return }   // the selection is in the hidden grid
         let items = trashEntries
         // Several (marked): all of them, after one confirmation
         if items.count > 1 { trashMarked(items); return }
@@ -5054,9 +5293,9 @@ final class BrowserModel: ObservableObject {
     /// selection and marks stay where they can.
     func refresh(changed folders: [URL] = []) {
         guard folderURL != nil else { return }
-        // Not while loading, under the full view or a slideshow: read again
-        // once the listing is there, or back in the grid
-        guard !isLoading, mode == .grid, slideshow == nil else { refreshDeferred = true; return }
+        // Not while loading, under the full view, a slideshow or the tour:
+        // read again once the listing is there, or back in the grid
+        guard !isLoading, mode == .grid, !presenting else { refreshDeferred = true; return }
         guard let folderURL, let folderPath else { return }
         // The Atlas's subfolders, changed below the folder: walked again,
         // the folder's own listing stays
@@ -5131,6 +5370,9 @@ final class BrowserModel: ObservableObject {
             self.searchArrivals(in: outermost.map { URL(fileURLWithPath: $0, isDirectory: true) }, below: root, for: run)
         }
     }
+
+    /// The tour ended (`AtlasModel.tour`): what changed meanwhile is read.
+    func tourEnded() { refreshIfDeferred() }
 
     private func refreshIfDeferred() {
         guard refreshDeferred else { return }
@@ -5218,10 +5460,18 @@ final class BrowserModel: ObservableObject {
         shownRoot = nil
     }
 
-    /// The pane's way through the folders, for `shownRoot`.
+    /// The pane's way through the folders, for `shownRoot`. The drives'
+    /// level (hidden itself) and a drive begin a way of their own.
     private func noteRoot(of folder: URL) {
+        if Self.isDrivesLevel(folder) || Self.isDrive(folder) { shownRoot = folder; return }
         if let shownRoot, Self.isSameOrInside(Self.canonicalPath(folder), Self.canonicalPath(shownRoot)) { return }
         shownRoot = folder
+    }
+
+    /// A folder opened directly (a bookmark): the pane's way begins there.
+    func openDirectly(_ folder: URL) {
+        shownRoot = nil
+        open(folder: folder)
     }
 
     /// Hidden items were turned on or off: the folder, a search and the
@@ -5279,6 +5529,26 @@ final class BrowserModel: ObservableObject {
             }
             showHiddenChange()
         }
+    }
+
+    /// A listing with changes made while it was read carried out: renamed
+    /// items under their new names, what was trashed or moved out of the
+    /// folder left out.
+    private static func replaying(_ changes: [FileChange], on scanned: Result<FolderListing, Error>,
+                                  in folder: URL) -> Result<FolderListing, Error>? {
+        guard case .success(var listing) = scanned else { return nil }
+        let lookup = FileChanges(changes)
+        let here = canonicalPath(folder)
+        let stays: (URL) -> Bool = { canonicalPath($0.deletingLastPathComponent()) == here }
+        listing.entries = listing.entries.compactMap { entry in
+            guard let url = lookup.url(of: entry) else { return nil }
+            return url == entry.url ? entry : stays(url) ? entry.moved(to: url) : nil
+        }
+        listing.others = listing.others.compactMap { file in
+            guard let url = lookup.url(file.url) else { return nil }
+            return url == file.url ? file : stays(url) ? OtherFile(url: url, byteSize: file.byteSize) : nil
+        }
+        return .success(listing)
     }
 
     /// The folder (or the place in an archive), its search and the Atlas's
@@ -5445,8 +5715,21 @@ final class BrowserModel: ObservableObject {
             if force { load(Location(folder: folderURL, query: searchText, selected: selectedEntry?.url), keeping: (marked, selectionChosen)) }
             return
         }
-        guard !relisting else {
+        // The app's own moves under way: a listing read now may miss what
+        // they already moved, before their changes are applied (it would
+        // count those as gone). Read once they are done
+        guard !relisting, Self.transfersUnderWay == 0 else {
             relistQueued = (force || relistQueued?.force == true, searchAgain || relistQueued?.searchAgain == true)
+            if !relisting, !relistsAfterTransfers {
+                relistsAfterTransfers = true
+                Self.whenTransfersDone.append { [weak self] in
+                    guard let self else { return }
+                    self.relistsAfterTransfers = false
+                    guard let again = self.relistQueued else { return }
+                    self.relistQueued = nil
+                    self.relist(force: again.force, searchAgain: again.searchAgain)
+                }
+            }
             return
         }
         relisting = true
@@ -5550,6 +5833,9 @@ final class BrowserModel: ObservableObject {
         for entry in allEntries where entry.kind != .parent && fresh[entry.canonicalPath] == nil {
             guard let number = entry.number.value, !twice.contains(number), used.insert(number).inserted,
                   let now = came[number], now.kind == entry.kind else { continue }
+            // A file renamed keeps its size and date. FAT32 gives a deleted
+            // file's number to the next one made: that is another file
+            if entry.kind != .folder, now.byteSize != entry.byteSize || now.modDate != entry.modDate { continue }
             moves.append(.moved(entry.url, to: now.url))
         }
         if !moves.isEmpty { applyHere(moves) }
@@ -5742,7 +6028,7 @@ final class BrowserModel: ObservableObject {
     /// archive, open to the app (App Sandbox), no slideshow or sheet in the way.
     var canCreateFolder: Bool {
         // In the grid: what it makes is selected there
-        guard let folderURL, mode == .grid, slideshow == nil, !isLoading else { return false }
+        guard let folderURL, mode == .grid, !presenting, !isLoading else { return false }
         return !anySheetOpen && canChangeItems(in: folderURL)
     }
 
@@ -5785,8 +6071,11 @@ final class BrowserModel: ObservableObject {
         notifyFolderChanges([folderURL])
         // (the pane may have moved on meanwhile)
         guard self.folderURL.map(Self.canonicalPath) == Self.canonicalPath(folderURL) else { return url }
-        let entry = GridEntry(url: url, kind: .folder, modDate: Date())
-        allEntries = entryOrder.merged(allEntries, [entry])
+        // (a relist meanwhile may have listed it already)
+        let path = Self.canonicalPath(url)
+        if !allEntries.contains(where: { $0.canonicalPath == path }) {
+            allEntries = entryOrder.merged(allEntries, [GridEntry(url: url, kind: .folder, modDate: Date())])
+        }
         // (a listing read before it, `relist`, reads again)
         changeLog.noteAdded()
         noteFolder(url, empty: true)
@@ -5821,15 +6110,28 @@ final class BrowserModel: ObservableObject {
         let target = Self.canonicalPath(folder)
         let shown = folderPath
         // By their paths alone (no file system): what can go at all
-        let sourcePaths = sources.map(Self.canonicalPath)
+        let sourcePaths = Set(sources.map(Self.canonicalPath))
+        // Not inside another item that goes along: its folders looked up
+        let insideAnother: (String) -> Bool = { path in
+            var folder = (path as NSString).deletingLastPathComponent
+            while folder != "/", !folder.isEmpty {
+                if sourcePaths.contains(folder) { return true }
+                folder = (folder as NSString).deletingLastPathComponent
+            }
+            return false
+        }
         let candidates = sources.filter { source in
             let path = Self.canonicalPath(source)
+            let parent = source.deletingLastPathComponent()
             return !ArchivePath.isInside(source) && !Self.isDrive(source) && path != target && !target.hasPrefix(path + "/")
-                // Not inside another item that goes along
-                && !sourcePaths.contains(where: { path.hasPrefix($0 + "/") })
+                && !insideAnother(path)
                 // Never the folder shown or one around it
                 && (shown.map { $0 != path && !$0.hasPrefix(path + "/") } ?? true)
-                && Self.canonicalPath(source.deletingLastPathComponent()) != target
+                && Self.canonicalPath(parent) != target
+                // Only from folders opened to the app: a drag names its
+                // items by path, and only the app's own drags are taken
+                // (`TileDrag.current`), which never carry others
+                && FolderAccess.shared.mayChange(in: parent)
         }
         guard !candidates.isEmpty else { return false }
         transfersRunning += 1
@@ -5837,7 +6139,12 @@ final class BrowserModel: ObservableObject {
         // thread (a share answers slowly, item by item)
         let conflicts = fileActions.runsOffMain ? nil : fileActions.conflicts
         let look: @Sendable () -> [TransferProbe] = {
-            candidates.map { source in
+            // The target folder and every folder around it, by what the file
+            // system says they are: a path through a link, a firmlink
+            // (/System/Volumes/Data/Users) or in another case is the same
+            // folder, and an item can't go into itself or where it is
+            let around = Self.identities(upFrom: folder)
+            return candidates.map { source in
                 let taken: (URL, URL) -> Bool = { target, source in
                     if let conflicts { return MainActor.assumeIsolated { conflicts(target, source) } }
                     return LiveFiles.conflicts(target, source)
@@ -5865,7 +6172,9 @@ final class BrowserModel: ObservableObject {
                 // F6 hand over the marked items without a drag, and those
                 // may be gone meanwhile (the Finder, another Mac on a share)
                 let gone = (try? FileManager.default.attributesOfItem(atPath: source.path)) == nil
-                return TransferProbe(source: source, gone: gone, isFolder: isFolder, files: files,
+                let stays = !gone && (around.first.map { Self.identity(of: source.deletingLastPathComponent())?.isEqual($0) == true } == true
+                    || (isFolder && Self.identity(of: source).map { id in around.contains { $0.isEqual(id) } } == true))
+                return TransferProbe(source: source, gone: gone || stays, isFolder: isFolder, files: files,
                                      destinationTaken: destinationTaken, freeNames: free,
                                      partTaken: files.dropFirst().contains { taken(folder.appendingPathComponent($0.lastPathComponent), $0) })
             }
@@ -5889,10 +6198,28 @@ final class BrowserModel: ObservableObject {
         return true
     }
 
+    /// The file system's identity of an item (device and file number).
+    nonisolated static func identity(of url: URL) -> NSObject? {
+        (try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier as? NSObject
+    }
+
+    /// The identities of `folder` and of every folder around it, nearest first.
+    nonisolated static func identities(upFrom folder: URL) -> [NSObject] {
+        var ids: [NSObject] = []
+        var url = folder.resolvingSymlinksInPath()
+        while true {
+            if let id = identity(of: url) { ids.append(id) }
+            guard url.path != "/", !url.path.isEmpty else { return ids }
+            url = url.deletingLastPathComponent()
+        }
+    }
+
     /// What a source of a move is, and what is taken in the target folder.
     struct TransferProbe: Sendable {
         let source: URL
-        /// Not there any more (lstat finds nothing).
+        /// Nothing to move: not there any more (lstat finds nothing), or
+        /// already in the target folder, or the target lies inside it
+        /// (by identity: through a link, a firmlink or in another case).
         let gone: Bool
         let isFolder: Bool
         let files: [URL]
@@ -6115,6 +6442,11 @@ final class BrowserModel: ObservableObject {
                     allEntries[i] = GridEntry(url: parent, kind: .parent)
                     if let j = entries.firstIndex(where: { $0.kind == .parent }) { entries[j] = allEntries[i] }
                 }
+                apply(.moved(old, to: new))
+                // A search or the Atlas's subfolders still walking walk the
+                // old path: read again under the new one, as the other pane does
+                if search.map({ !$0.finished }) == true || deepWalking { refresh() }
+                return
             }
             apply(.moved(old, to: new))
         } catch {
@@ -6187,7 +6519,17 @@ final class BrowserModel: ObservableObject {
         // (the other pane follows through `onFileChange`)
         renameTarget = nil
         apply(.moved(old, to: new))
+        hideIfHidden(new)
         return new
+    }
+
+    /// Renamed to a hidden name (".x") while hidden items aren't shown: the
+    /// folder is read again here and in the other pane, so it leaves them.
+    private func hideIfHidden(_ new: URL) {
+        guard !HiddenFiles.shown, new.lastPathComponent.hasPrefix(".") else { return }
+        let folder = new.deletingLastPathComponent()
+        refresh(changed: [folder])
+        notifyFolderChanges([folder])
     }
 
     /// Whether a picture or video keeps its kind under a new name, decided
@@ -6318,11 +6660,13 @@ final class BrowserModel: ObservableObject {
         let before = entries
         if !marked.isEmpty { marked = Set(marked.compactMap { lookup.path($0) }) }
         playbackPositions.follow(lookup)
+        // The video playing under its new name: its view goes on with it (`VideoDetailView`)
+        if let playing = activePlayerURL, let moved = lookup.url(playing) { activePlayerURL = moved }
         allEntries = order.following(allEntries, lookup)
         for run in allSearches { run.apply(changes) }
         pendingResultSelection = pendingResultSelection.flatMap { lookup.url($0) }
-        backStack = backStack.map { location in changes.reduce(location) { $1.apply(to: $0) } }
-        forwardStack = forwardStack.map { location in changes.reduce(location) { $1.apply(to: $0) } }
+        backStack = backStack.map(lookup.apply(to:))
+        forwardStack = forwardStack.map(lookup.apply(to:))
         // (not searching, no subfolders: the grid shows the listing itself)
         entries = isFiltering || deep != nil ? order.following(entries, lookup) : allEntries
         // The Atlas's subfolders: what moved out of the folder leaves them
@@ -6378,6 +6722,13 @@ final class BrowserModel: ObservableObject {
                 renameFileTarget = nil
             }
         }
+        // The PDF on screen keeps its page; what the user opened himself
+        // stays listed while hidden, and the pane's way keeps its start
+        if let position = pdfPosition, let url = lookup.url(position.url), url != position.url {
+            pdfPosition = PDFPosition(url: url, page: position.page, count: position.count)
+        }
+        if !explicitItems.isEmpty { explicitItems = Set(explicitItems.compactMap { lookup.path($0) }) }
+        if let root = shownRoot { shownRoot = lookup.url(root) }
     }
 
     /// The slideshow's items follow the changes too: what was moved or
@@ -6401,12 +6752,27 @@ final class BrowserModel: ObservableObject {
             counts.append(kept)
             start += count
         }
-        guard items.count != show.items.count || zip(items, show.items).contains(where: { $0.url != $1.url }) else { return }
+        // What the show waits for and what it leaves out follow too (the
+        // walk brings them under their new names)
+        let startAt = show.startAt.map { lookup.url($0) ?? $0 }
+        let startInside = show.startInside.map { inside in lookup.path(String(inside.dropLast())).map { $0 + "/" } ?? inside }
+        let dismissed = Set(show.dismissed.map { lookup.path($0) ?? $0 })
+        let itemsChanged = items.count != show.items.count || zip(items, show.items).contains(where: { $0.url != $1.url })
+        guard itemsChanged || startAt != show.startAt || startInside != show.startInside || dismissed != show.dismissed else { return }
+        show.startAt = startAt
+        show.startInside = startInside
+        show.dismissed = dismissed
+        guard itemsChanged else {
+            show.seen.formUnion(dismissed)
+            slideshow = show
+            return
+        }
         let shown = show.current.flatMap { lookup.url($0.url) }
         show.items = items
         show.partCounts = counts
         show.seen = Set(items.map { $0.canonicalPath }).union(show.dismissed)
-        show.index = items.isEmpty ? 0 : min(max(index, show.index < 0 ? -1 : 0), items.count - 1)
+        // (waiting for the item to start at, nothing is on screen: -1)
+        show.index = items.isEmpty ? (show.waitingForStart ? -1 : 0) : min(max(index, show.index < 0 ? -1 : 0), items.count - 1)
         slideshow = show
         // Nothing left and nothing more to come (another pane trashed it
         // all): the show ends, no black screen left behind
@@ -6716,8 +7082,10 @@ final class BrowserModel: ObservableObject {
             show.index = i   // the first item of the folder to start in
             show.startInside = nil
             moved = true
-        } else if show.waitingForMore, let i = firstAtEnd {
-            show.index = i
+        } else if show.waitingForMore {
+            // Past the end: on to what came after it, else (only parts that
+            // play before it came) round to the first item, as at the walk's end
+            show.index = firstAtEnd ?? 0
             moved = true
         }
         if moved { show.waitingForMore = false }
@@ -6947,7 +7315,7 @@ final class BrowserModel: ObservableObject {
         show.recount(parts)
         if show.index >= 0 { show.index -= before }
         if show.items.isEmpty {
-            show.index = 0
+            show.index = show.waitingForStart ? -1 : 0
             show.waitingForMore = false
         } else if show.index >= show.items.count {
             // The last one went: round to the first, or on to what the walk brings
@@ -7021,7 +7389,7 @@ final class BrowserModel: ObservableObject {
         guard let window = hostWindow else { return }
         let entering = !FullScreenSwitch.shared.isOrBecomesFullScreen(window)
         // From the full view: the picture's full screen, which leaving the full view ends
-        WindowModel.of(window)?.fullScreenForPicture = entering && mode == .detail && !presenting
+        WindowModel.of(window)?.fullScreenForPicture = entering && mode == .detail && !presenting ? self : nil
         _ = FullScreenSwitch.shared.set(entering, window: window)
     }
 }
@@ -7056,11 +7424,14 @@ final class FullScreenSwitch {
     }
 
     /// Where the window is going while it animates. An animation that never
-    /// reported its end (it failed) stops counting after a while.
+    /// reported its end (it failed) stops counting after `animationLimit`,
+    /// and so does the request that waited for it.
     private func movingTo(_ window: NSWindow) -> Bool? {
-        guard let moving = state(window).moving, Date().timeIntervalSince(moving.since) < 6 else { return nil }
+        guard let moving = state(window).moving, Date().timeIntervalSince(moving.since) < Self.animationLimit else { return nil }
         return moving.to
     }
+    /// The longest an animation counts without reporting its end (seconds).
+    static var animationLimit: TimeInterval = 6
 
     private init() {
         let center = NotificationCenter.default
@@ -7097,7 +7468,9 @@ final class FullScreenSwitch {
     }
 
     func isOrBecomesFullScreen(_ window: NSWindow) -> Bool {
-        state(window).wanted ?? movingTo(window) ?? window.styleMask.contains(.fullScreen)
+        // A request waits only for an animation still under way
+        guard let movingTo = movingTo(window) else { return window.styleMask.contains(.fullScreen) }
+        return state(window).wanted ?? movingTo
     }
 
     /// Returns whether the window ends up changed by this request.
@@ -7105,9 +7478,15 @@ final class FullScreenSwitch {
         BrowserModel.testLog("full screen: set \(on), window \(window != nil), moving \(String(describing: window.flatMap(movingTo))), is \(window?.styleMask.contains(.fullScreen) ?? false)")
         guard let window else { return false }
         if let movingTo = movingTo(window) {
+            // Changed: where the window ends up differs from where it went
+            // before, a request already waiting counted
+            let before = state(window).wanted ?? movingTo
             update(window) { $0.wanted = on }
-            return movingTo != on
+            return before != on
         }
+        // An animation that never reported its end: neither it nor the
+        // request that waited for it holds any more
+        update(window) { $0.moving = nil; $0.wanted = nil }
         // A retry still on its way elsewhere: cancelled, the window stays as asked
         if let retrying = state(window).retrying {
             update(window) { $0.retrying = nil }
@@ -7286,6 +7665,7 @@ final class AVPlaybackControl: PlaybackControl {
                     let tracks = audioOf(found)
                     self.audioItemTracks = tracks.map { ($0, $0.assetTrack.flatMap { languages[$0.trackID] }) }
                     let playing = tracks.firstIndex { $0.isEnabled } ?? 0
+                    self.noteOwnChange()
                     for (index, track) in tracks.enumerated() { track.isEnabled = index == playing }
                 }
             }
@@ -7325,6 +7705,7 @@ final class AVPlaybackControl: PlaybackControl {
         let option = id.flatMap { subtitleOptions.indices.contains($0) ? subtitleOptions[$0] : nil }
         let shown = item.currentMediaSelection.selectedMediaOption(in: legible)
         guard shown != option else { return }
+        noteOwnChange()
         item.select(option, in: legible)
         refreshSubtitles(clearing: option == nil && shown != nil)
     }
@@ -7363,6 +7744,7 @@ final class AVPlaybackControl: PlaybackControl {
     }
 
     func selectAudioTrack(_ id: Int) {
+        noteOwnChange()
         if let audible, let item = player.currentItem, audible.options.indices.contains(id) {
             item.select(audible.options[id], in: audible)
         } else if audioItemTracks.indices.contains(id) {
@@ -7388,7 +7770,10 @@ final class AVPlaybackControl: PlaybackControl {
 
     /// At the end, playing starts over. While getting to the place it goes
     /// on from, it then plays there.
+    private(set) var pausedByUser = false
+
     func play() {
+        pausedByUser = false
         if let place = resumeAt {
             resumeAt = PlaybackPositions.Place(seconds: place.seconds, playing: true)
             return
@@ -7404,6 +7789,7 @@ final class AVPlaybackControl: PlaybackControl {
     }
 
     func pause() {
+        pausedByUser = true
         if let place = resumeAt {
             resumeAt = PlaybackPositions.Place(seconds: place.seconds, playing: false)
             return
@@ -7474,6 +7860,7 @@ final class AVPlaybackControl: PlaybackControl {
             self.compositionTask = nil   // also after a failure: the next change tries again
             guard let made else { return }
             self.composition = made
+            self.noteOwnChange()
             item.videoComposition = made
             self.redrawIfPaused()   // a paused item doesn't draw its frame again by itself
         }
