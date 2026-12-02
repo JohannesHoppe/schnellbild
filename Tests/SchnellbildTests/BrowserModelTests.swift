@@ -3751,6 +3751,36 @@ final class EnhanceTests: XCTestCase {
         for (got, want) in zip(pixel, expected) { XCTAssertEqual(Double(got), want, accuracy: 0.002) }
     }
 
+    /// Darkening an HDR picture (values above 1, extended linear light)
+    /// never brightens it: a highlight at 2 keeps its light.
+    func testDarkeningNeverBrightensHDRHighlights() {
+        let pixels: [Float] = [2, 2, 2, 1, 0.5, 0.5, 0.5, 1]
+        let image = CIImage(bitmapData: pixels.withUnsafeBufferPointer { Data(buffer: $0) }, bytesPerRow: 32,
+                            size: CGSize(width: 2, height: 1), format: .RGBAf, colorSpace: nil)
+        var out = [Float](repeating: 0, count: 8)
+        let context = CIContext(options: [.workingColorSpace: NSNull()])
+        context.render(Look.exposed(image, power: 2), toBitmap: &out, rowBytes: 32,
+                       bounds: CGRect(x: 0, y: 0, width: 2, height: 1), format: .RGBAf, colorSpace: nil)
+        XCTAssertEqual(Double(out[0]), 2, accuracy: 0.01, "kept, not 4")
+        XCTAssertEqual(Double(out[4]), 0.25, accuracy: 0.01, "darkened as before")
+    }
+
+    /// The colour sample covers the whole picture: its last rows too.
+    func testTheColourSampleReachesThePicturesEnd() throws {
+        let width = 128, height = 85
+        // Red rows at the bottom, then at the top: one of them is the sample's end
+        for y in [0, height - 4] {
+            let ctx = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            ctx.setFillColor(gray: 0.5, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            ctx.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: y, width: width, height: 4))
+            let stats = try XCTUnwrap(PictureStats.of(CIImage(cgImage: try XCTUnwrap(ctx.makeImage()))))
+            XCTAssertTrue(stats.pixels.contains { $0.x - $0.y > 0.5 }, "the red rows at \(y) are sampled")
+        }
+    }
+
     func testExposureAndGammaPowerAreInverse() {
         for exposure in [-1.0, -0.4, 0, 0.3, 1] {
             XCTAssertEqual(Look.exposure(forGammaPower: Look(exposure: exposure).gammaPower), exposure, accuracy: 0.0001)

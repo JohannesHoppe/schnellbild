@@ -82,6 +82,8 @@ enum EmbeddedPreview {
         if let entries = zipEntries[ext] {
             guard !ArchivePath.isInside(url) else { return nil }
             bytes = await Blocking.run(.userInitiated) { zipEntry(entries, of: url) }
+        } else if postScriptExtensions.contains(ext), !ArchivePath.isInside(url) {
+            bytes = await Blocking.run(.userInitiated) { try? previewData(of: url) }
         } else {
             guard let data = try? await MediaData.read(url) else { return nil }
             if netpbmExtensions.contains(ext) {
@@ -107,10 +109,36 @@ enum EmbeddedPreview {
         return epsiPreview(in: data)
     }
 
+    /// How much of a PostScript file on disk is read for an XMP thumbnail
+    /// or EPSI preview (both lie near its start, where `content(of:)`
+    /// found their marker): the largest thumbnail and where it may begin.
+    static let previewRead = largestThumbnail + lookedAt
+
+    /// The picture a PostScript file on disk carries, read in parts, not
+    /// whole (an EPS may be hundreds of MB): a DOS EPS's TIFF where its
+    /// header says, else the XMP thumbnail or EPSI preview from its first
+    /// `previewRead` bytes; the whole file (at most `ArchiveStore.largestRead`)
+    /// only when they hold neither. Blocks on the disk.
+    static func previewData(of url: URL) throws -> Data? {
+        let file = try RegularFile.open(url)
+        let size = Int(clamping: file.size)
+        let head = try file.handle.read(upToCount: 30) ?? Data()
+        if let tiff = dosHeader(head, size: size)?.tiff {
+            guard tiff.count <= Int(ArchiveStore.largestRead) else { return nil }
+            try file.handle.seek(toOffset: UInt64(tiff.lowerBound))
+            let data = try file.handle.read(upToCount: tiff.count) ?? Data()
+            return data.count == tiff.count ? data : nil
+        }
+        let start = head + (try file.handle.read(upToCount: previewRead - head.count) ?? Data())
+        if let found = xmpThumbnail(in: start) ?? epsiPreview(in: start) { return found }
+        guard size > start.count, !Task.isCancelled else { return nil }
+        return previewData(in: try MediaData.readFile(url))
+    }
+
     /// The 30-byte header of a DOS EPS file: C5D0D3C6, then the PostScript's,
     /// the WMF's and the TIFF's offset and length (little endian). `size`:
     /// the file's, when `data` is only its start.
-    static func dosHeader(_ data: Data, size: Int? = nil) -> (tiff: Range<Int>?, wmf: Range<Int>?)? {
+    static func dosHeader(_ data: Data, size: Int? = nil) -> (tiff: Range<Int>?, wmf: Range<Int>?, postScript: Range<Int>?)? {
         let size = size ?? data.count
         let b = data.startIndex
         guard data.count >= 30, data[b] == 0xC5, data[b + 1] == 0xD0, data[b + 2] == 0xD3, data[b + 3] == 0xC6 else { return nil }
@@ -122,7 +150,7 @@ enum EmbeddedPreview {
             guard length > 0, offset >= 30, offset <= size, length <= size - offset else { return nil }
             return offset..<offset + length
         }
-        return (range(le32(20), le32(24)), range(le32(12), le32(16)))
+        return (range(le32(20), le32(24)), range(le32(12), le32(16)), range(le32(4), le32(8)))
     }
 
     static func dosTIFF(in data: Data) -> Data? {
@@ -360,10 +388,16 @@ enum EmbeddedPreview {
         let picture = FileFacts.Content(kind: .picture, fileExtension: ext, name: FileFacts.formatName(ofExtension: ext))
         if zipEntries[ext] != nil { return head.starts(with: [0x50, 0x4B, 0x03, 0x04]) ? picture : nil }
         if ext == "ai", head.starts(with: Data("%PDF".utf8)) { return picture }
-        if let dos = dosHeader(head, size: size) { return dos.tiff != nil ? picture : nil }
-        guard head.starts(with: Data("%!PS".utf8)) else { return nil }
-        let rest = (try? handle.read(upToCount: lookedAt - head.count)) ?? Data()
-        let start = head + rest
+        let start: Data
+        if let dos = dosHeader(head, size: size) {
+            if dos.tiff != nil { return picture }
+            // No TIFF (a WMF, or none): the PostScript may still carry an XMP or EPSI preview
+            guard let postScript = dos.postScript, (try? handle.seek(toOffset: UInt64(postScript.lowerBound))) != nil else { return nil }
+            start = (try? handle.read(upToCount: min(lookedAt, postScript.count))) ?? Data()
+        } else {
+            guard head.starts(with: Data("%!PS".utf8)) else { return nil }
+            start = head + ((try? handle.read(upToCount: lookedAt - head.count)) ?? Data())
+        }
         let carries = start.range(of: Data("%%BeginPreview:".utf8)) != nil || start.range(of: Data("xmpGImg:image".utf8)) != nil
         return carries ? picture : nil
     }

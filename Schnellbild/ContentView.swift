@@ -1276,7 +1276,7 @@ struct VideoProgressBar: View {
     /// "1:05", "1:02:05". Rounded up for the time left (the last second
     /// shows as 0:01), down for the time played (`played`), so the two add
     /// up to the length.
-    static func clock(_ seconds: Double, played: Bool = false) -> String {
+    nonisolated static func clock(_ seconds: Double, played: Bool = false) -> String {
         // Held in Int's range (a crafted length may be anything)
         let total = seconds.isFinite ? Int(min(max(seconds, 0), 1e15).rounded(played ? .down : .up)) : 0
         let h = total / 3600, m = total / 60 % 60, s = total % 60

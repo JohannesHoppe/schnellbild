@@ -28,9 +28,8 @@ struct FullImageView: View {
     @State private var enhanced: (look: Look, side: Int, image: NSImage)?
     @State private var nativeSize: CGSize?
     @State private var panOffset: CGSize = .zero
-    /// The file couldn't be read as a picture.
-    @State private var failed = false
-    /// Why, as far as ImageIO tells (nil: it doesn't say).
+    /// Why the file couldn't be read as a picture, as far as ImageIO
+    /// tells; nil while it can be (or is being) shown.
     @State private var failure: LoadFailure?
     /// The longest side the picture was decoded at: screen size first, the
     /// full size once the user zooms in (a sharp picture where it matters).
@@ -105,18 +104,16 @@ struct FullImageView: View {
                         .offset(x: panOffset.width * pinch + dragTranslation.width,
                                 y: panOffset.height * pinch + dragTranslation.height)
                         .gesture(magnifyGesture)
-                        .simultaneousGesture(panGesture)
-                } else if failed {
+                        .simultaneousGesture(panGesture(in: geo.size))
+                } else if let failure {
                     VStack(spacing: 10) {
                         Image(systemName: "exclamationmark.triangle")
                             .font(.system(size: 48))
                         Text("This picture can't be shown")
                             .font(.title3.weight(.semibold))
-                        if let failure {
-                            Text(failure.reason)
-                                .font(.callout)
-                                .foregroundStyle(.white.opacity(0.65))
-                        }
+                        Text(failure.reason)
+                            .font(.callout)
+                            .foregroundStyle(.white.opacity(0.65))
                     }
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white.opacity(0.85))
@@ -133,10 +130,11 @@ struct FullImageView: View {
             // XCUITest gets no value from a group like this one
             .accessibilityLabel(test: accessibilityState, spoken: spokenLabel)
             .task(id: shown) {
-                failed = false
                 failure = nil
                 decodedSide = 0
-                let maxPixel = max(Int(max(geo.size.width, geo.size.height) * displayScale), 1)
+                // A vector picture no larger than its decodes ever are (`wantedSide`)
+                let viewSide = max(Int(max(geo.size.width, geo.size.height) * displayScale), 1)
+                let maxPixel = VectorPicture.isVector(url) ? min(viewSide, VectorPicture.largestSide) : viewSide
                 let ahead = model.picturesAhead
                 let anotherFile = pdf?.url != url && drawn?.url != url
                 if anotherFile, let ready = ahead.decoded(url, modified: modified, side: maxPixel) {
@@ -187,7 +185,9 @@ struct FullImageView: View {
             .onChange(of: model.panRequest) { _, request in
                 guard let request, model.zoom > 1.01 else { return }
                 withAnimation(Motion.animation(.easeOut(duration: 0.15))) {
-                    panOffset.height += (request.up ? 1 : -1) * geo.size.height / 5
+                    var moved = panOffset
+                    moved.height += (request.up ? 1 : -1) * geo.size.height / 5
+                    panOffset = heldPan(moved, in: geo.size)
                 }
             }
             .task(id: EnhanceJob(shown: shown, enhancement: model.enhancement, ready: picture != nil, side: decodedSide)) {
@@ -208,6 +208,9 @@ struct FullImageView: View {
             panOffset = BrowserModel.panOffset(panOffset, zoomedFrom: old, to: new)
         }
         .onChange(of: shown) { old, new in
+            // What stays on screen until the next picture comes keeps its
+            // look (or the animation's frame shown)
+            if let current = shownImage { image = current }
             let rewritten = old.url == new.url && old.modified != new.modified
             if pdf?.url != new.url || rewritten { pdf = nil }
             if opened?.url != new.url || rewritten { opened = nil }
@@ -264,8 +267,8 @@ struct FullImageView: View {
     /// shown.
     private var spokenLabel: String {
         let name = url.lastPathComponent
-        if failed {
-            return [name, String(localized: "This picture can't be shown"), failure?.reason].compactMap { $0 }.joined(separator: ", ")
+        if let failure {
+            return [name, String(localized: "This picture can't be shown"), failure.reason].joined(separator: ", ")
         }
         let zoom = Double(model.zoom).formatted(.percent.precision(.fractionLength(0)))
         return String(localized: "\(name), zoom \(zoom)")
@@ -275,7 +278,7 @@ struct FullImageView: View {
     private var accessibilityState: String {
         var state = "zoom \(Int((model.zoom * 100).rounded())) %, rotation \(Int(model.rotation))°, "
         if decodedSide > 0 { state += "decoded \(decodedSide) px, " }
-        state += failed ? "failed" : image == nil || waiting ? "loading" : "loaded"
+        state += failure != nil ? "failed" : image == nil || waiting ? "loading" : "loaded"
         if shownLook != nil && enhanced?.look == shownLook { state += model.enhance ? ", enhanced" : ", adjusted" }
         if let frame { state += ", frame \(frame.index + 1) of \(frame.count)" }
         if model.showHistogram, clipping != nil { state += shownOverlay != nil ? ", clipping shown" : ", nothing clipped" }
@@ -283,16 +286,37 @@ struct FullImageView: View {
         return state
     }
 
-    private var panGesture: some Gesture {
+    private func panGesture(in container: CGSize) -> some Gesture {
         DragGesture()
             .updating($dragTranslation) { value, state, _ in
                 if model.zoom > 1.01 { state = value.translation }
             }
             .onEnded { value in
                 guard model.zoom > 1.01 else { return }
-                panOffset.width += value.translation.width
-                panOffset.height += value.translation.height
+                panOffset = heldPan(CGSize(width: panOffset.width + value.translation.width,
+                                           height: panOffset.height + value.translation.height), in: container)
             }
+    }
+
+    /// The pan held so the zoomed picture still covers the view's middle:
+    /// moved at most until its edge reaches the view's edge, not out of view.
+    private func heldPan(_ offset: CGSize, in container: CGSize) -> CGSize {
+        guard let native = nativeSize else { return offset }
+        let quarterTurned = Int((model.rotation / 90).rounded()) % 2 != 0
+        return Self.heldPan(offset, native: native, container: container,
+                            scale: model.zoom * rotationFitScale(in: container), quarterTurned: quarterTurned)
+    }
+
+    /// `offset` within ± half of how far the picture (`native` fitted into
+    /// `container`, times `scale`, turned a quarter or not) overhangs the
+    /// view on each axis; 0 on an axis where it doesn't.
+    nonisolated static func heldPan(_ offset: CGSize, native: CGSize, container: CGSize, scale: CGFloat, quarterTurned: Bool) -> CGSize {
+        guard native.width > 0, native.height > 0, container.width > 0, container.height > 0 else { return offset }
+        let fit = min(container.width / native.width, container.height / native.height)
+        var shown = CGSize(width: native.width * fit * scale, height: native.height * fit * scale)
+        if quarterTurned { shown = CGSize(width: shown.height, height: shown.width) }
+        let x = max(0, (shown.width - container.width) / 2), y = max(0, (shown.height - container.height) / 2)
+        return CGSize(width: min(max(offset.width, -x), x), height: min(max(offset.height, -y), y))
     }
 
     private var magnifyGesture: some Gesture {
@@ -344,7 +368,7 @@ struct FullImageView: View {
                 pages = await detachedCancellable(priority: .userInitiated) { await PDFPages.open(url) }
                 guard !Task.isCancelled else { return }
                 guard let pages else {
-                    if !sharper { image = nil; failed = true; failure = .undecodable }
+                    if !sharper { image = nil; failure = .undecodable }
                     return
                 }
                 pdf = pages
@@ -365,7 +389,6 @@ struct FullImageView: View {
         case .failure(let reason):
             if sharper { return }
             image = nil   // not the tile's file icon: the file can't be shown
-            failed = true
             failure = reason
             return
         }
@@ -376,6 +399,8 @@ struct FullImageView: View {
     /// for `fallbackDelay`; decoded by then, the picture replaces it at
     /// once, else the tile's thumbnail stands in until it is (the spinner
     /// without one). Never the previous file's picture longer than that.
+    /// The stand-in ends with the view's task: paged on meanwhile, it never
+    /// lands on the next file's picture.
     private func loadAnotherFile(maxPixel: Int) async {
         waiting = true
         let url = self.url
@@ -383,11 +408,17 @@ struct FullImageView: View {
             try? await Task.sleep(for: Self.fallbackDelay)
             guard !Task.isCancelled else { return }
             image = ThumbnailCache.shared.image(for: url)
+            // No file's decode is on screen now (the next file shown decides by it)
+            drawn = nil
             waiting = false
             MainThreadWatch.log("full view \(url.lastPathComponent): \(image == nil ? "the spinner" : "the tile") until decoded")
         }
         defer { fallback.cancel() }
-        await load(maxPixel: maxPixel, sharper: false)
+        await withTaskCancellationHandler {
+            await load(maxPixel: maxPixel, sharper: false)
+        } onCancel: {
+            fallback.cancel()
+        }
         guard !Task.isCancelled else { return }
         fallback.cancel()
         waiting = false
@@ -656,8 +687,12 @@ final class OpenedPicture: @unchecked Sendable {
 /// `budget`, else decoded again each round.
 final class AnimationFrames: @unchecked Sendable {
     let count: Int
-    /// Seconds per frame, as browsers show them (under 20 ms counts as 100 ms).
+    /// Seconds per frame, as browsers show them (under 20 ms, or no number,
+    /// counts as 100 ms; at most `longestDelay`).
     let delays: [Double]
+    /// The longest a frame stays: a stated time beyond it (1e300 s) is
+    /// held to it, so every delay makes a `Duration`.
+    static let longestDelay = 3600.0
     private let source: CGImageSource
     /// The longest side its frames are decoded at.
     let side: Int
@@ -698,8 +733,9 @@ final class AnimationFrames: @unchecked Sendable {
                                 kCGImagePropertyHEICSDictionary, kCGImagePropertyAVISDictionary]
 
     static func delay(of source: CGImageSource, at index: Int) -> Double {
-        guard let seconds = statedDelay(of: source, at: index) else { return 0.1 }
-        return seconds < 0.02 ? 0.1 : seconds
+        // A HEIC sequence whose track states a time scale of 0 gives NaN
+        guard let seconds = statedDelay(of: source, at: index), seconds.isFinite, seconds >= 0.02 else { return 0.1 }
+        return min(seconds, longestDelay)
     }
 
     /// The time frame `index` states, unclamped where it says so.

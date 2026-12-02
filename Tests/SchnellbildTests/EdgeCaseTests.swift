@@ -463,6 +463,78 @@ final class MediaDataTests: XCTestCase {
         XCTAssertEqual(FileBytes(regular)?.read(at: 600, count: 0), [], "no bytes are no bytes, not none")
     }
 
+    /// A picture on disk is read through the file opened and checked
+    /// (`RegularFile.imageSource`): another file put at the path after the
+    /// check isn't what ImageIO reads, and a FIFO is refused at once.
+    func testAPictureIsReadFromTheFileChecked() async throws {
+        let tree = try TempTree(self)
+        let url = tree.root.appendingPathComponent("a.png")
+        try XCTUnwrap(FormatFixtures.written("public.png", picture: FormatFixtures.cgImage(width: 40, height: 30))).write(to: url)
+        let source = try XCTUnwrap(RegularFile.imageSource(url))
+        let other = tree.root.appendingPathComponent("b.png")
+        try XCTUnwrap(FormatFixtures.written("public.png", picture: FormatFixtures.cgImage(width: 8, height: 6))).write(to: other)
+        _ = try FileManager.default.replaceItemAt(url, withItemAt: other)
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        XCTAssertEqual(image.width, 40, "the file checked, not the one at the path now")
+        let picture = await MediaData.picture(url)
+        XCTAssertEqual(picture.flatMap { CGImageSourceCreateImageAtIndex($0.source, 0, nil) }?.width, 8)
+        let fifo = tree.root.appendingPathComponent("c.png")
+        XCTAssertEqual(mkfifo(fifo.path, 0o600), 0)
+        XCTAssertNil(RegularFile.imageSource(fifo))
+    }
+
+    /// The thumbnail extension's picture of a download not finished keeps
+    /// to the app's limits: an Adam7-interlaced PNG of 16 000 × 16 000
+    /// (31 KB of a black bitmap; ImageIO would decode it whole for any
+    /// thumbnail, about 1 GB) is refused by its stated size without being
+    /// decoded; a small one is drawn at the size asked.
+    func testADownloadsPictureKeepsToThePixelLimit() throws {
+        let tree = try TempTree(self)
+        let png = try XCTUnwrap(FormatFixtures.written("public.png", picture: FormatFixtures.cgImage(width: 400, height: 300)))
+        let small = tree.root.appendingPathComponent("small.png.part")
+        try png.write(to: small)
+        let tile = try XCTUnwrap(DownloadPicture.thumbnail(of: small, width: 100))
+        XCTAssertEqual(max(tile.width, tile.height), 100)
+        let huge = tree.root.appendingPathComponent("huge.png.part")
+        try Self.interlacedBitmapPNG(side: 16_000).write(to: huge)
+        let source = try XCTUnwrap(RegularFile.imageSource(huge))
+        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        XCTAssertEqual((props?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue, 16_000, "a PNG ImageIO reads")
+        XCTAssertNil(DownloadPicture.thumbnail(of: huge, width: 100))
+        let fifo = tree.root.appendingPathComponent("f.jpg.part")
+        XCTAssertEqual(mkfifo(fifo.path, 0o600), 0)
+        XCTAssertNil(DownloadPicture.thumbnail(of: fifo, width: 100))
+    }
+
+    /// A square PNG of 1-bit grey, interlaced (Adam7), all its bits 0.
+    private static func interlacedBitmapPNG(side: Int) throws -> Data {
+        func be(_ v: UInt32) -> [UInt8] { (0..<4).map { UInt8(v >> (24 - 8 * UInt32($0)) & 0xFF) } }
+        func chunk(_ type: String, _ body: Data) -> Data {
+            let typed = Data(type.utf8) + body
+            return Data(be(UInt32(body.count))) + typed + Data(be(crc32(typed)))
+        }
+        // Each pass's rows: a filter byte and the row's bits
+        let passes = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)]
+        let raw = passes.reduce(0) { sum, pass in
+            let width = (side - pass.0 + pass.2 - 1) / pass.2, rows = (side - pass.1 + pass.3 - 1) / pass.3
+            return sum + rows * (1 + (width + 7) / 8)
+        }
+        let deflated = try (Data(count: raw) as NSData).compressed(using: .zlib) as Data
+        // zlib's header, the deflated rows, their Adler-32 (of zeros: 1 and the count)
+        let zlib = Data([0x78, 0x9C]) + deflated + Data(be(UInt32(raw % 65521) << 16 | 1))
+        let header = Data(be(UInt32(side)) + be(UInt32(side)) + [1, 0, 0, 0, 1])
+        return Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + chunk("IHDR", header) + chunk("IDAT", zlib) + chunk("IEND", Data())
+    }
+
+    private static func crc32(_ bytes: Data) -> UInt32 {
+        var crc: UInt32 = 0xFFFF_FFFF
+        for byte in bytes {
+            crc ^= UInt32(byte)
+            for _ in 0..<8 { crc = crc & 1 != 0 ? (crc >> 1) ^ 0xEDB8_8320 : crc >> 1 }
+        }
+        return ~crc
+    }
+
     /// A disk that stalls (each read waits until let go) under more reads
     /// than Swift has threads: they all wait at once, and other async work
     /// runs meanwhile.
