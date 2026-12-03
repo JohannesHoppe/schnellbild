@@ -82,7 +82,7 @@
     ],
     [
       "Não trava",
-      "Arquivos corrompidos, formatos estranhos e discos lentos mostram um espaço reservado, e o app continua funcionando."
+      "Arquivos cortados ou corrompidos aparecem até onde dá, e o app avisa; o que não pode ser mostrado ganha um espaço reservado, e o app continua funcionando."
     ]
   ],
   "offlineBadge": "Nenhuma conexão com a internet",

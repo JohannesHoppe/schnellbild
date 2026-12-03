@@ -610,6 +610,8 @@
 "Download" = "Lataus";
 "Not finished" = "Kesken";
 "In progress, the file is growing" = "Käynnissä, tiedosto kasvaa yhä";
+"Damaged" = "Vioittunut";
+"Data" = "Data";
 "This video can't play until its download is finished: the part that tells how to play it lies at the end of the file." = "Videota voi toistaa vasta, kun lataus on valmis: toistoon tarvittavat tiedot ovat tiedoston lopussa.";
 /* About window: the license texts */
 "In Schnellbild" = "Schnellbildissä";

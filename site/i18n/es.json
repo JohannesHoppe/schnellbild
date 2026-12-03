@@ -82,7 +82,7 @@
     ],
     [
       "No se cae",
-      "Ante archivos dañados, formatos raros o discos lentos, muestra un marcador de posición y la app sigue funcionando."
+      "Los archivos cortados o dañados se muestran hasta donde llegan, y la app lo indica; lo que no se puede mostrar recibe un marcador de posición y la app sigue funcionando."
     ]
   ],
   "offlineBadge": "Cero conexión a internet",

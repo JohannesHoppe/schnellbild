@@ -27,8 +27,8 @@ enum QOIDecoder {
     }
 
     /// The picture, as far as the chunks reach: a file cut short keeps the
-    /// pixels decoded (the rest transparent); nil without a valid header or
-    /// without a single pixel.
+    /// pixels decoded (the rest transparent) and says so (`complete`); nil
+    /// without a valid header or without a single pixel.
     static func decode(_ data: Data) -> DecodedPicture? {
         guard let header = header(data) else { return nil }
         let count = header.width * header.height
@@ -91,6 +91,7 @@ enum QOIDecoder {
                 }
             }
         }
+        picture.complete = decoded == count
         return decoded > 0 ? picture : nil
     }
 }

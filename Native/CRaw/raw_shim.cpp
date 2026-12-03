@@ -22,6 +22,16 @@ int progress(void *data, enum LibRaw_progress, int, int) {
     return cancel && __atomic_load_n(cancel, __ATOMIC_RELAXED) ? 1 : 0;
 }
 
+/// LibRaw's report of bad raw data (`derror`): an offset of -1 is the data
+/// ending early, any other the place of damaged data it decoded on from.
+/// Kept as the worse of the two, for `SBRawPicture.data_error`.
+void dataError(void *data, const char *, const INT64 offset) {
+    int *state = static_cast<int *>(data);
+    if (!state) return;
+    if (offset < 0) *state = 2;
+    else if (*state == 0) *state = 1;
+}
+
 /// While it lives, LibRaw's own cancel flag (`setCancelFlag`) is set once
 /// the caller's is: the raw decoders check only LibRaw's (`checkCancel`),
 /// not the progress callback, so a large compressed file (CR3, RAF) stops
@@ -184,6 +194,8 @@ extern "C" int sb_raw_develop(const void *bytes, size_t size, SBRawLimits limits
         std::unique_ptr<LibRaw> raw(new (std::nothrow) LibRaw(0));
         if (!raw) return LIBRAW_UNSUFFICIENT_MEMORY;
         raw->set_progress_handler(progress, const_cast<int *>(cancel));
+        int dataState = 0;
+        raw->set_dataerror_handler(dataError, &dataState);
         CancelWatch watch(*raw, cancel);
         int status = open(*raw, bytes, size, limits);
         if (status == LIBRAW_SUCCESS) {
@@ -209,6 +221,7 @@ extern "C" int sb_raw_develop(const void *bytes, size_t size, SBRawLimits limits
                 int error = 0;
                 libraw_processed_image_t *image = raw->dcraw_make_mem_image(&error);
                 status = image ? handOver(image, out, limits.max_pixels) : (error ? error : LIBRAW_UNSPECIFIED_ERROR);
+                if (status == LIBRAW_SUCCESS) out->data_error = dataState;
             }
         }
         return status;

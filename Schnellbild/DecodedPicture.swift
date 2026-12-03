@@ -19,6 +19,9 @@ struct DecodedPicture {
     /// Linear light (QOI's colour space 1), else sRGB.
     let linear: Bool
     var pixels: [UInt8]
+    /// False when the data ended before the last pixel: the pixels decoded
+    /// are kept, the rest left as made (`Integrity.incomplete`).
+    var complete = true
 
     /// All pixels transparent black; only for sizes that `fits`.
     init(width: Int, height: Int, hasAlpha: Bool, linear: Bool) {

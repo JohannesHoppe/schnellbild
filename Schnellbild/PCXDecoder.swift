@@ -65,8 +65,8 @@ enum PCXDecoder {
     }
 
     /// The picture as far as its rows reach: a file cut short keeps the
-    /// rows decoded (the rest black); nil without a valid header or a
-    /// single row.
+    /// rows decoded (the rest black) and says so (`complete`); nil without
+    /// a valid header or a single row.
     static func decode(_ data: Data) -> DecodedPicture? {
         guard let header = header(data) else { return nil }
         let lineBytes = header.bytesPerLine * header.planes
@@ -111,6 +111,7 @@ enum PCXDecoder {
                 }
             }
         }
+        picture.complete = rows == header.height
         return rows > 0 ? picture : nil
     }
 

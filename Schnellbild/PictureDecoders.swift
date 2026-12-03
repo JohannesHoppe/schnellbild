@@ -93,17 +93,20 @@ enum PictureDecoders {
         }
     }
 
-    /// A picture decoded and its facts.
+    /// A picture decoded, its facts, and whether its data was all there
+    /// and sound (noted in `Integrity.Notes` when it is kept).
     struct Decoded: @unchecked Sendable {
         let source: CGImageSource
         let bytes: Int
         let facts: Facts
+        var integrity = Integrity.whole
     }
 
     private static func ownDecoded(_ picture: DecodedPicture?, format: String, depth: Int) -> Decoded? {
         // Encoded into the TIFF while the picture's own pixels are drawn from
         guard let picture, let wrapped = picture.withImage({ source(of: $0, properties: [:]) }) else { return nil }
-        return Decoded(source: wrapped.source, bytes: wrapped.bytes, facts: Facts(format: format, depth: depth))
+        return Decoded(source: wrapped.source, bytes: wrapped.bytes, facts: Facts(format: format, depth: depth),
+                       integrity: picture.complete ? .whole : .incomplete)
     }
 
     /// `image` as the image source of an uncompressed TIFF in memory, with
@@ -145,6 +148,7 @@ enum PictureDecoders {
         }
 
         func keep(_ url: URL, stamp: String, _ decoded: Decoded) {
+            Integrity.Notes.shared.note(decoded.integrity, of: url)
             let path = BrowserModel.canonicalPath(url)
             lock.withLock {
                 items.removeAll { $0.path == path }
@@ -246,7 +250,9 @@ enum RawDecoder {
             // Developed upright: no orientation of its own
             guard let image = bitmap(picture),
                   let wrapped = PictureDecoders.source(of: image, properties: properties(info, orientation: 1)) else { return nil }
-            return PictureDecoders.Decoded(source: wrapped.source, bytes: wrapped.bytes, facts: Self.facts(of: url, info))
+            // LibRaw's own report of the raw data on the way
+            let integrity: Integrity = picture.data_error == 2 ? .incomplete : picture.data_error == 1 ? .damaged : .whole
+            return PictureDecoders.Decoded(source: wrapped.source, bytes: wrapped.bytes, facts: Self.facts(of: url, info), integrity: integrity)
         }
     }
 

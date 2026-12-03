@@ -220,6 +220,15 @@ struct FullImageView: View {
             .task(id: AnimationJob(url: url, side: decodedSide, look: picture == nil ? nil : shownLook, ready: picture != nil)) {
                 await animate()
             }
+            // Whether the file holds all its data (`Integrity`), once its
+            // picture is decoded (the app's decoders note on the way what
+            // they found): for the badge
+            .task(id: IntegrityJob(url: url, modified: modified, ready: picture != nil)) {
+                guard picture != nil else { return }
+                let integrity = await Integrity.of(url, source: opened?.source)
+                guard !Task.isCancelled else { return }
+                model.integrityFound(integrity, for: url)
+            }
         }
         .overlay(alignment: .top) {
             if let notice = upscaling.notice, showsNotice {
@@ -346,7 +355,10 @@ struct FullImageView: View {
             return [name, String(localized: "This picture can't be shown"), failure.reason].joined(separator: ", ")
         }
         let zoom = Double(model.zoom).formatted(.percent.precision(.fractionLength(0)))
-        return String(localized: "\(name), zoom \(zoom)")
+        let spoken = String(localized: "\(name), zoom \(zoom)")
+        // Cut short or damaged, as the badge says
+        guard let found = model.shownIntegrity, found.url == url, let note = found.integrity.note else { return spoken }
+        return spoken + ", " + note
     }
 
     /// For the UI tests (`--ui-testing`): the view transform, e.g. "zoom 125 %, rotation 90°, loaded".
@@ -359,6 +371,7 @@ struct FullImageView: View {
         if let frame { state += ", frame \(frame.index + 1) of \(frame.count)" }
         if model.showHistogram, clipping != nil { state += shownOverlay != nil ? ", clipping shown" : ", nothing clipped" }
         if let pdf, let drawn, drawn.url == url { state += ", page \(drawn.page + 1) of \(pdf.count)" }
+        if let found = model.shownIntegrity, found.url == url, found.integrity != .whole { state += ", " + found.integrity.testText }
         return state
     }
 
@@ -595,6 +608,12 @@ struct FullImageView: View {
             case .damaged: String(localized: "The file is damaged.")
             }
         }
+    }
+
+    private struct IntegrityJob: Equatable {
+        let url: URL
+        let modified: Date?
+        let ready: Bool
     }
 
     private struct SharpnessJob: Equatable {
@@ -926,6 +945,8 @@ enum VectorPicture {
         guard let data = try? await MediaData.read(url) else { return (nil, .intact) }
         if BrowserModel.shownExtension(of: url) == "svgz" {
             guard let unpacked = Gzip.unpack(data) else { return (nil, .damaged) }
+            // For the badge and the Inspector, which ask after the picture is drawn
+            Integrity.Notes.shared.note(Integrity(unpacked.integrity), of: url)
             return (unpacked.data.isEmpty ? nil : NSImage(data: unpacked.data), unpacked.integrity)
         }
         return (NSImage(data: data), .intact)

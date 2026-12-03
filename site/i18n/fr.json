@@ -82,7 +82,7 @@
     ],
     [
       "Ne plante pas",
-      "Fichiers endommagés, formats exotiques, disques lents : un espace réservé s’affiche, et l’app tient bon."
+      "Fichiers tronqués ou endommagés : affichés aussi loin qu’ils vont, et signalés ; ce qui ne s’affiche pas du tout prend un espace réservé, et l’app tient bon."
     ]
   ],
   "offlineBadge": "Aucune connexion à Internet",

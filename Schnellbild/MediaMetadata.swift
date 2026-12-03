@@ -555,6 +555,15 @@ enum FileReport {
         return rows
     }
 
+    /// The File section's row for a file cut short or damaged ("Data:
+    /// Incomplete", "Data: Damaged"); an archive's entry past the part read
+    /// is incomplete. None for a whole file, nor for a download not
+    /// finished, which has its own row.
+    static func integrityRow(for entry: GridEntry, integrity: Integrity?) -> InfoRow? {
+        guard !entry.isDownloading, let note = entry.isIncomplete ? Integrity.incomplete.note : integrity?.note else { return nil }
+        return InfoRow(label: String(localized: "Data"), value: note)
+    }
+
     static func kindText(_ entry: GridEntry) -> String {
         switch entry.kind {
         case .video: return String(localized: "Video")

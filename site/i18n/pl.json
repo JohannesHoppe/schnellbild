@@ -82,7 +82,7 @@
     ],
     [
       "Nie wysypuje się",
-      "Uszkodzone pliki, nietypowe formaty i wolne dyski pokazują symbol zastępczy, a aplikacja działa dalej."
+      "Ucięte lub uszkodzone pliki pokazują się tak daleko, jak sięgają, a aplikacja to zaznacza; to, czego nie da się pokazać wcale, dostaje symbol zastępczy, a aplikacja działa dalej."
     ]
   ],
   "offlineBadge": "Zero połączeń z internetem",

@@ -610,6 +610,8 @@
 "Download" = "下载";
 "Not finished" = "未完成";
 "In progress, the file is growing" = "进行中，文件仍在增大";
+"Damaged" = "已损坏";
+"Data" = "数据";
 "This video can't play until its download is finished: the part that tells how to play it lies at the end of the file." = "下载完成前无法播放此视频：播放所需的信息位于文件末尾。";
 /* About window: the license texts */
 "In Schnellbild" = "在 Schnellbild 中";

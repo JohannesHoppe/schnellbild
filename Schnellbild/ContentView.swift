@@ -867,7 +867,8 @@ struct PaneView: View {
 
 extension BrowserModel {
     /// "3 / 12, name" (a PDF: ", Page 2 / 9"); in a slideshow "Slideshow, 3 / 57, name" ("57 so
-    /// far" while subfolders are still being walked); ", Upscaled" while the picture on screen is
+    /// far" while subfolders are still being walked); ", Incomplete" / ", Damaged" for a file whose
+    /// data ends early or is damaged (`integrityNote`); ", Upscaled" while the picture on screen is
     /// the upscaled one (`upscaledShown`).
     func badgeText(entry: GridEntry) -> String {
         let model = self
@@ -884,6 +885,8 @@ extension BrowserModel {
                 text += ", " + String(localized: "Page \(pdf.page + 1) / \(pdf.count)")
             }
         }
+        // Cut short or damaged, shown as far as it decodes
+        if let note = model.integrityNote(of: entry) { text += ", " + note }
         if entry.kind == .video && model.videoPaused { text += ", " + String(localized: "Paused") }
         if entry.kind == .video && model.playbackSpeed != 1 { text += ", " + PlaybackSpeed.text(model.playbackSpeed) }
         switch model.enhancement {

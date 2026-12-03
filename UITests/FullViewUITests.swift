@@ -18,6 +18,20 @@ final class FullViewUITests: SchnellbildUITestCase {
         eventually("the image loads") { text(of: fullImage).hasSuffix("loaded") }
     }
 
+    /// A JPEG cut short shows as far as it decodes, and the badge and the
+    /// view's state say it is incomplete.
+    func testAPictureCutShortSaysSo() throws {
+        let cut = try put("gradient.jpg", at: "cut.jpg")
+        let whole = try Data(contentsOf: cut)
+        try whole.prefix(whole.count * 6 / 10).write(to: cut)
+        launch(open: cut.path)
+        waitForBadge(containing: "cut.jpg, Incomplete")
+        eventually("shown and said incomplete") {
+            let state = text(of: fullImage)
+            return state.contains("loaded") && state.hasSuffix("incomplete")
+        }
+    }
+
     func testReturnOpensAndEscapeBackspaceReturnLeave() {
         openA()
         app.typeKey(.escape, modifierFlags: [])

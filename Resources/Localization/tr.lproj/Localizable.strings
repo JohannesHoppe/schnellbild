@@ -610,6 +610,8 @@
 "Download" = "İndirme";
 "Not finished" = "Tamamlanmadı";
 "In progress, the file is growing" = "Sürüyor, dosya hâlâ büyüyor";
+"Damaged" = "Hasarlı";
+"Data" = "Veri";
 "This video can't play until its download is finished: the part that tells how to play it lies at the end of the file." = "Bu video indirme tamamlanana kadar oynatılamaz: oynatmak için gereken bilgi dosyanın sonunda yer alıyor.";
 /* About window: the license texts */
 "In Schnellbild" = "Schnellbild’de";

@@ -82,7 +82,7 @@
     ],
     [
       "Doesn't fall over",
-      "Broken files, odd formats and slow disks show a placeholder, and the app keeps running."
+      "Files cut short or damaged show as far as they go and say so; what can't be shown at all gets a placeholder, and the app keeps running."
     ]
   ],
   "offlineBadge": "Zero connection to the internet",

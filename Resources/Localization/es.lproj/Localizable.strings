@@ -610,6 +610,8 @@
 "Download" = "Descarga";
 "Not finished" = "Sin terminar";
 "In progress, the file is growing" = "En curso, el archivo sigue creciendo";
+"Damaged" = "Dañado";
+"Data" = "Datos";
 "This video can't play until its download is finished: the part that tells how to play it lies at the end of the file." = "Este vídeo no se puede reproducir hasta que termine la descarga: lo que hace falta para reproducirlo está al final del archivo.";
 /* About window: the license texts */
 "In Schnellbild" = "En Schnellbild";

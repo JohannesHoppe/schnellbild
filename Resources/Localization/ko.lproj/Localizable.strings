@@ -610,6 +610,8 @@
 "Download" = "다운로드";
 "Not finished" = "완료되지 않음";
 "In progress, the file is growing" = "진행 중, 파일이 계속 커지고 있음";
+"Damaged" = "손상됨";
+"Data" = "데이터";
 "This video can't play until its download is finished: the part that tells how to play it lies at the end of the file." = "다운로드가 완료되어야 이 비디오를 재생할 수 있습니다. 재생에 필요한 정보가 파일 끝에 있습니다.";
 /* About window: the license texts */
 "In Schnellbild" = "Schnellbild에서의 역할";
