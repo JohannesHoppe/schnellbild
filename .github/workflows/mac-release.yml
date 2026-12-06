@@ -84,10 +84,13 @@ jobs:
               done
               if [ -n "$RUN" ]; then break; fi
             done
-            # Else the newest build started by hand on main whose submitted DMG
-            # is still there (finish deletes it once the stapled one is kept)
+            # Else the newest build started by hand on main in the last two
+            # days whose submitted DMG is still there (finish deletes it once
+            # the stapled one is kept; an older one was built with scripts
+            # this job no longer matches)
             if [ -z "$RUN" ]; then
-              ids=$(gh run list -R "$R" -w release.yml -b main -e workflow_dispatch -s success -L 5 --json databaseId -q '.[].databaseId')
+              ids=$(gh run list -R "$R" -w release.yml -b main -e workflow_dispatch -s success -L 5 --json databaseId,createdAt \
+                -q '.[] | select(.createdAt >= (now - 172800 | todate)) | .databaseId')
               for id in $ids; do
                 art=$(signed_artifact "$id")
                 if [ -n "$art" ]; then RUN=$id; break; fi
