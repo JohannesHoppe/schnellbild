@@ -43,6 +43,8 @@ jobs:
       SIGN: ${{ secrets.APPSTORE_APP_P12 != '' && secrets.APPSTORE_INSTALLER_P12 != '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # An upload needs the signed package: without the certificates the run
       # stops here instead of ending green without uploading
@@ -126,6 +128,8 @@ jobs:
     environment: release
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Select Xcode
         run: Scripts/select_xcode.sh

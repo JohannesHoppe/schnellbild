@@ -128,6 +128,11 @@ final class IntegrityTests: XCTestCase {
         let png = try written(.png)
         let trailing = try await integrity("trailing.png", png + Data(count: 20))
         XCTAssertEqual(trailing, .whole)
+        // Data after it longer than a chunk (a tool's appended block) as well
+        let appended = try await integrity("appended.png", png + Data(repeating: 0x42, count: 2000))
+        XCTAssertEqual(appended, .whole, "2000 bytes after IEND")
+        let appendedCut = try await integrity("appended-cut.png", png.prefix(png.count / 2) + Data(repeating: 0x42, count: 2000))
+        XCTAssertEqual(appendedCut, .incomplete, "cut, then bytes that hold no IEND")
     }
 
     /// TIFF (and the RAW formats built on it) has no frame to tell a cut by

@@ -418,11 +418,13 @@ struct InspectorView: View {
         guard !Task.isCancelled else { return }
         (report, facts, created) = found
         reportRead = true
+        // (the report shown is this file's from now on, also when the
+        // integrity's read below is given up)
+        loaded = url
         // After the report: a picture the app decodes has been decoded by now
         let integrity = entry.isMedia ? await Integrity.of(url) : nil
         guard !Task.isCancelled else { return }
         self.integrity = integrity
-        loaded = url
     }
 
     private struct FileKey: Hashable {
