@@ -459,6 +459,12 @@ final class VisualUITests: SchnellbildUITestCase {
         try checkRunningLineWhenSwitching("tracks720.mkv", from: "subtitles 1/2 de", to: "subtitles 2/2 en", "SubRip HD")
     }
 
+    /// SubRip lines with `{\an9}` (`srtalign.mkv`): the app's running line
+    /// at the top right where VLC's subsdec puts the next one.
+    func testVLCShowsTheRunningSubRipLineAtItsAlignmentWhenSwitchedTo() throws {
+        try checkRunningLineWhenSwitching("srtalign.mkv", to: "subtitles 2/2 de", "SubRip \\an9")
+    }
+
     /// ASS lines with override tags (`asstags.mkv`: one at the top in red,
     /// bold and larger with a white outline, one placed by `\pos` in two
     /// italic underlined lines in another font): the app's running line
