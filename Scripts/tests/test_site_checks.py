@@ -66,6 +66,8 @@ class Markup(unittest.TestCase):
     def test_a_link_to_another_host_without_a_scheme_fails(self):
         self.assertTrue(site_formats.markup_problems('<a href="//example.org/">x</a>'))
         self.assertTrue(site_formats.markup_problems('<a href="/\\example.org/">x</a>'))
+        for gap in "\t\n\r":
+            self.assertTrue(site_formats.markup_problems(f'<a href="/{gap}/example.org/">x</a>'))
         self.assertEqual(site_formats.markup_problems('<a href="/de/formate/">x</a>'), [])
 
 

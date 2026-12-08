@@ -52,8 +52,11 @@ def unwanted(code):
 
 # The markup the site's texts use, inserted into the pages as it stands
 TAGS = {"a", "p", "ul", "li", "strong", "em", "kbd", "code", "br"}
-# A path of the site starts with one "/": "//host" and "/\host" lead to another site
+# A path of the site starts with one "/": "//host" and "/\host" lead to another site.
+# Browsers drop tabs and line breaks from a URL ("/<tab>/host" is "//host"):
+# a link holding one is refused (HREF_DROPPED)
 HREF = re.compile(r"(?:https?://|/(?![/\\])|#|\{formats\}|\{alt:[a-z0-9-]+\})")
+HREF_DROPPED = re.compile(r"[\t\n\r]")
 
 
 def markup_problems(text):
@@ -72,7 +75,7 @@ def markup_problems(text):
         for attribute, value in attributes:
             if (name, attribute) != ("a", "href"):
                 problems.append(f"the attribute {attribute} on <{name}>")
-            elif not HREF.match(value):
+            elif not HREF.match(value) or HREF_DROPPED.search(value):
                 problems.append(f"the link {value!r}")
     return problems
 
