@@ -52,7 +52,8 @@ def unwanted(code):
 
 # The markup the site's texts use, inserted into the pages as it stands
 TAGS = {"a", "p", "ul", "li", "strong", "em", "kbd", "code", "br"}
-HREF = re.compile(r"(?:https?://|/|#|\{formats\}|\{alt:[a-z0-9-]+\})")
+# A path of the site starts with one "/": "//host" and "/\host" lead to another site
+HREF = re.compile(r"(?:https?://|/(?![/\\])|#|\{formats\}|\{alt:[a-z0-9-]+\})")
 
 
 def markup_problems(text):

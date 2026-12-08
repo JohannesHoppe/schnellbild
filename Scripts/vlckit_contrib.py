@@ -122,9 +122,14 @@ SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".S", ".s", ".asm")
 # A licence statement of the GPL without its full name: "under the GPL",
 # "GPLv2", "GPL 2 or 3" (not CONFIG_GPL or --enable-gpl)
 BARE_GPL = re.compile(r"(?<![\w-])A?GPL(?:v\d|\s*v?[23]\b)|\bunder\s+(?:the\s+)?(?:GNU\s+)?A?GPL\b")
-# The other licence of a choice ("alternatively", "dual licensed", "at your choice")
-OTHER_LICENCE = re.compile(r"Redistribution and use in source and binary forms|Permission is hereby granted|\bBSD\b|\bMIT\b|Apache|Mozilla Public|\bMPL\b|\bISC\b|zlib|public domain|commercial|proprietary",
+# The other licence of a choice ("alternatively", "dual licensed", "at your
+# choice"): a free one. A commercial licence is one Schnellbild doesn't hold, so
+# "GPL, or a commercial licence" is the GPL.
+OTHER_LICENCE = re.compile(r"Redistribution and use in source and binary forms|Permission is hereby granted|\bBSD\b|\bMIT\b|Apache|Mozilla Public|\bMPL\b|\bISC\b|zlib|public domain",
                            re.IGNORECASE)
+# The GPL's own "version 2 of the License, or (at your option) any later
+# version": a choice between versions of the GPL, not of another licence
+GPL_VERSION_CHOICE = re.compile(r"\(?\s*at\s+your\s+option\s*\)?\s*,?\s*any\s+later\s+version", re.IGNORECASE)
 
 
 def gpl_identifier(ident):
@@ -150,7 +155,8 @@ def states_gpl(head):
         return False
     if re.search(r"Lesser General Public|Library General Public|(?<![\w-])LGPL", text, re.IGNORECASE):
         return False
-    choice = re.search(r"alternatively|dual[- ]licen[cs]ed|at your (?:choice|option)", text, re.IGNORECASE)
+    choice = re.search(r"alternatively|dual[- ]licen[cs]ed|at your (?:choice|option)",
+                       GPL_VERSION_CHOICE.sub(" ", text), re.IGNORECASE)
     return not (choice and OTHER_LICENCE.search(text))
 
 

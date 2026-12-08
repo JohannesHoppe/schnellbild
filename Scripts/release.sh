@@ -64,7 +64,9 @@ ROOT="$(pwd)"
 [ -z "$(git status --porcelain)" ] || { echo "error: the working tree has changes; commit or stash them first" >&2; exit 1; }
 git fetch -q origin
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "error: main isn't origin/main (pull or push first)" >&2; exit 1; }
-if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null || [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then
+# An assignment, so a failed lookup stops the script instead of reading as "no such tag"
+remote_tag="$(git ls-remote --tags origin "refs/tags/v$VERSION")"
+if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null || [ -n "$remote_tag" ]; then
   echo "error: the tag v$VERSION exists already" >&2
   exit 1
 fi
