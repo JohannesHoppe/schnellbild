@@ -143,12 +143,14 @@ extern "C" SBRar *sb_rar_open(const char *path, const char *password, int list_o
 
 // Whether a RAR 1.5 to 4 archive (headers not encrypted) ends where UnRAR
 // stopped reading headers: at the file's end, or before nothing but zero
-// bytes (padding to a block, as a copy to some media leaves; at most 1 MB
-// of them). A header there that runs past the end, the next one due past
-// it or any other bytes left are not an end
+// bytes padding it to a block, as a copy to some media leaves: at most
+// 64 KB of them, the file ending on a 512-byte boundary. More zeros, or a
+// file ending elsewhere, are a download still being written into a file
+// made at its full size. A header there that runs past the end, the next
+// one due past it or any other bytes left are not an end
 static bool rar15EndsAt(Archive &arc) {
     int64 at = arc.CurBlockPos, length = arc.FileLength();
-    if (at > length || length - at > (1 << 20)) return false;
+    if (at > length || length - at > (1 << 16) || (at < length && length % 512 != 0)) return false;
     int64 saved = arc.File::Tell();
     arc.File::Seek(at, SEEK_SET);
     uint8_t chunk[4096];

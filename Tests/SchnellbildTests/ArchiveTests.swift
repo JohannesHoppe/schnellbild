@@ -278,19 +278,24 @@ final class ArchiveTests: XCTestCase {
     }
 
     /// A RAR 3 without its end header (as RAR 1.5 to 4 may be written):
-    /// whole when it ends at the file's end or before zero bytes padding it;
-    /// not whole when it ends in a file's data, inside a header that runs
-    /// past the end or before other bytes.
+    /// whole when it ends at the file's end or before zero bytes padding it
+    /// to a 512-byte block (64 KB at most); not whole when it ends in a
+    /// file's data, inside a header that runs past the end, before other
+    /// bytes, or before zeros that don't end on a block or run long (a
+    /// download written into a file made at its full size).
     func testAnOldRarWithoutEndHeaderIsWholeBeforeTrailingZeros() async throws {
         let tree = try TempTree(self)
         let whole = try Data(contentsOf: fixture("rar3-solid.rar"))
         let endHeader = Data([0xC4, 0x3D, 0x7B, 0x00, 0x40, 0x07, 0x00])
         XCTAssertEqual(whole.suffix(7), endHeader)
         let open = Data(whole.dropLast(7))
+        let toBlock = (512 - open.count % 512) % 512
         let cases: [(String, Data, Bool)] = [
             ("open", open, true),
-            ("zeros", open + Data(count: 512), true),
-            ("fewzeros", open + Data(count: 3), true),
+            ("zeros", open + Data(count: toBlock + 512), true),
+            ("blockzeros", open + Data(count: toBlock == 0 ? 512 : toBlock), true),
+            ("oddzeros", open + Data(count: toBlock == 3 ? 4 : 3), false),
+            ("manyzeros", open + Data(count: toBlock + (1 << 20)), false),
             ("cut", Data(open.prefix(open.count - 40)), false),
             ("cutheader", open + Data([0x12, 0x34, 0x74, 0x00, 0x80, 0x40, 0x00, 1, 2]), false),
             ("fewbytes", open + Data([0x12, 0x34]), false),
