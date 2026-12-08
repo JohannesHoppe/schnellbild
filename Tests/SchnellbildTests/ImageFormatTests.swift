@@ -256,6 +256,34 @@ final class ImageFormatTests: XCTestCase {
         }
     }
 
+    /// Bytes after a whole member: zeros padding a block or other bytes
+    /// leave it whole; a second member is unpacked after it, as gzip(1)
+    /// does, and a damaged or cut one says so.
+    func testBytesAfterAWholeSVGZMemberKeepItWhole() throws {
+        let data = try Data(contentsOf: try svgz("first"))
+        let first = try XCTUnwrap(Gzip.unpack(data))
+        XCTAssertEqual(first.integrity, .intact)
+        for after in [Data(repeating: 0, count: 512), Data("trailing".utf8), Data([0x1F])] {
+            let padded = try XCTUnwrap(Gzip.unpack(data + after))
+            XCTAssertEqual(padded.integrity, .intact)
+            XCTAssertEqual(padded.data, first.data)
+        }
+        let second = try Data(contentsOf: try svgz("second", body: "<rect width=\"1\" height=\"1\"/>"))
+        let secondData = try XCTUnwrap(Gzip.unpack(second)).data
+        let both = try XCTUnwrap(Gzip.unpack(Data([data, second, Data(count: 16)].joined())))
+        XCTAssertEqual(both.integrity, .intact)
+        XCTAssertEqual(both.data, first.data + secondData)
+        XCTAssertEqual(Gzip.unpack(data + second.dropLast(3))?.integrity, .truncated)
+        var flipped = second
+        flipped[flipped.count - 8] ^= 0x01
+        XCTAssertEqual(Gzip.unpack(data + flipped)?.integrity, .damaged)
+        // An empty member's trailer is all zeros, like the padding after it
+        let empty = Data([0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        XCTAssertEqual(Gzip.unpack(empty)?.integrity, .intact)
+        XCTAssertEqual(Gzip.unpack(empty + Data(count: 8) + data)?.data, Data())
+        XCTAssertEqual(Gzip.unpack(empty + data)?.data, first.data)
+    }
+
     /// Not gzip at all: nothing.
     func testBytesThatArentGzipUnpackToNothing() {
         XCTAssertNil(Gzip.unpack(Data("<svg/>".utf8)))

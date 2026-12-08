@@ -16,7 +16,9 @@ import Foundation
 /// - `unpack`: as much as there is, for a picture (an SVGZ). A file cut
 ///   short or damaged gives what its deflate data unpacks to up to the
 ///   damage, with what the CRC32 and ISIZE say about it (`Integrity`), so
-///   the picture shows as far as it decodes.
+///   the picture shows as far as it decodes. Members that follow a whole
+///   one are unpacked after it, as gzip(1) does; other bytes after a whole
+///   member (zeros padding a block) are passed over.
 public enum Gzip {
     /// Unpacked data larger than this is refused by `decompress` and cut
     /// there by `unpack` (a tile of the bundled map is at most a few MB
@@ -73,41 +75,65 @@ public enum Gzip {
         data.withUnsafeBytes { decompress($0) }
     }
 
-    /// As much as the member unpacks to, with its integrity; nil only when
-    /// the bytes don't start as gzip.
+    /// As much as the members unpack to, with the integrity of the last one
+    /// read; nil only when the bytes don't start as gzip.
     public static func unpack(_ data: Data) -> Unpacked? {
         data.withUnsafeBytes { unpack($0) }
     }
 
     static func unpack(_ bytes: UnsafeRawBufferPointer) -> Unpacked? {
-        guard let p = dataStart(bytes) else { return nil }
-        let n = bytes.count
-        let (out, end) = inflate(UnsafeRawBufferPointer(rebasing: bytes[p...]))
+        guard var p = dataStart(bytes) else { return nil }
+        var data = Data()
+        while true {
+            let member = unpackMember(UnsafeRawBufferPointer(rebasing: bytes[p...]), limit: largestOutput - data.count)
+            data.append(member.data)
+            // After a whole member, gzip(1) unpacks a member that follows
+            // and passes over anything else (zeros padding a block, say):
+            // the member read is whole either way
+            guard member.integrity == .intact, let next = member.next,
+                  let start = dataStart(UnsafeRawBufferPointer(rebasing: bytes[(p + next)...])) else {
+                return Unpacked(data: data, integrity: member.integrity)
+            }
+            p += next + start
+        }
+    }
+
+    /// One member's deflate data (from `input`'s start) unpacked, with its
+    /// integrity and, for an intact member, where the bytes after its
+    /// trailer start.
+    private static func unpackMember(_ input: UnsafeRawBufferPointer, limit: Int) -> (data: Data, integrity: Integrity, next: Int?) {
+        let n = input.count
+        let (out, end) = inflate(input, limit: limit)
         switch end {
-        case .broken: return Unpacked(data: out, integrity: .damaged)
-        case .short: return Unpacked(data: out, integrity: .truncated)
+        case .broken: return (out, .damaged, nil)
+        case .short: return (out, .truncated, nil)
         case .ended: break
         }
-        // The trailer, CRC32 and ISIZE (the size modulo 2^32), is the
-        // member's last 8 bytes. Compression takes them in with the stream
-        // and doesn't say where the stream ended, so when they don't match,
-        // the stream unpacked without them tells whether they are there
-        // (a damaged file) or the file ends inside them (cut short)
-        if n - 8 >= p, bytes.le32(n - 8) == Int(CRC32.of(out)), bytes.le32(n - 4) == out.count & 0xFFFF_FFFF {
-            return Unpacked(data: out, integrity: .intact)
+        // The trailer, CRC32 and ISIZE (the size modulo 2^32), follows the
+        // deflate data. Compression takes in the bytes after the stream
+        // too and doesn't say where the stream ended, so the trailer is
+        // looked for: the first place after the shortest deflate stream
+        // (2 bytes) that holds these 8 bytes. Not found, the stream
+        // unpacked without the last 8 bytes tells whether a trailer is
+        // there (a damaged file) or the file ends inside it (cut short)
+        let crc = CRC32.of(out), size = out.count & 0xFFFF_FFFF
+        var q = 2
+        while q + 8 <= n {
+            if input.le32(q) == Int(crc), input.le32(q + 4) == size { return (out, .intact, q + 8) }
+            q += 1
         }
-        let whole = n - 8 >= p && inflate(UnsafeRawBufferPointer(rebasing: bytes[p..<(n - 8)])).1 == .ended
-        return Unpacked(data: out, integrity: whole ? .damaged : .truncated)
+        let whole = n - 8 >= 0 && inflate(UnsafeRawBufferPointer(rebasing: input[..<(n - 8)]), limit: limit).1 == .ended
+        return (out, whole ? .damaged : .truncated, nil)
     }
 
     /// How a deflate stream ended: at its end, broken, or with its bytes
-    /// (or `largestOutput`) used up first.
+    /// (or the output's limit) used up first.
     private enum End { case ended, broken, short }
 
-    /// Raw deflate unpacked as far as it goes (at most `largestOutput`).
+    /// Raw deflate unpacked as far as it goes (at most `limit` bytes).
     /// The stream isn't finalized: Compression then calls a stream cut
     /// short broken, not short, and keeps nothing it held back.
-    private static func inflate(_ input: UnsafeRawBufferPointer) -> (Data, End) {
+    private static func inflate(_ input: UnsafeRawBufferPointer, limit: Int) -> (Data, End) {
         let chunk = 64 << 10
         var out = Data()
         guard let source = input.bindMemory(to: UInt8.self).baseAddress, !input.isEmpty else { return (out, .short) }
@@ -127,12 +153,12 @@ public enum Gzip {
             stream.pointee.dst_size = chunk
             let status = compression_stream_process(stream, 0)
             let produced = chunk - stream.pointee.dst_size
-            out.append(buffer, count: min(produced, largestOutput - out.count))
+            out.append(buffer, count: min(produced, limit - out.count))
             switch status {
             case COMPRESSION_STATUS_END:
                 return (out, .ended)
             case COMPRESSION_STATUS_OK:
-                if out.count >= largestOutput { return (out, .short) }
+                if out.count >= limit { return (out, .short) }
                 // No step forward: the input is used up before the stream's end
                 if produced == 0, stream.pointee.src_size == left { return (out, .short) }
                 left = stream.pointee.src_size
