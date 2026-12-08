@@ -204,7 +204,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         guard parsing else { return }
         parsing = false
         guard player.delegate != nil else { return }   // stopped meanwhile
-        BrowserModel.testLog("vlc: tracks not read within \(Self.parseWait), playing")
+        BrowserModel.testLog("vlc: tracks not read within \(Self.parseWait), playing | \(BrowserModel.testClock) ms")
         if playWhenParsed { startPlaying() }
     }
 
@@ -240,7 +240,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             media.addOption(":codec=avcodec,all")
             media.addOption(":sub-track-id=\(id)")
             openedInSoftware = true
-            BrowserModel.testLog("vlc: software decoding for subtitles from the start, subtitles \(id)")
+            BrowserModel.testLog("vlc: software decoding for subtitles from the start, subtitles \(id) | \(BrowserModel.testClock) ms")
         }
         if playWhenParsed { startPlaying() }
     }
@@ -281,7 +281,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         // (into the file's default track) and show only from the next one
         if softwareDecoding, let track = subtitles ?? subtitleToOpen {
             media.addOption(":sub-track-id=\(track)")
-            BrowserModel.testLog("vlc: media opened with subtitles \(track)")
+            BrowserModel.testLog("vlc: media opened with subtitles \(track) | \(BrowserModel.testClock) ms")
         }
         return media
     }
@@ -459,7 +459,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         let player = held
         VLCStops.run {
             for _ in 0..<100 where player.player.state != .stopped { usleep(50_000) }
-            BrowserModel.testLog("vlc stopped")
+            BrowserModel.testLog("vlc stopped | \(BrowserModel.testClock) ms")
         }
     }
 
@@ -521,16 +521,51 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
 
     /// Opens the media again, decoded in software, where the picture stands
     /// (once per video, when subtitles are to be shown while it plays in
-    /// hardware: hardware decoding is faster). The time is taken right as
-    /// the player stops: VLCKit's `stop` hands the closing of the input to
-    /// libVLC's own thread (`libvlc_media_player_stop_async`), so nothing
-    /// waits here and the picture doesn't go on meanwhile. The new media
-    /// starts at that time (`:start-time`, a seek before its first picture)
-    /// without a subtitle track: the line running there comes from the app
-    /// (`beginHandover`) and VLC's own from the next line on.
+    /// hardware: hardware decoding is faster). A media that hasn't shown a
+    /// picture yet plays on until it does (`outputWait` at most): VLC's
+    /// subtitle decoder holds a line read before the video output exists
+    /// and looks for that output for 6 s (Scripts/vlc-patches/0001), which
+    /// stopping doesn't cut short, and the new media opens only once the
+    /// old one has closed (seen on CI and in
+    /// `VLCPlaybackTests.testOpeningAgainBeforeTheFirstPictureDoesNotWait`:
+    /// the new media's first picture 9 s after opening).
     private func decodeInSoftware() {
         guard !softwareDecoding else { return }
         softwareDecoding = true
+        reopening = true
+        seekWhileReopening = nil
+        let waits = started && output.pictures.ofMedia == 0 && !hasEnded
+            && ![.stopped, .ended, .error].contains(player.state)
+        BrowserModel.testLog("vlc: software decoding for subtitles, "
+            + (waits ? "waiting for the first picture" : "stopping now") + " | \(BrowserModel.testClock) ms")
+        guard waits else { stopToReopen(); return }
+        Task { @MainActor [weak self] in
+            let deadline = Date().addingTimeInterval(Self.outputWait)
+            while Date() < deadline {
+                guard let self, self.player.delegate != nil else { return }   // stopped for good meanwhile
+                if self.output.pictures.ofMedia > 0 || [.stopped, .ended, .error].contains(self.player.state) { break }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            guard let self, self.player.delegate != nil else { return }
+            BrowserModel.testLog("vlc: \(self.output.pictures.ofMedia) pictures in hardware before stopping, state \(self.player.state.rawValue) "
+                + "| \(BrowserModel.testClock) ms")
+            self.stopToReopen()
+        }
+    }
+
+    /// How long opening again in software waits for the hardware media's
+    /// first picture (`decodeInSoftware`).
+    static let outputWait: TimeInterval = 2
+
+    /// Stops the player and opens the media again in software. The time is
+    /// taken right as the player stops: VLCKit's `stop` hands the closing of
+    /// the input to libVLC's own thread (`libvlc_media_player_stop_async`),
+    /// so nothing waits here and the picture doesn't go on meanwhile. The
+    /// new media starts at that time (`:start-time`, a seek before its
+    /// first picture) without a subtitle track: the line running there
+    /// comes from the app (`beginHandover`) and VLC's own from the next
+    /// line on. Play, pause and seeks meanwhile are kept (`reopening`).
+    private func stopToReopen() {
         let current = Int(player.currentVideoSubTitleIndex)
         if let wanted = wantedSubtitle { subtitleOnceOpen = wanted } else { subtitleOnceOpen = current >= 0 ? current : nil }
         let ended = hasEnded || (started && atEnd)
@@ -543,10 +578,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         // opens for the new one, which it does when their form changes
         // (VideoToolbox's to FFmpeg's), not for a video FFmpeg decoded already
         let newFormat = output.opensAnewInSoftware
-        reopening = true
-        seekWhileReopening = nil
         player.stop()
-        BrowserModel.testLog("vlc: software decoding for subtitles, stopped at \(stoppedAt) ms (VLC's last report \(player.time.intValue) ms) "
+        BrowserModel.testLog("vlc: stopped to open again, at \(stoppedAt) ms (VLC's last report \(player.time.intValue) ms) "
             + "| \(BrowserModel.testClock) ms")
         Task { @MainActor [weak self] in
             // (asked: a player stopped for good meanwhile reports nothing to wait for)
@@ -566,7 +599,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             // The app reads the running line only from a file; a stream from an
             // archive opens with the track, which VLC shows from its next line
             let index = self.isFile ? track.flatMap { track in subtitleTracks.firstIndex { $0.id == track } } : nil
-            BrowserModel.testLog("vlc: last picture before opening again: \(self.output.lastProbe)")
+            BrowserModel.testLog("vlc: last picture before opening again: \(self.output.lastProbe) | \(BrowserModel.testClock) ms")
             // From the start VLC reads every line itself; else the app hands over
             let handingOver = time > 0 && track != nil && index != nil
             let media = self.makeMedia(subtitles: handingOver || track == nil ? Self.noSubtitles : track)
@@ -583,7 +616,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
                 self.beginHandover(track: track, index: index, at: Double(time) / 1000, holdingPictures: true)
             }
             self.player.play()
-            BrowserModel.testLog("vlc: opened again in software at \(time) ms, \(playing ? "playing" : "paused"), subtitles \(String(describing: track))")
+            BrowserModel.testLog("vlc: opened again in software at \(time) ms, \(playing ? "playing" : "paused"), subtitles \(String(describing: track)) "
+                + "| \(BrowserModel.testClock) ms")
         }
     }
 

@@ -352,6 +352,34 @@ final class VLCPlaybackTests: XCTestCase {
         XCTAssertEqual(control.tracks.subtitleID, tracks[1])
     }
 
+    /// Subtitles turned on as VLC finds them, before the hardware media has
+    /// a video output (a stream, so no tracks are read first, coming slowly:
+    /// `SlowStream`): the media opened again in software shows its pictures
+    /// soon. Stopped before its first picture, the media's subtitle decoder,
+    /// holding the line at 0, would look for a video output for 6 s
+    /// (Scripts/vlc-patches/0001) and the next media open only after that
+    /// (9 s here, as on CI: `decodeInSoftware`).
+    func testOpeningAgainBeforeTheFirstPictureDoesNotWait() async throws {
+        let url = fixture("tracks.mkv")
+        let data = try Data(contentsOf: url)
+        var openings = 0
+        let control = VLCPlaybackControl(source: .stream(url, {
+            openings += 1
+            return SlowStream(data, fast: openings == 1 ? 4096 : data.count)
+        }), subtitles: true, onStateChange: { _, _ in })
+        defer { control.stop() }
+        let opened = Date()
+        control.attach(to: NSView())
+        var waited = 0.0
+        await waitUntil("opened again in software, its pictures shown", timeout: 20) {
+            let shown = control.output.pictures
+            waited = Date().timeIntervalSince(opened)
+            return shown.media >= 2 && shown.ofMedia > 0
+        }
+        print("opened again in software: its first picture \(Int(waited * 1000)) ms after opening")
+        XCTAssertLessThan(waited, 3, "the media opened again doesn't wait for the one stopped")
+    }
+
     /// Resumed paused (`PlaybackPositions`): the control never reports it
     /// playing on its way there.
     func testAVideoResumedPausedIsNeverReportedPlaying() async throws {
@@ -367,4 +395,55 @@ final class VLCPlaybackTests: XCTestCase {
         XCTAssertFalse(reports.contains(true), "reported: \(reports)")
         XCTAssertFalse(control.isPlaying)
     }
+}
+
+/// A file's bytes as a stream for VLC (`VLCPlaybackControl.Source.stream`):
+/// its first `fast` bytes at once, then 512 bytes every 50 ms, as from a
+/// slow share, so VLC's video decoder has no picture yet while its
+/// subtitle decoder has the line at the start.
+private final class SlowStream: InputStream {
+    private let bytes: Data
+    private let fast: Int
+    private var offset = 0
+    private var status: Stream.Status = .notOpen
+
+    init(_ bytes: Data, fast: Int) {
+        self.bytes = bytes
+        self.fast = fast
+        super.init(data: Data())
+    }
+
+    override func open() { status = .open }
+    override func close() { status = .closed }
+    override var streamStatus: Stream.Status { status }
+    override var streamError: Error? { nil }
+    override var hasBytesAvailable: Bool { offset < bytes.count }
+
+    override func read(_ buffer: UnsafeMutablePointer<UInt8>, maxLength len: Int) -> Int {
+        var count = min(len, bytes.count - offset)
+        if offset + count > fast {
+            usleep(50_000)
+            count = min(count, max(fast - offset, 512))
+        }
+        guard count > 0 else { status = .atEnd; return 0 }
+        bytes.copyBytes(to: buffer, from: offset..<offset + count)
+        offset += count
+        return count
+    }
+
+    override func getBuffer(_ buffer: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>, length len: UnsafeMutablePointer<Int>) -> Bool { false }
+
+    override func property(forKey key: Stream.PropertyKey) -> Any? {
+        key == .fileCurrentOffsetKey ? NSNumber(value: offset) : nil
+    }
+
+    override func setProperty(_ property: Any?, forKey key: Stream.PropertyKey) -> Bool {
+        guard key == .fileCurrentOffsetKey, let value = property as? NSNumber else { return false }
+        offset = min(max(value.intValue, 0), bytes.count)
+        if status == .atEnd, offset < bytes.count { status = .open }
+        return true
+    }
+
+    override func schedule(in aRunLoop: RunLoop, forMode mode: RunLoop.Mode) {}
+    override func remove(from aRunLoop: RunLoop, forMode mode: RunLoop.Mode) {}
 }
