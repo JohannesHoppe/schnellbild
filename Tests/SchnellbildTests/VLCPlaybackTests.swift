@@ -356,9 +356,9 @@ final class VLCPlaybackTests: XCTestCase {
     /// a video output (a stream, so no tracks are read first, coming slowly:
     /// `SlowStream`): the media opened again in software shows its pictures
     /// soon. Stopped before its first picture, the media's subtitle decoder,
-    /// holding the line at 0, would look for a video output for 6 s
-    /// (Scripts/vlc-patches/0001) and the next media open only after that
-    /// (9 s here, as on CI: `decodeInSoftware`).
+    /// holding the line at 0, looks for a video output until stopping ends
+    /// the look (Scripts/vlc-patches/0001), and the next media opens only
+    /// after that (`decodeInSoftware`).
     func testOpeningAgainBeforeTheFirstPictureDoesNotWait() async throws {
         let url = fixture("tracks.mkv")
         let data = try Data(contentsOf: url)

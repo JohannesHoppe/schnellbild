@@ -539,11 +539,10 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// hardware: hardware decoding is faster). A media that hasn't shown a
     /// picture yet plays on until it does (`outputWait` at most): VLC's
     /// subtitle decoder holds a line read before the video output exists
-    /// and looks for that output for 6 s (Scripts/vlc-patches/0001), which
-    /// stopping doesn't cut short, and the new media opens only once the
-    /// old one has closed (seen on CI and in
-    /// `VLCPlaybackTests.testOpeningAgainBeforeTheFirstPictureDoesNotWait`:
-    /// the new media's first picture 9 s after opening).
+    /// and looks for that output, and the new media opens only once the
+    /// old one has closed. Stopping ends that look at once
+    /// (Scripts/vlc-patches/0001, in the VLCKit the app carries;
+    /// `VLCPlaybackTests.testOpeningAgainBeforeTheFirstPictureDoesNotWait`).
     private func decodeInSoftware() {
         guard !softwareDecoding else { return }
         softwareDecoding = true
