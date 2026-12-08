@@ -516,7 +516,7 @@ final class HiddenFilesTests: XCTestCase {
 
         left.showHiddenFiles = true
         XCTAssertTrue(right.showHiddenFiles, "the other pane follows")
-        XCTAssertTrue(defaults.bool(forKey: HiddenFiles.shownKey), "remembered")
+        XCTAssertTrue(defaults.bool(forKey: HiddenFiles.preference.key), "remembered")
         await waitUntil { left.names.contains(".dot.jpg") && right.names.contains("c.jpg") && !right.isSearching }
         XCTAssertEqual(left.selectedEntry?.name, "a.jpg", "the selection stays on its item")
         XCTAssertEqual(Set(right.names), ["a.jpg", ".dot.jpg", "flagged.jpg", "b.jpg", "c.jpg", "d.jpg"], "the search again")
