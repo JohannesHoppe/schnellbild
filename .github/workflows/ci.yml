@@ -399,12 +399,16 @@ jobs:
             test="$(echo "$test" | xargs)"   # "A, B": no blanks around a name
             [ -n "$test" ] && only+=(-only-testing:"$test")
           done
+          # The scheme SchnellbildUITests builds the tests without the app's
+          # Debug build, which they don't launch; TEST_TARGET_NAME= leaves
+          # the runner without a target app of its own (project.yml)
           TEST_RUNNER_SCHNELLBILD_APP="$PWD/build/shipped/Schnellbild.app" TEST_RUNNER_SCREEN_MEASURE=1 xcodebuild test \
             -project Schnellbild.xcodeproj \
-            -scheme Schnellbild \
+            -scheme SchnellbildUITests \
             -destination 'platform=macOS' \
             "${only[@]}" \
             -derivedDataPath build/DerivedData \
+            TEST_TARGET_NAME= \
             ${REPEAT:+-test-iterations "$REPEAT" -run-tests-until-failure} || status=1
           stop_serving
           exit $status

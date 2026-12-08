@@ -305,14 +305,26 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: art.haushoppe.schnellbild.uitests
         # The runner, never shipped: may write where the tests make their folders
         CODE_SIGN_ENTITLEMENTS: UITests/Runner.entitlements
-    dependencies:
-      - target: Schnellbild
+        # The app the tests launch without SCHNELLBILD_APP: the scheme
+        # Schnellbild builds it. No target dependency on it, so the scheme
+        # SchnellbildUITests builds the tests alone.
+        TEST_TARGET_NAME: Schnellbild
 
 schemes:
   Schnellbild:
     build:
       targets:
         Schnellbild: all
+        SchnellbildUITests: [test]
+    test:
+      targets:
+        - SchnellbildUITests
+  # The tests without the app's Debug build, for runs against a bundle made
+  # elsewhere (SCHNELLBILD_APP, as on CI: ci.yml passes TEST_TARGET_NAME= so
+  # the runner looks for no Debug app)
+  SchnellbildUITests:
+    build:
+      targets:
         SchnellbildUITests: [test]
     test:
       targets:
