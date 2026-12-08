@@ -117,6 +117,21 @@ class Headers(unittest.TestCase):
         self.assertFalse(contrib.states_gpl("/* SPDX-License-Identifier: (GPL-2.0 OR MIT) */\n"))
         self.assertFalse(contrib.states_gpl("/* Dual licensed under the GPL v2 or the MIT license */\n"))
 
+    def test_any_later_version_is_no_choice_of_another_licence(self):
+        # "or (at your option) any later version" picks a version of the GPL;
+        # the code below a header (an #include <zlib.h>) names no licence
+        gpl2_or_later = ("/*\n * it under the terms of the GNU General Public License as published by\n"
+                         " * the Free Software Foundation; either version 2 of the License, or\n"
+                         " * (at your option) any later version.\n */\n")
+        self.assertTrue(contrib.states_gpl(gpl2_or_later))
+        self.assertTrue(contrib.states_gpl(gpl2_or_later + "#include <zlib.h>\n"))
+        self.assertTrue(contrib.states_gpl(gpl2_or_later + "/* Mostly BSD-style bit twiddling. */\n"))
+        # A commercial licence is none Schnellbild holds
+        self.assertTrue(contrib.states_gpl(gpl2_or_later + " * This program is also available under a commercial proprietary license.\n"))
+        self.assertTrue(contrib.states_gpl("/* Licensed under the GPL v2; alternatively under a commercial licence. */\n"))
+        # A choice of another, free licence stays one
+        self.assertFalse(contrib.states_gpl("/* Under the GPL v2 or, at your option, the MIT license. */\n"))
+
 
 class Members(unittest.TestCase):
     def test_archive_members_keep_two_of_one_name_apart(self):

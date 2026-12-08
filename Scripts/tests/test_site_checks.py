@@ -63,6 +63,11 @@ class Markup(unittest.TestCase):
         self.assertTrue(site_formats.markup_problems("<a href=javascript:alert(1)>x</a>"))
         self.assertTrue(site_formats.markup_problems("<!-- x --><iframe src=x>"))
 
+    def test_a_link_to_another_host_without_a_scheme_fails(self):
+        self.assertTrue(site_formats.markup_problems('<a href="//example.org/">x</a>'))
+        self.assertTrue(site_formats.markup_problems('<a href="/\\example.org/">x</a>'))
+        self.assertEqual(site_formats.markup_problems('<a href="/de/formate/">x</a>'), [])
+
 
 class FormatLinks(unittest.TestCase):
     def links(self, text):
