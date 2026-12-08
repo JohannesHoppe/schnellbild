@@ -46,9 +46,14 @@ float heightKm(texture2d<float> heights, sampler s, float latDeg, float lonDeg) 
 }
 
 // Where a point of the Earth lands: the orthographic and the perspective
-// picture blended by s, then the flat map's place by t. `w` 1 except for a
-// pure perspective picture, which the GPU divides (clipping what lies
-// behind the camera).
+// picture blended by s, then the flat map's place by t. A pure perspective
+// picture goes to the GPU as it is (`w` the depth: it divides, clipping
+// what lies behind the camera). Blended, the place is worked out here and
+// `w` is the depth relative to the centre's, by the perspective's share of
+// the place (1 where it has none): the GPU interpolates the texture
+// coordinates by it, so across a mesh cell wider than the view they follow
+// the perspective as far as the picture is one, and the switch to the pure
+// perspective picture shows no jump.
 float4 place(float3 p, float3 v, float lonRel, float latDeg, constant Uniforms &u) {
     float t = u.viewport.w, s = u.camPos.w, R = u.viewport.z;
     float3 q = p - u.camPos.xyz;
@@ -70,7 +75,15 @@ float4 place(float3 p, float3 v, float lonRel, float latDeg, constant Uniforms &
     float2 flat = float2(lonRel / 360 * W, -(mercatorY(latDeg) - u.center.w) * W);
     float2 pos = mix(sphere, flat, t);
     depth = mix(depth, 1.0, t);
-    return float4(pos.x / (u.viewport.x / 2), pos.y / (u.viewport.y / 2), 0.5 - 0.45 * clamp(depth, -1.0, 1.0), 1);
+    float a = s * (1 - t), zc = f / R;
+    float w = 1 + a * (z / zc - 1);
+    float2 xy = pos * w;
+    if (a > 0 && z <= 1e-4) {
+        // Behind the camera: the perspective share as the GPU's own homogeneous
+        // place (`w` may be 0 or less), so it clips the cell at the camera
+        xy = (1 - t) * (1 - s) * ortho + t * flat + a * f * float2(dot(q, u.camRight.xyz), dot(q, u.camUp.xyz)) / zc;
+    }
+    return float4(xy.x / (u.viewport.x / 2), xy.y / (u.viewport.y / 2), (0.5 - 0.45 * clamp(depth, -1.0, 1.0)) * w, w);
 }
 
 // The ray from the camera through a point of the view (points from the
