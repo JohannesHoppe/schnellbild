@@ -1,0 +1,73 @@
+# Every test of the Python scripts (Scripts/tests) with their coverage, held to
+# the Scripts package's minimum in Scripts/coverage-minimums.json
+# (Scripts/check_coverage.py --kind python). Runs whenever a script, its tests,
+# the files the site's tests read or the minimums change, and by hand. ci.yml
+# doesn't start for the site's and data's scripts, so their coverage is held
+# here; the Swift and C packages' in ci.yml.
+name: Scripts tests
+
+on:
+  push:
+    # Branches only: a tag push (releases, data pre-releases) changes no file
+    branches: [ '**' ]
+    paths:
+      - 'Scripts/**.py'
+      - 'Scripts/tests/**'
+      - 'Scripts/coverage-minimums.json'
+      - 'Scripts/coverage-requirements.txt'
+      - 'site/**'
+      - 'docs/**'
+      - 'README.md'
+      - '.github/workflows/scripts-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scripts-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Script tests and their coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # coverage.py from our pre-release build-deps (pip checks it against its
+      # hash), PyPI only if that can't be reached
+      - name: Install coverage.py (pinned, hash-checked)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/coverage"
+          PIP="$RUNNER_TEMP/coverage/bin/pip"
+          WHEELS="$RUNNER_TEMP/coverage-wheels"
+          mkdir -p "$WHEELS"
+          BASE="https://github.com/JohannesHoppe/schnellbild/releases/download/build-deps"
+          wheel=coverage-7.17.3-py3-none-any.whl
+          if curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$WHEELS/$wheel" "$BASE/$wheel"; then
+              "$PIP" install --no-index --find-links "$WHEELS" --require-hashes --only-binary :all: -r Scripts/coverage-requirements.txt
+          else
+              echo "build-deps not reachable: the wheel from PyPI"
+              "$PIP" install --require-hashes --only-binary :all: -r Scripts/coverage-requirements.txt
+          fi
+
+      - name: Tests of the scripts, measured
+        run: |
+          mkdir -p build/coverage
+          COV="$RUNNER_TEMP/coverage/bin/coverage"
+          COVERAGE_FILE=build/coverage/python.data "$COV" run --branch --source=Scripts --omit='Scripts/tests/*' -m unittest discover -s Scripts/tests -v
+          COVERAGE_FILE=build/coverage/python.data "$COV" json -q -o build/coverage/python.json
+          COVERAGE_FILE=build/coverage/python.data "$COV" report
+
+      - name: Coverage at least the minimum
+        run: python3 -I Scripts/check_coverage.py --kind python
+
+      - name: Keep the coverage
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: scripts-coverage
+          path: build/coverage/python.json
+          if-no-files-found: ignore

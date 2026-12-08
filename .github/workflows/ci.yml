@@ -129,8 +129,8 @@ jobs:
         run: Scripts/select_xcode.sh
 
       # The checks that keep code under the GPL out of VLCKit
-      # (vlckit_licenses.py, vlckit_contrib.py); the website's tests in
-      # Scripts/tests read the website's files, which don't start CI
+      # (vlckit_licenses.py, vlckit_contrib.py); every test of the scripts,
+      # with their coverage, runs in scripts-tests.yml
       - name: Tests of the VLCKit licence checks
         run: python3 -I -m unittest discover -s Scripts/tests -p 'test_vlckit*.py' -v
 
@@ -156,7 +156,22 @@ jobs:
           MAP_SNAPSHOT_DIR: ${{ github.workspace }}/build/map-snapshots
           # FormatVisualTests: each format's sample decoded, contact sheets, the numbers
           FORMAT_SNAPSHOT_DIR: ${{ github.workspace }}/build/format-snapshots
+          # build/coverage/swift.json, for the coverage check below
+          COVERAGE: 1
         run: mkdir -p build && ./Scripts/test.sh
+
+      # Each Swift and C package's coverage held to its minimum
+      # (Scripts/coverage-minimums.json; the Python scripts' in scripts-tests.yml)
+      - name: Coverage at least the minimums
+        run: python3 -I Scripts/check_coverage.py --kind swift
+
+      - name: Keep the coverage
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage
+          path: build/coverage/*.json
+          if-no-files-found: ignore
 
       - name: Keep the map's sample views
         if: always()

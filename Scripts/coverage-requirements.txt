@@ -1,0 +1,5 @@
+# coverage.py for the coverage of the Python scripts (Scripts/check_coverage.py),
+# its pure-Python wheel pinned by the hash of the PyPI file; a copy is in the
+# pre-release build-deps. It has no dependencies.
+# Install with: pip install --require-hashes --only-binary :all: -r Scripts/coverage-requirements.txt
+coverage==7.17.3 --hash=sha256:21745c08f2835b847a16887b748d3084dddeb0571ae2a0d62e33644413568b99

@@ -1,0 +1,48 @@
+{
+  "_comment": "Minimum coverage per package in percent, held by Scripts/check_coverage.py (ci.yml: Swift and C; scripts-tests.yml: Scripts). Raised with --raise from CI's measurement, never lowered; the goal is 100 for every measure. 'excluded': files left out of their package on purpose, each with its reason.",
+  "packages": {
+    "FormatReader": {
+      "statements": 0.0,
+      "branches": null,
+      "functions": 0.0,
+      "lines": 0.0
+    },
+    "Native/CArchives": {
+      "statements": 0.0,
+      "branches": 0.0,
+      "functions": 0.0,
+      "lines": 0.0
+    },
+    "Native/CRaw": {
+      "statements": 0.0,
+      "branches": 0.0,
+      "functions": 0.0,
+      "lines": 0.0
+    },
+    "OfflineMap": {
+      "statements": 0.0,
+      "branches": null,
+      "functions": 0.0,
+      "lines": 0.0
+    },
+    "Schnellbild": {
+      "statements": 0.0,
+      "branches": null,
+      "functions": 0.0,
+      "lines": 0.0
+    },
+    "Scripts": {
+      "statements": 0.0,
+      "branches": 0.0,
+      "functions": 0.0,
+      "lines": 0.0
+    },
+    "VLCFrames": {
+      "statements": 0.0,
+      "branches": null,
+      "functions": 0.0,
+      "lines": 0.0
+    }
+  },
+  "excluded": {}
+}

@@ -2,7 +2,9 @@
 # Runs the SwiftPM unit tests. VLCKit is a binary framework linked into the
 # module, but SwiftPM doesn't embed it into the .xctest bundle, and its
 # install name is @loader_path/../Frameworks/…, so we copy it in before
-# running, then test without rebuilding.
+# running, then test without rebuilding. The bundle's name depends on the
+# toolchain (SchnellbildPackageTests.xctest, SchnellbildTests.xctest from
+# Xcode 27's build system), so every test bundle the build made gets it.
 #
 # Arguments go to `swift test` (`--filter VideoFormatTests`). REPEAT=<n>
 # runs them n times, stopping at the first failure.
@@ -12,6 +14,12 @@
 # is the last one "started". A run longer than UNIT_TEST_TIMEOUT seconds
 # (default 1200) is taken for a hang: the test process's threads are
 # sampled into the log (`sample`, macOS's own), then it is ended.
+#
+# COVERAGE=1 builds and runs them measuring code coverage and writes the
+# summary per file to build/coverage/swift.json (`llvm-cov export
+# -summary-only`, test code and the vendored sources left out), which
+# Scripts/check_coverage.py holds to the minimums in
+# Scripts/coverage-minimums.json.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,17 +35,35 @@ fi
 # The camera RAW samples PictureDecoderTests decodes (test data, not in the app)
 ./Scripts/fetch_raw_samples.sh
 
-swift build --build-tests
+coverage=()
+case "${COVERAGE:-}" in
+    "" | 0) ;;
+    1) coverage=(--enable-code-coverage) ;;
+    *) echo "!! COVERAGE must be 1 or empty, not '$COVERAGE'" >&2; exit 2 ;;
+esac
+
+swift build --build-tests ${coverage[@]+"${coverage[@]}"}
 BIN="$(swift build --show-bin-path)"
-XCTEST="$BIN/SchnellbildPackageTests.xctest"
-mkdir -p "$XCTEST/Contents/Frameworks"
-ditto "$BIN/VLCKit.framework" "$XCTEST/Contents/Frameworks/VLCKit.framework"
+# Every test bundle the build made (a directory with its executable)
+bundles=()
+for bundle in "$BIN"/*.xctest; do
+    [ -d "$bundle/Contents/MacOS" ] || continue
+    mkdir -p "$bundle/Contents/Frameworks"
+    ditto "$BIN/VLCKit.framework" "$bundle/Contents/Frameworks/VLCKit.framework"
+    bundles+=("$bundle")
+done
+if [ "${#bundles[@]}" -eq 0 ]; then
+    echo "!! no test bundle in $BIN" >&2
+    exit 1
+fi
+# This checkout's test bundles, for the watchdog
+XCTEST="$BIN/[^ ]*\.xctest"
 
 timeout="${UNIT_TEST_TIMEOUT:-1200}"
 
 # One run of the tests; its status, or 124 after the timeout
 run_tests() {
-    script -q /dev/null swift test --skip-build "$@" < /dev/null &
+    script -q /dev/null swift test --skip-build ${coverage[@]+"${coverage[@]}"} "$@" < /dev/null &
     local tests=$!
     (
         sleep "$timeout"
@@ -66,7 +92,25 @@ run_tests() {
 }
 
 rm -f "$BIN/.unit-tests-timed-out"
+rm -f "$BIN/codecov/"*.profraw 2>/dev/null || true
 for ((run = 1; run <= repeat; run++)); do
     [ "$repeat" -gt 1 ] && echo "=== run $run of $repeat"
     run_tests "$@"
 done
+
+if [ "${#coverage[@]}" -gt 0 ]; then
+    mkdir -p build/coverage
+    xcrun llvm-profdata merge -sparse "$BIN/codecov/"*.profraw -o build/coverage/swift.profdata
+    objects=()
+    for bundle in "${bundles[@]}"; do
+        for executable in "$bundle/Contents/MacOS/"*; do
+            objects+=(-object "$executable")
+        done
+    done
+    # The first -object is the positional binary llvm-cov asks for
+    xcrun llvm-cov export -summary-only -instr-profile build/coverage/swift.profdata \
+        "${objects[@]:1}" \
+        -ignore-filename-regex='(/Tests/|/UITests/|/Vendor/|/\.build/|/Native/CArchives/unrar/|/Native/CRaw/libraw/)' \
+        > build/coverage/swift.json
+    echo "== coverage summary: build/coverage/swift.json"
+fi
