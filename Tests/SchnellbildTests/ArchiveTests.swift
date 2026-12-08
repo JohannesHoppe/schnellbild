@@ -299,6 +299,43 @@ final class ArchiveTests: XCTestCase {
         }
     }
 
+    /// A protected ZIP still downloading whose last file hasn't arrived: the
+    /// password is asked for (none remembered), told right or wrong by a
+    /// file before it, which is whole, and the right one opens it.
+    func testAProtectedZipStillDownloadingAsksForItsPassword() async throws {
+        let tree = try TempTree(self)
+        try Data(repeating: 7, count: 3000).write(to: try tree.file("src/a.jpg"))
+        try Data(repeating: 8, count: 5000).write(to: try tree.file("src/b.jpg"))
+        try zip(["-P", "secret", "../locked.zip", "a.jpg", "b.jpg"], in: tree.root.appendingPathComponent("src"))
+        let bytes = try Data(contentsOf: tree.root.appendingPathComponent("locked.zip"))
+        // Cut in b's data: a whole, b's header there
+        let header = Data([0x50, 0x4b, 0x03, 0x04])
+        let first = try XCTUnwrap(bytes.range(of: header))
+        let second = try XCTUnwrap(bytes.range(of: header, in: first.upperBound..<bytes.count))
+        let loading = tree.root.appendingPathComponent("loading.zip.crdownload")
+        try bytes.prefix(second.lowerBound + 1200).write(to: loading)
+        let store = ArchiveStore()
+        do {
+            _ = try await store.index(of: loading)
+            XCTFail("protected")
+        } catch ArchiveError.needsPassword {
+        } catch {
+            XCTFail("asks for the password, not: \(error)")
+        }
+        do {
+            _ = try await store.index(of: loading, trying: "wrong")
+            XCTFail("a wrong password")
+        } catch ArchiveError.needsPassword {
+        } catch {
+            XCTFail("a wrong password is told apart on a whole file, not: \(error)")
+        }
+        let index = try await store.index(of: loading, trying: "secret")
+        XCTAssertFalse(index.complete)
+        XCTAssertEqual(index.password, "secret")
+        let a = try await store.data(of: loading.appendingPathComponent("a.jpg"))
+        XCTAssertEqual(a, Data(repeating: 7, count: 3000))
+    }
+
     /// A split ZIP whose middle volume is still being written under its
     /// final name: read in part, then whole once the volume is complete
     /// (looked at again after two seconds),

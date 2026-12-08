@@ -1044,9 +1044,15 @@ final class ArchiveStore: @unchecked Sendable {
             // As the walk just now opened the archive
             let flags = (reader as? RarReader)?.flags.current ?? (solid: false, volume: false)
             let solid = format == .sevenZip || flags.solid
-            let filled = protected.filter { $0.size > 0 }
+            // Read only in part (still downloading, a volume missing): the
+            // last file read may run past what is there; every file before
+            // it is whole and tells a password right or wrong
+            let lastRead = !complete && !capped ? items.last(where: { !$0.isDirectory && $0.source == nil })?.path : nil
+            let whole = protected.filter { $0.path != lastRead }
+            let candidates = whole.isEmpty ? protected : whole
+            let filled = candidates.filter { $0.size > 0 }
             if let probe = filled.first(where: \.passwordChecked)
-                ?? (solid ? filled.first : filled.min(by: { $0.size < $1.size })) ?? protected.first {
+                ?? (solid ? filled.first : filled.min(by: { $0.size < $1.size })) ?? candidates.first {
                 let tries: [String] = candidate.map { [$0] } ?? remembered
                 var cutOff = false
                 guard let working = tries.first(where: {
@@ -1054,11 +1060,11 @@ final class ArchiveStore: @unchecked Sendable {
                     if result == .cutOff { cutOff = true }
                     return result == .opens
                 }) else {
-                    // Read only in part (still downloading, a volume
-                    // missing): the probe's data may not be there, which
-                    // fails the right password as it fails a wrong one. Not
-                    // kept as failed: read again once more of it is there
-                    if cutOff || (!complete && !capped) { throw ArchiveError.incomplete }
+                    // The probe's data not all there: it fails the right
+                    // password as it fails a wrong one. Not kept as failed:
+                    // read again once more of it is there. With nothing
+                    // tried the password is asked for
+                    if cutOff || (!tries.isEmpty && probe.path == lastRead) { throw ArchiveError.incomplete }
                     if candidate == nil {   // all were tried
                         lock.lock(); archive.failed = (version, remembered); lock.unlock()
                         throw ArchiveError.needsPassword

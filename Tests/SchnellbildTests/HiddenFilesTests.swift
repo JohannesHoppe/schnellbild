@@ -378,6 +378,27 @@ final class HiddenFilesTests: XCTestCase {
         XCTAssertEqual(FolderWalk(root: tree.root.appendingPathComponent("nope")).run { _ in true }, .whole)
     }
 
+    /// A folder the walk can't read itself is walked whole (it holds
+    /// nothing the user can reach), also under a path through a link (the
+    /// enumerator names it by its target); one inside it that can't be read
+    /// leaves the walk not whole.
+    func testAnUnreadableFolderIsWholeAndOneInsideGivesUp() throws {
+        let tree = try TempTree(self)
+        let locked = tree.root.appendingPathComponent("locked")
+        try tree.file("locked/a.jpg")
+        try tree.file("top.jpg")
+        let lock = { try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path) }
+        try lock()
+        addTeardownBlock { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        let link = tree.root.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: locked)
+        for breadthFirst in [false, true] {
+            XCTAssertEqual(FolderWalk(root: locked, breadthFirst: breadthFirst).run { _ in true }, .whole, "breadth first \(breadthFirst)")
+            XCTAssertEqual(FolderWalk(root: link, breadthFirst: breadthFirst).run { _ in true }, .whole, "through a link, breadth first \(breadthFirst)")
+            XCTAssertEqual(FolderWalk(root: tree.root, breadthFirst: breadthFirst).run { _ in true }, .gaveUp, "breadth first \(breadthFirst)")
+        }
+    }
+
     /// The search, a folder tile's previews and its emptiness find what they
     /// found before, hidden or shown: AppleDouble files are walked while
     /// shown, but never a picture.
