@@ -398,10 +398,13 @@ actor SuperResolution {
     /// `image` made `UpscaleRule.factor` times larger, opaque, in its own
     /// colour space where that is an RGB one of standard range (else sRGB).
     /// One picture at a time; `urgent` ones before the others waiting.
+    /// A task cancelled (paged on) stops between tiles with
+    /// `CancellationError`, so the picture shown next doesn't wait for it.
     /// `tile`: the tiles' side (tests compare tiles with one session for all).
     func upscale(_ image: CGImage, urgent: Bool, tile: Int = UpscaleRule.tile) async throws -> CGImage {
         await acquire(urgent: urgent)
         defer { finish() }
+        try Task.checkCancellation()
         guard !silent else { throw Failure.noAnswer }
         let width = image.width, height = image.height
         let tileWidth = min(width, tile), tileHeight = min(height, tile)
@@ -430,6 +433,7 @@ actor SuperResolution {
         let ownY = UpscaleRule.owned(ys, length: height, tile: tileHeight)
         for (j, y) in ys.enumerated() {
             for (i, x) in xs.enumerated() {
+                try Task.checkCancellation()
                 // The tile moved to the buffer's origin (Core Image counts
                 // from the bottom, the buffers from the top)
                 let tile = input.transformed(by: CGAffineTransform(translationX: CGFloat(-x), y: CGFloat(-(height - y - tileHeight))))
@@ -506,10 +510,11 @@ actor SuperResolution {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
             once.set(done)
             processor.process(parameters: parameters) { _, error in once.resume(error) }
-            Task.detached {
+            once.setTimer(Task.detached {
                 try? await Task.sleep(for: Self.tileLimit)
+                guard !Task.isCancelled else { return }
                 once.resume(Failure.noAnswer)
-            }
+            })
         }
     }
 
@@ -587,10 +592,21 @@ extension CGImage {
     }
 }
 
-/// A continuation resumed by whichever comes first (the scaler or its time limit).
+/// A continuation resumed by whichever comes first (the scaler or its time
+/// limit); the time limit's task ends with it.
 private final class ResumeOnce: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Void, Error>?
+    private var timer: Task<Void, Never>?
+    private var resumed = false
+
+    func setTimer(_ task: Task<Void, Never>) {
+        lock.lock()
+        let done = resumed
+        if !done { timer = task }
+        lock.unlock()
+        if done { task.cancel() }
+    }
 
     func set(_ continuation: CheckedContinuation<Void, Error>) {
         lock.lock()
@@ -602,7 +618,11 @@ private final class ResumeOnce: @unchecked Sendable {
         lock.lock()
         let continuation = self.continuation
         self.continuation = nil
+        resumed = true
+        let timer = self.timer
+        self.timer = nil
         lock.unlock()
+        timer?.cancel()
         if let error { continuation?.resume(throwing: error) } else { continuation?.resume() }
     }
 }
