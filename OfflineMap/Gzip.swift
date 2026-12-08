@@ -153,10 +153,12 @@ public enum Gzip {
             stream.pointee.dst_size = chunk
             let status = compression_stream_process(stream, 0)
             let produced = chunk - stream.pointee.dst_size
-            out.append(buffer, count: min(produced, limit - out.count))
+            let kept = min(produced, limit - out.count)
+            out.append(buffer, count: kept)
             switch status {
             case COMPRESSION_STATUS_END:
-                return (out, .ended)
+                // (output beyond the limit dropped: it is cut, not whole)
+                return (out, kept < produced ? .short : .ended)
             case COMPRESSION_STATUS_OK:
                 if out.count >= limit { return (out, .short) }
                 // No step forward: the input is used up before the stream's end

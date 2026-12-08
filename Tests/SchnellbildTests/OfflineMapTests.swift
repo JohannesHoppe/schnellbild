@@ -127,6 +127,23 @@ final class OfflineMapTests: XCTestCase {
 
     // MARK: PMTiles
 
+    /// Members unpacking past `Gzip.largestOutput` together, the last one
+    /// ending within the output chunk that crosses it: cut, not damaged,
+    /// with the output up to the limit.
+    func testGzipMembersCrossingTheOutputLimitAreCut() throws {
+        func member(_ data: Data) -> Data {
+            var out = Self.gzip(data).dropLast(8)
+            withUnsafeBytes(of: CRC32.of(data).littleEndian) { out += $0 }
+            withUnsafeBytes(of: UInt32(data.count).littleEndian) { out += $0 }
+            return Data(out)
+        }
+        let first = Data(count: Gzip.largestOutput - 1000), second = Data(count: 2000)
+        let unpacked = try XCTUnwrap(Gzip.unpack(member(first) + member(second)))
+        XCTAssertEqual(unpacked.integrity, .truncated)
+        XCTAssertEqual(unpacked.data.count, Gzip.largestOutput)
+        XCTAssertEqual(Gzip.unpack(member(second))?.integrity, .intact)
+    }
+
     func testTileIDsFollowTheHilbertCurve() {
         XCTAssertEqual(PMTilesArchive.tileID(z: 0, x: 0, y: 0), 0)
         XCTAssertEqual(PMTilesArchive.tileID(z: 1, x: 0, y: 0), 1)
