@@ -191,6 +191,28 @@ final class UpscalingTests: XCTestCase {
 
     // MARK: The scaler (where its model is on this Mac)
 
+    /// A picture whose task was cancelled (paged on) isn't upscaled: the
+    /// scaler stops before its first tile (and between tiles), so the
+    /// picture shown next doesn't wait for it. Holds without a scaler too.
+    func testACancelledUpscaleStopsBeforeTheScaler() async throws {
+        guard #available(macOS 26.0, *) else { throw XCTSkip("the scaler needs macOS 26 or later") }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let image = try XCTUnwrap(context.makeImage())
+        let task = Task { () -> Error? in
+            withUnsafeCurrentTask { $0?.cancel() }
+            do {
+                _ = try await SuperResolution.shared.upscale(image, urgent: true)
+                return nil
+            } catch {
+                return error
+            }
+        }
+        let error = await task.value
+        XCTAssertTrue(error is CancellationError, "\(String(describing: error))")
+    }
+
     /// macOS's scaler on the reference picture and on one of several tiles:
     /// four times the size, not blank, and the same picture as the
     /// reference scaled up with Lanczos (no seam between the tiles).

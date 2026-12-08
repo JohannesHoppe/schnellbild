@@ -216,12 +216,16 @@ enum IntegrityCheck {
         return total > 0 ? total : nil
     }
 
-    /// A PNG ends with its IEND chunk (some writers add bytes after it).
+    /// A PNG ends with its IEND chunk: its length 0, then "IEND", looked
+    /// for in the last `jpegWindow` bytes (some writers and tools add data
+    /// after it, which browsers and ImageIO ignore).
     static func png(_ bytes: ByteSource) -> Integrity {
-        let end = tail(bytes, 64)
-        let iend = Array("IEND".utf8)
-        guard end.count >= 4 else { return .incomplete }
-        for i in 0...(end.count - 4) where Array(end[i..<i + 4]) == iend { return .whole }
+        let end = tail(bytes, jpegWindow)
+        let iend: [UInt8] = [0, 0, 0, 0] + Array("IEND".utf8)
+        guard end.count >= iend.count else { return .incomplete }
+        for i in 0...(end.count - iend.count) where end[i + 4] == 0x49 && end[i..<i + iend.count].elementsEqual(iend) {
+            return .whole
+        }
         return .incomplete
     }
 
