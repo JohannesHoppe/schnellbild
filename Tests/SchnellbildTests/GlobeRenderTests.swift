@@ -178,6 +178,35 @@ final class GlobeRenderTests: XCTestCase {
                                    dark: true, lighting: true, date: summer, clouds: 0.65), "globe-tilted-alps")
     }
 
+    func testTheTiltEasingOutShowsNoJumpWhereThePictureStopsBeingAPurePerspectiveOne() throws {
+        // Near the pole at the largest tilt a degree's mesh cell is wider than
+        // the view; zooming in, the picture turns from the pure perspective
+        // one into the blend between 8.151 and 8.155. The texture follows
+        // the perspective on both sides: the two frames differ as little as
+        // two frames that far apart on one side (about 5 to 7 on average)
+        let small = CGSize(width: 400, height: 300)
+        func scene(_ zoom: Double) -> GlobeScene {
+            GlobeScene(camera: MapCamera(center: Coordinate(latitude: 80.5, longitude: 55), zoom: zoom, pitch: 72), size: small, date: summer)
+        }
+        func pure(_ p: GlobeProjection) -> Bool { Float(p.perspective) > 0.999 && Float(p.flatness) < 0.001 }
+        XCTAssertTrue(pure(scene(8.151).projection))
+        XCTAssertFalse(pure(scene(8.155).projection))
+        let r = try renderer()
+        var frames: [[UInt8]] = []
+        for zoom in [8.151, 8.155] {
+            r.textures.prepareAndWait(for: scene(zoom))
+            let (image, _) = try XCTUnwrap(r.snapshot(scene(zoom), scale: 1))
+            try save(image, "globe-pole-tilt-\(zoom)")
+            frames.append(pixels(image))
+        }
+        var sum = 0
+        for k in 0..<(frames[0].count / 4) {
+            sum += (0..<3).map { abs(Int(frames[0][k * 4 + $0]) - Int(frames[1][k * 4 + $0])) }.max()!
+        }
+        let mean = Double(sum) / Double(frames[0].count / 4)
+        XCTAssertLessThan(mean, 15, "the largest channel's mean difference (about 79 with the texture laid on linearly in the view)")
+    }
+
     func testTheSkyStandsAsTheSiderealTimeSays() throws {
         // Orion behind the Earth: Procyon and the Pleiades on either side, where the sidereal time and precession put them
         let gmst = Astronomy.siderealTime(at: summer)
