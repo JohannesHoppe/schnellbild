@@ -56,6 +56,16 @@ final class SubtitleLinesTests: XCTestCase {
         XCTAssertEqual(ASSText.parse("{\\i1}Hello{\\i0}\\Nyou\\hthere", style: nil, in: script).text, ["Hello", "you\u{00A0}there"])
     }
 
+    /// Crafted text with many openings and no close: read in one pass.
+    func testManyUnclosedBlocksAndTagsReadFast() {
+        let blocks = String(repeating: "{\\", count: 100_000), tags = String(repeating: "<", count: 100_000)
+        let started = Date()
+        XCTAssertEqual(SubtitleReader.plainText(blocks).first?.count, 200_000)
+        XCTAssertEqual(SubtitleReader.plainText(tags + ">").first?.count, 100_001)
+        XCTAssertNil(SubtitleReader.subRipAlignment(blocks))
+        XCTAssertLessThan(Date().timeIntervalSince(started), 2)
+    }
+
     /// SubRip with ASS's override blocks, and `<` that opens no tag.
     func testSubRipTextWithoutTagsAndBlocks() {
         XCTAssertEqual(SubtitleReader.plainText("{\\an8}Sign text"), ["Sign text"])

@@ -99,16 +99,16 @@ enum SubtitleReader {
     /// `\N` and `\n` break the line and `\h` is a space that doesn't.
     static func plainText(_ text: String, escapes: Bool = false) -> [String] {
         let characters = Array(text)
+        let braces = nextIndices(of: "}", in: characters), angles = nextIndices(of: ">", in: characters)
         var out = ""
         var i = 0
         while i < characters.count {
             let c = characters[i]
-            if c == "{", i + 1 < characters.count, characters[i + 1] == "\\",
-               let close = characters[(i + 2)...].firstIndex(of: "}") {
+            if c == "{", i + 2 < characters.count, characters[i + 1] == "\\", let close = braces[i + 2] {
                 i = close + 1
                 continue
             }
-            if c == "<", let close = characters[(i + 1)...].firstIndex(of: ">"),
+            if c == "<", i + 1 < characters.count, let close = angles[i + 1],
                characters[(i + 1)..<close].drop(while: { $0 == "/" }).first?.isLetter == true {
                 i = close + 1
                 continue
@@ -131,9 +131,10 @@ enum SubtitleReader {
     /// nothing. Nil: the bottom centre.
     static func subRipAlignment(_ text: String) -> Int? {
         let characters = Array(text)
+        let braces = nextIndices(of: "}", in: characters)
         var i = 0
         while i + 1 < characters.count {
-            if characters[i] == "{", characters[i + 1] == "\\", let close = characters[(i + 2)...].firstIndex(of: "}") {
+            if characters[i] == "{", characters[i + 1] == "\\", i + 2 < characters.count, let close = braces[i + 2] {
                 let block = characters[(i + 2)..<close]
                 if block.count == 3, block.starts(with: ["a", "n"]), let n = block.last.flatMap({ $0.isASCII ? $0.wholeNumberValue : nil }), (1...9).contains(n) {
                     return n
@@ -144,6 +145,18 @@ enum SubtitleReader {
             i += 1
         }
         return nil
+    }
+
+    /// For each place, where `character` comes next from there on (one
+    /// pass, so text with many openings and no close stays linear).
+    private static func nextIndices(of character: Character, in characters: [Character]) -> [Int?] {
+        var next = [Int?](repeating: nil, count: characters.count)
+        var found: Int?
+        for i in characters.indices.reversed() {
+            if characters[i] == character { found = i }
+            next[i] = found
+        }
+        return next
     }
 }
 
