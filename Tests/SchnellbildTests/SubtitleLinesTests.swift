@@ -313,7 +313,8 @@ final class SubtitleLinesTests: XCTestCase {
         XCTAssertEqual(look.middle, 360 + (shadow + 2.132) / 2, accuracy: 0.01)
         // In a padded picture (1920 × 1088 handed over as 1920 × 1080): scaled by the height's share
         let padded = SubtitleOverlay.vlcLook(width: 1920, height: 1080, decoded: (1920, 1088))
-        XCTAssertEqual(padded.top, 1080 - 43 * 1080 / 1088 - 108 * 0.04 + 1, accuracy: 0.01)
+        let margin: CGFloat = 43 * 1080 / 1088, paddedOutline: CGFloat = 108 * 0.04
+        XCTAssertEqual(padded.top, 1080 - margin - paddedOutline + 1, accuracy: 0.01)
     }
 
     /// A SubRip line at the top right drawn there, a plain one at the bottom.
