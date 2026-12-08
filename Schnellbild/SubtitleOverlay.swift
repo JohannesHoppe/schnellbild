@@ -23,6 +23,14 @@ import CoreImage
 /// every size measured. Each line of several is centred on its own, the
 /// lowest one placed by its ink (descenders too).
 ///
+/// SubRip's `{\anN}` (`SubtitleLine.alignment`) places the line as VLC's
+/// subsdec and text renderer do (`placement`): its box (the ink with its
+/// outline and shadow) 4 % of the height from the top or the bottom, or
+/// centred on the middle, and 4 % of the width from the left or the right,
+/// or centred; the lines of several aligned to the same side. Top, middle,
+/// left and right follow VLC's rules with the bottom's and the centre's
+/// measured extra pixels on the shadow's sides (bottom and right).
+///
 /// ASS as libass (0.17, in our VLCKit) lays it out: each event in its style
 /// changed by its override tags (`ASSText`: `\an`, `\a`, `\pos`, `\b`, `\i`,
 /// `\u`, `\s`, `\c` / `\1c` … `\4c`, `\alpha` / `\1a` … `\4a`, `\fs`, `\fn`,
@@ -64,7 +72,16 @@ enum SubtitleOverlay {
         context.setShouldSmoothFonts(false)
         switch kind {
         case .text:
-            draw(texts, vlcLook(width: width, height: height, decoded: decoded ?? (width, height)), in: context)
+            let look = vlcLook(width: width, height: height, decoded: decoded ?? (width, height))
+            // Lines at different places drawn each at its own, those at one place stacked
+            var groups: [(alignment: Int, texts: [String])] = []
+            for line in running {
+                let alignment = line.alignment ?? 2
+                let texts = line.text.filter { !$0.isEmpty }
+                if let i = groups.firstIndex(where: { $0.alignment == alignment }) { groups[i].texts += texts }
+                else if !texts.isEmpty { groups.append((alignment, texts)) }
+            }
+            for group in groups { draw(group.texts, at: group.alignment, look, in: context) }
         case .ass(let styles):
             drawASS(running, styles, width: width, height: height, in: context)
         }
@@ -90,6 +107,13 @@ enum SubtitleOverlay {
         var bottom: CGFloat
         var centre: CGFloat
         var gap: CGFloat
+        /// For the other alignments: the highest line's ink top at `top`,
+        /// the lines' ink centred on `middle` (y), each line's ink left at
+        /// `left` or right at `right`.
+        var top: CGFloat = 0
+        var middle: CGFloat = 0
+        var left: CGFloat = 0
+        var right: CGFloat = 0
     }
 
     /// VLC's freetype renderer as our VLCKit draws subtitles into the pictures.
@@ -110,24 +134,57 @@ enum SubtitleOverlay {
         let h = CGFloat(height), padded = CGFloat(max(decoded.height, height))
         let bottom = 3.132 + 0.0484 * h + 0.894 * (padded - h) - 1
         let centre = CGFloat(max(decoded.width, width)) * h / padded / 2 - 1.812 - 0.0237 * size
+        // The other places by VLC's rules (substext.h, SpuRegionPlace) in the
+        // padded picture, scaled by the height's share: the box's margins
+        // 4 % of the visible height and width (whole pixels), the box the ink
+        // with its outline on every side and its shadow below and to the
+        // right, and there the pixels the bottom's and the centre's
+        // measurements leave over (2.1 below, 3.6 to the right)
+        let scale = h / padded, outline = size * 0.04
+        let marginV = CGFloat(Int(0.04 * h)), marginH = CGFloat(Int(0.04 * CGFloat(width)))
+        let top = h - marginV * scale - outline
+        let middle = h / 2 + (shadow + 2.132) / 2
+        let left = marginH * scale + outline
+        let right = (CGFloat(width) - marginH) * scale - outline - shadow - 3.624
         return Look(font: font, fill: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1), outline: black,
-                    outlineRadius: size * 0.04, shadow: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 128.0 / 255),
+                    outlineRadius: outline, shadow: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 128.0 / 255),
                     shadowOffset: CGSize(width: shadow, height: shadow),
-                    bottom: bottom, centre: centre, gap: size * 0.04 * 2 + shadow + 1)
+                    bottom: bottom, centre: centre, gap: outline * 2 + shadow + 1,
+                    top: top, middle: middle, left: left, right: right)
     }
 
-    private static func draw(_ texts: [String], _ look: Look, in context: CGContext) {
+    /// Where each line is drawn from (its text position), the lines given
+    /// by their ink's bounds from that position, first to last, at
+    /// `alignment` (numpad, 1 … 9): stacked `look.gap` apart, the last
+    /// lowest, the stack at the bottom, middle or top and each line at the
+    /// left, centre or right.
+    static func placement(_ inks: [CGRect], alignment: Int, _ look: Look) -> [CGPoint] {
+        let alignment = (1...9).contains(alignment) ? alignment : 2
+        let column = (alignment - 1) % 3   // 0 left, 1 centre, 2 right
+        let row = (alignment - 1) / 3      // 0 bottom, 1 middle, 2 top
+        // Each line's ink bottom above the lowest one's
+        var levels = [CGFloat](repeating: 0, count: inks.count)
+        var level: CGFloat = 0
+        for i in inks.indices.reversed() {
+            levels[i] = level
+            level += inks[i].height + look.gap
+        }
+        let stack = max(level - look.gap, 0)
+        let base = row == 0 ? look.bottom : row == 1 ? look.middle - stack / 2 : look.top - stack
+        return zip(inks, levels).map { ink, level in
+            let x = column == 0 ? look.left - ink.minX : column == 1 ? look.centre - ink.midX : look.right - ink.maxX
+            return CGPoint(x: x, y: base + level - ink.minY)
+        }
+    }
+
+    private static func draw(_ texts: [String], at alignment: Int, _ look: Look, in context: CGContext) {
         let attributes: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): look.font,
                                                          NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]
         let lines = texts.map { CTLineCreateWithAttributedString(NSAttributedString(string: $0, attributes: attributes)) }
         context.setLineJoin(.round)
         context.setLineCap(.round)
-        // Bottom up: the last line lowest
-        var level = look.bottom   // the ink's bottom
-        for line in lines.reversed() {
-            let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-            let origin = CGPoint(x: look.centre - ink.midX, y: level - ink.minY)
-            level += ink.height + look.gap
+        let origins = placement(lines.map { CTLineGetBoundsWithOptions($0, .useGlyphPathBounds) }, alignment: alignment, look)
+        for (line, origin) in zip(lines, origins) {
             // Shadow: the outlined glyphs, moved
             if look.shadow.alpha > 0, look.shadowOffset != .zero {
                 stroke(line, at: CGPoint(x: origin.x + look.shadowOffset.width, y: origin.y - look.shadowOffset.height),

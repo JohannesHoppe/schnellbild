@@ -4,7 +4,8 @@ import CoreImage
 
 /// The subtitle lines the app reads itself (`SubtitleReader`), from the UI
 /// tests' fixtures: `tracks.mkv` (SubRip and ASS, a line every 2 s for
-/// 20 s), `tracks.mp4` (two 3GPP timed text tracks), `ramp.mkv` (SubRip).
+/// 20 s), `tracks.mp4` (two 3GPP timed text tracks), `ramp.mkv` (SubRip),
+/// `srtalign.mkv` (SubRip, the second track with `{\an9}`).
 final class SubtitleLinesTests: XCTestCase {
     private func fixture(_ name: String) -> URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -236,7 +237,99 @@ final class SubtitleLinesTests: XCTestCase {
         XCTAssertEqual(styles.style(running.first?.style).marginV, 30)
     }
 
+    /// SubRip's `{\anN}` as VLC's subsdec reads it: the first block that is
+    /// the tag alone, digits 1 … 9; the text without it in any case.
+    func testSubRipAlignment() {
+        XCTAssertEqual(SubtitleReader.subRipAlignment("{\\an8}Sign text"), 8)
+        XCTAssertEqual(SubtitleReader.subRipAlignment("<i>{\\an7}left</i>"), 7)
+        XCTAssertEqual(SubtitleReader.subRipAlignment("{\\i1}a{\\an4}b{\\an9}"), 4, "the first one counts")
+        XCTAssertNil(SubtitleReader.subRipAlignment("plain"))
+        XCTAssertNil(SubtitleReader.subRipAlignment("{\\an8\\i1}more in the block"))
+        XCTAssertNil(SubtitleReader.subRipAlignment("{\\an0}x{\\an10}"))
+        XCTAssertNil(SubtitleReader.subRipAlignment("{\\a6}SSA's"))
+        XCTAssertNil(SubtitleReader.subRipAlignment("{\\an８}"), "ASCII digits only")
+        XCTAssertNil(SubtitleReader.subRipAlignment("{an8} {\\an8"))
+        XCTAssertEqual(SubtitleReader.plainText("{\\an9}top\\Nright", escapes: true), ["top", "right"])
+    }
+
+    /// `srtalign.mkv`'s second track: SubRip lines at the top right.
+    func testMatroskaSubRipLinesWithTheirAlignment() throws {
+        let read = try XCTUnwrap(SubtitleReader.lines(of: fixture("srtalign.mkv"), subtitleIndex: 1, from: 2.5, to: 2.5))
+        XCTAssertEqual(read.kind, .text)
+        XCTAssertEqual(read.lines.first?.text, ["TOP RIGHT"])
+        XCTAssertEqual(read.lines.first?.alignment, 9)
+        let plain = try XCTUnwrap(SubtitleReader.lines(of: fixture("srtalign.mkv"), subtitleIndex: 0, from: 2.5, to: 2.5))
+        XCTAssertEqual(plain.lines.first?.alignment, nil)
+    }
+
     // MARK: The overlay
+
+    /// The placement of text lines at each alignment: at the look's edges,
+    /// stacked the look's gap apart, the last lowest.
+    func testTextLinePlacement() {
+        var look = SubtitleOverlay.vlcLook(width: 1280, height: 720, decoded: (1280, 720))
+        look.gap = 10
+        let inks = [CGRect(x: 2, y: -5, width: 100, height: 40), CGRect(x: 1, y: -10, width: 60, height: 50)]
+        func inkBoxes(_ alignment: Int) -> [CGRect] {
+            zip(inks, SubtitleOverlay.placement(inks, alignment: alignment, look)).map { $0.offsetBy(dx: $1.x, dy: $1.y) }
+        }
+        let bottom = inkBoxes(2)
+        XCTAssertEqual(bottom[1].minY, look.bottom, accuracy: 0.001, "the last line lowest")
+        XCTAssertEqual(bottom[0].minY, bottom[1].maxY + 10, accuracy: 0.001)
+        XCTAssertEqual(bottom[0].midX, look.centre, accuracy: 0.001)
+        XCTAssertEqual(bottom[1].midX, look.centre, accuracy: 0.001)
+        let top = inkBoxes(8)
+        XCTAssertEqual(top[0].maxY, look.top, accuracy: 0.001)
+        XCTAssertEqual(top[0].minY, top[1].maxY + 10, accuracy: 0.001)
+        let middle = inkBoxes(4)
+        XCTAssertEqual((middle[0].maxY + middle[1].minY) / 2, look.middle, accuracy: 0.001)
+        XCTAssertEqual(middle[0].minX, look.left, accuracy: 0.001)
+        XCTAssertEqual(middle[1].minX, look.left, accuracy: 0.001)
+        let right = inkBoxes(3)
+        XCTAssertEqual(right[0].maxX, look.right, accuracy: 0.001)
+        XCTAssertEqual(right[1].maxX, look.right, accuracy: 0.001)
+        XCTAssertEqual(right[1].minY, look.bottom, accuracy: 0.001)
+        XCTAssertEqual(inkBoxes(0), bottom, "no alignment: the bottom centre")
+    }
+
+    /// VLC's margins for the other places at 1280 × 720: 4 % (28 px of the
+    /// height, 51 of the width) to the box of ink, outline and shadow.
+    func testTextLookMargins() {
+        let look = SubtitleOverlay.vlcLook(width: 1280, height: 720, decoded: (1280, 720))
+        let outline = 72 * 0.04, shadow = 0.06 * cos(CGFloat.pi / 4) * 72
+        XCTAssertEqual(look.top, 720 - 28 - outline, accuracy: 0.01)
+        XCTAssertEqual(look.left, 51 + outline, accuracy: 0.01)
+        XCTAssertEqual(look.right, 1280 - 51 - outline - shadow - 3.624, accuracy: 0.01)
+        XCTAssertEqual(look.middle, 360 + (shadow + 2.132) / 2, accuracy: 0.01)
+        // In a padded picture (1920 × 1088 handed over as 1920 × 1080): scaled by the height's share
+        let padded = SubtitleOverlay.vlcLook(width: 1920, height: 1080, decoded: (1920, 1088))
+        XCTAssertEqual(padded.top, 1080 - 43 * 1080 / 1088 - 108 * 0.04, accuracy: 0.01)
+    }
+
+    /// A SubRip line at the top right drawn there, a plain one at the bottom.
+    func testTheOverlayPlacesSubRipLinesByTheirAlignment() throws {
+        func box(_ lines: [SubtitleLine]) throws -> (x0: Int, x1: Int, y0: Int, y1: Int) {
+            let image = try XCTUnwrap(SubtitleOverlay.image(lines, kind: .text, width: 1280, height: 720, decoded: nil))
+            let cg = try XCTUnwrap(CIContext().createCGImage(image, from: image.extent))
+            let bytes = [UInt8](try XCTUnwrap(cg.dataProvider?.data as Data?)), row = cg.bytesPerRow
+            var x0 = Int.max, x1 = -1, y0 = Int.max, y1 = -1
+            for y in 0..<cg.height { for x in 0..<cg.width where bytes[y * row + x * 4 + 3] > 64 {
+                x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
+            } }
+            return (x0, x1, y0, y1)
+        }
+        let plain = try box([SubtitleLine(start: 0, end: 2, text: ["TOP RIGHT"], style: nil)])
+        let topRight = try box([SubtitleLine(start: 0, end: 2, text: ["TOP RIGHT"], style: nil, alignment: 9)])
+        XCTAssertGreaterThan(plain.y0, 600, "plain: at the bottom")
+        XCTAssertLessThan(topRight.y0, 40, "\\an9: at the top")
+        XCTAssertGreaterThan(topRight.y0, 25, "below the 4 % margin")
+        XCTAssertGreaterThan(topRight.x1, 1210, "at the right")
+        XCTAssertLessThan(topRight.x1, 1230, "within the 4 % margin")
+        let both = try box([SubtitleLine(start: 0, end: 2, text: ["TOP RIGHT"], style: nil, alignment: 9),
+                            SubtitleLine(start: 0, end: 2, text: ["TOP RIGHT"], style: nil)])
+        XCTAssertEqual(both.y0, topRight.y0, "each at its own place")
+        XCTAssertEqual(both.y1, plain.y1)
+    }
 
     /// What the overlay drew: the box of its pixels more than a quarter
     /// opaque (y down), and the colour at a point.

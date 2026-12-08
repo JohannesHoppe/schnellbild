@@ -282,6 +282,16 @@ asstags > "$SUBS/tags.ass"
   -metadata:s:s:0 language=eng -metadata:s:s:0 title=English -metadata:s:s:1 language=deu -metadata:s:s:1 title=Tags \
   -disposition:s:0 default -disposition:s:1 0 -t 10 \
   -fflags +bitexact -flags:v +bitexact UITests/Fixtures/asstags.mkv
+
+# srtalign.mkv: 10 s of even grey at 1280 × 720, the English SubRip lines
+# first (the default) and second SubRip lines with {\an9} (top right): the
+# app's own line compared with VLC's where subsdec's alignment puts it.
+lines '{\an9}TOP RIGHT' > "$SUBS/top.srt"
+"$FFMPEG" -loglevel error -y -f lavfi -i "color=c=0x808080:s=1280x720:r=10:d=10" \
+  -i "$SUBS/en.srt" -i "$SUBS/top.srt" -map 0:v -map 1:s -map 2:s -c:v libx264 -pix_fmt yuv420p -g 10 -c:s:0 srt -c:s:1 srt \
+  -metadata:s:s:0 language=eng -metadata:s:s:0 title=English -metadata:s:s:1 language=deu -metadata:s:s:1 title=Oben \
+  -disposition:s:0 default -disposition:s:1 0 -t 10 \
+  -fflags +bitexact -flags:v +bitexact UITests/Fixtures/srtalign.mkv
 draw_hdr
 draw_sound
 draw_teletext

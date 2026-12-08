@@ -175,7 +175,7 @@ final class SubtitleReaderFuzzTests: XCTestCase {
 
     func testDamagedSubtitleFilesNeverTrap() throws {
         var random = SplitMix(state: 1117)
-        let fixtures = [("tracks.mkv", 2), ("asstags.mkv", 2), ("ramp.mkv", 1), ("tracks.mp4", 2)]
+        let fixtures = [("tracks.mkv", 2), ("asstags.mkv", 2), ("ramp.mkv", 1), ("srtalign.mkv", 2), ("tracks.mp4", 2)]
         for (name, tracks) in fixtures {
             let original = try fixture(name)
             for round in 0..<600 {

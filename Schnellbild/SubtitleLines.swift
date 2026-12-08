@@ -3,14 +3,16 @@ import OfflineMap
 import VLCFrames
 
 /// One line of a subtitle track: when it shows, its text (tags taken out,
-/// one string per line of text), and for ASS the style it names and the
-/// event as the file holds it.
+/// one string per line of text), for SubRip where it goes, and for ASS the
+/// style it names and the event as the file holds it.
 struct SubtitleLine: Equatable {
     var start: Double       // seconds
     var end: Double
     var text: [String]
     var style: String?
     var ass: ASSEvent? = nil
+    /// SubRip's `{\anN}`: numpad alignment (1 … 9); nil at the bottom centre.
+    var alignment: Int? = nil
 }
 
 /// An ASS event's own fields: its text with the override tags, its order
@@ -120,6 +122,28 @@ enum SubtitleReader {
         }
         return out.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// Where SubRip text puts its line, as VLC's subsdec reads it: the first
+    /// override block that is `{\anN}` alone (N 1 … 9, numpad: 1 … 3 at the
+    /// bottom, 4 … 6 in the middle, 7 … 9 at the top, each left, centre,
+    /// right); a block with more in it (`{\an8\i1}`) or SSA's `{\aN}` puts
+    /// nothing. Nil: the bottom centre.
+    static func subRipAlignment(_ text: String) -> Int? {
+        let characters = Array(text)
+        var i = 0
+        while i + 1 < characters.count {
+            if characters[i] == "{", characters[i + 1] == "\\", let close = characters[(i + 2)...].firstIndex(of: "}") {
+                let block = characters[(i + 2)..<close]
+                if block.count == 3, block.starts(with: ["a", "n"]), let n = block.last.flatMap({ $0.isASCII ? $0.wholeNumberValue : nil }), (1...9).contains(n) {
+                    return n
+                }
+                i = close + 1
+                continue
+            }
+            i += 1
+        }
+        return nil
     }
 }
 
@@ -730,7 +754,8 @@ enum MatroskaSubtitles {
             return SubtitleLine(start: time, end: end, text: [],
                                 style: String(fields[2]).trimmingCharacters(in: .whitespaces), ass: event)
         }
-        return SubtitleLine(start: time, end: end, text: SubtitleReader.plainText(text, escapes: true), style: nil)
+        return SubtitleLine(start: time, end: end, text: SubtitleReader.plainText(text, escapes: true), style: nil,
+                            alignment: SubtitleReader.subRipAlignment(text))
     }
 
     /// zlib (RFC 1950): its two-byte header, then deflate.
