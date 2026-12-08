@@ -219,8 +219,9 @@ private final class PropertyCollector: NSObject, XMLParserDelegate {
     let wanted: [String: Set<String>]
     var values: [String: String] = [:]
     private var prefixes: [String: [String]] = [:]
-    /// The elements open (whether each is a resource), and the text gathered for the innermost.
-    private var open: [(key: String?, text: String, resource: Bool)] = []
+    /// The elements open (whether each is a resource, whether it hands its
+    /// text to the element around it), and the text gathered for the innermost.
+    private var open: [(key: String?, text: String, resource: Bool, passesText: Bool)] = []
     private static let rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 
     init(wanted: [String: Set<String>]) { self.wanted = wanted }
@@ -259,7 +260,12 @@ private final class PropertyCollector: NSObject, XMLParserDelegate {
         }
         // Its own properties: the elements right inside it
         let own = outer == 1 && open.last?.resource == true && !description && !parseTypeResource
-        open.append((own ? key(namespaceURI, elementName) : nil, "", description || parseTypeResource))
+        let resource = description || parseTypeResource
+        // Only an array's item and the array hand their text on (to the
+        // property they are the value of); any other element inside a
+        // property is a resource of its own, whose text isn't the property's
+        let passesText = !resource && namespaceURI == Self.rdf && ["li", "Alt", "Seq", "Bag"].contains(elementName)
+        open.append((own ? key(namespaceURI, elementName) : nil, "", resource, passesText))
         guard open.count < 64 else { parser.abortParsing(); return }
     }
 
@@ -274,7 +280,7 @@ private final class PropertyCollector: NSObject, XMLParserDelegate {
         let text = element.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if let key = element.key {
             if values[key] == nil, !text.isEmpty { values[key] = text }
-        } else if !open.isEmpty, open[open.count - 1].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        } else if element.passesText, !open.isEmpty, open[open.count - 1].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             // An rdf:li's text goes to the property around it (the first item)
             open[open.count - 1].text = text
         }

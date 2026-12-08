@@ -832,6 +832,31 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertNil(facts.location, "the ingredient's place isn't the photo's")
     }
 
+    /// A resource inside a wanted property (not valid for these properties):
+    /// its text describes that resource and isn't the property's value; an
+    /// rdf:Alt's first item still is.
+    func testTextOfAResourceInsideAPropertyIsntItsValue() throws {
+        func read(_ properties: String) -> XMPMetadata.Facts? {
+            XMPMetadata.read(Data("""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:exif="http://ns.adobe.com/exif/1.0/"
+             xmlns:o="http://example.com/other/">\(properties)</rdf:Description></rdf:RDF></x:xmpmeta>
+            """.utf8))
+        }
+        let nested = read("""
+            <exif:DateTimeOriginal><rdf:Description><o:When>2019-05-05T08:00:00</o:When></rdf:Description></exif:DateTimeOriginal>
+            <exif:GPSLatitude><o:Thing><rdf:Alt><rdf:li>48,51.5N</rdf:li></rdf:Alt></o:Thing></exif:GPSLatitude>
+            <exif:GPSLongitude>2,17.7E</exif:GPSLongitude>
+            <xmp:CreateDate>2024-01-01T10:00:00</xmp:CreateDate>
+            """)
+        XCTAssertEqual(nested?.time, ClockReading.parse("2024-01-01T10:00:00"), "not the nested resource's time")
+        XCTAssertNil(nested?.location, "not the nested resource's latitude")
+        let alt = try XCTUnwrap(read("""
+            <exif:DateTimeOriginal><rdf:Alt><rdf:li xml:lang="x-default">2019-05-05T08:00:00</rdf:li></rdf:Alt></exif:DateTimeOriginal>
+            """))
+        XCTAssertEqual(alt.time, ClockReading.parse("2019-05-05T08:00:00"))
+    }
+
     /// A log of 999 blocks with a fix each: its track reads at most
     /// `trackBlocks` of them, not every block (the stride rounded up).
     func testADJITrackReadsAtMostItsBlocks() throws {
