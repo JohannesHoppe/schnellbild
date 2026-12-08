@@ -367,11 +367,15 @@ private struct AtlasStrip: View, Equatable {
 private struct AtlasTimelineView: View {
     @ObservedObject var atlas: AtlasModel
     @EnvironmentObject var model: BrowserModel
-    /// Where a drag across the track began (a fraction of it), and whether it went beyond a click
-    @State private var dragStart: Double?
-    @State private var dragMoved = false
-    /// Where the handle being dragged lay when the drag began (a fraction of the track)
-    @State private var handleOrigin: Double?
+    /// Whether the drag across the track under way went beyond a click
+    /// (`GestureState`: back to false when a drag ends or is cancelled, so
+    /// every drag starts as a click), and the same for `onEnded`, which
+    /// each drag's first change sets anew
+    @GestureState private var dragMoved = false
+    @State private var endedMoved = false
+    /// Where the handle being dragged lay when the drag began (a fraction
+    /// of the track), nil again once it ends or is cancelled
+    @GestureState private var handleOrigin: Double?
 
     var body: some View {
         VStack(spacing: 4) {
@@ -436,20 +440,16 @@ private struct AtlasTimelineView: View {
             }
             .frame(width: width, height: 44)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                let f = Double(drag.location.x / width)
-                if dragStart == nil { dragStart = Double(drag.startLocation.x / width) }
-                guard let start = dragStart else { return }
-                let chosen = AtlasTimeline.dragRange(start: start, current: f, width: width)
-                if chosen != nil { dragMoved = true }
+            .gesture(DragGesture(minimumDistance: 0).updating($dragMoved) { drag, moved, _ in
+                let chosen = AtlasTimeline.dragRange(start: Double(drag.startLocation.x / width),
+                                                     current: Double(drag.location.x / width), width: width)
+                if chosen != nil { moved = true }
+                endedMoved = moved
                 // Once it went beyond a click it is a drag to its end: back at its start, no range
-                guard dragMoved else { return }
+                guard moved else { return }
                 atlas.range = chosen.map { AtlasTimeline.date(at: $0.lowerBound, span: span)...AtlasTimeline.date(at: $0.upperBound, span: span) }
             }.onEnded { drag in
-                let moved = dragMoved
-                dragStart = nil
-                dragMoved = false
-                if !moved {
+                if !endedMoved {
                     atlas.jump(to: AtlasTimeline.date(at: Double(drag.location.x / width), span: span))
                 }
             })
@@ -486,13 +486,11 @@ private struct AtlasTimelineView: View {
             .frame(width: 16, height: 44)
             .contentShape(Rectangle())
             .offset(x: fraction * width - 8)
-            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+            .gesture(DragGesture(minimumDistance: 0).updating($handleOrigin) { drag, origin, _ in
                 // From where the handle lay when the drag began: `fraction` follows the drag already
-                if handleOrigin == nil { handleOrigin = fraction }
-                let f = AtlasTimeline.handleFraction(origin: handleOrigin ?? fraction, translation: drag.translation.width, width: width)
+                if origin == nil { origin = fraction }
+                let f = AtlasTimeline.handleFraction(origin: origin ?? fraction, translation: drag.translation.width, width: width)
                 move(isStart: isStart, to: AtlasTimeline.date(at: f, span: span), span: span)
-            }.onEnded { _ in
-                handleOrigin = nil
             })
             .toolTip(isStart ? String(localized: "Start of the time shown: drag to the right to leave out what came before") : String(localized: "End of the time shown: drag to the left to leave out what came after"))
             .accessibilityElement()
