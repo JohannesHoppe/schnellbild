@@ -5,7 +5,7 @@ description: Lektorat für alle Texte, die Leute lesen (Website in 20 Sprachen, 
 
 # Lektorat für Schnellbild-Texte
 
-Schnellbilds Texte erscheinen unter dem Namen von Johannes Hoppe (HAUS HOPPE - ITS). Sie müssen nach ihm klingen, nicht nach einem Sprachmodell: Wer Modell-Output kennt, erkennt die Muster sofort, und dann kostet der Text Vertrauen. Die Regeln hier sind die Essenz seiner Schreibrichtlinie und Floskel-Liste (Original im Repo haushoppe-its.de: `docs/schreibrichtlinie.md`, `docs/ki-floskeln.md`), zugeschnitten auf Produkttexte in vielen Sprachen.
+Schnellbilds Texte erscheinen unter dem Namen von Johannes Hoppe (HAUS HOPPE - ITS). Sie müssen nach ihm klingen, nicht nach einem Sprachmodell: Wer Modell-Output kennt, erkennt die Muster sofort, und dann kostet der Text Vertrauen. Die Regeln hier sind die Essenz seiner Schreibrichtlinie und Floskel-Liste (Original in `~/Work/haushoppe-headquarter/haushoppe-its.de/docs/schreibrichtlinie.md` und `docs/ki-floskeln.md` daneben), zugeschnitten auf Produkttexte in vielen Sprachen.
 
 ## So prüfst du
 
@@ -18,7 +18,7 @@ Schnellbilds Texte erscheinen unter dem Namen von Johannes Hoppe (HAUS HOPPE - I
 
 ## Harte Regeln
 
-- **Nie „ehrlich“ als Etikett.** Unsere Texte nennen sich nie selbst ehrlich, fair, transparent, offen, aufrichtig, unvoreingenommen. Das Wort „honest“ (und „ehrlich“) schreiben wir nirgends, auch nicht in Überschriften, Entwürfen oder internen Notizen. Das legt nahe, andere Texte von uns seien es nicht. Die Fakten nennen, das Etikett weglassen: „Schnellbild und IINA nebeneinander“, nicht „fair nebeneinander“; „Was IINA besser kann“, nicht „ehrlich gesagt kann IINA …“. Das gilt in jeder Sprache: honest/honestly, fair/fairly, transparent, candid, unbiased; ehrlich, fair, offen gesagt; honnête/franchement, honesto/sinceramente, onesto/sinceramente, eerlijk, uczciwy/szczerze, ärlig, ærlig, rehellinen, upřímný/poctivý, dürüst, честный/честно, чесний/чесно, 正直/率直, 솔직/정직, 诚实/坦白, 誠實/坦白, 公平/公正.
+- **Nie „ehrlich“ als Etikett.** Unsere Texte nennen sich nie selbst ehrlich, fair, transparent, offen, aufrichtig, unvoreingenommen. Das Wort „honest“ (und „ehrlich“) schreiben wir nirgends, auch nicht in Überschriften, Entwürfen oder internen Notizen; nur diese Regel selbst und die Regel in CLAUDE.md nennen es, damit sie sich prüfen lässt. Das legt nahe, andere Texte von uns seien es nicht. Die Fakten nennen, das Etikett weglassen: „Schnellbild und IINA nebeneinander“, nicht „fair nebeneinander“; „Was IINA besser kann“, nicht „ehrlich gesagt kann IINA …“. Das gilt in jeder Sprache: honest/honestly, fair/fairly, transparent, candid, unbiased; ehrlich, fair, offen gesagt; honnête/franchement, honesto/sinceramente, onesto/sinceramente, eerlijk, uczciwy/szczerze, ärlig, ærlig, rehellinen, upřímný/poctivý, dürüst, честный/честно, чесний/чесно, 正直/率直, 솔직/정직, 诚实/坦白, 誠實/坦白, 公平/公正.
 - **Keine Gedankenstriche** (Halbgeviert- und Geviertstrich, U+2013 und U+2014) als Satzzeichen. Stattdessen Punkt, Komma, Doppelpunkt, Semikolon oder Klammer.
 - **Kein Mittelpunkt „·“ als Trenner**, weder in Titeln noch in Aufzählungen oder Texten der App. Stattdessen Komma, Semikolon oder ein Zeilenumbruch. Trenner in Titeln ist „|“ („Formate | Schnellbild“). Einzige Ausnahme: der koreanische 가운뎃점 in Aufzählungen (이미지·동영상, ZIP·RAR), ein normales Satzzeichen des Koreanischen.
 - **Kein Eigenlob, keine Beteuerung.** Nicht „sorgfältig geprüft“, „gemessen“, „bewiesen“, „belegt“, „nachgeprüft“, „verifiziert“ über die eigene Arbeit. Die Quelle verlinken, das reicht.
