@@ -88,10 +88,16 @@ float4 place(float3 p, float3 v, float lonRel, float latDeg, constant Uniforms &
 
 // The ray from the camera through a point of the view (points from the
 // middle, y up): its origin and direction, the orthographic camera's
-// parallel rays blended into the perspective one's.
+// parallel rays blended into the perspective one's. Blended, the parallel
+// rays start as far above the ground as the perspective camera (focal
+// length / R): the blend then keeps the scale both pictures share in the
+// middle, the parallel share moving a ray (1 - s) · local / R along the
+// ground and the perspective share s · local / R. Purely parallel, where
+// they start changes nothing they meet: 8 radii out.
 void viewRay(float2 local, constant Uniforms &u, thread float3 &origin, thread float3 &dir) {
     float s = u.camPos.w, R = u.viewport.z;
-    float3 oo = (local.x / R) * u.orthoRight.xyz + (local.y / R) * u.orthoUp.xyz + 8 * u.orthoToward.xyz;
+    float height = s > 0 ? 1 + u.camForward.w / R : 8;
+    float3 oo = (local.x / R) * u.orthoRight.xyz + (local.y / R) * u.orthoUp.xyz + height * u.orthoToward.xyz;
     float3 od = -u.orthoToward.xyz;
     float3 pd = normalize(u.camForward.w * u.camForward.xyz + local.x * u.camRight.xyz + local.y * u.camUp.xyz);
     origin = mix(oo, u.camPos.xyz, s);

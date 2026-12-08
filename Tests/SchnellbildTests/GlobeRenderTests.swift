@@ -207,6 +207,29 @@ final class GlobeRenderTests: XCTestCase {
         XCTAssertLessThan(mean, 15, "the largest channel's mean difference (about 79 with the texture laid on linearly in the view)")
     }
 
+    func testTheAirOfABlendedPictureShowsNoRimWhereTheGroundFillsTheView() throws {
+        // Between straight down and the first 10° of tilt the picture blends the
+        // orthographic one into the perspective one. Close in the ground fills
+        // the view, so the air's rim lies beyond it, as in both pictures
+        let small = CGSize(width: 200, height: 150)
+        func rimPixels(_ zoom: Double, _ pitch: Double) throws -> Int {
+            let scene = GlobeScene(camera: MapCamera(center: Coordinate(latitude: 46, longitude: 9), zoom: zoom, pitch: pitch),
+                                   size: small, dark: true, date: summer)
+            let r = try renderer()
+            r.textures.prepareAndWait(for: scene)
+            let (image, _) = try XCTUnwrap(r.snapshot(scene, scale: 1))
+            try save(image, "globe-blended-air-\(zoom)-\(pitch)")
+            let px = pixels(image)
+            return (0..<(px.count / 4)).filter { Int(px[$0 * 4 + 2]) >= 140 && Int(px[$0 * 4 + 2]) > Int(px[$0 * 4]) + 90 }.count
+        }
+        XCTAssertGreaterThan(try rimPixels(0.5, 0), 100, "the rim around the whole Earth, straight down")
+        for (zoom, pitch) in [(2.0, 4.0), (4.0, 8.0), (8.0, 30.0)] {
+            let scene = GlobeScene(camera: MapCamera(center: .init(latitude: 46, longitude: 9), zoom: zoom, pitch: pitch), size: small, date: summer)
+            XCTAssertTrue(scene.projection.perspective > 0.1 && scene.projection.perspective < 0.95, "blended at zoom \(zoom)")
+            XCTAssertEqual(try rimPixels(zoom, pitch), 0, "no rim at zoom \(zoom), \(pitch)° tilt")
+        }
+    }
+
     func testTheSkyStandsAsTheSiderealTimeSays() throws {
         // Orion behind the Earth: Procyon and the Pleiades on either side, where the sidereal time and precession put them
         let gmst = Astronomy.siderealTime(at: summer)
