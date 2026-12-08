@@ -277,6 +277,33 @@ final class ArchiveTests: XCTestCase {
         }
     }
 
+    /// A RAR 3 without its end header (as RAR 1.5 to 4 may be written):
+    /// whole when it ends at the file's end or before zero bytes padding it;
+    /// not whole when it ends in a file's data, inside a header that runs
+    /// past the end or before other bytes.
+    func testAnOldRarWithoutEndHeaderIsWholeBeforeTrailingZeros() async throws {
+        let tree = try TempTree(self)
+        let whole = try Data(contentsOf: fixture("rar3-solid.rar"))
+        let endHeader = Data([0xC4, 0x3D, 0x7B, 0x00, 0x40, 0x07, 0x00])
+        XCTAssertEqual(whole.suffix(7), endHeader)
+        let open = Data(whole.dropLast(7))
+        let cases: [(String, Data, Bool)] = [
+            ("open", open, true),
+            ("zeros", open + Data(count: 512), true),
+            ("fewzeros", open + Data(count: 3), true),
+            ("cut", Data(open.prefix(open.count - 40)), false),
+            ("cutheader", open + Data([0x12, 0x34, 0x74, 0x00, 0x80, 0x40, 0x00, 1, 2]), false),
+            ("fewbytes", open + Data([0x12, 0x34]), false),
+        ]
+        for (name, data, complete) in cases {
+            let url = tree.root.appendingPathComponent(name + ".rar")
+            try data.write(to: url)
+            let index = try? await ArchiveStore.shared.index(of: url)
+            XCTAssertEqual(index?.complete ?? false, complete, name)
+            if complete { XCTAssertNotNil(index, name) }
+        }
+    }
+
     /// A protected ZIP still downloading whose probe entry hasn't arrived
     /// (zeros where its data will be): no password can be told right or
     /// wrong, so the right one isn't turned down.

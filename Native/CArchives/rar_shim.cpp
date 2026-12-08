@@ -16,6 +16,7 @@
 #include <string>
 #include <memory>
 #include <new>
+#include <algorithm>
 #include "unrar/rar.hpp"
 #include "include/CArchives.h"
 
@@ -140,6 +141,28 @@ extern "C" SBRar *sb_rar_open(const char *path, const char *password, int list_o
     return rar.release();
 }
 
+// Whether a RAR 1.5 to 4 archive (headers not encrypted) ends where UnRAR
+// stopped reading headers: at the file's end, or before nothing but zero
+// bytes (padding to a block, as a copy to some media leaves; at most 1 MB
+// of them). A header there that runs past the end, the next one due past
+// it or any other bytes left are not an end
+static bool rar15EndsAt(Archive &arc) {
+    int64 at = arc.CurBlockPos, length = arc.FileLength();
+    if (at > length || length - at > (1 << 20)) return false;
+    int64 saved = arc.File::Tell();
+    arc.File::Seek(at, SEEK_SET);
+    uint8_t chunk[4096];
+    bool zeros = true;
+    for (int64 left = length - at; left > 0 && zeros;) {
+        int got = arc.File::DirectRead(chunk, (size_t)std::min<int64>(left, sizeof(chunk)));
+        if (got <= 0) { zeros = false; break; }
+        for (int i = 0; i < got; i++) if (chunk[i] != 0) { zeros = false; break; }
+        left -= got;
+    }
+    arc.File::Seek(saved, SEEK_SET);
+    return zeros;
+}
+
 extern "C" int sb_rar_next(SBRar *rar, SBRarEntry *entry) {
     std::unique_ptr<RARHeaderDataEx> header(new (std::nothrow) RARHeaderDataEx());
     if (!header) return ERAR_NO_MEMORY;
@@ -160,12 +183,16 @@ extern "C" int sb_rar_next(SBRar *rar, SBRarEntry *entry) {
     // UnRAR ends a file cut short (a download stopped under its final
     // name) as it ends a whole one. A whole one ends with its end header
     // (RAR5 always writes one); a RAR 1.5 to 4 archive may have none and
-    // then ends exactly at the file's end. A cut one ends inside a header,
-    // or where the next header would lie past the file's end
-    if (r == ERAR_END_ARCHIVE) {
+    // then ends at the file's end, or before zero bytes padding it, which
+    // UnRAR reads as a broken header. A cut one ends inside a header, or
+    // where the next header would lie past the file's end
+    {
         Archive &arc = ((DataSet *)rar->handle)->Arc;
-        if (arc.GetHeaderType() != HEAD_ENDARC
-            && (arc.Format == RARFMT50 || arc.CurBlockPos != arc.FileLength())) rar->cutShort = true;
+        bool old = arc.Format != RARFMT50 && arc.GetHeaderType() != HEAD_ENDARC;
+        bool padded = old && !arc.Encrypted && rar15EndsAt(arc);
+        if (r == ERAR_BAD_DATA && padded) r = ERAR_END_ARCHIVE;
+        else if (r == ERAR_END_ARCHIVE && arc.GetHeaderType() != HEAD_ENDARC
+                 && !(old && (arc.CurBlockPos == arc.FileLength() || padded))) rar->cutShort = true;
     }
     bool passwordError = r == ERAR_BAD_PASSWORD || r == ERAR_MISSING_PASSWORD;
     if (r != ERAR_SUCCESS && r != ERAR_END_ARCHIVE && header->FileNameW[0] != 0
