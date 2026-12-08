@@ -73,6 +73,11 @@ class GPLSymbols(unittest.TestCase):
 0000000000000000 U _vbi_decode_vps_pdc""".splitlines()
         self.assertEqual(licenses.gpl_symbols(nm), {})
 
+    def test_vlcs_own_yadif_is_found_even_as_a_local_symbol(self):
+        found = licenses.gpl_symbols(["0000 t _yadif_filter_line_c", "0000 t _RenderYadif",
+                                      "0000 t _RenderX"])
+        self.assertEqual(found, {"Yadif (VLC's deinterlace)": ["_yadif_filter_line_c", "_RenderYadif"]})
+
     def test_an_external_mpeg2_or_x264_function_is_found(self):
         found = licenses.gpl_symbols(["0000 T _mpeg2_init", "0000 T _x264_encoder_open_164"])
         self.assertEqual(set(found), {"libmpeg2", "x264"})

@@ -1,0 +1,112 @@
+deinterlace: without Yadif
+
+VLC's deinterlace module compiles FFmpeg's Yadif filter in from
+modules/video_filter/deinterlace/yadif.h and yadif_template.h, whose headers
+state the GNU GPL version 2 or later, while the module states the LGPL. The
+App Store's terms don't go with the GPL, and Schnellbild ships no code under
+it. The module is built without Yadif (algo_yadif.c, algo_yadif.h, yadif.h,
+yadif_template.h left out of its sources), and the modes "yadif" and
+"yadif2x" are left out of its list, the video output's and libVLC's option
+choices. The app never chooses a mode: "auto" is "x", which stays, as do
+discard, blend, mean, bob, linear, phosphor and ivtc. Applied with patch -p1
+(Scripts/build_vlckit_lgpl.sh).
+
+diff --git a/modules/video_filter/Makefile.am b/modules/video_filter/Makefile.am
+--- a/modules/video_filter/Makefile.am
++++ b/modules/video_filter/Makefile.am
+@@ -124,6 +124,8 @@
+ libdeinterlace_common_la_LDFLAGS = -static
+ noinst_LTLIBRARIES += libdeinterlace_common.la
+ 
++# Changed for Schnellbild on 2026-12-09: Scripts/vlc-patches/0009-deinterlace-without-yadif.patch
++# Without Yadif: yadif.h and yadif_template.h state the GPL 2 or later
+ libdeinterlace_plugin_la_SOURCES = \
+ 	video_filter/deinterlace/deinterlace.c video_filter/deinterlace/deinterlace.h \
+         video_filter/deinterlace/mmx.h \
+@@ -131,8 +133,6 @@
+ 	video_filter/deinterlace/helpers.c video_filter/deinterlace/helpers.h \
+ 	video_filter/deinterlace/algo_basic.c video_filter/deinterlace/algo_basic.h \
+ 	video_filter/deinterlace/algo_x.c video_filter/deinterlace/algo_x.h \
+-	video_filter/deinterlace/algo_yadif.c video_filter/deinterlace/algo_yadif.h \
+-	video_filter/deinterlace/yadif.h video_filter/deinterlace/yadif_template.h \
+ 	video_filter/deinterlace/algo_phosphor.c video_filter/deinterlace/algo_phosphor.h \
+ 	video_filter/deinterlace/algo_ivtc.c video_filter/deinterlace/algo_ivtc.h
+ # inline ASM doesn't build with -O0
+diff --git a/modules/video_filter/deinterlace/deinterlace.c b/modules/video_filter/deinterlace/deinterlace.c
+--- a/modules/video_filter/deinterlace/deinterlace.c
++++ b/modules/video_filter/deinterlace/deinterlace.c
+@@ -362,10 +362,8 @@
+                  { false, false, false, true }, true, true },
+     { "blend", .pf_render_single_pic = RenderBlend,
+                  { false, false, false, false }, true, true },
+-    { "yadif", .pf_render_single_pic = RenderYadifSingle,
+-                 { false, true, false, false }, false, true },
+-    { "yadif2x", .pf_render_ordered = RenderYadif,
+-                 { true, true, false, false }, false, true },
++    /* Changed for Schnellbild on 2026-12-09: Scripts/vlc-patches/0009-deinterlace-without-yadif.patch */
++    /* No Yadif and Yadif (2x): its code states the GPL 2 or later */
+     { "x", .pf_render_single_pic = RenderX,
+                  { false, false, false, false }, false, false },
+     { "phosphor", .pf_render_ordered = RenderPhosphor,
+diff --git a/modules/video_filter/deinterlace/deinterlace.h b/modules/video_filter/deinterlace/deinterlace.h
+--- a/modules/video_filter/deinterlace/deinterlace.h
++++ b/modules/video_filter/deinterlace/deinterlace.h
+@@ -39,7 +39,8 @@
+ /* Local algorithm headers */
+ #include "algo_basic.h"
+ #include "algo_x.h"
+-#include "algo_yadif.h"
++/* Changed for Schnellbild on 2026-12-09: Scripts/vlc-patches/0009-deinterlace-without-yadif.patch */
++/* Without Yadif (algo_yadif, yadif.h: the GPL 2 or later) */
+ #include "algo_phosphor.h"
+ #include "algo_ivtc.h"
+ #include "common.h"
+@@ -51,12 +52,12 @@
+ /** Available deinterlace modes. */
+ static const char *const mode_list[] = {
+     "discard", "blend", "mean", "bob", "linear", "x",
+-    "yadif", "yadif2x", "phosphor", "ivtc" };
++    "phosphor", "ivtc" };
+ 
+ /** User labels for the available deinterlace modes. */
+ static const char *const mode_list_text[] = {
+     N_("Discard"), N_("Blend"), N_("Mean"), N_("Bob"), N_("Linear"), "X",
+-    "Yadif", "Yadif (2x)", N_("Phosphor"), N_("Film NTSC (IVTC)") };
++    N_("Phosphor"), N_("Film NTSC (IVTC)") };
+ 
+ /*****************************************************************************
+  * Data structures
+diff --git a/src/libvlc-module.c b/src/libvlc-module.c
+--- a/src/libvlc-module.c
++++ b/src/libvlc-module.c
+@@ -354,12 +354,14 @@
+     "Deinterlace method to use for video processing.")
+ static const char * const ppsz_deinterlace_mode[] = {
+     "auto", "discard", "blend", "mean", "bob",
+-    "linear", "x", "yadif", "yadif2x", "phosphor",
++    /* Changed for Schnellbild on 2026-12-09: Scripts/vlc-patches/0009-deinterlace-without-yadif.patch */
++    /* No Yadif: the deinterlace module is built without it */
++    "linear", "x", "phosphor",
+     "ivtc"
+ };
+ static const char * const ppsz_deinterlace_mode_text[] = {
+     N_("Auto"), N_("Discard"), N_("Blend"), N_("Mean"), N_("Bob"),
+-    N_("Linear"), "X", "Yadif", "Yadif (2x)", N_("Phosphor"),
++    N_("Linear"), "X", N_("Phosphor"),
+     N_("Film NTSC (IVTC)")
+ };
+ 
+diff --git a/src/video_output/interlacing.c b/src/video_output/interlacing.c
+--- a/src/video_output/interlacing.c
++++ b/src/video_output/interlacing.c
+@@ -47,8 +47,8 @@
+     "bob",
+     "linear",
+     "x",
+-    "yadif",
+-    "yadif2x",
++    /* Changed for Schnellbild on 2026-12-09: Scripts/vlc-patches/0009-deinterlace-without-yadif.patch */
++    /* No Yadif: the deinterlace module is built without it */
+     "phosphor",
+     "ivtc",
+ };

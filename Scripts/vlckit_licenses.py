@@ -86,8 +86,8 @@ def unneeded(module):
             or module.startswith(UNNEEDED_PREFIXES) or module in UNNEEDED or "chromecast" in module)
 
 
-# Third-party code under the GPL that VLC's contrib build can link into
-# VLCKit, by the symbols it defines (a name; a prefix ending in "*"; "*…*"
+# Code under the GPL that VLC's contrib build can link into VLCKit, and GPL
+# files VLC's own modules compile in, by the symbols it defines (a name; a prefix ending in "*"; "*…*"
 # anywhere in the name). The libraries VLC's contrib marks as GPL
 # (contrib/src/*/rules.mak, REQUIRE_GPL) and the GPL files of libraries
 # that are otherwise not.
@@ -107,6 +107,12 @@ GPL_SYMBOLS = {
     "libdvdread": ["_DVDOpen*", "_DVDReadBlocks"], "libdvdnav": ["_dvdnav_*"],
     "libsamplerate": ["_src_new", "_src_process", "_src_simple"], "libvncclient": ["_rfbInitClient", "_rfbGetClient"],
     "aribb24": ["_arib_*"], "libsidplay2": ["*sidplay2*"],
+    # VLC's own deinterlace module compiles FFmpeg's Yadif in from
+    # modules/video_filter/deinterlace/yadif.h and yadif_template.h (GPL-2+
+    # headers, while the module states the LGPL); Scripts/vlc-patches/0009
+    # builds it without them
+    "Yadif (VLC's deinterlace)": ["_yadif_filter_line_c", "_yadif_filter_line_c_16bit",
+                                  "_RenderYadif", "_RenderYadifSingle"],
 }
 
 
