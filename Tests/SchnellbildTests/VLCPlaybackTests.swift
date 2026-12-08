@@ -380,6 +380,31 @@ final class VLCPlaybackTests: XCTestCase {
         XCTAssertLessThan(waited, 3, "the media opened again doesn't wait for the one stopped")
     }
 
+    /// Paused while the hardware media plays on until its first picture
+    /// before opening again in software (`SlowStream`): VLC reporting the
+    /// stopping media playing doesn't undo the pause, which holds the
+    /// hardware media too, and the media opened again stays paused.
+    func testAPauseWhileWaitingForTheFirstPictureHolds() async throws {
+        let url = fixture("tracks.mkv")
+        let data = try Data(contentsOf: url)
+        var openings = 0
+        let control = VLCPlaybackControl(source: .stream(url, {
+            openings += 1
+            return SlowStream(data, fast: openings == 1 ? 4096 : data.count)
+        }), subtitles: true, onStateChange: { _, _ in })
+        defer { control.stop() }
+        control.attach(to: NSView())
+        await waitUntil("waiting to open again in software", timeout: 20) { control.reopening }
+        control.pause()
+        XCTAssertFalse(control.isPlaying)
+        await waitUntil("opened again in software, paused", timeout: 20) {
+            control.output.pictures.media >= 2 && state(of: control) == Self.paused
+        }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(state(of: control), Self.paused)
+        XCTAssertFalse(control.isPlaying)
+    }
+
     /// Resumed paused (`PlaybackPositions`): the control never reports it
     /// playing on its way there.
     func testAVideoResumedPausedIsNeverReportedPlaying() async throws {

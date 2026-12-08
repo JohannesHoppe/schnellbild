@@ -417,7 +417,11 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         pauseOnceOpen = false   // (resumed paused, played before its first picture)
         // A seek made while paused: VLC reports its new place once it plays
         if let pending = pendingSeek { pendingSeek = (pending.target, Date()) }
-        if reopening { return }
+        if reopening {
+            playsOnceReopened = true
+            if waitingToStop { player.play() }
+            return
+        }
         if parsing { playWhenParsed = true; return }
         // Not played yet: the media as prepared (its tracks chosen)
         if !started { startPlaying(); return }
@@ -436,7 +440,12 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     func pause() {
         isPlaying = false
         pausedByUser = true
-        if reopening { return }
+        if reopening {
+            playsOnceReopened = false
+            // (the hardware media playing on until its first picture is held, picture and sound)
+            if waitingToStop { player.pause() }
+            return
+        }
         // (a media VLC hasn't opened yet takes no pause: it pauses once open)
         if !started || awaitingOpen { pauseOnceOpen = true; return }
         player.pause()
@@ -515,7 +524,13 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// Stopped to be opened again in software (`decodeInSoftware`): play,
     /// pause and seeks meanwhile are kept for the new media, not handed to
     /// the player stopping.
-    private var reopening = false
+    private(set) var reopening = false
+    /// Played or paused while `reopening`: the media opened again starts so,
+    /// whatever VLC reports of the one stopping meanwhile.
+    private var playsOnceReopened: Bool?
+    /// `reopening` and the hardware media still playing until its first
+    /// picture (`decodeInSoftware`).
+    private var waitingToStop = false
     /// Where a seek made while `reopening` goes (0 … 1).
     private var seekWhileReopening: Double?
 
@@ -533,12 +548,14 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         guard !softwareDecoding else { return }
         softwareDecoding = true
         reopening = true
+        playsOnceReopened = nil
         seekWhileReopening = nil
         let waits = started && output.pictures.ofMedia == 0 && !hasEnded
             && ![.stopped, .ended, .error].contains(player.state)
         BrowserModel.testLog("vlc: software decoding for subtitles, "
             + (waits ? "waiting for the first picture" : "stopping now") + " | \(BrowserModel.testClock) ms")
         guard waits else { stopToReopen(); return }
+        waitingToStop = true
         Task { @MainActor [weak self] in
             let deadline = Date().addingTimeInterval(Self.outputWait)
             while Date() < deadline {
@@ -547,6 +564,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
                 try? await Task.sleep(for: .milliseconds(10))
             }
             guard let self, self.player.delegate != nil else { return }
+            self.waitingToStop = false
             BrowserModel.testLog("vlc: \(self.output.pictures.ofMedia) pictures in hardware before stopping, state \(self.player.state.rawValue) "
                 + "| \(BrowserModel.testClock) ms")
             self.stopToReopen()
@@ -578,6 +596,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         // opens for the new one, which it does when their form changes
         // (VideoToolbox's to FFmpeg's), not for a video FFmpeg decoded already
         let newFormat = output.opensAnewInSoftware
+        waitingToStop = false
         player.stop()
         BrowserModel.testLog("vlc: stopped to open again, at \(stoppedAt) ms (VLC's last report \(player.time.intValue) ms) "
             + "| \(BrowserModel.testClock) ms")
@@ -594,7 +613,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             var time = stoppedAt
             if let target = self.seekWhileReopening, lengthMs > 0 { time = Int((target * Double(lengthMs)).rounded()) }
             self.seekWhileReopening = nil
-            let playing = self.isPlaying
+            let playing = self.playsOnceReopened ?? self.isPlaying
+            self.playsOnceReopened = nil
             let track = self.subtitleToOpen
             // The app reads the running line only from a file; a stream from an
             // archive opens with the track, which VLC shows from its next line
@@ -1057,14 +1077,14 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
                 isPlaying = false
                 player.pause()
             } else {
-                isPlaying = true
+                isPlaying = playsOnceReopened ?? true
             }
             tracksFound()
         case .ended:
             reachedEnd = true
             endedAtMs = timeReported?.ms
             isPlaying = false
-        case .paused, .error:   isPlaying = false
+        case .paused, .error:   isPlaying = playsOnceReopened ?? false
         case .esAdded:
             tracksFound()
             return
