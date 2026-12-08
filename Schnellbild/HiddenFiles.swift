@@ -9,10 +9,10 @@ import Foundation
 /// that belong to an item shown (XMP sidecars, a video's logs, GPX tracks,
 /// the later volumes of a RAR) are read whether hidden or not.
 enum HiddenFiles {
-    /// The preference (app-wide, every pane and window; off unless turned on).
-    static let shownKey = "showHiddenFiles"
-    /// Every pane reads its folder, search and Atlas again.
-    static let changed = Notification.Name("SchnellbildHiddenFilesChanged")
+    /// The preference (app-wide, every pane and window; off unless turned
+    /// on). On a change every pane reads its folder, search and Atlas again.
+    static let preference = SharedSwitch(key: "showHiddenFiles",
+        changed: Notification.Name("SchnellbildHiddenFilesChanged"), fallback: false)
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var shownNow = false

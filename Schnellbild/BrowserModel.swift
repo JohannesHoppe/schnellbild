@@ -858,6 +858,32 @@ final class NotificationToken {
     deinit { NotificationCenter.default.removeObserver(token) }
 }
 
+/// An app-wide on/off preference every pane of every window follows (those
+/// of the same preferences): stored with a notification to the others, read
+/// at the start, then followed.
+struct SharedSwitch {
+    let key: String
+    let changed: Notification.Name
+    /// The value while nothing is stored.
+    let fallback: Bool
+
+    func value(in defaults: UserDefaults) -> Bool { defaults.object(forKey: key) as? Bool ?? fallback }
+
+    func store(_ value: Bool, in defaults: UserDefaults) {
+        defaults.set(value, forKey: key)
+        NotificationCenter.default.post(name: changed, object: defaults)
+    }
+
+    /// `apply` gets the stored value after every change (from any pane).
+    func follow(_ defaults: UserDefaults, _ apply: @escaping @MainActor @Sendable (Bool) -> Void) -> NotificationToken {
+        let preference = self
+        return NotificationToken(changed, object: defaults) { note in
+            guard let defaults = note.object as? UserDefaults else { return }
+            MainActor.assumeIsolated { apply(preference.value(in: defaults)) }
+        }
+    }
+}
+
 /// A change the app made on disk (rename, trash). One value is applied to
 /// every list the model holds (the folder, the search results, results
 /// still streaming in, the history), so they all agree.
@@ -4533,7 +4559,8 @@ final class BrowserModel: ObservableObject {
 
     // MARK: Previews on folder and archive tiles
 
-    static let folderPreviewsKey = "folderPreviews"
+    static let folderPreviewsSwitch = SharedSwitch(key: "folderPreviews",
+        changed: Notification.Name("SchnellbildFolderPreviewsChanged"), fallback: true)
     /// Folder and archive tiles fan their first photos and videos over
     /// their icon (app-wide, on unless Settings turns previews off for
     /// folders and archives); off, a folder or archive shows
@@ -4542,55 +4569,40 @@ final class BrowserModel: ObservableObject {
     @Published var folderPreviews = true {
         didSet {
             guard folderPreviews != oldValue else { return }
-            defaults.set(folderPreviews, forKey: Self.folderPreviewsKey)
-            NotificationCenter.default.post(name: Self.folderPreviewsChanged, object: defaults)
+            Self.folderPreviewsSwitch.store(folderPreviews, in: defaults)
         }
     }
-    /// Every pane follows a change of the preference (those of the same preferences).
-    static let folderPreviewsChanged = Notification.Name("SchnellbildFolderPreviewsChanged")
     private var folderPreviewsObserver: NotificationToken?
 
     func followFolderPreviews() {
-        folderPreviews = defaults.object(forKey: Self.folderPreviewsKey) as? Bool ?? true
+        folderPreviews = Self.folderPreviewsSwitch.value(in: defaults)
         guard folderPreviewsObserver == nil else { return }
-        let defaults = self.defaults
-        folderPreviewsObserver = NotificationToken(Self.folderPreviewsChanged, object: defaults) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let value = self.defaults.object(forKey: Self.folderPreviewsKey) as? Bool ?? true
-                if self.folderPreviews != value { self.folderPreviews = value }
-            }
+        folderPreviewsObserver = Self.folderPreviewsSwitch.follow(defaults) { [weak self] value in
+            if let self, self.folderPreviews != value { self.folderPreviews = value }
         }
     }
 
     // MARK: The Atlas with the subfolders
 
-    static let atlasSubfoldersKey = "atlasSubfolders"
+    static let atlasSubfoldersSwitch = SharedSwitch(key: "atlasSubfolders",
+        changed: Notification.Name("SchnellbildAtlasSubfoldersChanged"), fallback: true)
     /// The Atlas of a folder shows its subfolders' photos and videos too
     /// (app-wide, on unless turned off; a search's results come from every
     /// subfolder anyway).
     @Published var atlasSubfolders = true {
         didSet {
             guard atlasSubfolders != oldValue else { return }
-            defaults.set(atlasSubfolders, forKey: Self.atlasSubfoldersKey)
-            NotificationCenter.default.post(name: Self.atlasSubfoldersChanged, object: defaults)
+            Self.atlasSubfoldersSwitch.store(atlasSubfolders, in: defaults)
             updateDeep()
         }
     }
-    /// Every pane follows a change of the preference (those of the same preferences).
-    static let atlasSubfoldersChanged = Notification.Name("SchnellbildAtlasSubfoldersChanged")
     private var atlasSubfoldersObserver: NotificationToken?
 
     func followAtlasSubfolders() {
-        atlasSubfolders = defaults.object(forKey: Self.atlasSubfoldersKey) as? Bool ?? true
+        atlasSubfolders = Self.atlasSubfoldersSwitch.value(in: defaults)
         guard atlasSubfoldersObserver == nil else { return }
-        let defaults = self.defaults
-        atlasSubfoldersObserver = NotificationToken(Self.atlasSubfoldersChanged, object: defaults) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let value = self.defaults.object(forKey: Self.atlasSubfoldersKey) as? Bool ?? true
-                if self.atlasSubfolders != value { self.atlasSubfolders = value }
-            }
+        atlasSubfoldersObserver = Self.atlasSubfoldersSwitch.follow(defaults) { [weak self] value in
+            if let self, self.atlasSubfolders != value { self.atlasSubfolders = value }
         }
     }
 
@@ -5469,9 +5481,8 @@ final class BrowserModel: ObservableObject {
     @Published var showHiddenFiles = false {
         didSet {
             guard showHiddenFiles != oldValue, !readingHiddenFiles else { return }
-            defaults.set(showHiddenFiles, forKey: HiddenFiles.shownKey)
             HiddenFiles.shown = showHiddenFiles
-            NotificationCenter.default.post(name: HiddenFiles.changed, object: defaults)
+            HiddenFiles.preference.store(showHiddenFiles, in: defaults)
             hiddenFilesChanged()
         }
     }
@@ -5483,16 +5494,12 @@ final class BrowserModel: ObservableObject {
     /// window) changed it.
     func followHiddenFiles() {
         readingHiddenFiles = true
-        showHiddenFiles = defaults.bool(forKey: HiddenFiles.shownKey)
+        showHiddenFiles = HiddenFiles.preference.value(in: defaults)
         readingHiddenFiles = false
         HiddenFiles.shown = showHiddenFiles
         guard hiddenFilesObserver == nil else { return }
-        hiddenFilesObserver = NotificationToken(HiddenFiles.changed, object: defaults) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let value = self.defaults.bool(forKey: HiddenFiles.shownKey)
-                if self.showHiddenFiles != value { self.showHiddenFiles = value }
-            }
+        hiddenFilesObserver = HiddenFiles.preference.follow(defaults) { [weak self] value in
+            if let self, self.showHiddenFiles != value { self.showHiddenFiles = value }
         }
     }
 
