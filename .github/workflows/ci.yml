@@ -44,6 +44,8 @@ on:
       - 'docs/privacy/index.html'
       - 'docs/de/datenschutz/index.html'
       - 'docs/*/privacy/index.html'
+      # The source mappings MappingTests holds to the code's tables
+      - 'docs/mapping/**'
       # The list of formats the app shows (FormatListTests)
       - 'site/formats.json'
   pull_request:
@@ -85,6 +87,8 @@ on:
       - 'docs/privacy/index.html'
       - 'docs/de/datenschutz/index.html'
       - 'docs/*/privacy/index.html'
+      # The source mappings MappingTests holds to the code's tables
+      - 'docs/mapping/**'
       # The list of formats the app shows (FormatListTests)
       - 'site/formats.json'
   workflow_dispatch:

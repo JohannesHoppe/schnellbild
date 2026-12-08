@@ -177,6 +177,10 @@ final class CIPathsTests: XCTestCase {
                 .replacingOccurrences(of: "https://schnellbild.haushoppe-its.de/", with: "docs/") + "index.html"
             XCTAssertTrue(runs(page, filter), "\(language): a change to \(page), which AboutPanelTests reads, doesn't start CI")
         }
+        // The source mappings, which MappingTests holds to the code's tables
+        for page in ["docs/mapping/README.md", "docs/mapping/B1-keyboard.md"] {
+            XCTAssertTrue(runs(page, filter), "a change to \(page), which MappingTests reads, doesn't start CI")
+        }
         let named = try pathsTheTestsName()
         XCTAssertTrue(named.contains("LICENSE"))
         XCTAssertTrue(named.contains("Scripts/fetch_vlckit.sh"))
