@@ -158,6 +158,9 @@ final class TileAtlas: @unchecked Sendable {
         lock.withLock { keys.prefix(capacity).allSatisfy { resident[$0] != nil || missing.contains($0) } }
     }
 
+    /// The viewers whose tiles are wanted (tests).
+    var viewers: Set<Viewer> { lock.withLock { Set(wantedBy.keys) } }
+
     /// The tiles kept now (tests).
     var kept: Set<Key> { lock.withLock { Set(resident.keys) } }
 

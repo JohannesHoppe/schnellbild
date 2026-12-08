@@ -477,6 +477,8 @@ public final class GlobeTextures: @unchecked Sendable {
     /// its own frame), planned in the order asked
     private var planWaiting: [(key: PlanKey, scene: GlobeScene, viewer: TileAtlas.Viewer)] = []
     private var planning = false
+    /// The views that asked (`prepare`) and aren't gone (`forget`)
+    private var viewers: Set<ObjectIdentifier> = []
 
     init(device: MTLDevice, queue: MTLCommandQueue, map: MapRenderer?, data: GlobeData) {
         self.device = device
@@ -573,6 +575,7 @@ public final class GlobeTextures: @unchecked Sendable {
         mapAtlases[!dark] = nil
         let needHeights = map != nil && heights == nil && !heightsRunning
         if needHeights { heightsRunning = true }
+        if let viewer { viewers.insert(viewer) }
         let planned = plans.last { $0.key == key }?.plan
         if planned == nil, !planWaiting.contains(where: { $0.key == key && $0.viewer == viewer }) {
             planWaiting.append((key, scene, viewer))
@@ -631,7 +634,7 @@ public final class GlobeTextures: @unchecked Sendable {
                 plans.append((key, plan))
                 if plans.count > 8 { plans.removeFirst(plans.count - 8) }
             }
-            request(plan, dark: scene.dark, viewer: viewer)
+            hand(plan, dark: scene.dark, to: viewer)
             // A view whose tiles are all kept already is ready now
             changed()
         }
@@ -643,12 +646,28 @@ public final class GlobeTextures: @unchecked Sendable {
 
     /// A view of the renderer is gone: its tiles may make room for the others'.
     public func forget(viewer: ObjectIdentifier) {
-        let (sat, maps): (TileAtlas?, [TileAtlas]) = lock.withLock {
+        lock.withLock {
+            viewers.remove(viewer)
             planWaiting.removeAll { $0.viewer == viewer }
-            return (satelliteAtlas, Array(mapAtlases.values))
         }
+        forgetInAtlases(viewer)
+    }
+
+    private func forgetInAtlases(_ viewer: ObjectIdentifier) {
+        let (sat, maps): (TileAtlas?, [TileAtlas]) = lock.withLock { (satelliteAtlas, Array(mapAtlases.values)) }
         sat?.forget(viewer)
         maps.forEach { $0.forget(viewer) }
+    }
+
+    /// A plan made off the main thread, handed to the atlases for its
+    /// viewer: one gone meanwhile (`forget` while the plan was made, or
+    /// while its tiles were handed over) wants nothing, else its tiles would
+    /// stay wanted for good and never make room for the other views'.
+    func hand(_ plan: GlobeTilePlan.Plan, dark: Bool, to viewer: TileAtlas.Viewer) {
+        func gone() -> Bool { viewer.map { v in lock.withLock { !viewers.contains(v) } } ?? false }
+        guard !gone() else { return }
+        request(plan, dark: dark, viewer: viewer)
+        if let viewer, gone() { forgetInAtlases(viewer) }
     }
 
     /// Hands the plan's tiles to the atlases (made when first needed).

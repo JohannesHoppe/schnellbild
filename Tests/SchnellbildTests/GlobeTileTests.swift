@@ -162,6 +162,36 @@ final class GlobeTileTests: XCTestCase {
         XCTAssertEqual(atlas.kept, Set(more))
     }
 
+    /// A view that leaves its window while its plan is still being made off
+    /// the main thread: the plan handed over after `forget` leaves no tiles
+    /// wanted for it (they would never make room for the other views').
+    func testAPlanForAViewGoneMeanwhileWantsNothing() throws {
+        let r = try GlobeRenderTests.renderer()
+        let scene = GlobeScene(camera: MapCamera(center: Coordinate(latitude: 45, longitude: 10), zoom: 5), size: size)
+        // The atlases made (by a view of no one in particular)
+        r.textures.prepareAndWait(for: scene)
+        let plan = GlobeTilePlan.plan(for: scene, satellite: true, map: true, satelliteCapacity: GlobeTextures.satelliteCapacity,
+                                      mapCapacity: GlobeTextures.mapCapacity)
+        final class View {}
+        let gone = View(), staying = View()
+        let goneID = ObjectIdentifier(gone), stayingID = ObjectIdentifier(staying)
+        r.textures.prepare(for: scene, viewer: goneID)
+        r.textures.prepare(for: scene, viewer: stayingID)
+        r.textures.forget(viewer: goneID)
+        // Its plan comes back after it is gone
+        r.textures.hand(plan, dark: scene.dark, to: goneID)
+        r.textures.hand(plan, dark: scene.dark, to: stayingID)
+        // (the atlases the plan hands tiles to)
+        let atlases = [plan.satellite.isEmpty ? nil : r.textures.satelliteTiles,
+                       plan.map.isEmpty ? nil : r.textures.mapTiles(dark: scene.dark)].compactMap { $0 }
+        XCTAssertFalse(atlases.isEmpty)
+        for atlas in atlases {
+            XCTAssertFalse(atlas.viewers.contains(goneID), "nothing wanted for the view gone")
+            XCTAssertTrue(atlas.viewers.contains(stayingID), "the other view's tiles still wanted")
+        }
+        r.textures.forget(viewer: stayingID)
+    }
+
     // MARK: Plans
 
     let size = CGSize(width: 1200, height: 800)
