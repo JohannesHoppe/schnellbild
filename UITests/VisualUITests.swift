@@ -498,7 +498,7 @@ final class VisualUITests: SchnellbildUITestCase {
         app.typeKey(" ", modifierFlags: [])
         eventually("playing again", timeout: 20) { self.logSince(log, mark).contains("vlc picture 1 of media 2") }
         let written = logSince(log, mark)
-        XCTAssertTrue(written.contains("vlc: media opened with subtitles \(german)\n"), "opened again with the German track (\(german))")
+        XCTAssertTrue(written.contains("vlc: media opened with subtitles \(german) |"), "opened again with the German track (\(german))")
         let first = probedPictures(in: written).first { $0.media == 2 }
         XCTAssertEqual(first?.text, true, "the German line from 0 on the first picture")
     }
@@ -512,7 +512,7 @@ final class VisualUITests: SchnellbildUITestCase {
         XCTAssertTrue(label.contains("decoding software"), "in software: \(label)")
         XCTAssertTrue(label.contains("media 1, "), "opened once, not again for the subtitles: \(label)")
         XCTAssertTrue(log.contains("vlc: software decoding for subtitles from the start"), "chosen before playing")
-        XCTAssertFalse(log.contains("stopped at"), "never stopped to open it again")
+        XCTAssertFalse(log.contains("stopped to open again"), "never stopped to open it again")
         let first = probedPictures(in: log).filter { $0.media == 1 }
         let withText = first.first { $0.text == true }
         print("first pictures: \(first.map { "\($0.number): \($0.text == true ? "text" : "no text")" }.joined(separator: ", "))")
@@ -699,16 +699,22 @@ final class VisualUITests: SchnellbildUITestCase {
         eventually("opened again in software", timeout: 20) { text(of: video).contains("media 2, ") }
         waitForSoftwarePictures(of: video)
         let written = logSince(log)
-        XCTAssertTrue(written.contains("vlc: tracks not read within"), "played without the tracks")
+        // The control's decisions, the first picture of each media and
+        // VLC's own lines about its video output, with their times
+        let timeline = written.components(separatedBy: "\n").filter { line in
+            line.hasPrefix("vlc: ") || line.hasPrefix("vlc picture 1 of ") || line.hasPrefix("vlc stopped")
+                || ["no vout", "Decoder wait", "vout display"].contains { line.hasPrefix("vlc log: ") && line.contains($0) }
+        }.joined(separator: "\n")
+        XCTAssertTrue(written.contains("vlc: tracks not read within"), "played without the tracks:\n\(timeline)")
         // The first picture shown (in hardware, or in software when the
         // subtitles came before it), with the line running then
         let opening = loggedTime(of: "vlc: opening", in: written)
         let first = loggedTime(of: "vlc picture 1 of media ", in: written)
         if let opening, let first {
             print("VLC with late tracks: first picture \(Int(first - opening)) ms after opening")
-            XCTAssertLessThan(first - opening, 1500, "the first picture doesn't wait for the tracks")
+            XCTAssertLessThan(first - opening, 1500, "the first picture doesn't wait for the tracks:\n\(timeline)")
         } else {
-            XCTFail("opening and first picture logged")
+            XCTFail("opening and first picture logged:\n\(timeline)")
         }
         let software = probedPictures(in: written).filter { $0.media == 2 }
         print("in software: \(software.map { "\($0.number): \($0.text == true ? "text" : "no text")" }.joined(separator: ", "))")

@@ -197,6 +197,7 @@ final class VLCFrameOutput: @unchecked Sendable {   // state behind `lock`; the 
         lock.unlock()
         oldScratch?.deallocate()
         showInEDR(deep && colour?.isHDR == true)
+        BrowserModel.testLog("vlc: output opened, \(source) \(w)x\(h), media \(pictures.media) | \(BrowserModel.testClock) ms")
         _ = Unmanaged.passUnretained(self).retain()   // released by the cleanup callback
         return 1
     }
@@ -699,6 +700,13 @@ final class VLCFrameOutput: @unchecked Sendable {   // state behind `lock`; the 
     }
 
     /// For UI tests: what the output did.
+    /// The media handed over so far and the pictures shown of the last one.
+    var pictures: (media: Int, ofMedia: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (openings, shownOfMedia)
+    }
+
     var diagnostics: String {
         lock.lock()
         let perFrame = callbacks > 0 ? callbackSeconds / Double(callbacks) * 1000 : 0
