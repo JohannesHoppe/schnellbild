@@ -307,13 +307,13 @@ final class SubtitleLinesTests: XCTestCase {
     func testTextLookMargins() {
         let look = SubtitleOverlay.vlcLook(width: 1280, height: 720, decoded: (1280, 720))
         let outline = 72 * 0.04, shadow = 0.06 * cos(CGFloat.pi / 4) * 72
-        XCTAssertEqual(look.top, 720 - 28 - outline, accuracy: 0.01)
+        XCTAssertEqual(look.top, 720 - 28 - outline + 1, accuracy: 0.01)
         XCTAssertEqual(look.left, 51 + outline, accuracy: 0.01)
-        XCTAssertEqual(look.right, 1280 - 51 - outline - shadow - 3.624, accuracy: 0.01)
+        XCTAssertEqual(look.right, 1280 - 51 - outline - shadow - 1.624, accuracy: 0.01)
         XCTAssertEqual(look.middle, 360 + (shadow + 2.132) / 2, accuracy: 0.01)
         // In a padded picture (1920 × 1088 handed over as 1920 × 1080): scaled by the height's share
         let padded = SubtitleOverlay.vlcLook(width: 1920, height: 1080, decoded: (1920, 1088))
-        XCTAssertEqual(padded.top, 1080 - 43 * 1080 / 1088 - 108 * 0.04, accuracy: 0.01)
+        XCTAssertEqual(padded.top, 1080 - 43 * 1080 / 1088 - 108 * 0.04 + 1, accuracy: 0.01)
     }
 
     /// A SubRip line at the top right drawn there, a plain one at the bottom.

@@ -139,13 +139,16 @@ enum SubtitleOverlay {
         // 4 % of the visible height and width (whole pixels), the box the ink
         // with its outline on every side and its shadow below and to the
         // right, and there the pixels the bottom's and the centre's
-        // measurements leave over (2.1 below, 3.6 to the right)
+        // measurements leave over (2.1 below, 1.6 to the right). At the top
+        // and the right VLC's box lies a pixel higher and 2 px further right
+        // than these rules put it (CI, 1280 × 720, `\an9`: VLC's box 26 to 86
+        // from the top, right edge 1196; the app's 27 to 89 and 1194)
         let scale = h / padded, outline = size * 0.04
         let marginV = CGFloat(Int(0.04 * h)), marginH = CGFloat(Int(0.04 * CGFloat(width)))
-        let top = h - marginV * scale - outline
+        let top = h - marginV * scale - outline + 1
         let middle = h / 2 + (shadow + 2.132) / 2
         let left = marginH * scale + outline
-        let right = (CGFloat(width) - marginH) * scale - outline - shadow - 3.624
+        let right = (CGFloat(width) - marginH) * scale - outline - shadow - 1.624
         return Look(font: font, fill: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1), outline: black,
                     outlineRadius: outline, shadow: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 128.0 / 255),
                     shadowOffset: CGSize(width: shadow, height: shadow),
