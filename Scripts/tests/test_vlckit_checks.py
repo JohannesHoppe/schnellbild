@@ -250,6 +250,25 @@ class Contrib(unittest.TestCase):
         problems, _, _ = self.run_check({"_ff_foo_init", "_ff_foo_neon"}, names=("libavcodec.a",))
         self.assertTrue(any("ffmpeg/libavcodec/foo.S states the GPL" in p for p in problems), problems)
 
+    def test_lames_fft_which_names_the_gpl_only_for_its_history_passes(self):
+        # Its header: "a derivative of a routine I once authored and
+        # released under the GPL"; another file saying the same fails
+        history = ("/*\n** it is kind of a derivative of a routine I once authored and\n"
+                   "**       released under the GPL, so it may fall under the free software\n*/\n")
+        self.assertTrue(contrib.states_gpl(history))
+        self.write(os.path.join(self.vlc, "contrib", "src", "lame", "rules.mak"), ".lame: lame\n")
+        lame = os.path.join(self.build, "lame")
+        self.write(os.path.join(lame, "COPYING"), "GNU LIBRARY GENERAL PUBLIC LICENSE\n")
+        self.write(os.path.join(lame, "libmp3lame", "fft.c"), history + "void fht(void) {}\n")
+        self.write(os.path.join(lame, "libmp3lame", "other.c"), history + "void other(void) {}\n")
+        self.write(os.path.join(self.lib, "libmp3lame.a"), "")
+        self.nm["libmp3lame.a"] = "\n/l/libmp3lame.a(fft.o):\n0 T _fht\n\n/l/libmp3lame.a(other.o):\n0 T _other\n"
+        problems, _, _ = self.run_check({"_fht"}, names=("libmp3lame.a",))
+        self.assertEqual(problems, [])
+        problems, _, _ = self.run_check({"_fht", "_other"}, names=("libmp3lame.a",))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("lame/libmp3lame/other.c states the GPL", problems[0])
+
     def test_a_built_gpl_source_of_the_same_name_not_linked_passes(self):
         # Both crc.o built, only the C one's object in the binary
         ffmpeg = os.path.join(self.build, "ffmpeg")

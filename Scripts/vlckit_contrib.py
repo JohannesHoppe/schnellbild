@@ -103,6 +103,13 @@ COMPILED_IN = {
 EXTRA_LICENCE_FILES = {
     "freetype2": ["docs/FTL.TXT", "src/bdf/README", "src/pcf/README"],
 }
+# Sources whose header names the GPL without putting the file under it, by
+# package and path, each with the reason. lame's fft.c tells its history:
+# "a derivative of a routine I once authored and released under the GPL";
+# lame (COPYING) is the LGPL, and the file states no licence of its own.
+NOT_GPL_HEADERS = {
+    ("lame", "libmp3lame/fft.c"): "names the GPL only for an earlier routine it derives from; lame is LGPL",
+}
 # Credits a licence asks for in the documentation, by package: the FreeType
 # License's (docs/FTL.TXT), with the year of the version built
 def freetype_credit(folder):
@@ -373,7 +380,8 @@ def check(vlc, binary_symbols, libraries, build, nm_archive=None):
             for source in sources:
                 relative = os.path.relpath(source, folder)
                 problem = f"{name}({member}): linked, its source {package}/{relative} states the GPL"
-                if states_gpl(index.text(source)[:8000]) and problem not in problems:
+                if ((package, relative) not in NOT_GPL_HEADERS and states_gpl(index.text(source)[:8000])
+                        and problem not in problems):
                     problems.append(problem)
                 report.append(f"{name}({member}) {package}/{relative}")
         report.append(f"{name}: {linked} objects linked")
