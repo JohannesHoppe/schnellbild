@@ -142,13 +142,43 @@ final class ImageFormatTests: XCTestCase {
 
     /// Formats no test can make (camera RAW, AVC in HEIF, AVIF sequences,
     /// a JPEG 2000 code stream) are listed only where ImageIO names a type
-    /// it reads for their extension.
+    /// it reads for their extension (`BrowserModel.imageIOReader`).
     func testTheFormatsWithoutAFixtureAreImageIOs() {
-        let readable = (CGImageSourceCopyTypeIdentifiers() as? [String] ?? []).compactMap(UTType.init)
         for ext in ["avci", "j2c", "nefx", "axr", "cr3", "nef", "arw", "raf", "orf", "rw2", "dng", "pef", "srw"] {
             guard BrowserModel.imageExtensions.contains(ext) else { XCTFail(".\(ext) isn't listed"); continue }
-            let type = UTType(filenameExtension: ext)
-            XCTAssertTrue(readable.contains { type?.conforms(to: $0) == true }, ".\(ext): no ImageIO type reads \(type?.identifier ?? "-")")
+            XCTAssertNotNil(BrowserModel.imageIOReader(of: ext),
+                            ".\(ext): no ImageIO type reads \(UTType(filenameExtension: ext)?.identifier ?? "-")")
+        }
+        // Where ImageIO reads an Olympus RAW only by its kinds (macOS 27), the
+        // RAW type itself counts, the system's wide types don't
+        let readable = Set(CGImageSourceCopyTypeIdentifiers() as? [String] ?? [])
+        if !readable.contains("com.olympus.raw-image"), readable.contains("com.olympus.or-raw-image") {
+            XCTAssertEqual(BrowserModel.imageIOReader(of: "orf")?.conforms(to: UTType("com.olympus.raw-image")!), true)
+        }
+        XCTAssertNil(BrowserModel.imageIOReader(of: "kdc"))
+    }
+
+    /// An Olympus RAW (the ".ori" sample of `Vendor/RawSamples`) named
+    /// ".orf" and ".ori" is a picture, shown full size and as a tile, by
+    /// ImageIO where it reads the extension, else by LibRaw.
+    func testAnOlympusRAWIsShown() async throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Vendor/RawSamples")
+        guard let sample = try? Data(contentsOf: folder.appendingPathComponent("olympus-e-m5-mark-ii.ori")) else {
+            if ProcessInfo.processInfo.environment["CI"] != nil { XCTFail("no RAW samples: Scripts/fetch_raw_samples.sh") }
+            throw XCTSkip("no RAW samples (Scripts/fetch_raw_samples.sh)")
+        }
+        for ext in ["orf", "ori"] {
+            let url = dir.appendingPathComponent("camera.\(ext)")
+            try sample.write(to: url)
+            XCTAssertEqual(kind(of: url), .image, ext)
+            XCTAssertNotEqual(RawDecoder.extensions.contains(ext), BrowserModel.imageIOReads(ext), ext)
+            guard case .success? = await FullImageView.decode(url, pages: nil, page: 0, maxPixel: 1024, kept: nil) else {
+                XCTFail(".\(ext): not shown"); continue
+            }
+            let tile = await ThumbnailCache.shared.thumbnail(for: url, side: 128)
+            XCTAssertNotNil(tile, ".\(ext): tile")
+            XCTAssertNotEqual(tile?.accessibilityDescription, ThumbnailCache.fileIcon, ".\(ext): a picture as its tile")
         }
     }
 

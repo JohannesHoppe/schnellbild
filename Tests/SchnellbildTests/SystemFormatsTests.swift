@@ -27,10 +27,9 @@ final class SystemFormatsTests: XCTestCase {
         say("AVFoundation plays " + AVURLAsset.audiovisualTypes().map(\.rawValue).sorted().joined(separator: " "))
 
         // The app's picture extensions and the ImageIO type each one names
-        let types = readable.compactMap(UTType.init)
         for ext in BrowserModel.imageExtensions.sorted() {
             let named = UTType(filenameExtension: ext)
-            let reader = types.first { named?.conforms(to: $0) == true }
+            let reader = BrowserModel.imageIOReader(of: ext)
             say("extension .\(ext): \(named?.identifier ?? "no type") → \(reader?.identifier ?? "not ImageIO's")")
         }
     }

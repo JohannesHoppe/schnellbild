@@ -2291,16 +2291,26 @@ final class BrowserModel: ObservableObject {
         "rw2", "rwl", "raw", "pef", "srw", "3fr", "fff", "erf", "dcr", "mos", "mrw", "iiq", "dxo"
     ]).union(systemImageExtensions.filter(imageIOReads)).union(PictureDecoders.extensions)
 
-    /// Read by ImageIO from macOS 26 on, not by macOS 15 (`SystemFormatsTests`
-    /// on both): DICOM, Olympus' ".ori". Pictures only where this macOS
+    /// Read by ImageIO on macOS 26 and 27, not by macOS 15 (`SystemFormatsTests`):
+    /// DICOM, Olympus' ".ori". Pictures only where this macOS
     /// reads them, else other files.
     nonisolated static let systemImageExtensions: Set<String> = ["dcm", "dicom", "ori"]
 
-    /// Whether ImageIO reads a type that the extension's type is.
-    nonisolated static func imageIOReads(_ ext: String) -> Bool {
-        guard let type = UTType(filenameExtension: ext), !type.isDynamic else { return false }
+    /// Whether ImageIO reads files of the extension (`imageIOReader`).
+    nonisolated static func imageIOReads(_ ext: String) -> Bool { imageIOReader(of: ext) != nil }
+
+    /// The type ImageIO reads files of the extension by: one the
+    /// extension's type is, else one of a vendor's that is a kind of the
+    /// extension's type. ImageIO on macOS 27 names Olympus' kinds of RAW
+    /// (`com.olympus.or-raw-image`, `com.olympus.sr-raw-image`) and not
+    /// `com.olympus.raw-image`, the type of ".orf" and ".ori", and tells a
+    /// file's kind by its content. A system type (public.*) is too wide for
+    /// that: one kind of it read says nothing of the others.
+    nonisolated static func imageIOReader(of ext: String) -> UTType? {
+        guard let type = UTType(filenameExtension: ext), !type.isDynamic else { return nil }
         let readable = (CGImageSourceCopyTypeIdentifiers() as? [String] ?? []).compactMap(UTType.init)
-        return readable.contains { type.conforms(to: $0) }
+        return readable.first { type.conforms(to: $0) }
+            ?? (type.identifier.hasPrefix("public.") ? nil : readable.first { $0.conforms(to: type) })
     }
     nonisolated static let videoExtensions: Set<String> = [
         "mp4", "mov", "qt", "m4v", "f4v", "insv", "360", "avi", "divx", "mkv", "webm", "m2ts", "mts", "m2t",
