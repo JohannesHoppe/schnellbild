@@ -162,14 +162,62 @@ enum EmbeddedPreview {
     /// The largest XMP thumbnail looked at (base64 characters).
     static let largestThumbnail = 16 << 20
 
-    /// The first XMP thumbnail (`xmpGImg:image`, as an element or an
-    /// attribute) that ImageIO reads as a picture. Each byte is looked
-    /// through about once, however many markers a file holds: the end
-    /// searched for a value is remembered as absent up to where it was
-    /// looked for, and a marker inside a value looked at isn't one.
-    /// Stops when its task is cancelled.
+    /// XMP's namespace of the thumbnail's fields (Adobe's XMP
+    /// documentation, "Thumbnails": preferred prefix `xmpGImg`).
+    static let thumbnailNamespace = "http://ns.adobe.com/xap/1.0/g/img/"
+
+    /// The first XMP thumbnail (`xmpGImg:image`, or the `image` field under
+    /// another prefix the data binds to `thumbnailNamespace`, as an element
+    /// or an attribute) that ImageIO reads as a picture.
     static func xmpThumbnail(in data: Data) -> Data? {
-        let marker = Data("xmpGImg:image".utf8)
+        for prefix in thumbnailPrefixes(in: data) {
+            if let found = xmpThumbnail(in: data, marker: Data((prefix + ":image").utf8)) { return found }
+        }
+        return nil
+    }
+
+    /// `xmpGImg` and the other prefixes the data binds to
+    /// `thumbnailNamespace` (`xmlns:name="…"` or with single quotes, spaces
+    /// around "=" allowed), at most 8.
+    static func thumbnailPrefixes(in data: Data) -> [String] {
+        var prefixes = ["xmpGImg"]
+        let uri = Data(thumbnailNamespace.utf8)
+        let start = data.startIndex
+        func isSpace(_ b: UInt8) -> Bool { b == 0x20 || b == 0x09 || b == 0x0A || b == 0x0D }
+        func isNameByte(_ b: UInt8) -> Bool {
+            switch b {
+            case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "0")...UInt8(ascii: "9"),
+                 UInt8(ascii: "-"), UInt8(ascii: "_"), UInt8(ascii: "."), 0x80...0xFF: return true
+            default: return false
+            }
+        }
+        var from = start
+        while !Task.isCancelled, prefixes.count < 8, let found = data.range(of: uri, in: from..<data.endIndex) {
+            from = found.upperBound
+            var at = found.lowerBound - 1
+            guard at >= start, data[at] == UInt8(ascii: "\"") || data[at] == UInt8(ascii: "'"),
+                  found.upperBound < data.endIndex, data[found.upperBound] == data[at] else { continue }
+            at -= 1
+            while at >= start, isSpace(data[at]) { at -= 1 }
+            guard at >= start, data[at] == UInt8(ascii: "=") else { continue }
+            at -= 1
+            while at >= start, isSpace(data[at]) { at -= 1 }
+            let nameEnd = at + 1
+            while at >= start, isNameByte(data[at]) { at -= 1 }
+            guard at - 5 >= start, nameEnd > at + 1, data[at] == UInt8(ascii: ":"),
+                  data[(at - 5)..<at].elementsEqual("xmlns".utf8) else { continue }
+            let name = String(decoding: data[(at + 1)..<nameEnd], as: UTF8.self)
+            if !prefixes.contains(name) { prefixes.append(name) }
+        }
+        return prefixes
+    }
+
+    /// The first thumbnail after `marker` that ImageIO reads. Each byte is
+    /// looked through about once, however many markers a file holds: the
+    /// end searched for a value is remembered as absent up to where it was
+    /// looked for, and a marker inside a value looked at isn't one. Stops
+    /// when its task is cancelled.
+    private static func xmpThumbnail(in data: Data, marker: Data) -> Data? {
         var from = data.startIndex
         // Per closing byte (`<`, `"`, `'`): none of it before this index
         var absentUntil: [UInt8: Int] = [:]
@@ -208,8 +256,10 @@ enum EmbeddedPreview {
     static let largestPreviewPixels = 64_000_000
 
     /// An EPSI preview (`%%BeginPreview: width height depth lines`, then
-    /// hexadecimal in comment lines up to `%%EndPreview`, rows from the
-    /// top, 0 white) as a grey Netpbm picture.
+    /// hexadecimal in comment lines up to `%%EndPreview`, 0 white) as a
+    /// grey Netpbm picture. The first row is the top one, as Ghostscript's
+    /// `ps2epsi` writes it (its `bit` device's rows from the page's top);
+    /// TN 5002's words put (0,0) at the lower left.
     static func epsiPreview(in data: Data) -> Data? {
         guard let found = data.range(of: Data("%%BeginPreview:".utf8)) else { return nil }
         guard let lineEnd = data[found.upperBound...].firstIndex(where: { $0 == 0x0A || $0 == 0x0D }) else { return nil }
@@ -224,18 +274,21 @@ enum EmbeddedPreview {
         var bits = [UInt8]()
         bits.reserveCapacity(needed)
         var high: UInt8?
-        var atLineStart = true, inComment = false
-        scan: for byte in data[lineEnd...] {
-            if byte == 0x0A || byte == 0x0D { atLineStart = true; inComment = false; continue }
+        var atLineStart = true
+        let end = Data("%%EndPreview".utf8)
+        var i = lineEnd
+        scan: while i < data.endIndex {
+            let byte = data[i]
+            i += 1
+            if byte == 0x0A || byte == 0x0D { atLineStart = true; continue }
             if atLineStart {
                 atLineStart = false
-                // "%%EndPreview" ends it; every line of data begins with "%"
-                if byte != UInt8(ascii: "%") { break scan }
-                inComment = true
+                // Every line of data begins with "%"; "%%EndPreview" ends them
+                if byte != UInt8(ascii: "%") || data[(i - 1)...].starts(with: end) { break scan }
                 continue
             }
-            guard inComment else { continue }
-            if byte == UInt8(ascii: "%") { break scan }
+            // TN 5002: every other character that isn't hexadecimal, a
+            // percent character too, is ignored
             guard let nibble = hexValue(byte) else { continue }
             if let h = high {
                 bits.append(h << 4 | nibble)
@@ -299,6 +352,11 @@ enum EmbeddedPreview {
             at += 1
         }
         // One whitespace character before the bits
+        // A comment may follow the height before that character (it ends
+        // at a CR or LF, which is then the one)
+        while at < data.endIndex, data[at] == UInt8(ascii: "#") {
+            while at < data.endIndex, data[at] != 0x0A, data[at] != 0x0D { at += 1 }
+        }
         guard numbers.count == 2, at < data.endIndex else { return nil }
         at += 1
         let width = numbers[0], height = numbers[1]
@@ -320,25 +378,43 @@ enum EmbeddedPreview {
 
     /// A JPEG 2000 code stream (ISO/IEC 15444-1 annex A: SOC FF4F, then the
     /// SIZ marker FF51 with the picture's size and components) inside the
-    /// boxes of a JP2 file (annex I): signature, file type, header (image
-    /// header, colour: sRGB or grey), the code stream. nil when the data
-    /// isn't a code stream or its SIZ marker is short.
+    /// boxes of a JP2 file (annex I): signature, file type, header, the code
+    /// stream. The header as OpenJPEG's JP2 writer makes it: the image
+    /// header (its BPC the components' bits, 255 when they differ, then a
+    /// bits per component box with each one's), the colour (sRGB for 3 or
+    /// more components, else grey, as OpenJPEG's tools read 3 and 4 as RGB
+    /// and RGBA, 1 and 2 as grey and grey with alpha: the code stream names
+    /// no colour space), with 2 or 4 components a channel definition box
+    /// whose last component is the alpha. nil when the data isn't a code
+    /// stream or its SIZ marker is short.
     static func jpeg2000File(around data: Data) -> Data? {
-        let bytes = [UInt8](data.prefix(64))
-        guard bytes.count >= 42, bytes[0] == 0xFF, bytes[1] == 0x4F, bytes[2] == 0xFF, bytes[3] == 0x51 else { return nil }
-        func be32(_ at: Int) -> Int { Int(bytes[at]) << 24 | Int(bytes[at + 1]) << 16 | Int(bytes[at + 2]) << 8 | Int(bytes[at + 3]) }
-        // After SIZ's marker: Lsiz, Rsiz, Xsiz, Ysiz, XOsiz, YOsiz, the tiles' four, Csiz, then each component's Ssiz
+        let head = [UInt8](data.prefix(42))
+        guard head.count == 42, head[0] == 0xFF, head[1] == 0x4F, head[2] == 0xFF, head[3] == 0x51 else { return nil }
+        func be32(_ at: Int) -> Int { Int(head[at]) << 24 | Int(head[at + 1]) << 16 | Int(head[at + 2]) << 8 | Int(head[at + 3]) }
+        // After SIZ's marker: Lsiz, Rsiz, Xsiz, Ysiz, XOsiz, YOsiz, the tiles' four, Csiz, then each component's Ssiz, XRsiz, YRsiz
         let width = be32(8) - be32(16), height = be32(12) - be32(20)
-        let components = Int(bytes[40]) << 8 | Int(bytes[41])
-        guard width > 0, height > 0, components > 0, components < 16_384, bytes.count > 42 else { return nil }
-        let depth = bytes[42]   // bits less one, high bit: signed
+        let components = Int(head[40]) << 8 | Int(head[41])
+        guard width > 0, height > 0, components > 0, components < 16_384 else { return nil }
+        let siz = [UInt8](data.prefix(42 + 3 * components))
+        guard siz.count == 42 + 3 * components else { return nil }
+        // Each component's bits less one, high bit: signed
+        let depths = (0..<components).map { siz[42 + 3 * $0] }
+        let sameDepth = depths.allSatisfy { $0 == depths[0] }
         func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
             let size = 8 + payload.count
             return [UInt8(size >> 24 & 0xFF), UInt8(size >> 16 & 0xFF), UInt8(size >> 8 & 0xFF), UInt8(size & 0xFF)] + Array(type.utf8) + payload
         }
         func u32(_ v: Int) -> [UInt8] { [UInt8(v >> 24 & 0xFF), UInt8(v >> 16 & 0xFF), UInt8(v >> 8 & 0xFF), UInt8(v & 0xFF)] }
-        let header = box("ihdr", u32(height) + u32(width) + [UInt8(components >> 8), UInt8(components & 0xFF), depth, 7, 0, 0])
-            + box("colr", [1, 0, 0] + u32(components >= 3 ? 16 : 17))
+        func u16(_ v: Int) -> [UInt8] { [UInt8(v >> 8 & 0xFF), UInt8(v & 0xFF)] }
+        var header = box("ihdr", u32(height) + u32(width) + u16(components) + [sameDepth ? depths[0] : 255, 7, 0, 0])
+        if !sameDepth { header += box("bpcc", depths) }
+        header += box("colr", [1, 0, 0] + u32(components >= 3 ? 16 : 17))
+        if components == 2 || components == 4 {
+            // Cn, Typ (0 colour, 1 opacity), Asoc (the colour's number, 0 the whole picture)
+            let colours = components - 1
+            let channels = (0..<colours).flatMap { u16($0) + u16(0) + u16($0 + 1) } + u16(colours) + u16(1) + u16(0)
+            header += box("cdef", u16(components) + channels)
+        }
         var file = box("jP  ", [0x0D, 0x0A, 0x87, 0x0A]) + box("ftyp", Array("jp2 ".utf8) + u32(0) + Array("jp2 ".utf8))
         file += box("jp2h", header)
         let length = 8 + data.count
@@ -395,7 +471,8 @@ enum EmbeddedPreview {
             guard let postScript = dos.postScript, (try? handle.seek(toOffset: UInt64(postScript.lowerBound))) != nil else { return nil }
             start = (try? handle.read(upToCount: min(lookedAt, postScript.count))) ?? Data()
         } else {
-            guard head.starts(with: Data("%!PS".utf8)) else { return nil }
+            // TN 5002: a file whose first two bytes are "%!" is PostScript
+            guard head.starts(with: Data("%!".utf8)) else { return nil }
             start = head + ((try? handle.read(upToCount: lookedAt - head.count)) ?? Data())
         }
         let carries = start.range(of: Data("%%BeginPreview:".utf8)) != nil || start.range(of: Data("xmpGImg:image".utf8)) != nil
