@@ -310,8 +310,11 @@ enum TimedText {
         var text: String
         if raw.count > 2, (raw[0] == 0xFE && raw[1] == 0xFF) || (raw[0] == 0xFF && raw[1] == 0xFE) {
             let big = raw[0] == 0xFE
-            let units = stride(from: 2, to: raw.count - 1, by: 2).map {
-                big ? UInt16(raw[$0]) << 8 | UInt16(raw[$0 + 1]) : UInt16(raw[$0 + 1]) << 8 | UInt16(raw[$0])
+            var units: [UInt16] = []
+            for at in stride(from: 2, to: raw.count - 1, by: 2) {
+                let high: UInt16 = UInt16(big ? raw[at] : raw[at + 1])
+                let low: UInt16 = UInt16(big ? raw[at + 1] : raw[at])
+                units.append(high << 8 | low)
             }
             text = String(decoding: units, as: UTF16.self)
         } else {
@@ -353,7 +356,12 @@ enum TimedText {
             }
             boxes = Array(boxes[Int(size)...])
         }
-        let fallback = colour.map { [UInt8($0 >> 24), UInt8($0 >> 16 & 0xFF), UInt8($0 >> 8 & 0xFF), UInt8($0 & 0xFF)] }
+        var fallback: [UInt8]?
+        if let colour {
+            let red = UInt8(colour >> 24), green = UInt8(colour >> 16 & 0xFF)
+            let blue = UInt8(colour >> 8 & 0xFF), alpha = UInt8(colour & 0xFF)
+            fallback = [red, green, blue, alpha]
+        }
         var styleOf = [TextRun](repeating: TextRun(text: "", colour: fallback), count: scalars.count)
         for stretch in stretches where stretch.run != TextRun(text: "") {
             let low = max(stretch.start, 0), high = min(stretch.end, scalars.count - 1)
@@ -1415,7 +1423,8 @@ enum MatroskaSubtitles {
     static func inflate(_ data: Data) -> Data? {
         guard data.count > 2 else { return nil }
         let cmf = data[data.startIndex], flg = data[data.startIndex + 1]
-        guard cmf & 0x0F == 8, (UInt16(cmf) << 8 | UInt16(flg)) % 31 == 0, flg & 0x20 == 0 else { return nil }
+        let check: UInt16 = UInt16(cmf) << 8 | UInt16(flg)
+        guard cmf & 0x0F == 8, check % 31 == 0, flg & 0x20 == 0 else { return nil }
         let deflated = data.dropFirst(2)
         let out = RawDeflate.decode(deflated, capacity: min(max(deflated.count * 8, 4096), 4 << 20))
         return out.isEmpty ? nil : out

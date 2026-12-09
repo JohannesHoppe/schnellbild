@@ -557,8 +557,20 @@ enum SubtitleOverlay {
         var baseline: CGFloat
         var left: CGFloat
         if let position = parsed.position {
-            let baseX: CGFloat = halign == 1 ? minX : halign == 2 ? (minX + maxX) / 2 : halign == 3 ? maxX : 0
-            let baseY: CGFloat = valign == 4 ? minY : valign == 8 ? (minY + maxY) / 2 : valign == 0 ? maxY : 0
+            let baseX: CGFloat
+            switch halign {
+            case 1: baseX = minX
+            case 2: baseX = (minX + maxX) / 2
+            case 3: baseX = maxX
+            default: baseX = 0
+            }
+            let baseY: CGFloat
+            switch valign {
+            case 4: baseY = minY
+            case 8: baseY = (minY + maxY) / 2
+            case 0: baseY = maxY
+            default: baseY = 0
+            }
             left = CGFloat(position.x) * xScale - baseX
             baseline = CGFloat(position.y) * yScale - baseY
         } else {

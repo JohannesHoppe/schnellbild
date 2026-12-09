@@ -510,8 +510,7 @@ enum B4Contracts {
         rows.append(Contract("B4-50", variants: both) { _ in
             // '0010', PTS[32..30], marker, PTS[29..15], marker, PTS[14..0], marker
             let pts: Int64 = (1 << 32) | (0x5555 << 15) | 0x2AAA
-            let bytes: [UInt8] = [0x21 | UInt8((pts >> 29) & 0x0E), UInt8((pts >> 22) & 0xFF), UInt8(((pts >> 14) & 0xFE) | 1),
-                                  UInt8((pts >> 7) & 0xFF), UInt8(((pts << 1) & 0xFE) | 1)]
+            let bytes: [UInt8] = B4.ptsBytes(pts)
             try expect(TransportIndex.pesHeader([0, 0, 1, 0xE0, 0, 0, 0x80, 0x80, 5] + bytes)?.pts, pts, "33 bits")
         })
         rows.append(Contract("B4-51", variants: both) { _ in
@@ -527,7 +526,7 @@ enum B4Contracts {
         })
         rows.append(Contract("B4-53", variants: both) { variant in
             let index: (([B4.Packet]) throws -> [TransportIndex.Frame]) = { try TransportIndex(B4.Reader(B4.ts(variant, B4.tables() + $0))).frames(inChunk: 0) }
-            let sps = B4.nal(0x67, B4.bits("01000010" + "00000000" + "00011110" + "1" + "1" + "1" + "1" + "010" + "0" + "0001000" + "00110" + "1" + "1"))
+            let sps = B4.nal(0x67, B4.bits(["01000010", "00000000", "00011110", "1", "1", "1", "1", "010", "0", "0001000", "00110", "1", "1"].joined()))
             let aud = B4.nal(0x09, [0xF0])
             // Several access units in one PES (the PTS is the first's)
             let several = try index(B4.split(B4.pes(pts: 0, aud + sps + B4.nal(0x65, [0x88, 0x84]))) + B4.split(B4.pes(pts: 3600, aud + B4.nal(0x41, [0x9A]) + aud + B4.nal(0x41, [0x9B])))
@@ -544,9 +543,9 @@ enum B4Contracts {
                                     + B4.split(B4.pes(pts: nil, aud + B4.nal(0x41, [0x9B]))))
             try expect(untimed.map(\.time), [0, 3600, 7200], "a PES without a PTS holding a frame")
             // A field pair (H.264 field pictures: field_pic_flag, opposite bottom_field_flag, the same frame_num) stays one frame
-            let fieldSPS = B4.nal(0x67, B4.bits("01001101" + "00000000" + "00011110" + "1" + "1" + "1" + "1" + "010" + "0" + "0001000" + "00110" + "0" + "1"))
+            let fieldSPS = B4.nal(0x67, B4.bits(["01001101", "00000000", "00011110", "1", "1", "1", "1", "010", "0", "0001000", "00110", "0", "1"].joined()))
             func fieldSlice(_ type: UInt8, frame: String, bottom: Bool) -> [UInt8] {
-                B4.nal(type, B4.bits("1" + "0001000" + "1" + frame + "1" + (bottom ? "1" : "0") + "1"))
+                B4.nal(type, B4.bits(["1", "0001000", "1", frame, "1", bottom ? "1" : "0", "1"].joined()))
             }
             let pairs = try index(B4.split(B4.pes(pts: 0, aud + fieldSPS + fieldSlice(0x65, frame: "0000", bottom: false)))
                                   + B4.split(B4.pes(pts: nil, aud + fieldSlice(0x41, frame: "0000", bottom: true)))
@@ -880,7 +879,12 @@ enum B4 {
         case .second: firstHead = el(0x114D9B74, el(0x4DBB, el(0x53AB, [0x11, 0x4D, 0x9B, 0x74]) + uint(0x53AC, cuesAt + UInt64(cues.count))))
         }
         // Clusters of unknown size end at the Cues; the segment's data: head, SeekHead, clusters, Cues (, SeekHead)
-        return mkv(head + firstHead + clusters + (seek == .none ? [] : cues) + (seek == .second ? second : []))
+        var segment: [UInt8] = head
+        segment += firstHead
+        segment += clusters
+        if seek != .none { segment += cues }
+        if seek == .second { segment += second }
+        return mkv(segment)
     }
 
     // MARK: Transport streams
@@ -953,10 +957,16 @@ enum B4 {
         }
     }
 
+    /// '0010', PTS[32..30], marker, PTS[29..15], marker, PTS[14..0], marker
+    static func ptsBytes(_ p: Int64) -> [UInt8] {
+        let a: Int64 = (p >> 29) & 0x0E, b: Int64 = (p >> 22) & 0xFF, c: Int64 = ((p >> 14) & 0xFE) | 1
+        let d: Int64 = (p >> 7) & 0xFF, e: Int64 = ((p << 1) & 0xFE) | 1
+        return [0x21 | UInt8(a), UInt8(b), UInt8(c), UInt8(d), UInt8(e)]
+    }
+
     static func pes(pts: Int64?, _ data: [UInt8]) -> [UInt8] {
         guard let p = pts else { return [0, 0, 1, 0xE0, 0, 0, 0x80, 0x00, 0] + data }
-        let time: [UInt8] = [0x21 | UInt8((p >> 29) & 0x0E), UInt8((p >> 22) & 0xFF), UInt8(((p >> 14) & 0xFE) | 1),
-                             UInt8((p >> 7) & 0xFF), UInt8(((p << 1) & 0xFE) | 1)]
+        let time: [UInt8] = ptsBytes(p)
         return [0, 0, 1, 0xE0, 0, 0, 0x80, 0x80, 5] + time + data
     }
 

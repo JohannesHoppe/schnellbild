@@ -515,7 +515,9 @@ final class TransportIndex: @unchecked Sendable {
             guard n >= 0, n <= 32, bit + n <= bytes.count * 8 else { return nil }
             var value: UInt64 = 0
             for _ in 0..<n {
-                value = value << 1 | UInt64((bytes[bit >> 3] >> (7 - UInt8(bit & 7))) & 1)
+                let byte: UInt8 = bytes[bit >> 3]
+                let shift: UInt8 = 7 - UInt8(bit & 7)
+                value = value << 1 | UInt64((byte >> shift) & 1)
                 bit += 1
             }
             return value

@@ -35,8 +35,9 @@ enum ExifJPEG {
         if !gps.isEmpty { first.append((0x8825, .long(0))) }
         let exifAt = 8 + size(first)
         let gpsAt = exifAt + (exif.isEmpty ? 0 : size(exif))
-        first = first.map { tag, value in
-            tag == 0x8769 ? (tag, .long(UInt32(exifAt))) : tag == 0x8825 ? (tag, .long(UInt32(gpsAt))) : (tag, value)
+        for index in first.indices {
+            if first[index].0 == 0x8769 { first[index].1 = .long(UInt32(exifAt)) }
+            if first[index].0 == 0x8825 { first[index].1 = .long(UInt32(gpsAt)) }
         }
         var tiff: [UInt8] = Array("MM".utf8) + [0, 42] + be32(8) + ifd(first, at: 8)
         if !exif.isEmpty { tiff += ifd(exif, at: exifAt) }

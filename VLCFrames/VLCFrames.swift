@@ -599,7 +599,9 @@ public enum VLCSafety {
             let size: Int
             switch id {
             case 0xB9: size = 4   // the end code: too short to count
-            case 0xBA: size = p[4] >> 6 == 0x01 ? 14 + Int(p[13] & 0x07) : p[4] >> 4 == 0x02 ? 12 : -1
+            case 0xBA:
+                let mark: UInt8 = p[4]
+                if mark >> 6 == 0x01 { size = 14 + Int(p[13] & 0x07) } else if mark >> 4 == 0x02 { size = 12 } else { size = -1 }
             default:   size = 6 + (Int(p[4]) << 8 | Int(p[5]))
             }
             guard size >= 5 else { return false }
