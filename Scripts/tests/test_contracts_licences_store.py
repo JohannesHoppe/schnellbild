@@ -232,7 +232,7 @@ def check_contrib_source_pin(_):
 def check_third_party_file(_):
     with open(os.path.join(ROOT, "Resources/Licenses/VLCKit-third-party-licenses.txt"), "rb") as f:
         digest = hashlib.sha256(f.read()).hexdigest()
-    # The asset VLCKit-third-party-licenses.txt of vlckit-3.7.5-lgpl-34 (the same bytes as -lgpl-28's)
+    # The asset VLCKit-third-party-licenses.txt of vlckit-3.7.5-lgpl-35 (the same bytes as -lgpl-28's and -lgpl-34's)
     expect(digest, "e9e3b406fe2ec10bf50cd5d4e387cea5f69c136aa4652a19d66c580328fcd322", "the shipped third-party file")
 
 

@@ -12,11 +12,11 @@ cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 source "$ROOT/Scripts/fetch_verified.sh"
 
-VERSION="3.7.5-lgpl-34"
+VERSION="3.7.5-lgpl-35"
 URL="$RELEASES/vlckit-$VERSION/VLCKit-lgpl.xcframework.zip"
-SHA256="36b8cd0b628b39d299741a37a50652b8c26c86ca7acfbb0425a3eec0736523ea"
+SHA256="14e2b562d9e015f240eb838633705b300235166edae3141e234060b4da6b332f"
 # tree_sha256 (fetch_verified.sh) of the unpacked VLCKit.xcframework
-TREE_SHA256="83b717c40d00353e5017dbaece2e0bb2126ce0e5d7849935b451066a0451fcbb"
+TREE_SHA256="884927aa123b9b0cf27a0f254d7fce77967edb3c820e7dd1988c35fc47238944"
 
 # The UnRAR and LibRaw sources, the offline map's files and the globe's are vendored
 # alongside (every build that needs VLCKit needs them too).
