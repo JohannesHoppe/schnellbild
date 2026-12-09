@@ -162,27 +162,17 @@ public final class MapRenderer: @unchecked Sendable {
             }
         }
 
-        let water = CGMutablePath(), rivers = CGMutablePath()
+        // Water as areas: seas, lakes and wide rivers. Protomaps draws
+        // waterways as lines from its zoom 9 on (river; canal 9 or 10, stream
+        // 13: basemaps' Water.java), beyond the map's zoom 7 tiles, which hold
+        // none
+        let water = CGMutablePath()
         each("water") { feature, t in
-            switch feature.type {
-            case .polygon: t.add(feature, to: water, close: true, within: visible)
-            case .line:
-                let kind = feature["kind"]?.string ?? ""
-                if kind == "river" || (kind == "canal" && zoom >= 9) || (kind == "stream" && zoom >= 11) {
-                    t.add(feature, to: rivers, close: false, within: visible)
-                }
-            default: break
-            }
+            if feature.type == .polygon { t.add(feature, to: water, close: true, within: visible) }
         }
         ctx.setFillColor(palette.water.cgColor)
         ctx.addPath(water)
         ctx.fillPath(using: .winding)
-        if !rivers.isEmpty {
-            ctx.setStrokeColor(palette.water.cgColor)
-            ctx.setLineWidth(MapStyle.riverWidth(zoom))
-            ctx.addPath(rivers)
-            ctx.strokePath()
-        }
 
         // Borders: regions dashed, countries solid (disputed ones dashed)
         let regions = CGMutablePath(), countries = CGMutablePath(), disputed = CGMutablePath()

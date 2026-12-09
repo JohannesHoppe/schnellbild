@@ -212,8 +212,11 @@ fragment float4 globeFragment(MeshOut in [[stage_in]], constant Uniforms &u [[bu
     bool tiled;
     float4 color = mapTileColor(ux, in.texY, gx, gy, u, mapTiles, mapIndex, detailSampler, tiled);
     if (!tiled) color = base.sample(baseSampler, float2(fract(ux), in.texY), gradient2d(gx, gy));
-    // Beyond ±85.05° the tiles end: the palette's sea in the north, ice in the south
-    float polar = smoothstep(84.0, MAX_LAT, abs(latDeg));
+    // Beyond ±85.05° the tiles end: the palette's sea in the north, ice in
+    // the south. On the globe it fades in from 84°, so the tiles' edge shows
+    // no line; the fade goes as the globe flattens, so at the flat zoom the
+    // tiles reach 85.05° as the flat map's do
+    float polar = max(step(MAX_LAT, abs(latDeg)), smoothstep(84.0, MAX_LAT, abs(latDeg)) * (1 - t));
     color.rgb = mix(color.rgb, latDeg > 0 ? u.northColor.rgb : u.southColor.rgb, polar);
     float3 rgb = color.rgb;
     // The satellite picture by day; the map's own colours take over as the globe flattens

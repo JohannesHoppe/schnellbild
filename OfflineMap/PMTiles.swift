@@ -4,7 +4,9 @@ import Foundation
 /// memory-mapped: the header and root directory are read at opening, leaf
 /// directories when first needed (kept), tiles on every request. Reading
 /// never goes outside the file; a malformed directory or tile reads as
-/// missing. Safe to use from several threads.
+/// missing. Only an archive the map can draw opens: Mapbox Vector Tiles,
+/// stored as they are or in gzip (`ArchiveError.unsupportedTiles`).
+/// Safe to use from several threads.
 public final class PMTilesArchive: @unchecked Sendable {
     public enum Compression: UInt8, Sendable { case unknown = 0, none = 1, gzip = 2, brotli = 3, zstd = 4 }
 
@@ -29,7 +31,14 @@ public final class PMTilesArchive: @unchecked Sendable {
 
     public enum ArchiveError: Error, Equatable {
         case notPMTiles, unsupportedVersion(UInt8), malformed(String)
+        /// Tiles the map can't draw, by the header's bytes: their compression
+        /// (brotli, zstd, unknown) or their type (raster pictures, MapLibre
+        /// Vector Tiles, unknown)
+        case unsupportedTiles(compression: UInt8, type: UInt8)
     }
+
+    /// The tile type the map draws: Mapbox Vector Tile (spec §3.2, `0x01`).
+    public static let vectorTileType: UInt8 = 1
 
     public let header: Header
     private let data: Data
@@ -59,6 +68,9 @@ public final class PMTilesArchive: @unchecked Sendable {
                        tileType: u8(99), minZoom: Int(u8(100)), maxZoom: Int(u8(101)))
         header = h
         guard [.none, .gzip].contains(h.internalCompression) else { throw ArchiveError.malformed("directory compression") }
+        guard [.none, .gzip].contains(h.tileCompression), h.tileType == Self.vectorTileType else {
+            throw ArchiveError.unsupportedTiles(compression: u8(98), type: h.tileType)
+        }
         guard let rootBytes = Self.slice(data, h.rootOffset, h.rootLength),
               let rootData = Self.unpack(rootBytes, h.internalCompression),
               let entries = Self.parseDirectory(rootData) else { throw ArchiveError.malformed("root directory") }
@@ -78,7 +90,11 @@ public final class PMTilesArchive: @unchecked Sendable {
         guard z >= 0, z <= 26, x >= 0, y >= 0, x < 1 << z, y < 1 << z else { return nil }
         let id = Self.tileID(z: z, x: x, y: y)
         var directory = root
-        for _ in 0..<4 {   // the spec allows at most three levels of leaves
+        // The root and at most three levels of leaves, the limit of PMTiles'
+        // reference reader (js/src/index.ts, "Maximum directory depth
+        // exceeded"): the spec sets none, it discourages more than one
+        // level. A deeper chain reads as missing
+        for _ in 0..<4 {
             guard let entry = Self.find(id, in: directory) else { return nil }
             if entry.runLength > 0 {
                 return Self.slice(data, header.dataOffset &+ entry.offset, UInt64(entry.length))
