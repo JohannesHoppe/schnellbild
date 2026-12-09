@@ -244,11 +244,28 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             softwareDecoding = true
             subtitleOnceOpen = id
             media.addOption(Self.softwareDecoder)
-            media.addOption(Self.subtitleChannel(channel))
+            // By VLC's id where the demuxer numbers its streams as the track
+            // list does: Scripts/vlc-patches 0002 to 0004 bring the line at 0
+            // to the first picture for a track chosen by `sub-track-id`. A
+            // demuxer with ids of its own (a transport stream's PIDs, ASF's
+            // and MPEG-PS's stream numbers) gets the track by its place
+            media.addOption(demuxerNamesItsStreams ? Self.subtitleChannel(channel) : Self.subtitleTrack(id))
             openedInSoftware = true
             BrowserModel.testLog("vlc: software decoding for subtitles from the start, subtitles \(id) | \(BrowserModel.testClock) ms")
         }
         if playWhenParsed { startPlaying() }
+    }
+
+    /// Whether the media's demuxer gives its streams ids of its own (a
+    /// transport stream's PIDs, ASF's and MPEG-PS's stream numbers), so
+    /// VLC's ids differ from the track list's numbers until it plays.
+    private var demuxerNamesItsStreams: Bool {
+        let reader: VLCSafety.Reader?
+        switch source {
+        case .file(let url, let first): reader = VLCSafety.reader(for: url, head: first)
+        case .stream(let url, _): reader = VLCSafety.reader(for: url)
+        }
+        return ["ts", "asf", "ps"].contains(reader?.demux ?? "")
     }
 
     private func startPlaying() {
