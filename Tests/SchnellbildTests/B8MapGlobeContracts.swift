@@ -1176,7 +1176,7 @@ enum B8 {
         let prelude = """
         import importlib.util, json, os, struct, sys, gzip, tempfile
         sys.dont_write_bytecode = True
-        S = \(String(reflecting: repository.appendingPathComponent("Scripts").path))
+        S = \(String(reflecting: repository.appendingPathComponent("Scripts/build_map_data.py").deletingLastPathComponent().path))
         sys.path.insert(0, S)
         spec = importlib.util.spec_from_file_location("build_map_data", os.path.join(S, "build_map_data.py"))
         b = importlib.util.module_from_spec(spec)

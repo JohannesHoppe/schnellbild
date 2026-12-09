@@ -200,7 +200,7 @@ final class CIPathsTests: XCTestCase {
                        "docs/screenshots/grid-light.webp", "docs/de/datenschutz/other.html", "site/i18n/en.json",
                        "AppStore/metadata/app.json", "Spike/MediaExtension/Reader.swift",
                        "Scripts/build_site.py", "Scripts/site_alternatives.py", "Scripts/make_site_images.py",
-                       "Scripts/make_video_animation.py", "Scripts/build_map_data.py", "Scripts/build_globe_data.py",
+                       "Scripts/make_video_animation.py", "Scripts/build_globe_data.py",
                        "Scripts/build_world_photos.py", "Scripts/world_photos.env"]
         skipped += try FileManager.default.contentsOfDirectory(atPath: repository.appendingPathComponent(".github/workflows").path)
             .filter { $0 != "ci.yml" }.map { ".github/workflows/" + $0 }

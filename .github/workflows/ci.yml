@@ -18,8 +18,9 @@ on:
       - '!.github/workflows/**'
       - '.github/workflows/ci.yml'
       # Scripts that make the website, the screenshots, the demo video, Store
-      # pictures and prices, the DMG window's picture or the map, globe and world-photo
-      # data (shell scripts stay: BuildScriptsTests reads every one)
+      # pictures and prices, the DMG window's picture or the globe and world-photo
+      # data (shell scripts stay: BuildScriptsTests reads every one; the map's
+      # builder stays too: the source mapping's checks run it, B8)
       - '!Scripts/build_site.py'
       - '!Scripts/site_alternatives.py'
       - '!Scripts/make_site_images.py'
@@ -31,9 +32,7 @@ on:
       - '!Scripts/make_demo_video.py'
       - '!Scripts/make_store_screenshots.swift'
       - '!Scripts/make_dmg_background.swift'
-      - '!Scripts/build_map_data.py'
       - '!Scripts/build_globe_data.py'
-      - '!Scripts/_build_common.py'
       - '!Scripts/format_names.swift'
       - '!Scripts/build_world_photos.py'
       - '!Scripts/world_photos.env'
@@ -60,8 +59,9 @@ on:
       - '!.github/workflows/**'
       - '.github/workflows/ci.yml'
       # Scripts that make the website, the screenshots, the demo video, Store
-      # pictures and prices, the DMG window's picture or the map, globe and world-photo
-      # data (shell scripts stay: BuildScriptsTests reads every one)
+      # pictures and prices, the DMG window's picture or the globe and world-photo
+      # data (shell scripts stay: BuildScriptsTests reads every one; the map's
+      # builder stays too: the source mapping's checks run it, B8)
       - '!Scripts/build_site.py'
       - '!Scripts/site_alternatives.py'
       - '!Scripts/make_site_images.py'
@@ -73,9 +73,7 @@ on:
       - '!Scripts/make_demo_video.py'
       - '!Scripts/make_store_screenshots.swift'
       - '!Scripts/make_dmg_background.swift'
-      - '!Scripts/build_map_data.py'
       - '!Scripts/build_globe_data.py'
-      - '!Scripts/_build_common.py'
       - '!Scripts/format_names.swift'
       - '!Scripts/build_world_photos.py'
       - '!Scripts/world_photos.env'
