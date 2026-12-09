@@ -18,16 +18,31 @@ struct MediaTrack: Equatable, Identifiable, Sendable {
     }
 
     /// "eng", "en-US", "ger" … as "en", "de": the language without region.
+    /// Nil for the codes of ISO 639-2 that name no language (the Library of
+    /// Congress's list): "und" (undetermined), "zxx" (no linguistic
+    /// content), "mul" (multiple languages), "mis" (uncoded languages),
+    /// "qaa" … "qtz" (reserved for local use); and for "unknown".
     static func languageCode(_ raw: String) -> String? {
         let text = raw.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !text.isEmpty, text != "und", text != "unknown" else { return nil }
+        let primary = String(text.prefix { $0 != "-" && $0 != "_" })
+        guard !text.isEmpty, !["und", "zxx", "mul", "mis", "unknown"].contains(primary), !isLocalUse(primary) else { return nil }
         // ISO 639-2's bibliographic codes, which Foundation doesn't take
         let bibliographic = ["ger": "de", "fre": "fr", "dut": "nl", "chi": "zh", "cze": "cs", "gre": "el",
                              "per": "fa", "rum": "ro", "slo": "sk", "wel": "cy", "ice": "is", "arm": "hy",
                              "baq": "eu", "bur": "my", "geo": "ka", "mac": "mk", "mao": "mi", "may": "ms", "tib": "bo", "alb": "sq"]
         if let code = bibliographic[text] { return code }
+        // ISO 639-1's withdrawn codes for Hebrew, Indonesian and Yiddish, as
+        // the Library of Congress maps heb, ind and yid (he, id, yi)
+        let withdrawn = ["iw": "he", "in": "id", "ji": "yi"]
+        if let code = withdrawn[primary] { return code }
         let language = Locale.Language(identifier: text)
         return language.languageCode?.identifier(.alpha2) ?? language.languageCode?.identifier ?? text
+    }
+
+    /// ISO 639-2's "qaa-qtz": codes reserved for local use.
+    private static func isLocalUse(_ code: String) -> Bool {
+        let letters = Array(code.unicodeScalars)
+        return letters.count == 3 && letters[0] == "q" && ("a"..."t").contains(letters[1]) && ("a"..."z").contains(letters[2])
     }
 
     /// The name shown: the title the file gives the track and its language

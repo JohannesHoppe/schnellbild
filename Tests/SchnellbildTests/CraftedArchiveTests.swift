@@ -671,7 +671,7 @@ final class CraftedArchiveTests: XCTestCase {
         XCTAssertEqual(files.last, "x.s02")
         XCTAssertEqual(ArchiveName.firstVolumeNames(of: "x.s01"), ["x.rar"])
         XCTAssertEqual(ArchiveName.firstVolumeNames(of: "x.r42"), ["x.rar"])
-        XCTAssertEqual(ArchiveName.firstVolumeNames(of: "x.z01"), ["x.zip"])
+        XCTAssertEqual(ArchiveName.firstVolumeNames(of: "x.z01"), ["x.zip", "x.rar"], "a split ZIP's segment or old-style RAR volume 801")
     }
 
     /// Inside an archive known by its content only (no archive's name), a

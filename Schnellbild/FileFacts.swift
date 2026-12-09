@@ -479,8 +479,9 @@ final class ContentSniffer: @unchecked Sendable {
     /// Names whose content is worth a look: no extension, one that names
     /// nothing the system knows ("x.xyz"; "x.part" of a file without one),
     /// a catch-all ("x.bin", "x.dat"), or a format shown by what its bytes
-    /// hold (PostScript, Illustrator, ZIP documents: `EmbeddedPreview`).
-    /// Never a later volume of a split
+    /// hold (PostScript, Illustrator, ZIP documents: `EmbeddedPreview`),
+    /// "x.part2.rar" and later (a later volume or an archive of its own).
+    /// Never another later volume of a split
     /// archive ("x.r00", "x.z01" start like archives of their own).
     static func isUnknown(_ name: String) -> Bool {
         guard !name.hasPrefix(".") else { return false }
@@ -490,6 +491,10 @@ final class ContentSniffer: @unchecked Sendable {
         // PostScript, Illustrator files, ZIP documents: pictures by their content
         if EmbeddedPreview.extensions.contains(ext) { return true }
         if BrowserModel.imageExtensions.contains(ext) || BrowserModel.videoExtensions.contains(ext) || ext == "ts" { return false }
+        // "x.part2.rar" left among the other files (no first volume listed
+        // beside it): an archive of its own or a later volume, which its
+        // headers say as UnRAR decides (`ArchiveStore.isLaterRarVolume`)
+        if ext == "rar", let part = ArchiveName.rarPart(of: final), part > 1 { return true }
         if ArchiveName.format(of: name) != nil || !ArchiveName.firstVolumeNames(of: final).isEmpty { return false }
         if ["bin", "dat", "data", "tmp", "temp", "file", "unknown"].contains(ext) { return true }
         guard let type = UTType(filenameExtension: ext) else { return true }
