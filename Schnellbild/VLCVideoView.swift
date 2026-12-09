@@ -131,7 +131,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         if let resume {
             // A seek before its first picture, as when opened again in software
             resumeMs = Int((resume.seconds * 1000).rounded())
-            media.addOption(":start-time=\(String(format: "%.3f", resume.seconds))")
+            media.addOption(Self.startTime(resume.seconds))
             if !resume.playing {
                 isPlaying = false
                 pauseOnceOpen = true
@@ -179,6 +179,10 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// with VLC's reports, which a video opened paused doesn't send.
     private var resumeMs = 0
 
+    /// How the tracks are read before playing: VLCKit's `VLCMediaParseLocal`
+    /// (0) alone, without `VLCMediaFetchLocal` (art and meta fetchers).
+    static let parseOptions = VLCMediaParsingOptions(rawValue: 0)
+
     /// Reads the file's tracks before it plays (libVLC's preparser: the
     /// same input with the media's options, so the same single demuxer
     /// (`VLCSafety`), local only, no art fetched), so subtitles that are to
@@ -188,7 +192,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         guard case .file(let url, _) = source else { return }
         media.delegate = self
         parseBegan = Date()
-        parsing = media.parse(options: VLCMediaParsingOptions(rawValue: 0), timeout: 5000) == 0
+        parsing = media.parse(options: Self.parseOptions, timeout: 5000) == 0
         guard parsing else { return }
         defaultSubtitleRead = Task { await Blocking.run(.userInitiated) { SubtitleReader.defaultSubtitleIndex(of: url) } }
         Task { @MainActor [weak self] in
@@ -237,8 +241,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         if case .some(.some(let id)) = wantedSubtitle, tracks.subtitles.contains(where: { $0.id == id }) {
             softwareDecoding = true
             subtitleOnceOpen = id
-            media.addOption(":codec=avcodec,all")
-            media.addOption(":sub-track-id=\(id)")
+            media.addOption(Self.softwareDecoder)
+            media.addOption(Self.subtitleTrack(id))
             openedInSoftware = true
             BrowserModel.testLog("vlc: software decoding for subtitles from the start, subtitles \(id) | \(BrowserModel.testClock) ms")
         }
@@ -259,6 +263,21 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// on the player itself: `LibVLCVideo.hideMessages`.)
     static let mediaOptions = [":no-play-and-pause"]
 
+    /// Decoding in software: FFmpeg's decoders (the module "avcodec") first,
+    /// then any other by its score. VLC loads decoders by this list
+    /// without holding to it (src/input/decoder.c, `module_need(…,
+    /// "$codec", false)`), and "any" is the keyword for every module with a
+    /// score (src/modules/modules.c, `module_match_name`).
+    nonisolated static let softwareDecoder = ":codec=avcodec,any"
+
+    /// Where a media starts, in seconds to the millisecond, with a point
+    /// whatever the locale (VLC reads it with `us_atof`).
+    nonisolated static func startTime(_ seconds: Double) -> String { ":start-time=" + String(format: "%.3f", seconds) }
+
+    /// The subtitle track a media opens with, by the id the player's track
+    /// lists give it.
+    nonisolated static func subtitleTrack(_ id: Int) -> String { ":sub-track-id=\(id)" }
+
     private func makeMedia(subtitles: Int? = nil) -> VLCMedia {
         let media: VLCMedia
         let name: URL
@@ -275,12 +294,12 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         // ("blending YUVA to CVPN failed", seen on CI): nothing would show.
         // (FFmpeg takes only the subtitle formats it is trusted with; text
         // ones fall through to VLC's own decoders.)
-        if softwareDecoding { media.addOption(":codec=avcodec,all") }
+        if softwareDecoding { media.addOption(Self.softwareDecoder) }
         // The subtitles chosen, from the start: chosen once VLC has opened
         // the file, a line that began at its start would be read already
         // (into the file's default track) and show only from the next one
         if softwareDecoding, let track = subtitles ?? subtitleToOpen {
-            media.addOption(":sub-track-id=\(track)")
+            media.addOption(Self.subtitleTrack(track))
             BrowserModel.testLog("vlc: media opened with subtitles \(track) | \(BrowserModel.testClock) ms")
         }
         return media
@@ -622,7 +641,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             // From the start VLC reads every line itself; else the app hands over
             let handingOver = time > 0 && track != nil && index != nil
             let media = self.makeMedia(subtitles: handingOver || track == nil ? Self.noSubtitles : track)
-            if time > 0 { media.addOption(":start-time=\(String(format: "%.3f", Double(time) / 1000))") }
+            if time > 0 { media.addOption(Self.startTime(Double(time) / 1000)) }
             self.player.media = media
             self.output.use(media, newFormat: newFormat)
             self.openedInSoftware = true

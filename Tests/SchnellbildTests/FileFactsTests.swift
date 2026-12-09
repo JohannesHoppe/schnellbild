@@ -2,6 +2,7 @@ import XCTest
 import AVFoundation
 import ImageIO
 import UniformTypeIdentifiers
+import VLCFrames
 @testable import Schnellbild
 
 /// The inspector's facts: the format a file's content shows, an extension
@@ -12,7 +13,7 @@ final class FileFactsTests: XCTestCase {
     }
 
     private func head(_ ext: String) throws -> Data {
-        try XCTUnwrap(try FileHandle(forReadingFrom: try clip(ext)).read(upToCount: 512))
+        try XCTUnwrap(VLCSafety.head(of: try clip(ext)))
     }
 
     private func named(_ name: String) -> URL { URL(fileURLWithPath: "/tmp/\(name)") }

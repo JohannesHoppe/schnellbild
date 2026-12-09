@@ -59,7 +59,7 @@ final class VLCPausedSubtitleTests: XCTestCase {
         let url = fixture("tracks.mkv")
         let media = VLCMedia(url: url)
         VLCSafety.restrict(media, for: url, head: VLCSafety.head(of: url))
-        for option in [":no-audio", ":no-osd", ":no-play-and-pause", ":codec=avcodec,all", ":sub-track-id=\(track)"] {
+        for option in [":no-audio", ":no-osd", ":no-play-and-pause", VLCPlaybackControl.softwareDecoder, ":sub-track-id=\(track)"] {
             media.addOption(option)
         }
         let held = Held()

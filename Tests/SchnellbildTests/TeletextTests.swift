@@ -1,6 +1,7 @@
 import XCTest
 @preconcurrency import VLCKit
 import VLCFrames
+@testable import Schnellbild
 
 /// Teletext subtitles (DVB recordings) reach the picture: VLC's own
 /// Teletext decoder (telx; the bundled VLCKit has no libzvbi, whose packet
@@ -8,13 +9,13 @@ import VLCFrames
 /// `teletext.ts` (`Scripts/make_video_fixtures.sh teletext`: even grey, one
 /// line in white from the start) into text, which VLC draws into the
 /// pictures it decodes in software, as the app plays a video with
-/// subtitles on (`:codec=avcodec,all`, the subtitle track chosen from the
-/// start).
+/// subtitles on (`VLCPlaybackControl.softwareDecoder`, the subtitle track
+/// chosen from the start).
 final class TeletextTests: XCTestCase {
     func testTheTeletextLineIsDrawnIntoThePicture() async throws {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "teletext", withExtension: "ts", subdirectory: "Videos"))
-        let withLine = try await Pictures.of(url, options: [":codec=avcodec,all", ":sub-track=0"])
-        let without = try await Pictures.of(url, options: [":codec=avcodec,all", ":no-spu"])
+        let withLine = try await Pictures.of(url, options: [VLCPlaybackControl.softwareDecoder, ":sub-track=0"])
+        let without = try await Pictures.of(url, options: [VLCPlaybackControl.softwareDecoder, ":no-spu"])
         let lower = withLine.marked(fromRow: withLine.height * 2 / 3)
         XCTAssertGreaterThan(lower, 200, "no Teletext line in the lower third (\(withLine.marked(fromRow: 0)) pixels "
                              + "other than the grey in the whole picture, \(withLine.pictures) pictures)")

@@ -31,7 +31,7 @@ final class VLCMessagesTests: XCTestCase {
         let url = fixture("grey.mp4")
         let media = VLCMedia(url: url)
         VLCSafety.restrict(media, for: url, head: VLCSafety.head(of: url))
-        for option in options + [":no-audio", ":codec=avcodec,all"] { media.addOption(option) }
+        for option in options + [":no-audio", VLCPlaybackControl.softwareDecoder] { media.addOption(option) }
         let held = Held()
         // No picture of the snapshot in the corner: only the message counts
         XCTAssertTrue(LibVLCVideo.set("snapshot-preview", false, on: held.player))
