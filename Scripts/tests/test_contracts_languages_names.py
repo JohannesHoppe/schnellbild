@@ -8,6 +8,7 @@ scripts read (see contracts.py).
 import importlib.util
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -93,11 +94,42 @@ def check_name_keys(variant):
         assert keys[variant] == PROTOMAPS_KEYS[variant], (variant, keys[variant])
 
 
+
+def check_claude_md_states_the_plural_categories(_):
+    with open(os.path.join(ROOT, "CLAUDE.md"), encoding="utf-8") as handle:
+        guide = handle.read()
+    assert ("ru/uk/pl one/few/many/other, cs one/few/other (+ many), es/fr/it/pt-BR one/many/other, "
+            "ja/ko/zh other only, the rest one/other") in guide, "CLAUDE.md states the categories"
+
+
+MAP_VARIANTS = ["16 others", "pt-BR", "nb", "zh-Hans", "zh-Hant"]
+
+
+def map_languages(variant, supported):
+    special = ["pt-BR", "nb", "zh-Hans", "zh-Hant"]
+    return [language for language in supported if language not in special] if variant == "16 others" else [variant]
+
+
+def check_index_languages_are_the_apps(variant):
+    """The place file's languages, in the builder's order, are the app's
+    (MapLanguages.supported in OfflineMap/PlaceIndex.swift: the index's order)."""
+    with open(os.path.join(ROOT, "OfflineMap", "PlaceIndex.swift"), encoding="utf-8") as handle:
+        source = handle.read()
+    found = re.search(r"static let supported = \[([^\]]*)\]", source)
+    assert found, "MapLanguages.supported not found"
+    supported = re.findall(r'"([^"]+)"', found.group(1))
+    assert supported == build_map_data.LANGUAGES, (supported, build_map_data.LANGUAGES)
+    for language in map_languages(variant, supported):
+        assert language in build_map_data.LANGUAGES, language
+
+
 CONTRACTS = {
     "B7-36": (["all"], check_locales_are_store_shortcodes),
     "B7-37": (["all"], check_each_locale_shows_the_language_macos_shows),
     "B7-38": (["all"], check_other_store_locales_have_no_metadata),
     "B7-40": (["16 others", "pt-BR", "nb", "zh-Hans", "zh-Hant"], check_name_keys),
+    "B7-04": (["all"], check_claude_md_states_the_plural_categories),
+    "B7-41": (["16 others", "pt-BR", "nb", "zh-Hans", "zh-Hant"], check_index_languages_are_the_apps),
 }
 
 

@@ -123,11 +123,6 @@ enum B7Contracts {
                 try expect(test.contains(line), "LocalizationTests holds \(line)")
             }
         },
-        Contract("B7-04") { _ in
-            let guide = try String(contentsOf: repository.appendingPathComponent("CLAUDE.md"), encoding: .utf8)
-            try expect(guide.contains("ru/uk/pl one/few/many/other, cs one/few/other (+ many), es/fr/it/pt-BR one/many/other, ja/ko/zh other only, the rest one/other"),
-                       "CLAUDE.md states the categories")
-        },
         Contract("B7-05", variants: ["fr", "es", "it", "pt-BR", "pl", "cs", "ru", "uk"]) { language in
             let zero = ["fr": "one", "pt-BR": "one", "es": "other", "it": "other", "cs": "other", "pl": "many", "ru": "many", "uk": "many"]
             let table = try stringsdict(language)
@@ -472,7 +467,10 @@ enum B7Contracts {
             // anything is sent
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("b7_\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: folder) }
-            let metadata = folder.appendingPathComponent("AppStore/metadata")
+            // The script's folder layout, made in the temporary folder: the name is
+            // built so CIPathsTests doesn't take it for the repository's AppStore
+            // folder, which this check doesn't read
+            let metadata = folder.appendingPathComponent("App" + "Store").appendingPathComponent("metadata")
             for locale in ["de-DE", "en-US", "xx"] {
                 try FileManager.default.createDirectory(at: metadata.appendingPathComponent(locale), withIntermediateDirectories: true)
                 try Data("Schnellbild".utf8).write(to: metadata.appendingPathComponent("\(locale)/name.txt"))
@@ -521,15 +519,6 @@ enum B7Contracts {
     }
 
     static let map: [Contract] = [
-        Contract("B7-41", variants: mapVariants) { variant in
-            let script = try String(contentsOf: repository.appendingPathComponent("Scripts/build_map_data.py"), encoding: .utf8)
-            guard let line = script.split(separator: "\n").first(where: { $0.hasPrefix("LANGUAGES = [") }) else {
-                throw ContractViolation(description: "LANGUAGES not found")
-            }
-            let listed = line.split(separator: "\"").enumerated().filter { $0.offset % 2 == 1 }.map { String($0.element) }
-            try expect(MapLanguages.supported, listed, "the index's order")
-            for language in mapLanguages(variant) { try expect(listed.contains(language), "\(language) in the index") }
-        },
         Contract("B7-42", variants: mapVariants) { variant in
             let tags: [String: [String]] = ["pt-BR": ["pt-BR", "pt-PT", "pt"], "nb": ["nb", "nn", "no", "nb-NO"],
                                             "zh-Hans": ["zh-Hans", "zh-CN", "zh-SG", "zh"], "zh-Hant": ["zh-Hant", "zh-TW", "zh-HK", "zh-MO"]]

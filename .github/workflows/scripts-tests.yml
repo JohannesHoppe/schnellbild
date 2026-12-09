@@ -1,24 +1,16 @@
 # Every test of the Python scripts (Scripts/tests) with their coverage, held to
 # the Scripts package's minimum in Scripts/coverage-minimums.json
-# (Scripts/check_coverage.py --kind python). Runs whenever a script, its tests,
-# the files the site's tests read or the minimums change, and by hand. ci.yml
-# doesn't start for the site's and data's scripts, so their coverage is held
-# here; the Swift and C packages' in ci.yml.
+# (Scripts/check_coverage.py --kind python). Runs on every push (a minute on
+# Linux): the tests read files of every kind (the site, the App Store's texts,
+# CLAUDE.md, the app's sources for the source mappings' Python checks), and
+# ci.yml doesn't start for the site's and data's scripts. The Swift and C
+# packages' coverage is held in ci.yml.
 name: Scripts tests
 
 on:
   push:
     # Branches only: a tag push (releases, data pre-releases) changes no file
     branches: [ '**' ]
-    paths:
-      - 'Scripts/**.py'
-      - 'Scripts/tests/**'
-      - 'Scripts/coverage-minimums.json'
-      - 'Scripts/coverage-requirements.txt'
-      - 'site/**'
-      - 'docs/**'
-      - 'README.md'
-      - '.github/workflows/scripts-tests.yml'
   workflow_dispatch:
 
 permissions:
