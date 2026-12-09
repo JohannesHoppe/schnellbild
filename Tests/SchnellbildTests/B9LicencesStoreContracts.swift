@@ -42,9 +42,17 @@ enum B9Contracts {
         // one to FFmpeg's build
         rows.append(Contract("B9-08") { _ in
             let vlckit = try await section("vlckit")
-            try expect(await MainActor.run { AboutPanel.vlckitBuild }, "3.7.5-lgpl-28", "the build the About window describes")
-            try expect(vlckit.notes.contains { $0.contains("eight small changes to VLC (Scripts/vlc-patches, 0001 to 0008): five to its subtitles, two to its audio output on macOS and one that leaves FFmpeg's files under the GPL out") },
-                       "the About window names the eight changes of the -lgpl-28 build")
+            // The build the About window names is the one fetch_vlckit.sh pins,
+            // and it names every patch of Scripts/vlc-patches, which the build applies
+            let fetch = try text("Scripts/fetch_vlckit.sh")
+            let build = await MainActor.run { AboutPanel.vlckitBuild }
+            try expect(fetch.contains("VERSION=\"\(build)\""), "the About window's build is the one fetched: \(build)")
+            let patches = try FileManager.default.contentsOfDirectory(atPath: repository.appendingPathComponent("Scripts/vlc-patches").path)
+                .filter { $0.hasSuffix(".patch") }.sorted()
+            try expect(patches.count, 9, "the patches")
+            try expect(patches.last?.hasPrefix("0009-") == true, "numbered 0001 to 0009")
+            try expect(vlckit.notes.contains { $0.contains("nine small changes to VLC (Scripts/vlc-patches, 0001 to 0009): five to its subtitles, two to its audio output on macOS, one that leaves FFmpeg's files under the GPL out of the build and one that builds its deinterlace filter without Yadif") },
+                       "the About window names the nine changes")
         })
         // VLC's modules: LGPL 2.1 or later (vlc_plugin.h's VLC_LICENSE_LGPL_2_1_PLUS)
         rows.append(Contract("B9-20") { _ in
