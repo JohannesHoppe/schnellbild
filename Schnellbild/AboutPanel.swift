@@ -539,6 +539,9 @@ private struct LicenseTextView: NSViewRepresentable {
             scroll.contentView.postsBoundsChangedNotifications = true
             NotificationCenter.default.addObserver(self, selector: #selector(scrolled),
                                                    name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+            // Where the text stands from the start, also when the window
+            // opens without a scroll being reported
+            report()
         }
 
         func jump(to id: String) {

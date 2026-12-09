@@ -346,6 +346,14 @@ final class VideoUITests: SchnellbildUITestCase {
             guard let place = self.playerClock() else { return false }
             return place.played < 6 && !self.text(of: self.badge).contains("Paused")
         }
+        // Playing again after the jump: the place moves on (on a slow
+        // runner the player reads ahead a moment after a seek, standing)
+        var moving = playerClock()
+        eventually("moving on after the jump") {
+            guard let before = moving, let now = self.playerClock() else { moving = self.playerClock(); return false }
+            moving = now
+            return now.played > before.played + 0.2
+        }
         // The player's place against the app's clock, both read in the app
         // at the same moment: XCUITest's own delays don't count
         let first = playerClock()
