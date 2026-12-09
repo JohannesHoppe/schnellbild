@@ -627,9 +627,16 @@ def main():
     if sum(1 for line in symbols.splitlines() if " t " in line) < 1000:
         sys.exit("!! the binary has no local symbols: can't tell which objects are linked")
     problems, packages, report = check(vlc, defined, libraries, build)
+    # VLC's own libraries are traced and reported, not held: the trace doesn't
+    # read a real build right yet (seen in run 48199014770: objects of one name
+    # in src/ and modules/ mixed up, libtool's renamed members such as
+    # lt1-item.o without a dependency file of that name, Bison's skeleton with
+    # its exception read as the GPL). A GPL file of VLC's own is held by its
+    # symbols meanwhile (vlckit_licenses.py GPL_SYMBOLS: Yadif)
     vlc_problems, vlc_report = check_vlc(vlc, defined, vlc_archives(vlc), dependency_files(vlc))
-    problems += vlc_problems
-    report += ["", "VLC's own libraries:"] + vlc_report
+    report += ["", "VLC's own libraries:"] + vlc_report + ["", "VLC's own, to read (not held yet):"] + vlc_problems
+    for problem in vlc_problems:
+        print(f"?? {problem}", file=sys.stderr)
     linked_names = [os.path.basename(l) for l in libraries if os.path.basename(l) in LIBRARIES]
     missing = write_licences(licences_path, vlc, build, packages, linked_names, versions)
     problems += [f"{package}: no licence file in its source" for package in missing]
