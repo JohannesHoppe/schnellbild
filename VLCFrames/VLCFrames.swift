@@ -167,6 +167,23 @@ public final class VLCFrameGrab: @unchecked Sendable {   // state behind `lock`
     /// Where in the video the frame is taken, as a share of its length.
     private static let position = 0.3
 
+    /// What a grab's media gets beside `VLCSafety.restrict`: no sound, no
+    /// subtitles, one decoding thread that skips work (FFmpeg's IDCT of
+    /// every picture, its loop filter for all but key pictures),
+    /// deinterlacing as VLC decides it ("Automatic"), an AVI's index fixed
+    /// when necessary. `:no-play-and-pause`: at its end the player ends (VLCKit's
+    /// default would pause it there), which ends a grab without a picture
+    /// at once.
+    public static let options = [":no-audio", ":no-spu", ":no-play-and-pause", ":avcodec-threads=1", ":avcodec-skip-idct=4",
+                          ":avcodec-skiploopfilter=3", ":deinterlace=-1", ":avi-index=3"]
+
+    /// Where a video of `lengthMs` starts for its frame (`position`), in
+    /// seconds; VLC reads the number with a point whatever the locale
+    /// (`us_atof`).
+    public static func startTime(lengthMs: Int32) -> String {
+        ":start-time=\(Double(lengthMs) / 1000 * position)"
+    }
+
     /// A frame `width` pixels wide (the height follows the video), or nil
     /// (see `grab`).
     public static func frame(of url: URL, width: Int, timeout: Double = 10) async -> CGImage? {
@@ -210,16 +227,11 @@ public final class VLCFrameGrab: @unchecked Sendable {   // state behind `lock`
         guard let api = LibVLCVideo.shared else { return finish(with: .failed("no libVLC")) }
         let media = VLCMedia(url: url)
         VLCSafety.restrict(media, for: url, head: head)
-        // `:no-play-and-pause`: at its end the player ends (VLCKit's default
-        // would pause it there), which ends a grab without a picture at once
-        for option in [":no-audio", ":no-spu", ":no-play-and-pause", ":avcodec-threads=1", ":avcodec-skip-idct=4",
-                       ":avcodec-skiploopfilter=3", ":deinterlace=-1", ":avi-index=3"] {
-            media.addOption(option)
-        }
+        for option in Self.options { media.addOption(option) }
         // Where to start: VLC reads the length from the file (no main thread
         // involved); without one the first picture
         let length = media.lengthWait(until: Date().addingTimeInterval(3)).intValue
-        if length > 0 { media.addOption(":start-time=\(Double(length) / 1000 * Self.position)") }
+        if length > 0 { media.addOption(Self.startTime(lengthMs: length)) }
         let player = VLCMediaPlayer()
         LibVLCVideo.hideMessages(of: player)
         player.media = media
@@ -498,36 +510,124 @@ public enum VLCSafety {
         return reader(forExtension: DownloadName.finalExtension(of: url))
     }
 
-    /// The video container its first bytes show; nil when they show none
-    /// of them (a playlist, text, anything else).
+    /// The video container its first bytes show, as VLC 3.0.24's own
+    /// readers probe a file they aren't told to take (each module's Open),
+    /// in the order VLC asks them (by their modules' scores: mp4 240, avi
+    /// 212, asf 200, mkv and ogg 50, ts 10, ps 8, then FFmpeg's, avformat 2);
+    /// nil when they show none of them (a playlist, text, anything else).
     public static func container(in head: Data) -> Reader? {
-        let b = [UInt8](head.prefix(400))
+        let b = [UInt8](head)
         func at(_ i: Int, _ bytes: [UInt8]) -> Bool { b.count >= i + bytes.count && Array(b[i..<i + bytes.count]) == bytes }
         func ascii(_ i: Int, _ text: String) -> Bool { at(i, Array(text.utf8)) }
+        // modules/demux/mp4/mp4.c: the first box's type among these, in 11
+        // bytes at least; F4V (Flash video in an MP4 box structure, its brand
+        // "f4v ") it refuses, FFmpeg's reader takes it (below)
+        if b.count >= 11, ["moov", "foov", "moof", "mdat", "udta", "free", "skip", "wide", "uuid", "pnot", "ftyp"]
+            .contains(where: { ascii(4, $0) }), !(ascii(4, "ftyp") && ascii(8, "f4v")) { return ("mp4", nil) }
+        if isAVI(b) { return ("avi", nil) }
+        // modules/demux/asf/asf.c: the header object's whole GUID
+        if at(0, [0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C]) { return ("asf", nil) }
         if at(0, [0x1A, 0x45, 0xDF, 0xA3]) { return ("mkv", nil) }
-        // Transport streams: a sync byte every 188 bytes, or every 192 after a 4-byte time code
-        if b.count >= 377, b[0] == 0x47, b[188] == 0x47, b[376] == 0x47 { return ("ts", nil) }
-        if b.count >= 389, b[4] == 0x47, b[196] == 0x47, b[388] == 0x47 { return ("ts", nil) }
-        // F4V (Flash video in an MP4 box structure, its brand "f4v "): VLC's
-        // MP4 reader refuses it (modules/demux/mp4/mp4.c), FFmpeg's reads it
-        if ascii(4, "ftyp"), ascii(8, "f4v") { return ("avformat", "mov") }
-        if ["ftyp", "moov", "mdat", "wide", "free", "skip"].contains(where: { ascii(4, $0) }) { return ("mp4", nil) }
-        if ascii(0, "RIFF"), ascii(8, "AVI ") { return ("avi", nil) }
-        if at(0, [0x00, 0x00, 0x01, 0xBA]) { return ("ps", nil) }
-        if at(0, [0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11]) { return ("asf", nil) }
-        if ascii(0, "FLV") { return ("avformat", "flv") }
         if ascii(0, "OggS") { return ("ogg", nil) }
-        // RealMedia (".RMF") and MXF (the header partition pack's key,
-        // SMPTE 377M) through FFmpeg, held to that one format
+        if isTransportStream(b) { return ("ts", nil) }
+        if isProgramStream(b) { return ("ps", nil) }
+        // FFmpeg's readers, each held to its one format: F4V, FLV,
+        // RealMedia (".RMF"), MXF
+        if ascii(4, "ftyp"), ascii(8, "f4v") { return ("avformat", "mov") }
+        if ascii(0, "FLV") { return ("avformat", "flv") }
         if ascii(0, ".RMF") { return ("avformat", "rm") }
-        if at(0, [0x06, 0x0E, 0x2B, 0x34, 0x02, 0x05, 0x01, 0x01, 0x0D, 0x01, 0x02]) { return ("avformat", "mxf") }
+        if isMXF(b) { return ("avformat", "mxf") }
         return nil
     }
+
+    /// modules/demux/avi/avi.c: "RIFF" and "AVI " (or On2's "ON2 " and
+    /// "ON2f") 8 bytes apart, starting within the first 188 bytes of at
+    /// least 200.
+    private static func isAVI(_ b: [UInt8]) -> Bool {
+        guard b.count >= 200 else { return false }
+        func ascii(_ i: Int, _ text: String) -> Bool { Array(b[i..<i + 4]) == Array(text.utf8) }
+        return (0..<188).contains { i in
+            (ascii(i, "RIFF") && ascii(i + 8, "AVI ")) || (ascii(i, "ON2 ") && ascii(i + 8, "ON2f"))
+        }
+    }
+
+    /// modules/demux/mpeg/ts.c (`DetectPVRHeadersAndHeaderSize`,
+    /// `DetectPacketSize`): the first sync byte (0x47) within 204 bytes and
+    /// three more after it every 188, 192 or 204 bytes; after a Topfield
+    /// recorder's 3712-byte header ("TFrc") first, then from the start.
+    /// VLC gives up at the first sync byte it can't check three packets on.
+    private static func isTransportStream(_ b: [UInt8]) -> Bool {
+        let longest = 204, topfield = 3712
+        func packets(from offset: Int) -> Bool {
+            guard b.count >= offset + longest else { return false }
+            for sync in 0..<longest where b[offset + sync] == 0x47 {
+                guard b.count >= offset + 3 * longest + sync + 1 else { return false }
+                if [188, 192, 204].contains(where: { size in (1...3).allSatisfy { b[offset + sync + $0 * size] == 0x47 } }) {
+                    return true
+                }
+            }
+            return false
+        }
+        guard b.count >= longest else { return false }
+        if Array(b[0..<4]) == Array("TFrc".utf8), b[6] == 0, b.count >= topfield + longest, packets(from: topfield) { return true }
+        return packets(from: 0)
+    }
+
+    /// modules/demux/mpeg/ps.c (`OpenCommon`, not forced) and ps.h
+    /// (`ps_pkt_size`): a CD-XA file ("RIFF" … "CDXA"), else three packets
+    /// in a row, each a start code with a pack, system, PES, extended or
+    /// directory stream id, from the start or from where a PSMF header
+    /// says. A pack header at the start counts on its own: the packets
+    /// after it may lie beyond these bytes (VLC's forced PS reader, which
+    /// it asks last, takes such a file too).
+    private static func isProgramStream(_ b: [UInt8]) -> Bool {
+        guard b.count >= 16 else { return false }
+        if Array(b[0..<4]) == [0x00, 0x00, 0x01, 0xBA] { return true }
+        var offset = 0
+        if Array(b[0..<4]) == Array("PSMF".utf8), b[4..<8].allSatisfy({ $0 & 0x30 == 0x30 }) {
+            guard b.count >= 100 else { return false }
+            offset = Int(b[10]) << 8 | Int(b[11])
+        } else if Array(b[0..<4]) == Array("RIFF".utf8), Array(b[8..<12]) == Array("CDXA".utf8) {
+            return true
+        }
+        for _ in 0..<3 {
+            guard b.count >= offset + 16 else { return false }
+            let p = Array(b[offset..<offset + 16])
+            guard p[0] == 0, p[1] == 0, p[2] == 1 else { return false }
+            let id = p[3]
+            guard id & 0xB0 == 0xB0 || (0xC0...0xEF).contains(id) || id == 0xFD || id == 0xFF else { return false }
+            let size: Int
+            switch id {
+            case 0xB9: size = 4   // the end code: too short to count
+            case 0xBA: size = p[4] >> 6 == 0x01 ? 14 + Int(p[13] & 0x07) : p[4] >> 4 == 0x02 ? 12 : -1
+            default:   size = 6 + (Int(p[4]) << 8 | Int(p[5]))
+            }
+            guard size >= 5 else { return false }
+            offset += size
+        }
+        return true
+    }
+
+    /// FFmpeg's `mxf_probe` (libavformat/mxfdec.c) on the bytes VLC's FFmpeg
+    /// reader hands it (2048 + 213, modules/demux/avformat/demux.c): the
+    /// header partition pack's 14-byte key (SMPTE 377M) at the start or
+    /// after a run-in.
+    private static func isMXF(_ b: [UInt8]) -> Bool {
+        let key: [UInt8] = [0x06, 0x0E, 0x2B, 0x34, 0x02, 0x05, 0x01, 0x01, 0x0D, 0x01, 0x02, 0x01, 0x01, 0x02]
+        let probed = min(b.count, 2048 + 213)
+        guard probed > key.count else { return false }
+        return (0..<(probed - key.count)).contains { Array(b[$0..<$0 + key.count]) == key }
+    }
+
+    /// How many of a file's first bytes `head(of:)` reads: as far as the
+    /// furthest probe of `container(in:)` looks (a Topfield recording's
+    /// 3712-byte header, then four transport stream packets of up to 204).
+    public static let headCount = 3712 + 4 * 204
 
     /// A file's first bytes (nil: none to read, e.g. a path through an
     /// archive, or not a regular file: `RegularFile`). Waits on the disk.
     public static func head(of url: URL) -> Data? {
-        RegularFile.head(of: url, count: 512)
+        RegularFile.head(of: url, count: headCount)
     }
 
     static func reader(forExtension ext: String) -> Reader? {
@@ -535,7 +635,11 @@ public enum VLCSafety {
         case "mkv", "webm":                                  return ("mkv", nil)
         case "avi", "divx":                                  return ("avi", nil)
         // Insta360's ".insv" and GoPro MAX's ".360" are MP4 files
-        case "mp4", "m4v", "mov", "qt", "3gp", "3g2", "insv", "360": return ("mp4", nil)
+        case "mp4", "mov", "qt", "3gp", "3g2", "insv", "360": return ("mp4", nil)
+        // As VLC's own table of extensions (src/input/demux.c): an MPEG-4
+        // video stream on its own; an MP4 named ".m4v" (Apple's) shows by
+        // its bytes
+        case "m4v":                                          return ("m4v", nil)
         case "f4v":                                          return ("avformat", "mov")
         case "mpg", "mpeg", "vob":                           return ("ps", nil)
         case "ts", "m2ts", "mts", "m2t":                     return ("ts", nil)
@@ -553,20 +657,26 @@ public enum VLCSafety {
     /// `url` names the file (for a video inside an archive: its path through
     /// the archive).
     public static func restrict(_ media: VLCMedia, for url: URL, head: Data? = nil) {
+        for option in options(for: url, head: head) { media.addOption(option) }
+    }
+
+    /// The media options `restrict` gives.
+    public static func options(for url: URL, head: Data? = nil) -> [String] {
+        var options: [String]
         if let reader = reader(for: url, head: head) {
-            media.addOption(":demux=\(reader.demux),none")
-            if let format = reader.ffmpegFormat { media.addOption(":avformat-format=\(format)") }
+            options = [":demux=\(reader.demux),none"]
+            if let format = reader.ffmpegFormat { options.append(":avformat-format=\(format)") }
         } else {
-            media.addOption(":demux=none")
+            options = [":demux=none"]
         }
         // No subtitles or other files picked up from next to the video, and
         // no other Matroska files of its folder opened in search of linked
         // segments
-        media.addOption(":no-sub-autodetect-file")
-        media.addOption(":no-mkv-preload-local-dir")
+        options += [":no-sub-autodetect-file", ":no-mkv-preload-local-dir"]
         // Matroska's chapter codecs are DVD-style menu programs inside the
         // file, which VLC would run
-        media.addOption(":no-mkv-use-chapter-codec")
+        options.append(":no-mkv-use-chapter-codec")
+        return options
     }
 
     /// The libVLC options VLCKit starts its shared `VLCLibrary` with on macOS

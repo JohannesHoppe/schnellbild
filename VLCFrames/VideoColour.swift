@@ -149,8 +149,53 @@ extension LibVLCVideo {
         .map { unsafeBitCast($0, to: GetInfo.self) }
 
     /// The names a video stream's colours are kept under.
-    static let colourKeys = ["Color transfer function", "Color primaries", "Color space", "Max. luminance",
+    public static let colourKeys = ["Color transfer function", "Color primaries", "Color space", "Max. luminance",
                              "Min. luminance", "Primary R", "Primary G", "Primary B", "White point", "MaxCLL", "MaxFALL"]
+
+    /// The categories of VLC's stream information for the media's video
+    /// streams: "Stream <n>", n the number VLC gives each stream as it adds
+    /// it, counting every stream of the input (`i_meta_id`, src/input/
+    /// es_out.c `EsInfoCategoryName`), however high. The media's track list
+    /// has each stream under that same number (`EsOutUpdateInfo` hands it
+    /// the stream's format with `i_id = i_meta_id`; VLCKit's
+    /// `tracksInformation` reads it through `libvlc_media_tracks_get`).
+    public static func videoCategories(of media: VLCMedia) -> [String] {
+        (media.tracksInformation as? [[String: Any]] ?? []).compactMap { track in
+            guard track[VLCMediaTracksInformationType] as? String == VLCMediaTracksInformationTypeVideo,
+                  let number = (track[VLCMediaTracksInformationId] as? NSNumber)?.intValue, number >= 0 else { return nil }
+            return "Stream \(number)"
+        }
+    }
+
+    /// VLC's own ids of the media's streams (`es->i_id`, what the player's
+    /// track lists and `:sub-track-id` go by), by their numbers in the
+    /// media's track list (`i_meta_id`, `tracksInformation`). They differ
+    /// where the demuxer gives its streams ids (a transport stream its PIDs,
+    /// ASF its stream numbers): the stream's information then states
+    /// "Original ID" (es_out.c `EsOutUpdateInfo`); else the id is the
+    /// number. Only streams the input has now: VLC drops a stream's
+    /// information with the stream (`EsDeleteInfo`), so none are known
+    /// before the media plays or once it has stopped.
+    public static func streamIDs(of media: VLCMedia) -> [Int: Int] {
+        guard let getInfo, let item = inputItem(of: media) else { return [:] }
+        func value(_ category: String, _ key: String) -> String? {
+            guard let text = getInfo(item, category, key) else { return nil }
+            defer { free(text) }
+            let value = String(cString: text)
+            return value.isEmpty ? nil : value
+        }
+        var ids: [Int: Int] = [:]
+        for track in media.tracksInformation as? [[String: Any]] ?? [] {
+            guard let number = (track[VLCMediaTracksInformationId] as? NSNumber)?.intValue, number >= 0 else { continue }
+            let category = "Stream \(number)"
+            if let original = value(category, "Original ID").flatMap({ Int($0) }) {
+                ids[number] = original
+            } else if value(category, "Codec") != nil {   // every stream's information names its codec
+                ids[number] = number
+            }
+        }
+        return ids
+    }
 
     /// The colours VLC knows of the media's video stream: the first stream
     /// whose information states a transfer function. nil while none does.
@@ -170,8 +215,7 @@ extension LibVLCVideo {
             let value = String(cString: text)
             return value.isEmpty ? nil : value
         }
-        for stream in 0..<32 {
-            let category = "Stream \(stream)"
+        for category in videoCategories(of: media) {
             guard value(category, "Color transfer function") != nil else { continue }
             var info: [String: String] = [:]
             for key in colourKeys { info[key] = value(category, key) }
@@ -193,8 +237,7 @@ extension LibVLCVideo {
             guard parts.count == 2, parts[0] > 0, parts[1] > 0 else { return nil }
             return (parts[0], parts[1])
         }
-        for stream in 0..<32 {
-            let category = "Stream \(stream)"
+        for category in videoCategories(of: media) {
             guard let visible = size(category, "Video resolution") else { continue }
             return (visible, size(category, "Buffer dimensions"))
         }

@@ -87,8 +87,8 @@ final class VLCHDRTests: XCTestCase {
 
     /// Decoded by FFmpeg, as while subtitles are shown (`decodeInSoftware`).
     func testHDR10DecodedInSoftware() async throws {
-        try await assertHDR("hdr10", transfer: kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ, options: [":codec=avcodec,all"])
-        try await assertHDR("hdr10-vui", transfer: kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ, options: [":codec=avcodec,all"])
+        try await assertHDR("hdr10", transfer: kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ, options: [VLCPlaybackControl.softwareDecoder])
+        try await assertHDR("hdr10-vui", transfer: kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ, options: [VLCPlaybackControl.softwareDecoder])
     }
 
     func testHLG() async throws {
