@@ -462,6 +462,7 @@
 "Orientation" = "Suunta";
 "Coordinates" = "Koordinaatit";
 "Altitude" = "Korkeus";
+"Height above ellipsoid" = "Korkeus ellipsoidista";
 "Direction" = "Kuvaussuunta";
 "Colour Space" = "Väriavaruus";
 "Frames" = "Ruudut";

@@ -82,8 +82,9 @@ struct CaptureTime: Equatable, Sendable {
     var date: Date
     /// Seconds east of UTC where the source states it.
     var offset: Int?
-    /// A camera clock whose zone isn't known: `date` reads it in the Mac's
-    /// time zone (as the Finder and Photos do).
+    /// A camera clock whose zone isn't known (neither stated nor given by a
+    /// GPS time beside it): `date` reads it in the Mac's time zone (as the Finder and
+    /// Photos do).
     var isCameraClock: Bool
     var source: MetadataSource
 
@@ -156,7 +157,9 @@ struct CaptureFacts: Equatable, Sendable {
 // MARK: - Files beside a file
 
 /// The files next to a photo or video that say more about it: XMP sidecars
-/// (`name.xmp`, Adobe's form, and `name.ext.xmp`, darktable's and others'),
+/// (`name.xmp`, the XMP Specification's form, Part 3: "the same name as the
+/// main document but with an .xmp extension", first; then `name.ext.xmp`,
+/// darktable's and others'),
 /// a DJI drone's `name.SRT`, a Sony camera's `nameM01.XML`, and the GPX tracks
 /// of the folder. Names compare without case. Inside archives: none.
 struct Companions: Equatable, Sendable {
@@ -196,7 +199,7 @@ struct Companions: Equatable, Sendable {
             return File(url: found, modified: try? found.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
         }
         var companions = Companions()
-        companions.xmp = [file(name + ".xmp"), file(base + ".xmp")].compactMap { $0 }
+        companions.xmp = [file(base + ".xmp"), file(name + ".xmp")].compactMap { $0 }
         if BrowserModel.mediaKind(of: url) == .video {
             companions.flightLog = file(base + ".srt")
             companions.clipXML = file(base + "M01.xml")
@@ -223,7 +226,7 @@ struct Companions: Equatable, Sendable {
             return File(url: candidate, modified: try? candidate.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
         }
         var companions = Companions()
-        companions.xmp = [file(url.lastPathComponent + ".xmp"), file(base + ".xmp")].compactMap { $0 }
+        companions.xmp = [file(base + ".xmp"), file(url.lastPathComponent + ".xmp")].compactMap { $0 }
         if BrowserModel.mediaKind(of: url) == .video { companions.flightLog = file(base + ".SRT") ?? file(base + ".srt") }
         return companions
     }
@@ -366,8 +369,10 @@ final class TrackFiles: @unchecked Sendable {
 /// Reads a file's capture facts from its header and its companions, in this
 /// order of preference:
 /// - time: an XMP sidecar (what an editor wrote last), the file's own (EXIF
-///   DateTimeOriginal with OffsetTimeOriginal, then DateTimeDigitized,
-///   DateTime; QuickTime's creation date with its offset), Sony's clip XML,
+///   DateTimeOriginal with OffsetTimeOriginal, then DateTimeDigitized with
+///   OffsetTimeDigitized; without an offset, the zone the GPS date and time
+///   give, `ClockReading.zoned(byUTC:)`; QuickTime's creation date with its
+///   offset), Sony's clip XML,
 ///   XMP inside the file, GoPro's GPS time, a DJI flight log's clock, the
 ///   movie header (UTC; a GoPro's holds the camera's clock, without zone);
 /// - place: an XMP sidecar, the file's own (EXIF GPS, QuickTime ISO 6709,
@@ -380,6 +385,10 @@ enum CaptureReader {
     /// GoPro payloads read for the first good fix, and for the track.
     static let fixSamples = 120
     static let trackSamples = 300
+    /// Two payloads' GPSU agree on the video's start within this. GoPro's
+    /// samples: the wrong first gap is off by 1.36 to 1.47 s (`hero8.mp4`,
+    /// `max-heromode.mp4`), the later ones by less than 0.07 s.
+    static let gpsuAgreement: TimeInterval = 0.25
 
     /// `track`: a GoPro's route read too (hundreds of reads spread over the
     /// video); sorting needs only the time and the place.
@@ -457,18 +466,24 @@ enum CaptureReader {
 
     static func picture(_ props: [CFString: Any]) -> (time: CaptureTime?, place: CapturePlace?) {
         let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
-        let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
+        let gps = props[kCGImagePropertyGPSDictionary] as? [CFString: Any]
         var time: CaptureTime?
-        for case let (text?, offset) in pictureClocks(exif: exif, tiff: tiff) {
+        for case let (text?, offset) in pictureClocks(exif: exif) {
             if var reading = ClockReading.parse(text) {
                 reading.offset = offset.flatMap(ClockReading.offset)
+                // MWG: GPSDateStamp and GPSTimeStamp "MAY" give a clock without zone its
+                // zone; a measurement interrupted ('V') isn't asked
+                if (gps?[kCGImagePropertyGPSStatus] as? String)?.uppercased() != "V",
+                   let date = gps?[kCGImagePropertyGPSDateStamp] as? String, let clock = gps?[kCGImagePropertyGPSTimeStamp] as? String,
+                   let utc = ClockReading.gpsTime(date: date, time: clock) {
+                    reading = reading.zoned(byUTC: utc)
+                }
                 time = CaptureTime(reading, source: .file)
                 break
             }
         }
         var place: CapturePlace?
         if let location = MediaLocation.picture(props) {
-            let gps = props[kCGImagePropertyGPSDictionary] as? [CFString: Any]
             let error = (gps?[kCGImagePropertyGPSHPositioningError] as? NSNumber)?.doubleValue
             place = CapturePlace(location: location, source: .file,
                                  accuracy: error.flatMap { $0.isFinite && $0 >= 0 && $0 < 1_000_000 ? .metres($0) : nil })
@@ -476,11 +491,12 @@ enum CaptureReader {
         return (time, place)
     }
 
-    /// EXIF's capture times with their offsets, the original first.
-    static func pictureClocks(exif: [CFString: Any], tiff: [CFString: Any]) -> [(String?, String?)] {
+    /// EXIF's capture times with their offsets, the original first. TIFF's
+    /// DateTime is none: the Metadata Working Group's guidelines (2.0, p. 36)
+    /// name it the "Modification date of the digital image file".
+    static func pictureClocks(exif: [CFString: Any]) -> [(String?, String?)] {
         [(exif[kCGImagePropertyExifDateTimeOriginal] as? String, exif[kCGImagePropertyExifOffsetTimeOriginal] as? String),
-         (exif[kCGImagePropertyExifDateTimeDigitized] as? String, exif[kCGImagePropertyExifOffsetTimeDigitized] as? String),
-         (tiff[kCGImagePropertyTIFFDateTime] as? String, exif[kCGImagePropertyExifOffsetTime] as? String)]
+         (exif[kCGImagePropertyExifDateTimeDigitized] as? String, exif[kCGImagePropertyExifOffsetTimeDigitized] as? String)]
     }
 
     // MARK: Videos
@@ -547,7 +563,8 @@ enum CaptureReader {
             ownPlace,
             rest.movie?.location.map { CapturePlace(location: $0, source: .file) },
             rest.goPro?.fix.map { fix in
-                CapturePlace(location: MediaLocation(point: fix.point, altitude: fix.altitude), source: .goPro,
+                CapturePlace(location: MediaLocation(point: fix.point, altitude: fix.altitude,
+                                                     altitudeReference: fix.stream == "GPS5" ? .ellipsoid : .seaLevel), source: .goPro,
                              accuracy: fix.dilution.map(PlaceAccuracy.dilution))
             },
             rest.dji?.first.flatMap { record in
@@ -568,9 +585,11 @@ enum CaptureReader {
         return result
     }
 
-    /// GoPro's first good fix (else its first locked one), the video's start by GPS time (the first
+    /// GoPro's first good fix (else its first locked one), the video's start by GPS time (a
     /// locked fix's time less its place in the video: its payload's start, and its share of the
-    /// payload's length by its place among the payload's samples), and a track of one
+    /// payload's length by its place among the payload's samples; GPS9's first such fix, GPS5's
+    /// first payload whose start the next timed payload confirms within `gpsuAgreement`, else
+    /// the last one read), and a track of one
     /// fix per payload read, at most `trackSamples` payloads spread over the
     /// video (none without `track`). Nil when the telemetry has no GPS.
     static func telemetry(_ file: ByteSource, _ samples: [Range<UInt64>], starts: [Double] = [],
@@ -585,6 +604,8 @@ enum CaptureReader {
         var first: GPMF.Fix?
         var locked: GPMF.Fix?
         var time: Date?
+        // The start a payload's GPSU gives, waiting for the next timed payload to agree
+        var candidate: Date?
         for index in 0..<min(samples.count, fixSamples) {
             let found = fixes(index).filter(\.isLocked)
             if locked == nil { locked = found.first }
@@ -596,10 +617,23 @@ enum CaptureReader {
                 // Without the payloads' times: one second each, as `payloadLength` takes it
                 let start = index < starts.count ? starts[index] : Double(index)
                 let within = Double(timed.sample) / Double(max(1, timed.samples)) * payloadLength(index, starts: starts)
-                time = fixTime.addingTimeInterval(-(start + within))
+                let estimate = fixTime.addingTimeInterval(-(start + within))
+                if !timed.hasStreamTime {
+                    time = estimate
+                } else if let candidate, abs(estimate.timeIntervalSince(candidate)) <= gpsuAgreement {
+                    // GoPro (gpmf-parser issue #160): GPSU is timed wrong in the first
+                    // payloads of HERO10 and earlier, "observable as the GPSU gap between
+                    // the early payloads is wrong"; "use a later payload and compute back".
+                    // The first payload whose start the next timed one confirms
+                    time = candidate
+                } else {
+                    candidate = estimate
+                }
             }
             if first != nil, time != nil { break }
         }
+        // None confirmed: the latest payload read, as GoPro advises
+        time = time ?? candidate
         first = first ?? locked
         var track: [GeoTrack.Point] = []
         // Rounded up: at most `trackSamples` payloads read

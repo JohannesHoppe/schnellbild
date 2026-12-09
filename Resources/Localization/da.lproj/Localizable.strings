@@ -462,6 +462,7 @@
 "Orientation" = "Retning";
 "Coordinates" = "Koordinater";
 "Altitude" = "Højde";
+"Height above ellipsoid" = "Højde over ellipsoiden";
 "Direction" = "Kompasretning";
 "Colour Space" = "Farverum";
 "Frames" = "Billeder";

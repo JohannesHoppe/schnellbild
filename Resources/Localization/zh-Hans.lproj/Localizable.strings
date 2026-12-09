@@ -462,6 +462,7 @@
 "Orientation" = "方向";
 "Coordinates" = "坐标";
 "Altitude" = "海拔";
+"Height above ellipsoid" = "椭球高";
 "Direction" = "拍摄方向";
 "Colour Space" = "色彩空间";
 "Frames" = "帧数";

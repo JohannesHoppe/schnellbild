@@ -139,7 +139,7 @@ enum PictureMetadata {
             return nil
         }
         var rows: [InfoRow] = []
-        if let taken = takenText(exif: exif, tiff: tiff) { rows.append(InfoRow(label: String(localized: "Date Taken"), value: taken)) }
+        if let taken = takenText(exif: exif) { rows.append(InfoRow(label: String(localized: "Date Taken"), value: taken)) }
         if let camera = camera(tiff) { rows.append(InfoRow(label: String(localized: "Camera"), value: camera)) }
         if let lens = name(make: exif[kCGImagePropertyExifLensMake] as? String, model: exif[kCGImagePropertyExifLensModel] as? String) {
             rows.append(InfoRow(label: String(localized: "Lens"), value: lens))
@@ -200,8 +200,8 @@ enum PictureMetadata {
 
     /// The capture time as the camera's clock showed it, with its offset
     /// from UTC where the camera wrote one: "Jun 18, 2024, 10:31:09 PM (UTC+02:00)".
-    static func takenText(exif: [CFString: Any], tiff: [CFString: Any]) -> String? {
-        for case let (text?, offset) in CaptureReader.pictureClocks(exif: exif, tiff: tiff) {
+    static func takenText(exif: [CFString: Any]) -> String? {
+        for case let (text?, offset) in CaptureReader.pictureClocks(exif: exif) {
             if let shown = wallClock(text, offset: offset) { return shown }
         }
         return nil

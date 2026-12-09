@@ -462,6 +462,7 @@
 "Orientation" = "Orientation";
 "Coordinates" = "Coordonnées";
 "Altitude" = "Altitude";
+"Height above ellipsoid" = "Hauteur ellipsoïdale";
 "Direction" = "Direction";
 "Colour Space" = "Espace colorimétrique";
 "Frames" = "Images";

@@ -462,6 +462,7 @@
 "Orientation" = "Orientace";
 "Coordinates" = "Souřadnice";
 "Altitude" = "Nadmořská výška";
+"Height above ellipsoid" = "Výška nad elipsoidem";
 "Direction" = "Směr";
 "Colour Space" = "Barevný prostor";
 "Frames" = "Snímky";

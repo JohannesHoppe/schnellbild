@@ -9,7 +9,9 @@ import Foundation
 /// with `GPSU` (UTC time, "yymmddhhmmss.sss"), `GPSF` (fix: 0 none, 2 or 3)
 /// and `GPSP` (dilution of precision × 100); `GPS9` (HERO11 on) carries per
 /// sample also days since 2000, seconds since midnight, DOP and fix.
-/// Huffman-compressed payloads (`#`) are skipped.
+/// Huffman-compressed payloads (`#`) are skipped. A `SCAL` with more than one
+/// value and not one per element is an error in gpmf-parser
+/// (`GPMF_ScaledData`: `GPMF_ERROR_SCALE_COUNT`): the item gives no samples.
 enum GPMF {
     /// One GPS sample.
     struct Fix: Equatable, Sendable {
@@ -25,6 +27,15 @@ enum GPMF {
         /// number: the samples are spread evenly over the payload's time.
         var sample = 0
         var samples = 1
+        /// The key of its stream's samples: `GPS5`, whose time is the stream's
+        /// `GPSU` (sticky data, which GoPro's maintainer says is timed wrong
+        /// in the first payloads of HERO10 and earlier, gpmf-parser issue
+        /// #160) and whose altitude is the height above the WGS 84 ellipsoid
+        /// (issue #4); or `GPS9`, which times each sample itself.
+        var stream = "GPS5"
+
+        /// The time is the payload's `GPSU`, not the sample's own.
+        var hasStreamTime: Bool { stream == "GPS5" }
 
         /// A 2D or 3D lock where the camera says.
         var isLocked: Bool { fix.map { $0 >= 2 } ?? true }
@@ -110,12 +121,14 @@ enum GPMF {
                     types = Array(repeating: item.type, count: item.structSize / size)
                 }
                 guard types.count >= 3, types.reduce(0, { $0 + (typeSize($1) ?? 1_000) }) == item.structSize else { continue }
+                // One divisor for all, or one per element (gpmf-parser: else GPMF_ERROR_SCALE_COUNT)
+                guard scale.count <= 1 || scale.count == types.count else { continue }
                 for sample in 0..<item.repeatCount {
                     let start = item.data.lowerBound + sample * item.structSize
                     guard var values = decode(bytes, at: start, types: types) else { break }
                     var usable = true
                     for i in values.indices {
-                        let divisor = scale.isEmpty ? 1 : (scale.count == 1 ? scale[0] : (i < scale.count ? scale[i] : 1))
+                        let divisor = scale.isEmpty ? 1 : (scale.count == 1 ? scale[0] : scale[i])
                         guard divisor != 0, divisor.isFinite else { usable = false; break }
                         values[i] /= divisor
                     }
@@ -123,7 +136,7 @@ enum GPMF {
                           !(values[0] == 0 && values[1] == 0) else { continue }
                     var fix = Fix(point: point, altitude: values[2].isFinite ? values[2] : nil,
                                   time: sample == 0 ? utc : nil, fix: fixState, dilution: dilution,
-                                  sample: sample, samples: item.repeatCount)
+                                  sample: sample, samples: item.repeatCount, stream: item.key)
                     if item.key == "GPS9", values.count >= 9 {
                         let days = values[5], seconds = values[6]
                         if days.isFinite, seconds.isFinite, days > 0, days < 100_000, seconds >= 0, seconds < 86_401 {

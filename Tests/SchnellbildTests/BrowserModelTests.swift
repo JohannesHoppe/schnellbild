@@ -475,27 +475,26 @@ final class SortTests: XCTestCase {
     }
 
     /// A camera whose clock was never set writes zeros: no date (not the
-    /// year 2), or the next date the file has.
+    /// year 2), or the next capture date the file has (DateTimeDigitized).
+    /// TIFF's DateTime is when the file was changed (the Metadata Working
+    /// Group's guidelines), no capture date. The EXIF is written here byte
+    /// by byte: ImageIO's writer on macOS 27 leaves a JPEG's TIFF dictionary out.
     func testAZeroCaptureDateIsNone() async throws {
         let tree = try TempTree(self)
-        func photo(_ name: String, _ properties: [CFString: Any]) throws -> URL {
+        func photo(_ name: String, dateTime: String? = nil, original: String? = nil, digitized: String? = nil) throws -> URL {
             let url = tree.root.appendingPathComponent(name)
-            let dest = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil))
-            let ctx = try XCTUnwrap(CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
-                                              space: CGColorSpaceCreateDeviceRGB(),
-                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            CGImageDestinationAddImage(dest, try XCTUnwrap(ctx.makeImage()), properties as CFDictionary)
-            XCTAssertTrue(CGImageDestinationFinalize(dest))
+            try Data(ExifJPEG.make(ifd0: dateTime.map { [(0x0132, $0)] } ?? [],
+                                   exif: [(0x9003, original), (0x9004, digitized)].compactMap { tag, text in text.map { (tag, $0) } }))
+                .write(to: url)
             return url
         }
-        let zero = [kCGImagePropertyExifDateTimeOriginal: "0000:00:00 00:00:00"] as CFDictionary
-        let none = await BrowserModel.captureDate(of: try photo("zero.jpg", [kCGImagePropertyExifDictionary: zero]))
+        let zero = "0000:00:00 00:00:00"
+        let none = await BrowserModel.captureDate(of: try photo("zero.jpg", original: zero))
         XCTAssertNil(none)
-        let fallback = await BrowserModel.captureDate(of: try photo("tiff.jpg", [
-            kCGImagePropertyExifDictionary: zero,
-            kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFDateTime: "2019:11:19 13:47:00"] as CFDictionary
-        ]))
+        let fallback = await BrowserModel.captureDate(of: try photo("digitized.jpg", original: zero, digitized: "2019:11:19 13:47:00"))
         XCTAssertEqual(Calendar.current.component(.year, from: try XCTUnwrap(fallback)), 2019)
+        let modified = await BrowserModel.captureDate(of: try photo("tiff.jpg", dateTime: "2019:11:19 13:47:00", original: zero))
+        XCTAssertNil(modified, "TIFF's DateTime is the file's modification date")
     }
 }
 
