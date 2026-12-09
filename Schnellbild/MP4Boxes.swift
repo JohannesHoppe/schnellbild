@@ -93,6 +93,11 @@ enum MP4Boxes {
     /// Telemetry samples (GPMF payloads) larger than this are skipped.
     static let largestSample = 4 << 20
     static let largestSampleCount = 1_000_000
+    /// The boxes a movie may start with (Apple's QuickTime File Format:
+    /// `ftyp` when present comes first, "preceding the movie atom (and any
+    /// free space atoms, preview atom, or movie data atoms)"; without it,
+    /// any of those).
+    static let firstBoxes: Set<String> = ["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot"]
 
     struct Movie: Equatable {
         /// The movie header's creation time (UTC by ISO/IEC 14496-12).
@@ -108,8 +113,12 @@ enum MP4Boxes {
         var telemetryStarts: [Double] = []
     }
 
-    /// The children of a box (or of the file's bytes) between `range`'s bounds.
-    static func boxes(in bytes: [UInt8], _ range: Range<Int>) -> [Box] {
+    /// The children of a box (or of the file's bytes, `topLevel`) between
+    /// `range`'s bounds. A size of 0 (to the end) is allowed only at the
+    /// top level (QuickTime File Format, Atoms); within a box it ends the
+    /// level, as a size of 1 does whose 64-bit size is less than its
+    /// 16-byte header.
+    static func boxes(in bytes: [UInt8], _ range: Range<Int>, topLevel: Bool = false) -> [Box] {
         var found: [Box] = []
         var at = range.lowerBound
         let end = min(range.upperBound, bytes.count)
@@ -118,7 +127,9 @@ enum MP4Boxes {
             var header = 8
             var size: Int
             switch size32 {
-            case 0: size = end - at
+            case 0:
+                guard topLevel else { return found }
+                size = end - at
             case 1:
                 guard let size64 = bytes.u64(at + 8), size64 <= UInt64(Int.max) else { return found }
                 header = 16
@@ -191,7 +202,7 @@ enum MP4Boxes {
             guard left >= 8 else { return count > 1 }
             guard let head = source.read(at: at, count: Int(min(16, left))),
                   let size32 = head.u32(0), let type = head.fourCC(4) else { return false }
-            if count == 1, !["ftyp", "mdat", "wide", "free", "skip", "pnot"].contains(type) { return false }
+            if count == 1, !firstBoxes.contains(type) { return false }
             if type == "moov" { return false }
             var size: UInt64
             switch size32 {
@@ -276,7 +287,7 @@ enum MP4Boxes {
             default: size = UInt64(size32)
             }
             guard size >= header, size <= source.size - at else { break }
-            if count == 1 { sawFileType = ["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot"].contains(type) }
+            if count == 1 { sawFileType = firstBoxes.contains(type) }
             if type == "moov" { movieIndex = at + header..<at + size }
             if type == "uuid", size - header >= 16, head.count >= Int(header) + 16,
                Array(head[Int(header)..<Int(header) + 16]) == xmpUUID {
@@ -422,15 +433,26 @@ enum MP4Boxes {
         return sampleRanges(bytes, track: track, format: "gpmd", fileSize: fileSize)
     }
 
-    /// The file ranges of a track's samples whose sample description is
-    /// `format` (`stsd`), from its sample table (`stsz`, `stco` / `co64`,
-    /// `stsc`); nil for another format or a table that doesn't add up.
+    /// The 1-based numbers of the sample descriptions (`stsd` entries)
+    /// whose data format is `format`; every entry starts with its size and
+    /// its format (QuickTime File Format, Sample description atoms).
+    static func descriptions(_ bytes: [UInt8], stsd: Box, format: String) -> Set<Int> {
+        guard stsd.payload.count >= 8, let count = bytes.u32(stsd.payload.lowerBound + 4) else { return [] }
+        let entries = boxes(in: bytes, stsd.payload.lowerBound + 8..<stsd.payload.upperBound).prefix(Int(min(count, UInt32(largestBoxCount))))
+        return Set(entries.enumerated().filter { $0.element.type == format }.map { $0.offset + 1 })
+    }
+
+    /// The file ranges of a track's samples, from its sample table (`stsz`,
+    /// `stco` / `co64`, `stsc`): those whose sample description (by the
+    /// sample-to-chunk table's description number) is `format`, the others
+    /// as empty ranges, so each sample keeps its place (its time in `stts`);
+    /// nil when none is `format` or the table doesn't add up.
     static func sampleRanges(_ bytes: [UInt8], track: Box, format: String, fileSize: UInt64) -> [Range<UInt64>]? {
         guard let media = child("mdia", of: track, in: bytes),
               let table = descend(["minf", "stbl"], from: media, in: bytes),
-              let description = child("stsd", of: table, in: bytes),
-              description.payload.count >= 16,
-              bytes.fourCC(description.payload.lowerBound + 12) == format else { return nil }
+              let description = child("stsd", of: table, in: bytes) else { return nil }
+        let wanted = descriptions(bytes, stsd: description, format: format)
+        guard !wanted.isEmpty else { return nil }
         let children = boxes(in: bytes, table.payload)
         // Sizes
         guard let stsz = children.first(where: { $0.type == "stsz" }), stsz.payload.count >= 12,
@@ -466,38 +488,41 @@ enum MP4Boxes {
         } else {
             return nil
         }
-        // Samples per chunk: runs of (first chunk, samples per chunk), first chunks rising from 1
-        var runs: [(first: Int, perChunk: Int)] = []
+        // Samples per chunk: runs of (first chunk, samples per chunk, sample description), first chunks rising from 1
+        var runs: [(first: Int, perChunk: Int, description: Int)] = []
         if let stsc = children.first(where: { $0.type == "stsc" }), stsc.payload.count >= 8,
            let count32 = bytes.u32(stsc.payload.lowerBound + 4) {
             let count = Int(count32)
             guard count > 0, count <= largestSampleCount, (stsc.payload.count - 8) / 12 >= count else { return nil }
             for i in 0..<count {
                 let at = stsc.payload.lowerBound + 8 + 12 * i
-                guard let first = bytes.u32(at), let perChunk = bytes.u32(at + 4), first >= 1,
+                guard let first = bytes.u32(at), let perChunk = bytes.u32(at + 4), let description = bytes.u32(at + 8), first >= 1,
                       perChunk <= UInt32(largestSampleCount) else { return nil }
                 if let last = runs.last, Int(first) <= last.first { return nil }
-                runs.append((Int(first), Int(perChunk)))
+                runs.append((Int(first), Int(perChunk), Int(description)))
             }
         } else {
-            runs = [(1, 1)]
+            runs = [(1, 1, 1)]
         }
         var ranges: [Range<UInt64>] = []
         ranges.reserveCapacity(sampleCount)
+        var found = false
         var run = 0
         for (index, chunkOffset) in chunks.enumerated() where ranges.count < sampleCount {
             let chunk = index + 1
             while run + 1 < runs.count, runs[run + 1].first <= chunk { run += 1 }
             guard runs[run].first <= chunk else { continue }
             var offset = chunkOffset
+            let kept = wanted.contains(runs[run].description)
             for _ in 0..<runs[run].perChunk where ranges.count < sampleCount {
                 let size = sizes[ranges.count]
                 // A sample outside the file ends the table
-                guard offset <= fileSize, size <= fileSize - offset else { return ranges.isEmpty ? nil : ranges }
-                ranges.append(offset..<offset + size)
+                guard offset <= fileSize, size <= fileSize - offset else { return found ? ranges : nil }
+                ranges.append(kept ? offset..<offset + size : offset..<offset)
+                found = found || kept
                 offset += size
             }
         }
-        return ranges.isEmpty ? nil : ranges
+        return found ? ranges : nil
     }
 }

@@ -527,17 +527,48 @@ enum MatroskaSubtitles {
     static let largestElement = 16 << 20
     static let largestBlocks = 200_000
 
-    private struct Track {
+    /// The ids that end a cluster of unknown size (RFC 8794 §6.2: an
+    /// element that isn't one of its descendants but shares its parent, a
+    /// parent, or a root element): the Segment's children (SeekHead, Info,
+    /// Tracks, Cluster, Cues, Attachments, Chapters, Tags), the Segment
+    /// and the EBML header.
+    static let clusterEnders: Set<UInt32> = [0x114D9B74, 0x1549A966, 0x1654AE6B, 0x1F43B675, 0x1C53BB6B,
+                                             0x1941A469, 0x1043A770, 0x1254C367, 0x18538067, 0x1A45DFA3]
+
+    /// One ContentEncoding (RFC 9559 §5.1.4.1.31.1): its order, what it
+    /// applies to (ContentEncodingScope: 1 the blocks, 2 CodecPrivate),
+    /// its type (0 compression, 1 encryption) and its compression
+    /// (ContentCompAlgo: 0 zlib, 3 header stripping; nil: none given).
+    struct Encoding: Equatable {
+        var order: UInt64 = 0
+        var scope: UInt64 = 1
+        var type: UInt64 = 0
+        var algorithm: UInt64?
+        var stripped = Data()
+        var encrypted = false
+    }
+
+    struct Track {
         var number: UInt64 = 0
         var type: UInt64 = 0
         var codec = ""
         var privateData = Data()
-        /// ContentCompAlgo: 0 zlib, 3 header stripping; nil none.
-        var compression: UInt64?
-        var stripped = Data()
-        /// FlagDefault (1 when the file leaves it out) and FlagForced.
+        /// Its ContentEncodings, the highest ContentEncodingOrder first:
+        /// the order in which they are undone (RFC 9559 §5.1.4.1.31.2).
+        var encodings: [Encoding] = []
+        /// An encoding of CodecPrivate that couldn't be undone.
+        var unreadable = false
+        /// FlagDefault (1 when the file leaves it out or empty) and FlagForced.
         var isDefault = true
         var isForced = false
+        /// DefaultDuration in nanoseconds (0: not given): a block's
+        /// duration when it states none.
+        var defaultDuration: UInt64 = 0
+        /// TrackTimestampScale: block times and durations are in units of
+        /// this many timestamp units (1 when not given).
+        var timestampScale = 1.0
+        /// CodecDelay in nanoseconds, taken off every block's time.
+        var codecDelay: UInt64 = 0
     }
 
     /// See `SubtitleReader.defaultSubtitleIndex`: the segment's top level
@@ -579,6 +610,7 @@ enum MatroskaSubtitles {
         var tracks: [Track] = []
         var cues: [(time: UInt64, position: UInt64)] = []
         var cuesAt: UInt64?
+        var secondSeekHead: UInt64?
         var firstCluster: UInt64?
         // The segment's top level up to the first cluster (Cues may also come later)
         var at = segmentStart
@@ -590,8 +622,12 @@ enum MatroskaSubtitles {
                 if let data = reader.body(element) { scale = parseInfo(data) ?? scale }
             case 0x1654AE6B:
                 if let data = reader.body(element) { tracks = parseTracks(data) }
-            case 0x114D9B74:   // SeekHead: where the Cues are
-                if let data = reader.body(element), let position = cuesPosition(data) { cuesAt = inSegment(position) }
+            case 0x114D9B74:   // SeekHead: where the Cues are, or another SeekHead (RFC 9559: at most two)
+                if let data = reader.body(element) {
+                    let seek = seekPositions(data)
+                    if let position = seek.cues { cuesAt = inSegment(position) }
+                    if let position = seek.seekHead, secondSeekHead == nil, inSegment(position) != at { secondSeekHead = inSegment(position) }
+                }
             case 0x1C53BB6B:
                 if let data = reader.body(element) { cues = parseCues(data) }
             case 0x1F43B675:
@@ -603,6 +639,11 @@ enum MatroskaSubtitles {
             if element.id == 0x1F43B675 { break }
             at = element.dataStart + size
         }
+        // The Cues listed only in the second SeekHead (often at the end)
+        if cues.isEmpty, cuesAt == nil, let secondSeekHead, let element = reader.header(at: secondSeekHead), element.id == 0x114D9B74,
+           let data = reader.body(element), let position = seekPositions(data).cues {
+            cuesAt = inSegment(position)
+        }
         if cues.isEmpty, let cuesAt, let element = reader.header(at: cuesAt), element.id == 0x1C53BB6B,
            let data = reader.body(element) {
             cues = parseCues(data)
@@ -611,7 +652,7 @@ enum MatroskaSubtitles {
         guard index >= 0, index < subtitleTracks.count, let firstCluster, !over() else { return nil }
         let track = subtitleTracks[index]
         let ass = ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(track.codec)
-        guard ass || track.codec == "S_TEXT/UTF8" else { return nil }
+        guard ass || track.codec == "S_TEXT/UTF8", !track.unreadable else { return nil }
         let unitsPerSecond = 1e9 / Double(max(scale, 1))
         // Where to begin: the last cue at or before `from - reach`, then the
         // last cluster from there that begins by then
@@ -624,14 +665,22 @@ enum MatroskaSubtitles {
         var lines: [SubtitleLine] = []
         var blocks = 0
         // Cluster by cluster, block by block
-        clusters: while clusterAt < segmentEnd, let cluster = reader.header(at: clusterAt), cluster.id == 0x1F43B675 {
+        clusters: while clusterAt < segmentEnd, let cluster = reader.header(at: clusterAt) {
+            guard cluster.id == 0x1F43B675 else {
+                // Another element of the segment between clusters (Cues, Tags …): passed over
+                guard clusterEnders.contains(cluster.id), cluster.id != 0x18538067, cluster.id != 0x1A45DFA3,
+                      let size = cluster.size else { break }
+                clusterAt = cluster.dataStart + size
+                continue
+            }
             let end = cluster.size.map { min(cluster.dataStart + $0, segmentEnd) } ?? segmentEnd
             var clusterTime: UInt64 = 0
             var child = cluster.dataStart
-            // A cluster of unknown size (a live recording) ends where the next cluster begins
+            // A cluster of unknown size (a live recording) ends at the first
+            // element that can't be its child (RFC 8794 §6.2)
             var next: UInt64?
             while child < end, let element = reader.header(at: child) {
-                if cluster.size == nil, element.id == 0x1F43B675 { next = child; break }
+                if cluster.size == nil, clusterEnders.contains(element.id) { next = child; break }
                 blocks += 1
                 if blocks > largestBlocks { break clusters }
                 if blocks % 256 == 0, over() { return nil }
@@ -662,10 +711,13 @@ enum MatroskaSubtitles {
         }
         if over() { return nil }
         lines.sort { $0.start < $1.start }
-        // A line without a duration ends where the next begins (at most 5 s)
-        for i in lines.indices where lines[i].end <= lines[i].start {
-            lines[i].end = i + 1 < lines.count ? lines[i + 1].start : lines[i].start + 5
-            lines[i].end = min(lines[i].end, lines[i].start + 5)
+        // A line without a duration (none stated, no DefaultDuration) ends
+        // where the next one begins (RFC 9559 §5.1.3.5.3); the last one read,
+        // whose next lies beyond what was read, 5 s after its start
+        var nextStart: Double?
+        for i in lines.indices.reversed() {
+            if lines[i].end <= lines[i].start { lines[i].end = nextStart ?? lines[i].start + 5 }
+            if nextStart.map({ lines[i].start < $0 }) ?? true { nextStart = lines[i].start }
         }
         let kind: SubtitleTrackLines.Kind = ass ? .ass(ASSStyles.parse(String(decoding: track.privateData, as: UTF8.self))) : .text
         lines = lines.filter { $0.end > from && $0.start <= to }
@@ -681,10 +733,11 @@ enum MatroskaSubtitles {
 
     /// The last cluster from `start` on that begins at `time` or before,
     /// found by the clusters' heads alone (one read each: the cluster's
-    /// header and its time, its first element), so a file without Cues
-    /// isn't read block by block from its start. A cluster of unknown size
-    /// (a live recording) or without its time first ends the search there.
-    /// Nil when the read is over (`over`).
+    /// header and its Timestamp, its first child or its second after a
+    /// CRC-32, RFC 9559 §5.1.3.1, as FFmpeg's muxer writes every cluster of
+    /// a `.mkv`), so a file without Cues isn't read block by block from its
+    /// start. A cluster of unknown size (a live recording) or without its
+    /// time there ends the search. Nil when the read is over (`over`).
     private static func lastCluster(_ reader: inout EBMLFile, from start: UInt64, startingBy time: UInt64, end: UInt64,
                                     over: () -> Bool) -> UInt64? {
         var found = start
@@ -693,13 +746,20 @@ enum MatroskaSubtitles {
         while at < end {
             steps += 1
             if steps % 64 == 0, over() { return nil }
-            guard let head = reader.source.read(at: at, count: Int(min(32, end - at)), direct: true) else { break }
+            guard let head = reader.source.read(at: at, count: Int(min(48, end - at)), direct: true) else { break }
             var data = EBMLData(data: Data(head))
             guard let cluster = data.element(checkingSize: false), cluster.id == 0x1F43B675, let size = cluster.size else { break }
             let dataStart = at + UInt64(data.position)
-            guard let first = data.element(checkingSize: false), first.id == 0xE7, let length = first.size, length <= 8,
-                  let bytes = data.bytes(first) else { break }
-            if bytes.unsignedValue > time { break }
+            var clusterTime: UInt64?
+            // A CRC-32 (0xBF) or Void (0xEC) before it is passed over
+            while let child = data.element(checkingSize: false), let length = child.size {
+                if child.id == 0xE7 {
+                    if length <= 8, let bytes = data.bytes(child) { clusterTime = bytes.unsignedValue }
+                    break
+                }
+                guard child.id == 0xBF || child.id == 0xEC, data.bytes(child) != nil else { break }
+            }
+            guard let clusterTime, clusterTime <= time else { break }
             found = at
             at = dataStart + size
         }
@@ -744,15 +804,17 @@ enum MatroskaSubtitles {
         let relative = Int16(bitPattern: bytes.u16(length) ?? 0)
         let flags = bytes[length + 2]
         guard flags & 0x06 == 0 else { return nil }   // laced: not for subtitles
-        var payload = Data(bytes[(length + 3)...])
-        switch track.compression {
-        case 0?: guard let inflated = inflate(payload) else { return nil }; payload = inflated
-        case 3?: payload = track.stripped + payload
-        case nil: break
-        default: return nil
+        guard let payload = decode(Data(bytes[(length + 3)...]), scope: 1, track: track) else { return nil }
+        // RFC 9559 §11.2: (Cluster\Timestamp + block timestamp × TrackTimestampScale) × TimestampScale − CodecDelay
+        let time = (Double(clusterTime) + Double(relative) * track.timestampScale) / unitsPerSecond - Double(track.codecDelay) / 1e9
+        let end: Double
+        if let duration {
+            end = time + Double(duration) * track.timestampScale / unitsPerSecond
+        } else if track.defaultDuration > 0 {
+            end = time + Double(track.defaultDuration) / 1e9
+        } else {
+            end = time
         }
-        let time = (Double(clusterTime) + Double(relative)) / unitsPerSecond
-        let end = duration.map { time + Double($0) / unitsPerSecond } ?? time
         let text = String(decoding: payload, as: UTF8.self)
         if ass {
             // ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -771,24 +833,55 @@ enum MatroskaSubtitles {
                             alignment: SubtitleReader.subRipAlignment(text))
     }
 
-    /// zlib (RFC 1950): its two-byte header, then deflate.
+    /// Undoes a track's encodings of `scope` (1 a block, 2 CodecPrivate),
+    /// the highest order first; nil when one can't be undone (encryption,
+    /// a compression other than zlib or header stripping, or none given).
+    static func decode(_ data: Data, scope: UInt64, track: Track) -> Data? {
+        var data = data
+        for encoding in track.encodings where encoding.scope & scope != 0 {
+            guard encoding.type == 0, !encoding.encrypted else { return nil }
+            switch encoding.algorithm {
+            case 0?: guard let inflated = inflate(data) else { return nil }; data = inflated
+            case 3?: data = encoding.stripped + data
+            default: return nil
+            }
+        }
+        return data
+    }
+
+    /// zlib (RFC 1950): its two-byte header (CMF, FLG), then deflate. Only
+    /// a stream of deflate (CM 8) whose header checks (FCHECK) and that
+    /// needs no preset dictionary (FDICT, which Matroska gives none for).
     static func inflate(_ data: Data) -> Data? {
         guard data.count > 2 else { return nil }
+        let cmf = data[data.startIndex], flg = data[data.startIndex + 1]
+        guard cmf & 0x0F == 8, (UInt16(cmf) << 8 | UInt16(flg)) % 31 == 0, flg & 0x20 == 0 else { return nil }
         let deflated = data.dropFirst(2)
         let out = RawDeflate.decode(deflated, capacity: min(max(deflated.count * 8, 4096), 4 << 20))
         return out.isEmpty ? nil : out
     }
 
-    private static func parseInfo(_ data: Data) -> UInt64? {
+    /// Info's TimestampScale; empty, its default (RFC 8794 §6.1: 1 000 000).
+    static func parseInfo(_ data: Data) -> UInt64? {
         var reader = EBMLData(data: data)
         while let element = reader.element() {
             let body = reader.bytes(element)
-            if element.id == 0x2AD7B1, let body { return max(1, body.unsignedValue) }
+            if element.id == 0x2AD7B1, let body { return body.isEmpty ? 1_000_000 : max(1, body.unsignedValue) }
         }
         return nil
     }
 
-    private static func parseTracks(_ data: Data) -> [Track] {
+    /// An EBML float: 4 or 8 bytes, else nil (an empty one: its default).
+    private static func float(_ value: Data) -> Double? {
+        let bits = value.unsignedValue
+        switch value.count {
+        case 4: return Double(Float(bitPattern: UInt32(truncatingIfNeeded: bits)))
+        case 8: return Double(bitPattern: bits)
+        default: return nil
+        }
+    }
+
+    static func parseTracks(_ data: Data) -> [Track] {
         var tracks: [Track] = []
         var reader = EBMLData(data: data)
         while let entry = reader.element() {
@@ -805,40 +898,63 @@ enum MatroskaSubtitles {
                 case 0x86: track.codec = String(decoding: value.prefix { $0 != 0 }, as: UTF8.self)
                 case 0x63A2: track.privateData = value
                 case 0x6D80: parseEncodings(value, into: &track)
-                case 0x88:   track.isDefault = number != 0
+                // An empty FlagDefault takes its default, 1 (RFC 8794 §6.1)
+                case 0x88:   track.isDefault = value.isEmpty || number != 0
                 case 0x55AA: track.isForced = number != 0
+                case 0x23E383: track.defaultDuration = number
+                case 0x23314F:
+                    // Empty, zero, negative or not a number: its default, 1
+                    if let scale = float(value), scale.isFinite, scale > 0 { track.timestampScale = scale }
+                case 0x56AA: track.codecDelay = number
                 default: break
                 }
+            }
+            if track.encodings.contains(where: { $0.scope & 2 != 0 }) {
+                if let decoded = decode(track.privateData, scope: 2, track: track) { track.privateData = decoded } else { track.unreadable = true }
             }
             tracks.append(track)
         }
         return tracks
     }
 
-    /// ContentEncodings → ContentEncoding → ContentCompression (algorithm,
-    /// settings: the bytes header stripping took off).
+    /// ContentEncodings → ContentEncoding (order 0x5031, scope 0x5032,
+    /// type 0x5033, ContentCompression 0x5034 with its algorithm 0x4254
+    /// and settings 0x4255: the bytes header stripping took off;
+    /// ContentEncryption 0x5035), empty elements taking their defaults.
     private static func parseEncodings(_ data: Data, into track: inout Track) {
         var encodings = EBMLData(data: data)
-        while let encoding = encodings.element() {
-            guard let body = encodings.bytes(encoding), encoding.id == 0x6240 else { continue }
+        while let element = encodings.element() {
+            guard let body = encodings.bytes(element), element.id == 0x6240 else { continue }
+            var encoding = Encoding()
             var fields = EBMLData(data: body)
-            while let element = fields.element() {
-                guard let value = fields.bytes(element) else { break }
-                if element.id == 0x5035 { track.compression = 255; return }   // encrypted
-                guard element.id == 0x5034 else { continue }
-                track.compression = 0
-                var compression = EBMLData(data: value)
-                while let item = compression.element() {
-                    guard let v = compression.bytes(item) else { break }
-                    if item.id == 0x4254 { track.compression = v.unsignedValue }
-                    if item.id == 0x4255 { track.stripped = v }
+            while let field = fields.element() {
+                guard let value = fields.bytes(field) else { break }
+                switch field.id {
+                case 0x5031: encoding.order = value.unsignedValue
+                case 0x5032: encoding.scope = value.isEmpty ? 1 : value.unsignedValue
+                case 0x5033: encoding.type = value.unsignedValue
+                case 0x5035: encoding.encrypted = true
+                case 0x5034:
+                    encoding.algorithm = 0
+                    var compression = EBMLData(data: value)
+                    while let item = compression.element() {
+                        guard let v = compression.bytes(item) else { break }
+                        if item.id == 0x4254 { encoding.algorithm = v.unsignedValue }
+                        if item.id == 0x4255 { encoding.stripped = v }
+                    }
+                default: break
                 }
             }
+            track.encodings.append(encoding)
         }
+        // Undone from the highest ContentEncodingOrder down
+        track.encodings.sort { $0.order > $1.order }
     }
 
-    /// SeekHead → Seek: the Cues' place (relative to the segment's data).
-    private static func cuesPosition(_ data: Data) -> UInt64? {
+    /// SeekHead → Seek: the places (relative to the segment's data) of the
+    /// Cues and of another SeekHead.
+    static func seekPositions(_ data: Data) -> (cues: UInt64?, seekHead: UInt64?) {
+        var cues: UInt64?, seekHead: UInt64?
         var reader = EBMLData(data: data)
         while let seek = reader.element() {
             guard let body = reader.bytes(seek) else { break }
@@ -851,9 +967,10 @@ enum MatroskaSubtitles {
                 if element.id == 0x53AB { id = [UInt8](value) }
                 if element.id == 0x53AC { position = value.unsignedValue }
             }
-            if id == [0x1C, 0x53, 0xBB, 0x6B], let position { return position }
+            if id == [0x1C, 0x53, 0xBB, 0x6B], let position, cues == nil { cues = position }
+            if id == [0x11, 0x4D, 0x9B, 0x74], let position, seekHead == nil { seekHead = position }
         }
-        return nil
+        return (cues, seekHead)
     }
 
     private static func parseCues(_ data: Data) -> [(time: UInt64, position: UInt64)] {
