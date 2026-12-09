@@ -4,8 +4,12 @@
 // which the API can't set). `prices` handles the Mac App Store price per country.
 //
 //   swift Scripts/appstore_connect.swift metadata [--build] [--submit]
+//   swift Scripts/appstore_connect.swift check [<metadata folder>]   # the texts against Apple's limits, offline
 //   swift Scripts/appstore_connect.swift prices list <out.json>   # what Apple offers per country
 //   swift Scripts/appstore_connect.swift prices apply             # sets AppStore/metadata/prices.json
+//
+// `metadata` puts nothing into App Store Connect while a text breaks one of
+// Apple's limits (`storeLimits`, as `check` reports them).
 //
 // `prices list` writes, for every country, its currency, the price Apple derives
 // from the base price by exchange rate (`equalized`) and every price point up to
@@ -32,17 +36,70 @@ func say(_ message: String) { print(message); fflush(stdout) }
 
 let arguments = CommandLine.arguments
 let pricesMode = arguments.count >= 3 && arguments[1] == "prices" ? arguments[2] : nil
-guard arguments.count >= 2 && arguments[1] == "metadata"
+let checkOnly = arguments.count >= 2 && arguments[1] == "check"
+guard arguments.count >= 2 && arguments[1] == "metadata" || checkOnly && arguments.count <= 3
         || pricesMode == "list" && arguments.count == 4 || pricesMode == "apply" else {
-    fail("usage: swift Scripts/appstore_connect.swift metadata [--build] [--submit] | prices list <out.json> | prices apply")
+    fail("usage: swift Scripts/appstore_connect.swift metadata [--build] [--submit] | check [<metadata folder>] | prices list <out.json> | prices apply")
 }
+let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+let metadata = checkOnly && arguments.count == 3 ? URL(fileURLWithPath: arguments[2])
+    : root.appendingPathComponent("AppStore/metadata")
+
+// MARK: - Apple's limits
+
+/// The limits App Store Connect sets for each text (Apple's "Platform version
+/// information" and "App information" in the App Store Connect Help): the
+/// name 2 to 30 characters, the subtitle 30, the promotional text 170, the
+/// description and What's New 4000; the keywords 100 bytes (UTF-8, commas
+/// included), each keyword "greater than two characters".
+let storeLimits: [(field: String, least: Int, most: Int)] = [
+    ("name", 2, 30), ("subtitle", 0, 30), ("promotional_text", 0, 170),
+    ("description", 0, 4000), ("release_notes", 0, 4000),
+]
+let keywordBytes = 100
+let keywordLeast = 3
+
+/// Every text of every locale (a folder of `folder` with a name.txt) that
+/// breaks one of Apple's limits, as "<locale>/<file>: what".
+func limitProblems(in folder: URL) -> [String] {
+    let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+        .filter { FileManager.default.fileExists(atPath: folder.appendingPathComponent("\($0)/name.txt").path) }.sorted()
+    var problems: [String] = []
+    func read(_ locale: String, _ field: String) -> String? {
+        (try? String(contentsOf: folder.appendingPathComponent("\(locale)/\(field).txt"), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    for locale in names {
+        for limit in storeLimits {
+            guard let value = read(locale, limit.field) else { continue }
+            if value.count < limit.least || value.count > limit.most {
+                problems.append("\(locale)/\(limit.field).txt: \(value.count) characters, Apple takes \(limit.least) to \(limit.most)")
+            }
+        }
+        guard let keywords = read(locale, "keywords") else { continue }
+        if keywords.utf8.count > keywordBytes {
+            problems.append("\(locale)/keywords.txt: \(keywords.utf8.count) bytes, Apple takes \(keywordBytes)")
+        }
+        for keyword in keywords.split(separator: ",", omittingEmptySubsequences: false)
+        where keyword.trimmingCharacters(in: .whitespaces).count < keywordLeast {
+            problems.append("\(locale)/keywords.txt: the keyword \"\(keyword)\" has fewer than \(keywordLeast) characters")
+        }
+    }
+    return problems
+}
+
+if checkOnly || arguments[1] == "metadata" {
+    let problems = limitProblems(in: metadata)
+    for problem in problems { FileHandle.standardError.write(Data("error: \(problem)\n".utf8)) }
+    if !problems.isEmpty { fail("\(problems.count) texts break App Store Connect's limits") }
+    if checkOnly { say("Every text within App Store Connect's limits"); exit(0) }
+}
+
 let pickBuild = CommandLine.arguments.contains("--build")
 let submit = CommandLine.arguments.contains("--submit")
 guard let keyID = env["ASC_KEY_ID"], let issuer = env["ASC_ISSUER_ID"], let keyPath = env["ASC_KEY_PATH"] else {
     fail("ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH are needed")
 }
-let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-let metadata = root.appendingPathComponent("AppStore/metadata")
 
 func readJSON(_ url: URL) -> [String: Any] {
     guard let data = try? Data(contentsOf: url),
