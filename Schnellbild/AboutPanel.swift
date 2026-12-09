@@ -540,8 +540,11 @@ private struct LicenseTextView: NSViewRepresentable {
             NotificationCenter.default.addObserver(self, selector: #selector(scrolled),
                                                    name: NSView.boundsDidChangeNotification, object: scroll.contentView)
             // Where the text stands from the start, also when the window
-            // opens without a scroll being reported
+            // opens without a scroll being reported: now, and once the view
+            // is in its window and laid out
             report()
+            DispatchQueue.main.async { [weak self] in self?.report() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.report() }
         }
 
         func jump(to id: String) {

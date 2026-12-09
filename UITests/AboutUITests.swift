@@ -27,7 +27,12 @@ final class AboutUITests: SchnellbildUITestCase {
         clickMenu("Schnellbild", "About Schnellbild")
         XCTAssertTrue(aboutWindow.waitForExistence(timeout: 10), "the About window")
         XCTAssertTrue(licenseText.waitForExistence(timeout: 10), "the license text")
-        eventually("the text starts at the top of its view") { abs(self.scrolled) < 1 }
+        let opened = Date()
+        while !(abs(scrolled) < 1), Date().timeIntervalSince(opened) < 10 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        XCTAssertLessThan(abs(scrolled), 1, "the text starts at the top of its view: the scroll view's value is "
+                          + "\(String(describing: licenseScroll.value)), its frame \(licenseScroll.frame)")
         printFrames("opened")
     }
 
