@@ -9,7 +9,7 @@ How the app reads and draws the subtitle line that runs when a track is switched
 | `VLC/` | `vlc-3.0.24-vlckit-3.7.5/` (the VLC source VLCKit 3.7.5 is built from) | GitHub release `vlckit-3.7.5-lgpl-12` of the app's repository, asset `vlc-3.0.24-vlckit-3.7.5-source.tar.gz` (sha256 `59d6086a…0fb3`), fetched with `gh` | 2026-12-08 |
 | `LA/` | `libass-0.17.5/libass/` | `VLCKit-contrib-sources.tar` of the same release → `tarballs/libass-0.17.5.tar.xz`; the version from `VLC/contrib/src/ass/rules.mak:2` (`ASS_VERSION := 0.17.5`), SHA-512 as in `VLC/contrib/src/ass/SHA512SUMS` | 2026-12-08 |
 | `VLCKit/` | `VLCKit-3.7.5/Sources/VLCLibrary.m` | asset `VLCKit-3.7.5-source.tar.gz` of the same release: the options VLCKit passes (`--text-renderer=freetype`, no freetype, subsdec or sub-margin option) | 2026-12-08 |
-| shipped VLCKit | `Vendor/VLCKit.xcframework` (VLCKit 3.7.5-lgpl-28) | `nm`: no libunibreak symbols (`set_linebreaks`, `unibreak`), `_ass_render_frame` present | 2026-12-08 |
+| shipped VLCKit | `Vendor/VLCKit.xcframework` (VLCKit 3.7.5-lgpl-34) | `nm`: no libunibreak symbols (`set_linebreaks`, `unibreak`), `_ass_render_frame` present | 2026-12-08 |
 
 The app passes VLC no freetype, subsdec or sub-margin option (`VLCPlaybackControl.mediaOptions` and `:sub-track-id=` only), so every option default below holds. Variants: `srt` SubRip in Matroska (`S_TEXT/UTF8`: subsdec and freetype), `tx3g` 3GPP timed text in MP4 (substx3g and freetype), `ass` ASS / SSA in Matroska (libass).
 

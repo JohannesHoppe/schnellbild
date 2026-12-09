@@ -9,8 +9,8 @@ What the licences of the components Schnellbild ships and Apple's rules for the 
 | S1 | VLC source as VLCKit builds it, `vlc-3.0.24-vlckit-3.7.5-source.tar.gz` (SHA-256 `59d6086a…` = `VLC_SOURCE_SHA256` in `Scripts/build_vlckit_lgpl.sh`) | VLC 3.0.24 | pre-release `vlckit-3.7.5-lgpl-12` of this repository (`gh release download`) | 2026-12-08 |
 | S2 | VLCKit source, `buildMobileVLCKit.sh` | VLCKit 3.7.5 | same pre-release, `VLCKit-3.7.5-source.tar.gz` | 2026-12-08 |
 | S3 | The contrib downloads, `VLCKit-contrib-sources.tar` (SHA-256 `d37d4048…` = `CONTRIB_SOURCES_SHA256`), the licence files of its 47 tarballs | FFmpeg 8.1.2 and the others in THIRD-PARTY-NOTICES.md | same pre-release | 2026-12-08 |
-| S4 | The shipped build's release: notes, `VLCKit-3.7.5-build-changes.patch`, `VLC-schnellbild-changes.patch`, `VLCKit-third-party-licenses.txt` | `vlckit-3.7.5-lgpl-28` | pre-release of this repository | 2026-12-08 |
-| S5 | The shipped binary `Vendor/VLCKit.xcframework/macos-arm64/VLCKit.framework/Versions/A/VLCKit`, read with `nm` | `3.7.5-lgpl-28` | local (`Scripts/fetch_vlckit.sh`) | 2026-12-08 |
+| S4 | The shipped build's release: notes, `VLCKit-3.7.5-build-changes.patch`, `VLC-schnellbild-changes.patch`, `VLCKit-third-party-licenses.txt` | `vlckit-3.7.5-lgpl-34` | pre-release of this repository | 2026-12-09 |
+| S5 | The shipped binary `Vendor/VLCKit.xcframework/macos-arm64/VLCKit.framework/Versions/A/VLCKit`, read with `nm` | `3.7.5-lgpl-34` | local (`Scripts/fetch_vlckit.sh`) | 2026-12-09 |
 | S6 | UnRAR `license.txt` (identical to `Resources/Licenses/UnRAR-license.txt`) | 7.2.7 | `unrarsrc-7.2.7.tar.gz`, https://www.rarlab.com/rar_add.htm | 2026-12-08 |
 | S7 | LibRaw `COPYRIGHT`, `LICENSE.CDDL`, `src/decoders/load_mfbacks.cpp` | 0.22.3 | `LibRaw-0.22.3.tar.gz` (`Vendor/libraw`) | 2026-12-08 |
 | S8 | Open Database License | 1.0 | `Resources/Licenses/ODbL-1.0.txt`, https://opendatacommons.org/licenses/odbl/1-0/ | 2026-12-08 |
