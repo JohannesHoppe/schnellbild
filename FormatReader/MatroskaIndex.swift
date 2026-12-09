@@ -25,12 +25,33 @@ final class MatroskaIndex: @unchecked Sendable {
         var codecPrivate = Data()
         var width = 0
         var height = 0
-        /// DisplayWidth / DisplayHeight and their DisplayUnit (0: pixels):
-        /// the picture's shape where its pixels aren't square.
+        /// PixelCropTop / Bottom / Left / Right: the pixels of the encoded
+        /// frame not shown.
+        var cropTop: UInt64 = 0
+        var cropBottom: UInt64 = 0
+        var cropLeft: UInt64 = 0
+        var cropRight: UInt64 = 0
+        /// DisplayWidth / DisplayHeight and their DisplayUnit (0 pixels,
+        /// 1 centimetres, 2 inches, 3 display aspect ratio): the shape of
+        /// the frame after cropping, where its pixels aren't square.
         var displayWidth: UInt64 = 0
         var displayHeight: UInt64 = 0
         var displayUnit: UInt64 = 0
         var defaultDuration: UInt64 = 0   // nanoseconds per frame, 0 if not given
+        /// TrackTimestampScale: a block's relative time is in units of this
+        /// many timestamp units (1 when not given).
+        var timestampScale = 1.0
+        /// CodecDelay in nanoseconds, taken off every block's time.
+        var codecDelay: UInt64 = 0
+
+        /// The frame's size after PixelCrop*; nil when the crop takes all
+        /// of it or more (a track FFmpeg's reader refuses).
+        var croppedSize: (width: Int, height: Int)? {
+            let w = UInt64(max(width, 0)), h = UInt64(max(height, 0))
+            guard cropLeft < w, cropRight < w, cropLeft + cropRight < w,
+                  cropTop < h, cropBottom < h, cropTop + cropBottom < h else { return nil }
+            return (Int(w - cropLeft - cropRight), Int(h - cropTop - cropBottom))
+        }
         /// Its frames are compressed or encrypted (ContentEncodings: header
         /// stripping, zlib …): not as the decoder takes them.
         var encoded = false
@@ -113,19 +134,31 @@ final class MatroskaIndex: @unchecked Sendable {
     }
 
     /// The shape of the track's pixels (horizontal to vertical spacing)
-    /// from its DisplayWidth / DisplayHeight in pixels, reduced; nil when
-    /// they aren't given, are in another unit or make square pixels.
+    /// from its DisplayWidth / DisplayHeight, which apply to the frame
+    /// after cropping, reduced; nil when they aren't given, the unit is
+    /// unknown (above 3) or the pixels are square. In every unit the two
+    /// give the cropped frame's shape (DisplayUnit 3: its aspect ratio),
+    /// as FFmpeg's reader works it out.
     static func pixelAspectRatio(of track: Track) -> (horizontal: Int, vertical: Int)? {
-        guard track.displayUnit == 0, track.displayWidth > 0, track.displayHeight > 0, track.width > 0, track.height > 0,
-              track.displayWidth <= 1 << 30, track.displayHeight <= 1 << 30, track.width <= 1 << 30, track.height <= 1 << 30
+        guard track.displayUnit <= 3, track.displayWidth > 0, track.displayHeight > 0, let cropped = track.croppedSize,
+              track.displayWidth <= 1 << 30, track.displayHeight <= 1 << 30, cropped.width <= 1 << 30, cropped.height <= 1 << 30
         else { return nil }
-        var h = track.displayWidth * UInt64(track.height), v = track.displayHeight * UInt64(track.width)
+        var h = track.displayWidth * UInt64(cropped.height), v = track.displayHeight * UInt64(cropped.width)
         var (a, b) = (h, v)
         while b != 0 { (a, b) = (b, a % b) }
         h /= a
         v /= a
         guard h != v, h <= UInt64(Int32.max), v <= UInt64(Int32.max) else { return nil }
         return (Int(h), Int(v))
+    }
+
+    /// The part of the frame shown, as CoreMedia's clean aperture: its
+    /// size and its middle's distance from the frame's middle (right and
+    /// down positive); nil when nothing is cropped or the crop is invalid.
+    static func cleanAperture(of track: Track) -> (width: Int, height: Int, horizontalOffset: Double, verticalOffset: Double)? {
+        guard track.cropTop | track.cropBottom | track.cropLeft | track.cropRight != 0, let cropped = track.croppedSize else { return nil }
+        return (cropped.width, cropped.height, (Double(track.cropLeft) - Double(track.cropRight)) / 2,
+                (Double(track.cropTop) - Double(track.cropBottom)) / 2)
     }
 
     /// The parameter sets (SPS, PPS; HEVC's VPS too) in an avcC or hvcC
@@ -185,8 +218,8 @@ final class MatroskaIndex: @unchecked Sendable {
                 // Its Timestamp from the bytes read with its header: one read a cluster
                 let time = try clusterTime(at: start, read: after)
                 guard let size = element.size else {
-                    // Written live, size unknown: it runs to the next cluster
-                    let next = try nextCluster(after: start, before: segmentEnd)
+                    // Written live, size unknown: it runs to the next element that can't be its child
+                    let next = try unknownClusterEnd(from: start, before: segmentEnd)
                     clusters.append(Cluster(offset: start, end: next, time: time))
                     position = next
                     continue
@@ -211,13 +244,24 @@ final class MatroskaIndex: @unchecked Sendable {
         guard cluster.end >= cluster.offset else { throw ParseError.damaged }
         var window = Window(source: source, end: cluster.end)
         var frames: [UInt64: [Frame]] = [:]
+        let tracksByNumber = Dictionary(tracks.map { ($0.number, $0) }, uniquingKeysWith: { first, _ in first })
+        let scale = timestampScale
+        // RFC 9559 §11.2: (Cluster\Timestamp + block timestamp × TrackTimestampScale)
+        // × TimestampScale − CodecDelay, here in timestamp units (rounded)
+        func time(_ relative: Int16, track: UInt64) -> Int64 {
+            guard let entry = tracksByNumber[track] else { return cluster.time.saturatingAdd(Int64(relative)) }
+            let offset = (Double(relative) * entry.timestampScale).rounded() - (Double(entry.codecDelay) / Double(max(1, scale))).rounded()
+            guard offset.isFinite, abs(offset) < Double(Self.largestTime) else { return cluster.time }
+            return cluster.time.saturatingAdd(Int64(offset))
+        }
         var position = cluster.offset
         while position < cluster.end, let (element, start, end) = try window.element(at: position) {
             position = end
             switch element.id {
             case 0xA3:
-                if let frame = try window.block(from: start, to: end, clusterTime: cluster.time, keyframe: nil) {
-                    frames[frame.track, default: []].append(frame.frame)
+                if let block = try window.block(from: start, to: end, keyframe: nil) {
+                    frames[block.track, default: []].append(Frame(offset: block.offset, length: block.length,
+                                                                  time: time(block.relative, track: block.track), keyframe: block.keyframe))
                 }
             case 0xA0:
                 // A BlockGroup: its Block is a keyframe unless it refers to another
@@ -229,8 +273,9 @@ final class MatroskaIndex: @unchecked Sendable {
                     if element.id == 0xFB { references = true }
                     child = childEnd
                 }
-                if let block, let frame = try window.block(from: block.start, to: block.end, clusterTime: cluster.time, keyframe: !references) {
-                    frames[frame.track, default: []].append(frame.frame)
+                if let block, let found = try window.block(from: block.start, to: block.end, keyframe: !references) {
+                    frames[found.track, default: []].append(Frame(offset: found.offset, length: found.length,
+                                                                  time: time(found.relative, track: found.track), keyframe: found.keyframe))
                 }
             default: break
             }
@@ -249,13 +294,15 @@ final class MatroskaIndex: @unchecked Sendable {
         let source: ByteReading
         /// Where the cluster ends: nothing at or after it is read.
         let end: Int64
-        static let size = 16 << 10
+        /// How much one read takes in.
+        let size: Int
         private var start: Int64 = 0
         private var data = Data()
 
-        init(source: ByteReading, end: Int64) {
+        init(source: ByteReading, end: Int64, size: Int = 16 << 10) {
             self.source = source
             self.end = end
+            self.size = size
         }
 
         /// Up to `count` bytes from `offset`, within the cluster.
@@ -264,7 +311,7 @@ final class MatroskaIndex: @unchecked Sendable {
             guard wanted > 0 else { return Data() }
             if offset < start || offset + wanted > start + Int64(data.count) {
                 start = offset
-                data = try source.read(at: offset, count: Int(min(Int64(Self.size), end - offset)))
+                data = try source.read(at: offset, count: Int(min(Int64(size), end - offset)))
             }
             let from = Int(offset - start)
             let to = min(data.count, from + Int(wanted))
@@ -286,10 +333,12 @@ final class MatroskaIndex: @unchecked Sendable {
             return (element, contents, contents + Int64(size))
         }
 
-        /// A SimpleBlock or Block from its header: its track and frame.
-        /// Laced blocks (several frames in one, audio in practice) are left out.
-        mutating func block(from start: Int64, to end: Int64, clusterTime: Int64,
-                            keyframe: Bool?) throws -> (track: UInt64, frame: Frame)? {
+        /// A SimpleBlock or Block from its header: its track, its time
+        /// relative to the cluster's (in the track's ticks), where its frame
+        /// lies, and whether it is a keyframe. Laced blocks (several frames
+        /// in one, audio in practice) are left out.
+        mutating func block(from start: Int64, to end: Int64, keyframe: Bool?) throws
+            -> (track: UInt64, relative: Int16, offset: Int64, length: Int, keyframe: Bool)? {
             let head = try bytes(at: start, count: 11)
             let reader = DataReader(data: head)
             guard let (track, numberLength) = reader.vint(at: 0), start + Int64(numberLength) + 3 <= end,
@@ -301,8 +350,7 @@ final class MatroskaIndex: @unchecked Sendable {
             let flags = head[at + 2]
             guard flags & 0x06 == 0 else { return nil }
             let headerEnd = start + Int64(numberLength) + 3
-            return (track, Frame(offset: headerEnd, length: Int(end - headerEnd), time: clusterTime.saturatingAdd(Int64(relative)),
-                                 keyframe: keyframe ?? (flags & 0x80 != 0)))
+            return (track, relative, headerEnd, Int(end - headerEnd), keyframe ?? (flags & 0x80 != 0))
         }
     }
 
@@ -340,7 +388,7 @@ final class MatroskaIndex: @unchecked Sendable {
     }
 
     /// The same, with the bytes read after the header (a cluster's
-    /// Timestamp, its first child, is among them).
+    /// Timestamp, its first child or its second after a CRC-32, is among them).
     private func headerAndAfter(at position: inout Int64) throws -> (header: Header, after: Data)? {
         guard position < source.length else { return nil }
         let bytes = try source.read(at: position, count: 44)
@@ -357,8 +405,10 @@ final class MatroskaIndex: @unchecked Sendable {
         return data
     }
 
-    /// A cluster's Timestamp, its first child in every muxer seen: from
-    /// `read` (the bytes at `start` read already), else read from the file.
+    /// A cluster's Timestamp: its first child, or its second after a CRC-32
+    /// (RFC 9559 §5.1.3.1; FFmpeg's Matroska muxer writes a CRC-32 first in
+    /// every cluster), found by walking the children of `read` (the bytes
+    /// at `start` read already), else of the bytes read from the file.
     private func clusterTime(at start: Int64, read: Data) throws -> Int64 {
         if let time = Self.timestamp(in: read) { return time }
         return Self.timestamp(in: try source.read(at: start, count: 32)) ?? clusters.last?.time ?? 0
@@ -377,20 +427,30 @@ final class MatroskaIndex: @unchecked Sendable {
         return nil
     }
 
-    /// For a cluster of unknown size: where the next one starts.
-    private func nextCluster(after start: Int64, before end: Int64) throws -> Int64 {
-        var offset = start
-        // Small first (a cluster written live is short), larger as it goes on
-        var step = 64 << 10
-        while offset < end {
-            let chunk = try source.read(at: offset, count: step)
-            step = min(step * 4, 1 << 20)
-            guard chunk.count >= 4 else { return end }
-            for i in 0..<(chunk.count - 3) where chunk[chunk.startIndex + i] == 0x1F
-                && chunk[chunk.startIndex + i + 1] == 0x43 && chunk[chunk.startIndex + i + 2] == 0xB6 && chunk[chunk.startIndex + i + 3] == 0x75 {
-                return offset + Int64(i)
-            }
-            offset += Int64(chunk.count - 3)
+    /// The ids that end a cluster of unknown size (RFC 8794 §6.2: an
+    /// element that isn't one of its descendants but shares its parent, a
+    /// parent, or a root element): the Segment's children (SeekHead, Info,
+    /// Tracks, Cluster, Cues, Attachments, Chapters, Tags), the Segment
+    /// and the EBML header.
+    static let clusterEnders: Set<UInt32> = [0x114D9B74, 0x1549A966, 0x1654AE6B, 0x1F43B675, 0x1C53BB6B,
+                                             0x1941A469, 0x1043A770, 0x1254C367, 0x18538067, 0x1A45DFA3]
+
+    /// For a cluster of unknown size whose contents start at `start`:
+    /// where it ends, found by walking its children's headers (their data
+    /// passed over, never searched) up to the first element that can't be
+    /// a child (`clusterEnders`), garbage, or the segment's end. A child
+    /// running past the segment's end (a file cut short) runs the cluster
+    /// to it.
+    private func unknownClusterEnd(from start: Int64, before end: Int64) throws -> Int64 {
+        var window = Window(source: source, end: end, size: 256 << 10)
+        var position = start
+        while position < end {
+            var reader = DataReader(data: try window.bytes(at: position, count: 12))
+            guard let element = reader.element(checkingSize: false), !Self.clusterEnders.contains(element.id),
+                  let size = element.size else { return position }
+            let contents = position + Int64(reader.position)
+            guard contents <= end, size <= UInt64(end - contents) else { return end }
+            position = contents + Int64(size)
         }
         return end
     }
@@ -399,7 +459,8 @@ final class MatroskaIndex: @unchecked Sendable {
         var reader = DataReader(data: data)
         while let element = reader.element() {
             switch element.id {
-            case 0x2AD7B1: timestampScale = max(1, try reader.uint(element))
+            // An empty element takes its default (RFC 8794 §6.1): 1 000 000
+            case 0x2AD7B1: timestampScale = element.size == 0 ? 1_000_000 : max(1, try reader.uint(element))
             case 0x4489: duration = try reader.float(element)
             default: try reader.skip(element)
             }
@@ -419,6 +480,11 @@ final class MatroskaIndex: @unchecked Sendable {
                 case 0x86: track.codecID = try reader.string(element)
                 case 0x63A2: track.codecPrivate = try reader.bytes(element)
                 case 0x23E383: track.defaultDuration = try reader.uint(element)
+                case 0x23314F:
+                    let scale = try reader.float(element)
+                    // Empty, zero, negative or not a number: its default, 1
+                    track.timestampScale = scale.isFinite && scale > 0 ? scale : 1
+                case 0x56AA: track.codecDelay = try reader.uint(element)
                 case 0x6D80: track.encoded = true; try reader.skip(element)
                 case 0xE0:
                     let videoEnd = try reader.end(of: element)
@@ -429,6 +495,10 @@ final class MatroskaIndex: @unchecked Sendable {
                         case 0x54B0: track.displayWidth = try reader.uint(video)
                         case 0x54BA: track.displayHeight = try reader.uint(video)
                         case 0x54B2: track.displayUnit = try reader.uint(video)
+                        case 0x54AA: track.cropBottom = try reader.uint(video)
+                        case 0x54BB: track.cropTop = try reader.uint(video)
+                        case 0x54CC: track.cropLeft = try reader.uint(video)
+                        case 0x54DD: track.cropRight = try reader.uint(video)
                         default: try reader.skip(video)
                         }
                     }

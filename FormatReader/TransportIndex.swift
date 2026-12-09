@@ -12,12 +12,18 @@ import Foundation
 /// than `largestFrame` bytes.
 final class TransportIndex: @unchecked Sendable {
     enum Codec: Sendable { case h264, hevc }
+    /// One frame: one access unit, or a field pair's two (H.264 field
+    /// pictures, which a sample holds together).
     struct Frame: Equatable {
-        let offset: Int64       // the packet its PES starts in
-        let length: Int         // up to the packet the next one starts in
+        let offset: Int64       // the packet its first byte lies in
+        let length: Int         // up to the end of the packet its last byte lies in
         let time: Int64         // presentation time, 90 kHz, from the first frame's
         let decodeTime: Int64
         let keyframe: Bool
+        /// Bytes of the stream's data in its first packet before it.
+        var skip = 0
+        /// Its bytes of the stream's data (from `skip` on, PES headers left out).
+        var size = Int.max
     }
     enum ParseError: Error, Equatable { case notTransportStream, noVideo, tooLarge }
 
@@ -42,6 +48,9 @@ final class TransportIndex: @unchecked Sendable {
 
     private let source: ByteReading
     private let lock = NSLock()
+    /// The H.264 sequence parameter set's fields a slice header needs,
+    /// from the stream's first SPS (nil: HEVC, or none in the head).
+    private(set) var sequenceFields: SequenceFields?
     private var framesByChunk: [Int: [Frame]] = [:]
     private var chunkTimes: [Int: Int64?] = [:]
 
@@ -57,10 +66,14 @@ final class TransportIndex: @unchecked Sendable {
         guard let (pid, codec) = Self.videoStream(in: head, size: size, sync: sync) else { throw ParseError.noVideo }
         videoPID = pid
         self.codec = codec
+        if codec == .h264 { sequenceFields = Self.firstSequence(in: head, size: size, sync: sync, pid: pid) }
         // The first frames' smallest presentation time (frames come in decode order)
         let headTimes = pesStarts(in: head, base: 0).prefix(32).map(\.pts)
-        guard let first = headTimes.min() else { throw ParseError.noVideo }
-        firstPTS = first
+        // On the 33-bit clock (H.222.0 (2-11): modulo 2^33), so a clock that wraps
+        // among them gives the time before the wrap: measured from the first one
+        guard let base = headTimes.first else { throw ParseError.noVideo }
+        firstPTS = base
+        firstPTS = (base + (headTimes.map { relative($0) }.min() ?? 0)) & ((1 << 33) - 1)
         // The frame duration: the smallest step between those frames' times
         let times = Set(headTimes.map { relative($0) }).sorted()
         frameDuration = zip(times.dropFirst(), times).map { $0 - $1 }.filter { $0 > 0 }.min() ?? 3600
@@ -96,19 +109,85 @@ final class TransportIndex: @unchecked Sendable {
 
     // MARK: Frames
 
-    /// The frames whose PES starts in the chunk, in decode order, read on first use.
+    /// The frames whose access unit starts in the chunk, in decode order,
+    /// read on first use: from the chunk's first PES with a PTS up to the
+    /// first such PES at or after its end. An access unit begins at a PES
+    /// with a PTS (the PTS is the first access unit's that commences in it,
+    /// H.222.0 §2.4.3.7) and at each access unit delimiter after the first
+    /// of its unit (every AVC and HEVC access unit has one, §2.14.1 and
+    /// §2.17.1), so a PES may hold several, and one may run over several
+    /// PES; a unit without a PTS of its own (a PTS is needed only every
+    /// 0.7 s, §2.7.4) is a frame a frame's time after the one before it,
+    /// or, as an H.264 field completing a pair (opposite parity, the same
+    /// frame_num), part of that frame.
     func frames(inChunk chunk: Int) throws -> [Frame] {
         if let known = lock.withLock({ framesByChunk[chunk] }) { return known }
         guard chunk >= 0, chunk < chunkCount else { return [] }
         let start = Int64(chunk) * chunkBytes, stop = min(length, start + chunkBytes)
         var frames: [Frame] = []
-        var open: (offset: Int64, pts: Int64, dts: Int64, randomAccess: Bool, head: [UInt8])?
-        func close(at end: Int64) {
+        var sequence = sequenceFields
+
+        /// The frame being gathered: where it starts (packet, bytes before
+        /// it there, stream position), its times, the head of its data
+        /// (for keyframes and the field check), its units.
+        struct Open {
+            var offset: Int64
+            var skip: Int
+            var at: Int
+            var pts: Int64
+            var dts: Int64
+            var randomAccess: Bool
+            var head: [UInt8]
+            var units = 1
+            /// Its current unit has had its delimiter.
+            var delimited = false
+        }
+        /// A unit begun by a delimiter, waiting for its first slice to say
+        /// whether it completes the open frame's field.
+        struct Pending { var offset: Int64; var skip: Int; var at: Int; var head: [UInt8] }
+        var open: Open?
+        var pending: Pending?
+        var es = 0                                            // the stream's bytes seen in this scan
+        var recent: [(offset: Int64, at: Int, count: Int)] = []   // the last video packets' share of them
+        var stream = Elementary()
+        var zeros = 0, startCode = false
+        var pendingRandomAccess = false
+
+        /// The end of the packet that holds stream position `p - 1`.
+        func end(before p: Int, from offset: Int64) -> Int64 {
+            for r in recent.reversed() where r.count > 0 && r.at < p && p <= r.at + r.count { return r.offset + Int64(packetSize) }
+            return recent.last.map { $0.offset + Int64(packetSize) } ?? offset
+        }
+        func close(at p: Int) {
             guard let o = open else { return }
             open = nil
-            frames.append(Frame(offset: o.offset, length: Int(end - o.offset), time: relative(o.pts),
-                                decodeTime: relative(o.dts), keyframe: o.randomAccess || Self.startsPicture(o.head, codec: codec)))
+            frames.append(Frame(offset: o.offset, length: Int(end(before: p, from: o.offset) - o.offset), time: relative(o.pts),
+                                decodeTime: relative(o.dts), keyframe: o.randomAccess || Self.startsPicture(o.head, codec: codec),
+                                skip: o.skip, size: max(0, p - o.at)))
         }
+        /// Decides the waiting unit: part of the open frame (the second
+        /// field of a pair), or a frame of its own.
+        func decide(final: Bool) {
+            guard let p = pending, var o = open else { pending = nil; return }
+            if codec == .h264, let parsed = Self.sequenceFields(in: o.head) { sequence = parsed }
+            if codec == .h264, o.units == 1, let sequence {
+                let mine = Self.field(in: p.head, sequence: sequence)
+                if mine == nil, !final, p.head.count < 4096 { return }   // its slice not read yet
+                pending = nil
+                if let mine, let first = Self.field(in: o.head, sequence: sequence),
+                   let a = mine.bottom, let b = first.bottom, a != b, mine.frameNumber == first.frameNumber {
+                    o.units += 1
+                    o.delimited = true
+                    open = o
+                    return
+                }
+            }
+            pending = nil
+            close(at: p.at)
+            open = Open(offset: p.offset, skip: p.skip, at: p.at, pts: o.pts + frameDuration, dts: o.dts + frameDuration,
+                        randomAccess: false, head: p.head, delimited: true)
+        }
+
         var position = start
         scan: while position < length {
             // The chunk, then beyond it in 1 MB steps until its last frame ends
@@ -117,38 +196,100 @@ final class TransportIndex: @unchecked Sendable {
             var i = 0
             while i + packetSize <= data.count {
                 let at = position + Int64(i)
-                if let packet = Self.packet(data, at: i, sync: syncOffset), packet.pid == videoPID {
-                    let payload = packet.start ? Array(data[packet.payload]) : []
-                    let header = packet.start ? Self.pesHeader(payload) : nil
-                    if packet.start, let header, header.pts == nil, open != nil {
-                        // A PES without a time carries on the frame (the second
-                        // field of a pair: a PTS is needed only every 0.7 s)
-                        if open!.head.count < 4096 { open!.head += payload.dropFirst(header.length) }
-                    } else if packet.start {
-                        close(at: at)
-                        if at >= stop { break scan }
-                        if let header, let pts = header.pts {
-                            open = (at, pts, header.dts ?? pts, packet.randomAccess, Array(payload.dropFirst(header.length)))
-                        }
-                    } else if open != nil, open!.head.count < 4096 {
-                        open!.head += data[packet.payload]
-                    }
+                defer { i += packetSize }
+                guard let packet = Self.packet(data, at: i, sync: syncOffset), packet.pid == videoPID else { continue }
+                if packet.randomAccess { pendingRandomAccess = true }
+                guard let (bytes, header) = stream.bytes(data[packet.payload], start: packet.start) else {
+                    // A PES start that isn't one: what was open ends here
+                    decide(final: true)
+                    close(at: es)
+                    if at >= stop { break scan }
+                    continue
                 }
-                i += packetSize
+                if let header, let pts = header.pts {
+                    decide(final: true)
+                    close(at: es)
+                    if at >= stop { break scan }
+                    open = Open(offset: at, skip: 0, at: es, pts: pts, dts: header.dts ?? pts, randomAccess: pendingRandomAccess, head: [])
+                    pendingRandomAccess = false
+                    zeros = 0
+                    startCode = false
+                } else if header != nil, open == nil, at >= stop {
+                    break scan
+                }
+                let first = es
+                recent.append((at, first, bytes.count))
+                if recent.count > 8 { recent.removeFirst() }
+                es += bytes.count
+                guard open != nil else { continue }
+                // Access unit delimiters (H.264 NAL type 9, HEVC 35) after a start code
+                var delimiters: [Int] = []
+                for (k, byte) in bytes.enumerated() {
+                    if startCode {
+                        startCode = false
+                        let type = codec == .h264 ? byte & 0x1F : (byte >> 1) & 0x3F
+                        if type == (codec == .h264 ? 9 : 35) { delimiters.append(k) }
+                    }
+                    if byte == 1, zeros >= 2 { startCode = true }
+                    zeros = byte == 0 ? zeros + 1 : 0
+                }
+                var from = 0
+                for k in delimiters {
+                    // The bytes before it go to what is gathered so far
+                    let before = bytes[(bytes.startIndex + from)..<(bytes.startIndex + k)]
+                    if pending != nil { pending!.head += before.prefix(4096 - pending!.head.count) }
+                    else if open!.head.count < 4096 { open!.head += before.prefix(4096 - open!.head.count) }
+                    from = k
+                    if pending == nil, !open!.delimited { open!.delimited = true; continue }
+                    decide(final: true)
+                    // Its start code began three bytes before its NAL header
+                    let unitAt = first + k - 3
+                    let place = recent.last { $0.at <= unitAt && unitAt < $0.at + max($0.count, 1) }
+                        ?? (offset: at, at: first, count: bytes.count)
+                    pending = Pending(offset: place.offset, skip: unitAt - place.at, at: unitAt, head: [0, 0, 1])
+                }
+                let rest = bytes[(bytes.startIndex + from)...]
+                if pending != nil { pending!.head += rest.prefix(max(0, 4096 - pending!.head.count)) }
+                else if open!.head.count < 4096 { open!.head += rest.prefix(4096 - open!.head.count) }
+                if pending != nil { decide(final: false) }
             }
             guard i > 0 else { break }
             position += Int64(i)
             if position >= stop {
                 guard let o = open else { break }
-                if position - o.offset > Int64(Self.largestFrame) { open = nil; break }
+                if position - o.offset > Int64(Self.largestFrame) { open = nil; pending = nil; break }
             }
         }
-        close(at: min(position, length))
+        decide(final: true)
+        close(at: es)
         lock.withLock {
             if framesByChunk.count > 64 { framesByChunk.removeAll() }
             framesByChunk[chunk] = frames
         }
         return frames
+    }
+
+    /// The video's elementary stream bytes packet by packet: a PES's header
+    /// taken off, its data held to the length the header states.
+    struct Elementary {
+        /// Bytes left in the current PES (`Int.max`: not stated).
+        private var left = Int.max
+
+        /// A video packet's bytes of the stream and, when it starts a PES,
+        /// its header; nil for a PES start that isn't one.
+        mutating func bytes(_ payload: ArraySlice<UInt8>, start: Bool)
+            -> (bytes: ArraySlice<UInt8>, header: (pts: Int64?, dts: Int64?, length: Int, packetLength: Int)?)? {
+            guard start else {
+                let taken = payload.prefix(left)
+                if left != Int.max { left -= taken.count }
+                return (taken, nil)
+            }
+            guard let header = TransportIndex.pesHeader(Array(payload)), header.length <= payload.count else { return nil }
+            left = header.packetLength > 0 ? max(0, header.packetLength + 6 - header.length) : Int.max
+            let taken = payload.dropFirst(header.length).prefix(left)
+            if left != Int.max { left -= taken.count }
+            return (taken, header)
+        }
     }
 
     /// The chunk to look in for the frame shown at `time`: the last whose
@@ -194,34 +335,28 @@ final class TransportIndex: @unchecked Sendable {
         return time
     }
 
-    /// A frame's data as written (Annex B: NAL units after start codes).
+    /// A frame's data as written (Annex B: NAL units after start codes):
+    /// `size` bytes of the stream from `skip` bytes into its first packet's
+    /// on, each PES's header left out and its data held to the length its
+    /// header states.
     func annexB(of frame: Frame) throws -> [UInt8] {
-        guard frame.length > 0, frame.length <= Self.largestFrame, frame.offset >= 0, frame.offset < length else { throw ParseError.tooLarge }
+        guard frame.length > 0, frame.length <= Self.largestFrame, frame.offset >= 0, frame.offset < length,
+              frame.skip >= 0, frame.size > 0 else { throw ParseError.tooLarge }
         let data = [UInt8](try source.read(at: frame.offset, count: frame.length))
         var result: [UInt8] = []
-        // Each PES of the frame (a later one without a time: its second
-        // field) up to the length its header states
-        var i = 0, started = false, limit = Int.max
-        while i + packetSize <= data.count {
-            if let packet = Self.packet(data, at: i, sync: syncOffset), packet.pid == videoPID {
-                var payload = data[packet.payload]
-                if packet.start {
-                    guard let header = Self.pesHeader(Array(payload)), header.length <= payload.count else {
-                        if started { break } else { return [] }
-                    }
-                    if started, header.pts != nil { break }
-                    limit = header.packetLength > 0 ? result.count + max(0, header.packetLength + 6 - header.length) : Int.max
-                    payload = payload.dropFirst(header.length)
-                    started = true
-                } else if !started {
-                    return []
-                }
-                if result.count < limit {
-                    result += payload
-                    if result.count > limit { result.removeSubrange(limit...) }
-                }
+        var stream = Elementary()
+        var skip = frame.skip, started = false
+        var i = 0
+        while i + packetSize <= data.count, result.count < frame.size {
+            defer { i += packetSize }
+            guard let packet = Self.packet(data, at: i, sync: syncOffset), packet.pid == videoPID else { continue }
+            guard let (bytes, _) = stream.bytes(data[packet.payload], start: packet.start) else {
+                if started { break } else { return [] }
             }
-            i += packetSize
+            started = true
+            let taken = bytes.dropFirst(skip)
+            skip -= min(skip, bytes.count)
+            result += taken.prefix(frame.size - result.count)
         }
         return result
     }
@@ -243,12 +378,17 @@ final class TransportIndex: @unchecked Sendable {
     }
 
     /// The packet at `i` in `data`, nil when it isn't one (no sync byte, a
-    /// transport error, an adaptation field larger than the packet).
+    /// transport error, a reserved adaptation_field_control, an adaptation
+    /// field larger than the packet). `randomAccess`: its adaptation
+    /// field's random_access_indicator, which says the next PES of the PID
+    /// to start, here or in a later packet, holds an access point.
     static func packet(_ data: [UInt8], at i: Int, sync: Int) -> Packet? {
         let s = i + sync
         guard s >= 0, s + 188 <= data.count, data[s] == 0x47, data[s + 1] & 0x80 == 0 else { return nil }
         let pid = Int(data[s + 1] & 0x1F) << 8 | Int(data[s + 2])
         let control = (data[s + 3] >> 4) & 0x3
+        // adaptation_field_control '00' is reserved: "decoders shall discard" such packets (H.222.0 §2.4.3.3)
+        guard control != 0 else { return nil }
         var payloadStart = s + 4, randomAccess = false
         if control & 0x2 != 0 {
             let fieldLength = Int(data[s + 4])
@@ -318,11 +458,13 @@ final class TransportIndex: @unchecked Sendable {
         return nil
     }
 
-    /// A PES header: its times (when given) and its length.
+    /// A PES header: its times (when given) and its length. A time is
+    /// read only where PES_header_data_length holds it (5 bytes for the
+    /// PTS, 10 with the DTS).
     static func pesHeader(_ p: [UInt8]) -> (pts: Int64?, dts: Int64?, length: Int, packetLength: Int)? {
         guard p.count >= 9, p[0] == 0, p[1] == 0, p[2] == 1 else { return nil }
         func time(_ i: Int) -> Int64? {
-            guard i + 5 <= p.count else { return nil }
+            guard i + 5 <= p.count, i + 5 <= 9 + Int(p[8]) else { return nil }
             return Int64((p[i] >> 1) & 0x7) << 30 | Int64(p[i + 1]) << 22 | Int64(p[i + 2] >> 1) << 15
                 | Int64(p[i + 3]) << 7 | Int64(p[i + 4] >> 1)
         }
@@ -346,6 +488,121 @@ final class TransportIndex: @unchecked Sendable {
     }
 
     // MARK: NAL units
+
+    /// The fields of an H.264 sequence parameter set a slice header's
+    /// frame_num and field flags need (H.264 §7.3.2.1.1).
+    struct SequenceFields: Equatable {
+        var separateColourPlane = false
+        var frameNumberBits = 4
+        var frameMbsOnly = true
+    }
+
+    /// Bits of an RBSP (emulation prevention bytes taken out), Exp-Golomb codes.
+    struct Bits {
+        private let bytes: [UInt8]
+        private var bit = 0
+        init(_ unit: ArraySlice<UInt8>) {
+            var out: [UInt8] = []
+            var zeros = 0
+            for byte in unit.prefix(512) {
+                if zeros >= 2, byte == 3 { zeros = 0; continue }
+                out.append(byte)
+                zeros = byte == 0 ? zeros + 1 : 0
+            }
+            bytes = out
+        }
+        mutating func u(_ n: Int) -> UInt64? {
+            guard n >= 0, n <= 32, bit + n <= bytes.count * 8 else { return nil }
+            var value: UInt64 = 0
+            for _ in 0..<n {
+                value = value << 1 | UInt64((bytes[bit >> 3] >> (7 - UInt8(bit & 7))) & 1)
+                bit += 1
+            }
+            return value
+        }
+        mutating func ue() -> UInt64? {
+            var zeros = 0
+            while true {
+                guard let b = u(1) else { return nil }
+                if b == 1 { break }
+                zeros += 1
+                if zeros > 31 { return nil }
+            }
+            guard let rest = u(zeros) else { return nil }
+            return (1 << UInt64(zeros)) - 1 + rest
+        }
+        mutating func se() -> Int64? {
+            guard let k = ue() else { return nil }
+            return k & 1 == 1 ? Int64((k + 1) / 2) : -Int64(k / 2)
+        }
+    }
+
+    /// The first sequence parameter set in Annex B data, its fields a slice
+    /// header needs; nil without one or one cut short.
+    static func sequenceFields(in data: [UInt8]) -> SequenceFields? {
+        guard let unit = nalUnits(data).first(where: { nalType($0, codec: .h264) == 7 }) else { return nil }
+        var b = Bits(unit.dropFirst())
+        guard let profile = b.u(8), b.u(16) != nil, b.ue() != nil else { return nil }
+        var sequence = SequenceFields()
+        if [100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135].contains(profile) {
+            guard let chroma = b.ue() else { return nil }
+            if chroma == 3 { guard let flag = b.u(1) else { return nil }; sequence.separateColourPlane = flag == 1 }
+            guard b.ue() != nil, b.ue() != nil, b.u(1) != nil, let matrices = b.u(1) else { return nil }
+            if matrices == 1 {
+                for list in 0..<(chroma == 3 ? 12 : 8) {
+                    guard let present = b.u(1) else { return nil }
+                    guard present == 1 else { continue }
+                    var last: Int64 = 8, next: Int64 = 8
+                    for _ in 0..<(list < 6 ? 16 : 64) where next != 0 {
+                        guard let delta = b.se() else { return nil }
+                        next = (last + delta + 256) % 256
+                        last = next == 0 ? last : next
+                    }
+                }
+            }
+        }
+        guard let frameBits = b.ue(), frameBits <= 12, let orderType = b.ue() else { return nil }
+        sequence.frameNumberBits = Int(frameBits) + 4
+        switch orderType {
+        case 0: guard b.ue() != nil else { return nil }
+        case 1:
+            guard b.u(1) != nil, b.se() != nil, b.se() != nil, let cycle = b.ue(), cycle <= 255 else { return nil }
+            for _ in 0..<cycle { guard b.se() != nil else { return nil } }
+        default: break
+        }
+        guard b.ue() != nil, b.u(1) != nil, b.ue() != nil, b.ue() != nil, let mbsOnly = b.u(1) else { return nil }
+        sequence.frameMbsOnly = mbsOnly == 1
+        return sequence
+    }
+
+    /// The first slice's frame_num and, for a field picture, its parity
+    /// (H.264 §7.3.3); nil without a slice or one cut short.
+    static func field(in data: [UInt8], sequence: SequenceFields) -> (frameNumber: UInt64, bottom: Bool?)? {
+        guard let unit = nalUnits(data).first(where: { [1, 2, 5].contains(nalType($0, codec: .h264)) }) else { return nil }
+        var b = Bits(unit.dropFirst())
+        guard b.ue() != nil, b.ue() != nil, b.ue() != nil else { return nil }
+        if sequence.separateColourPlane { guard b.u(2) != nil else { return nil } }
+        guard let frameNumber = b.u(sequence.frameNumberBits) else { return nil }
+        guard !sequence.frameMbsOnly else { return (frameNumber, nil) }
+        guard let fieldPicture = b.u(1) else { return nil }
+        guard fieldPicture == 1 else { return (frameNumber, nil) }
+        guard let bottom = b.u(1) else { return nil }
+        return (frameNumber, bottom == 1)
+    }
+
+    /// The H.264 sequence in the video packets of `head`.
+    private static func firstSequence(in head: [UInt8], size: Int, sync: Int, pid: Int) -> SequenceFields? {
+        var stream = Elementary()
+        var data: [UInt8] = []
+        var i = 0
+        while i + size <= head.count, data.count < 256 << 10 {
+            defer { i += size }
+            guard let packet = packet(head, at: i, sync: sync), packet.pid == pid,
+                  let (bytes, _) = stream.bytes(head[packet.payload], start: packet.start) else { continue }
+            data += bytes
+        }
+        return sequenceFields(in: data)
+    }
 
     /// The NAL units of Annex B data (start codes removed).
     static func nalUnits(_ b: [UInt8]) -> [ArraySlice<UInt8>] {

@@ -102,7 +102,6 @@ struct FileFacts: Equatable, Sendable {
     /// `VLCSafety.container`).
     static func container(in head: Data) -> Container? {
         guard let reader = VLCSafety.container(in: head) else { return nil }
-        let b = [UInt8](head.prefix(12))
         switch reader.demux {
         case "mkv":
             return Container(name: "Matroska / WebM", extensions: ["mkv", "webm"])
@@ -111,9 +110,12 @@ struct FileFacts: Equatable, Sendable {
             let timecoded = head.count > 4 && head[head.startIndex + 4] == 0x47 && head.first != 0x47
             return Container(name: "MPEG-TS", extensions: timecoded ? ["m2ts", "mts", "ts"] : ["ts", "m2ts", "mts", "m2t"])
         case "mp4":
-            let quickTime = b.count >= 12 && String(decoding: b[8..<12], as: UTF8.self) == "qt  "
-            return Container(name: quickTime ? "QuickTime" : "MPEG-4",
-                             extensions: quickTime ? ["mov", "qt", "mp4", "m4v"] : ["mp4", "m4v", "mov", "qt", "3gp", "3g2", "insv", "360"])
+            switch movieBrand(in: head) {
+            case .quickTime: return Container(name: "QuickTime", extensions: ["mov", "qt", "mp4", "m4v"])
+            case .threeGPP: return Container(name: "3GPP", extensions: ["3gp", "3g2", "mp4", "m4v", "mov", "qt"])
+            case .threeGPP2: return Container(name: "3GPP2", extensions: ["3g2", "3gp", "mp4", "m4v", "mov", "qt"])
+            case .mpeg4: return Container(name: "MPEG-4", extensions: ["mp4", "m4v", "mov", "qt", "3gp", "3g2", "insv", "360"])
+            }
         case "avi":      return Container(name: "AVI", extensions: ["avi", "divx"])
         case "ps":       return Container(name: "MPEG-PS", extensions: ["mpg", "mpeg", "vob"])
         case "asf":      return Container(name: "ASF / WMV", extensions: ["wmv", "asf"])
@@ -127,6 +129,25 @@ struct FileFacts: Equatable, Sendable {
             }
         default:         return nil
         }
+    }
+
+    enum MovieBrand: Equatable { case quickTime, threeGPP, threeGPP2, mpeg4 }
+
+    /// What a movie made of boxes is, by its `ftyp`: QuickTime when its
+    /// major brand or a compatible brand is `qt  ` (QuickTime File Format,
+    /// File type compatibility atom) and when it has no `ftyp` (which is
+    /// optional there; FFmpeg's reader takes such a file as QuickTime),
+    /// 3GPP / 3GPP2 by a major brand `3gp…` / `3g2…` (as FFmpeg's muxers
+    /// write them), else MPEG-4.
+    static func movieBrand(in head: Data) -> MovieBrand {
+        let b = [UInt8](head.prefix(512))
+        guard b.count >= 12, b.fourCC(4) == "ftyp", let size = b.u32(0) else { return .quickTime }
+        let major = b.fourCC(8) ?? ""
+        let compatible = stride(from: 16, to: min(Int(size), b.count) - 3, by: 4).compactMap { b.fourCC($0) }
+        if major == "qt  " || compatible.contains("qt  ") { return .quickTime }
+        if major.hasPrefix("3gp") { return .threeGPP }
+        if major.hasPrefix("3g2") { return .threeGPP2 }
+        return .mpeg4
     }
 
     /// A video file on disk, by its first bytes.

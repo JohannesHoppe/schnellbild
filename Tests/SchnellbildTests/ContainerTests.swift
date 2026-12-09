@@ -211,9 +211,10 @@ final class ContainerTests: XCTestCase {
         return Data(out)
     }
 
-    /// A PES start without a time (the second field of a pair; a PTS is
-    /// needed only every 0.7 s) carries on the frame before it: its packets
-    /// belong to that frame and reach the decoder with it.
+    /// A PES start without a time and without an access unit delimiter
+    /// (more slices of the same picture; a PTS is needed only every 0.7 s)
+    /// carries on the frame before it: its packets belong to that frame and
+    /// reach the decoder with it.
     func testAPESWithoutATimeCarriesOnTheFrame() throws {
         let frames: [(pts: Int64, more: Int)] = [(0, 1), (0, 1), (3600, 1), (7200, 0)]
         let index = try TransportIndex(MemoryBytes(transportStream(frames, untimed: [1])))
@@ -435,8 +436,9 @@ final class ContainerTests: XCTestCase {
     }
 
     /// DisplayWidth / DisplayHeight (pixels) give the pixels' shape: a DVD's
-    /// 720 × 480 shown as 16:9 has pixels of 32:27; the same as the frame,
-    /// another unit or none give no shape (square pixels).
+    /// 720 × 480 shown as 16:9 has pixels of 32:27, also as DisplayUnit 3
+    /// (the aspect ratio); the same as the frame, an unknown unit or none
+    /// give no shape (square pixels).
     func testTheDisplaySizeGivesThePixelShape() {
         var track = MatroskaIndex.Track()
         (track.width, track.height) = (720, 480)
@@ -449,7 +451,9 @@ final class ContainerTests: XCTestCase {
         (track.displayWidth, track.displayHeight) = (720, 480)
         XCTAssertNil(MatroskaIndex.pixelAspectRatio(of: track))
         (track.displayWidth, track.displayHeight, track.displayUnit) = (16, 9, 3)
-        XCTAssertNil(MatroskaIndex.pixelAspectRatio(of: track), "a display aspect ratio isn't read as pixels")
+        XCTAssertEqual(MatroskaIndex.pixelAspectRatio(of: track).map { [$0.horizontal, $0.vertical] }, [32, 27], "a display aspect ratio")
+        track.displayUnit = 4
+        XCTAssertNil(MatroskaIndex.pixelAspectRatio(of: track), "an unknown unit")
     }
 
     /// The parameter sets in a real avcC record, and records cut short.

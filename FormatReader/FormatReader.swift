@@ -57,6 +57,10 @@ struct IndexedFrame: Sendable {
     let time: Int64             // presentation time, in the track's timescale
     let decodeTime: Int64?      // nil: worked out from the reordering
     let keyframe: Bool
+    /// A transport stream's frame: its stream bytes in its first packet
+    /// before it, and how many are its own (`TransportIndex.Frame`).
+    var skip = 0
+    var size = Int.max
 }
 
 /// What a container gives a video track: its frames a part (Matroska
@@ -138,7 +142,9 @@ final class VideoFormatReader: NSObject, MEFormatReader, @unchecked Sendable {
         var numbers = Set<UInt64>()
         let sources = index.tracks.compactMap { track -> VideoTrackSource? in
             // (frames compressed in the file, e.g. header stripping, would decode to nothing)
-            guard track.type == 1, track.width > 0, track.height > 0, !track.codecPrivate.isEmpty, !track.encoded else { return nil }
+            // (a crop that takes the whole frame or more: FFmpeg's reader refuses the track as invalid)
+            guard track.type == 1, track.width > 0, track.height > 0, !track.codecPrivate.isEmpty, !track.encoded,
+                  track.croppedSize != nil else { return nil }
             // Its number is its track ID: 0 (CoreMedia's invalid ID), one
             // beyond Int32 or one taken already is no track of its own
             guard (1...UInt64(Int32.max)).contains(track.number), numbers.insert(track.number).inserted else { return nil }
@@ -153,6 +159,15 @@ final class VideoFormatReader: NSObject, MEFormatReader, @unchecked Sendable {
                 extensions[kCMFormatDescriptionExtension_PixelAspectRatio] = [
                     kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing: aspect.horizontal,
                     kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing: aspect.vertical,
+                ]
+            }
+            // PixelCrop*: the part of the encoded frame shown
+            if let aperture = MatroskaIndex.cleanAperture(of: track) {
+                extensions[kCMFormatDescriptionExtension_CleanAperture] = [
+                    kCMFormatDescriptionKey_CleanApertureWidth: aperture.width,
+                    kCMFormatDescriptionKey_CleanApertureHeight: aperture.height,
+                    kCMFormatDescriptionKey_CleanApertureHorizontalOffset: aperture.horizontalOffset,
+                    kCMFormatDescriptionKey_CleanApertureVerticalOffset: aperture.verticalOffset,
                 ]
             }
             var format: CMVideoFormatDescription?
@@ -212,14 +227,16 @@ final class VideoFormatReader: NSObject, MEFormatReader, @unchecked Sendable {
             duration: index.duration, partCount: index.chunkCount,
             frames: { chunk in
                 (try? index.frames(inChunk: chunk))?.map {
-                    IndexedFrame(offset: $0.offset, length: $0.length, time: $0.time, decodeTime: $0.decodeTime, keyframe: $0.keyframe)
+                    IndexedFrame(offset: $0.offset, length: $0.length, time: $0.time, decodeTime: $0.decodeTime, keyframe: $0.keyframe,
+                                 skip: $0.skip, size: $0.size)
                 }
             },
             part: { index.chunk(at: $0) },
             sampleData: { frame in
                 let data = TransportIndex.lengthPrefixed(
                     try index.annexB(of: TransportIndex.Frame(offset: frame.offset, length: frame.length, time: frame.time,
-                                                              decodeTime: frame.decodeTime ?? frame.time, keyframe: frame.keyframe)),
+                                                              decodeTime: frame.decodeTime ?? frame.time, keyframe: frame.keyframe,
+                                                              skip: frame.skip, size: frame.size)),
                     codec: codec)
                 guard !data.isEmpty else { throw MEError(.noSamples) }
                 return data
