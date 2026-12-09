@@ -2,34 +2,22 @@
   "_comment": "Minimum coverage per package in percent, held by Scripts/check_coverage.py (ci.yml: Swift and C; scripts-tests.yml: Scripts). Raised with --raise from CI's measurement (whole percents), never lowered; the goal is 100 for every measure. 'excluded': files left out of their package on purpose, each with its reason.",
   "packages": {
     "FormatReader": {
-      "statements": 0.0,
+      "statements": 85.0,
       "branches": null,
-      "functions": 0.0,
-      "lines": 0.0
-    },
-    "Native/CArchives": {
-      "statements": 0.0,
-      "branches": 0.0,
-      "functions": 0.0,
-      "lines": 0.0
-    },
-    "Native/CRaw": {
-      "statements": 0.0,
-      "branches": 0.0,
-      "functions": 0.0,
-      "lines": 0.0
+      "functions": 93.0,
+      "lines": 96.0
     },
     "OfflineMap": {
-      "statements": 0.0,
+      "statements": 80.0,
       "branches": null,
-      "functions": 0.0,
-      "lines": 0.0
+      "functions": 85.0,
+      "lines": 86.0
     },
     "Schnellbild": {
-      "statements": 0.0,
+      "statements": 63.0,
       "branches": null,
-      "functions": 0.0,
-      "lines": 0.0
+      "functions": 60.0,
+      "lines": 58.0
     },
     "Scripts": {
       "statements": 36.0,
@@ -38,11 +26,15 @@
       "lines": 36.0
     },
     "VLCFrames": {
-      "statements": 0.0,
+      "statements": 84.0,
       "branches": null,
-      "functions": 0.0,
-      "lines": 0.0
+      "functions": 92.0,
+      "lines": 94.0
     }
   },
-  "excluded": {}
+  "excluded": {},
+  "unmeasured": {
+    "Native/CArchives": "CI's Swift toolchain (Xcode 26.3 / 26.6) measures no C or C++ target with --enable-code-coverage, only Swift; measured locally with a newer toolchain (COVERAGE=1 Scripts/test.sh)",
+    "Native/CRaw": "CI's Swift toolchain (Xcode 26.3 / 26.6) measures no C or C++ target with --enable-code-coverage, only Swift; measured locally with a newer toolchain (COVERAGE=1 Scripts/test.sh)"
+  }
 }

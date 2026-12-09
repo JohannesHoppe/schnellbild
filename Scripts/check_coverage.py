@@ -19,7 +19,9 @@ rounded down to a whole percent, where that is higher, never lower: run it on
 CI's coverage files (the artifacts `coverage` and `scripts-coverage`) after
 adding tests and commit the file. Whole percents, since code that depends on
 timing (a wait, a race the tests provoke) runs a little more or less from one
-run to the next. Values are percentages rounded down to one decimal.
+run to the next. Values are percentages rounded down to one decimal. A
+package CI's coverage can't measure is listed under "unmeasured" with the
+reason, and isn't held.
 
 Packages: the top folder of a source file (Schnellbild, VLCFrames,
 OfflineMap, FormatReader, ThumbnailExtension), the shims of the C modules
@@ -71,9 +73,21 @@ def package_of(path):
 
 
 def relative(path):
-    path = os.path.realpath(path) if os.path.isabs(path) else path
+    """A source's path in the repository: under this checkout, or, for a
+    file measured in another checkout (CI's `/Users/runner/work/…`), the
+    shortest end of its path that names a file of this one."""
+    if not os.path.isabs(path):
+        return path
     root = os.path.realpath(ROOT) + "/"
-    return path[len(root):] if path.startswith(root) else path
+    real = os.path.realpath(path)
+    if real.startswith(root):
+        return real[len(root):]
+    parts = path.strip("/").split("/")
+    for start in range(len(parts)):
+        candidate = "/".join(parts[start:])
+        if os.path.exists(os.path.join(ROOT, candidate)):
+            return candidate
+    return path
 
 
 def empty():
@@ -198,10 +212,13 @@ def main(argv=None):
         config = json.load(handle)
     minimums = config["packages"]
     excluded = config.get("excluded", {})
-    for path, reason in excluded.items():
+    unmeasured = config.get("unmeasured", {})
+    for path, reason in list(excluded.items()) + list(unmeasured.items()):
         if not reason.strip():
-            print(f"!! {path} is excluded without a reason", file=sys.stderr)
+            print(f"!! {path} is left out without a reason", file=sys.stderr)
             return 1
+    for package, reason in unmeasured.items():
+        print(f"(not held: {package}, {reason})")
 
     kinds = (args.kind,) if args.kind else ("swift", "python")
     minimums = {p: m for p, m in minimums.items() if kind_of(p) in kinds}
@@ -213,7 +230,7 @@ def main(argv=None):
             return 1
         with open(name, encoding="utf-8") as handle:
             for package, totals in reader(json.load(handle), excluded).items():
-                if kind_of(package) in kinds:
+                if kind_of(package) in kinds and package not in unmeasured:
                     measured[package] = percentages(totals)
 
     print(table(measured, minimums))
