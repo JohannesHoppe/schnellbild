@@ -2573,7 +2573,8 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(player.calls, ["subtitles 5", "subtitles off"], "the user's choice stays")
     }
 
-    /// ⌃⌘A: the next audio track, round; its language is the next video's.
+    /// ⌃⌘A, as mpv's `cycle audio`: the next audio track, after the last
+    /// none, then the first; its language is the next video's.
     func testNextAudioTrackIsRemembered() async throws {
         let (m, _) = try await openOnVideo()
         let player = PlayerSpy.withTracks()
@@ -2583,19 +2584,30 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(player.calls, ["audio 2"])
         XCTAssertEqual(m.playbackNotice?.text, "Audio: German")
         m.nextAudioTrack()
+        XCTAssertEqual(player.calls, ["audio 2", "audio -1"], "no sound after the last")
+        XCTAssertNil(m.videoTracks.audioID)
+        XCTAssertEqual(m.playbackNotice?.text, "Audio: Off")
         m.nextAudioTrack()
-        XCTAssertEqual(player.calls, ["audio 2", "audio 1", "audio 2"])
+        m.nextAudioTrack()
+        XCTAssertEqual(player.calls, ["audio 2", "audio -1", "audio 1", "audio 2"])
         let next = PlayerSpy.withTracks()
         m.activePlayer = next
         m.tracksChanged(from: next)
         XCTAssertEqual(next.calls, ["audio 2"], "German sound again")
         let single = PlayerSpy()
         single.tracks.audio = [MediaTrack(id: 1, name: "English", language: "en")]
+        single.tracks.audioID = 1
         m.activePlayer = single
         m.tracksChanged(from: single)
         m.nextAudioTrack()
-        XCTAssertEqual(single.calls, [], "one track: nothing to switch")
-        XCTAssertEqual(m.playbackNotice?.text, "This video has only one audio track")
+        m.nextAudioTrack()
+        XCTAssertEqual(single.calls, ["audio -1", "audio 1"], "one track: off and on")
+        let silent = PlayerSpy()
+        m.activePlayer = silent
+        m.tracksChanged(from: silent)
+        m.nextAudioTrack()
+        XCTAssertEqual(silent.calls, [], "no sound track: nothing to switch")
+        XCTAssertEqual(m.playbackNotice?.text, "Audio: Off")
     }
 
     /// < / > step the speed (0.5× … 2×), shown in the badge's model and kept
@@ -2926,6 +2938,11 @@ final class KeyBindingTests: XCTestCase {
                        "a Cyrillic layout: the key read as on the Latin one")
         XCTAssertEqual(ContentView.keyInput(code: 1, characters: "s", latin: { "x" }), .char("s"))
         XCTAssertEqual(ContentView.keyInput(code: 1, characters: "ы"), .char("ы"), "no Latin layout")
+        for code: UInt16 in [116, 117, 121] {
+            XCTAssertNil(ContentView.keyInput(code: code, characters: "\u{F72C}"), "Page Up, ⌦, Page Down: no action (\(code))")
+            XCTAssertFalse(ContentView.movesSelection(code: code))
+        }
+        for code: UInt16 in [115, 119, 123, 124, 125, 126] { XCTAssertTrue(ContentView.movesSelection(code: code)) }
     }
 
     /// ⌘⌫ / ⌘↩ while typing go to the text field, not to Trash / Open.

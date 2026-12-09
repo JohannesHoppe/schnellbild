@@ -332,7 +332,6 @@
 "This video has no subtitles" = "Deze video heeft geen ondertitels";
 "Subtitles: %@" = "Ondertitels: %@";
 "Audio: %@" = "Audiotrack: %@";
-"This video has only one audio track" = "Deze video heeft maar één audiotrack";
 "Speed %@" = "Snelheid %@";
 "Track %lld" = "Track %lld";
 "Play" = "Afspelen";
@@ -353,7 +352,7 @@
 "Videos" = "Video’s";
 "Subtitles on / off (remembered, with the language chosen)" = "Ondertitels aan / uit (onthouden, met de gekozen taal)";
 "Next subtitle track, then none" = "Volgende ondertiteltrack, daarna geen";
-"Next audio track (the language is remembered)" = "Volgende audiotrack (de taal wordt onthouden)";
+"Next audio track, then none (the language is remembered)" = "Volgende audiotrack, daarna geen (de taal wordt onthouden)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Langzamer / sneller (0,5× … 2×, tot de app stopt)";
 "Normal speed" = "Normale snelheid";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "De bedieningsbalk aan zijn greep: hij blijft daar bij elke video; dubbelklik op de greep: terug naar onderen";

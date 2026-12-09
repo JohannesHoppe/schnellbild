@@ -332,7 +332,6 @@
 "This video has no subtitles" = "У этого видео нет субтитров";
 "Subtitles: %@" = "Субтитры: %@";
 "Audio: %@" = "Звуковая дорожка: %@";
-"This video has only one audio track" = "У этого видео только одна звуковая дорожка";
 "Speed %@" = "Скорость %@";
 "Track %lld" = "Дорожка %lld";
 "Play" = "Воспроизвести";
@@ -353,7 +352,7 @@
 "Videos" = "Видео";
 "Subtitles on / off (remembered, with the language chosen)" = "Субтитры вкл. / выкл. (запоминается вместе с выбранным языком)";
 "Next subtitle track, then none" = "Следующая дорожка субтитров, затем никакой";
-"Next audio track (the language is remembered)" = "Следующая звуковая дорожка (язык запоминается)";
+"Next audio track, then none (the language is remembered)" = "Следующая звуковая дорожка, затем никакой (язык запоминается)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Медленнее / быстрее (0,5× … 2×, пока приложение не закрыто)";
 "Normal speed" = "Обычная скорость";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "Панель управления за ручку: остаётся там для каждого видео; двойной щелчок по ручке: обратно вниз";

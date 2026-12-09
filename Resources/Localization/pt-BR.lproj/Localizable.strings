@@ -332,7 +332,6 @@
 "This video has no subtitles" = "Este vídeo não tem legendas";
 "Subtitles: %@" = "Legendas: %@";
 "Audio: %@" = "Faixa de áudio: %@";
-"This video has only one audio track" = "Este vídeo tem só uma faixa de áudio";
 "Speed %@" = "Velocidade %@";
 "Track %lld" = "Faixa %lld";
 "Play" = "Reproduzir";
@@ -353,7 +352,7 @@
 "Videos" = "Vídeos";
 "Subtitles on / off (remembered, with the language chosen)" = "Legendas sim / não (lembrado, com o idioma escolhido)";
 "Next subtitle track, then none" = "Próxima faixa de legendas, depois nenhuma";
-"Next audio track (the language is remembered)" = "Próxima faixa de áudio (o idioma é lembrado)";
+"Next audio track, then none (the language is remembered)" = "Próxima faixa de áudio, depois nenhuma (o idioma é lembrado)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Mais lento / mais rápido (0,5× … 2×, até fechar o app)";
 "Normal speed" = "Velocidade normal";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "A barra de controles pela alça: fica ali em cada vídeo; clique duplo na alça: de volta para baixo";

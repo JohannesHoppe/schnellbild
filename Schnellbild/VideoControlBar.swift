@@ -334,7 +334,7 @@ struct VideoControlBar: View {
         .fixedSize()
         .toolTip(shortcuts.tip(String(localized: "Audio track: choose another one"), .nextAudio))
         .accessibilityLabel("Audio Track")
-        .accessibilityValue(model.videoTracks.currentAudio?.name ?? "")
+        .accessibilityValue(model.videoTracks.currentAudio?.name ?? String(localized: "Off"))
         .accessibilityIdentifier("videoBar.audio")
     }
 }
@@ -363,7 +363,8 @@ enum VideoMenus {
     }
 
     static func audioPicker(_ model: BrowserModel) -> some View {
-        Picker("Audio Track", selection: Binding(get: { model.videoTracks.audioID ?? -1 }, set: { model.selectAudio($0) })) {
+        Picker("Audio Track", selection: Binding(get: { model.videoTracks.audioID ?? VideoTracks.noAudio }, set: { model.selectAudio($0) })) {
+            Text("Off").tag(VideoTracks.noAudio)
             ForEach(model.videoTracks.audio) { track in
                 Text(verbatim: track.name).tag(track.id)
             }
@@ -385,8 +386,9 @@ enum VideoMenus {
             }
         }
         menu.addItem(submenu(String(localized: "Subtitles"), subtitles))
-        if tracks.audio.count > 1 {
+        if !tracks.audio.isEmpty {
             let audio = NSMenu()
+            audio.addItem(ActionItem(String(localized: "Off"), on: tracks.audioID == nil) { model.selectAudio(VideoTracks.noAudio) })
             for track in tracks.audio {
                 audio.addItem(ActionItem(track.name, on: track.id == tracks.audioID) { model.selectAudio(track.id) })
             }

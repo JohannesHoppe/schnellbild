@@ -332,7 +332,6 @@
 "This video has no subtitles" = "Це відео не має субтитрів";
 "Subtitles: %@" = "Субтитри: %@";
 "Audio: %@" = "Звукова доріжка: %@";
-"This video has only one audio track" = "Це відео має лише одну звукову доріжку";
 "Speed %@" = "Швидкість %@";
 "Track %lld" = "Доріжка %lld";
 "Play" = "Відтворити";
@@ -353,7 +352,7 @@
 "Videos" = "Відео";
 "Subtitles on / off (remembered, with the language chosen)" = "Субтитри увімк. / вимк. (запам’ятовується разом з вибраною мовою)";
 "Next subtitle track, then none" = "Наступна доріжка субтитрів, потім жодної";
-"Next audio track (the language is remembered)" = "Наступна звукова доріжка (мова запам’ятовується)";
+"Next audio track, then none (the language is remembered)" = "Наступна звукова доріжка, потім жодної (мова запам’ятовується)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Повільніше / швидше (0,5× … 2×, доки програму не закрито)";
 "Normal speed" = "Звичайна швидкість";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "Панель керування за ручку: лишається там для кожного відео; подвійне клацання по ручці: назад униз";

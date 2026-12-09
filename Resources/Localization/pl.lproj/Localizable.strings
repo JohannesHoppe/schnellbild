@@ -332,7 +332,6 @@
 "This video has no subtitles" = "To wideo nie ma napisów";
 "Subtitles: %@" = "Napisy: %@";
 "Audio: %@" = "Ścieżka dźwiękowa: %@";
-"This video has only one audio track" = "To wideo ma tylko jedną ścieżkę dźwiękową";
 "Speed %@" = "Prędkość %@";
 "Track %lld" = "Ścieżka %lld";
 "Play" = "Odtwórz";
@@ -353,7 +352,7 @@
 "Videos" = "Wideo";
 "Subtitles on / off (remembered, with the language chosen)" = "Napisy wł. / wył. (zapamiętane, z wybranym językiem)";
 "Next subtitle track, then none" = "Następna ścieżka napisów, potem żadna";
-"Next audio track (the language is remembered)" = "Następna ścieżka dźwiękowa (język jest zapamiętywany)";
+"Next audio track, then none (the language is remembered)" = "Następna ścieżka dźwiękowa, potem żadna (język jest zapamiętywany)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Wolniej / szybciej (0,5× … 2×, do zamknięcia aplikacji)";
 "Normal speed" = "Normalna prędkość";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "Pasek sterowania za uchwyt: zostaje tam dla każdego wideo; dwukrotne kliknięcie uchwytu: z powrotem na dół";

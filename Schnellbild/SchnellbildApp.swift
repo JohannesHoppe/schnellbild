@@ -391,7 +391,7 @@ struct VideoCommands: View {
             Button("Next Audio Track") { model.nextAudioTrack() }
                 .keyboardShortcut(shortcuts.menuShortcut(.nextAudio))
             Menu("Audio Track") { VideoMenus.audioPicker(model) }
-                .disabled(model.videoTracks.audio.count < 2)
+                .disabled(model.videoTracks.audio.isEmpty)
             Divider()
             Button("Faster") { model.changeSpeed(by: +1) }
                 .keyboardShortcut(shortcuts.menuShortcut(.faster))

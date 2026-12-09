@@ -391,7 +391,7 @@ private struct WindowView: View {
                 }
                 // A key that moves the selection or the search scrolls the
                 // grid under the still pointer: the hovered tile is no longer known
-                if typing || [115, 116, 119, 121, 123, 124, 125, 126].contains(code) { ModifierClicks.forgetHover() }
+                if typing || ContentView.movesSelection(code: code) { ModifierClicks.forgetHover() }
                 // ⌥ makes other characters ("∂", "ß"): the app's only ⌥ keys
                 // are ⌥← / ⌥→ (turn the picture)
                 let option = event.modifierFlags.contains(.option)
@@ -463,6 +463,11 @@ extension ContentView {
         command && [51, 36, 76, 123, 124, 125, 126].contains(code)
     }
 
+    /// Home, End and the arrows: the keys that move the selection.
+    static func movesSelection(code: UInt16) -> Bool {
+        [115, 119, 123, 124, 125, 126].contains(code)
+    }
+
     /// Hardware key code → key binding input. On a layout without Latin
     /// letters (Russian, Greek …) a letter key is read as on the user's Latin
     /// layout (`latin`), as macOS does for menu shortcuts.
@@ -491,6 +496,8 @@ extension ContentView {
         case 109:    return .f10
         case 114:    return .insert   // Insert / Help on full keyboards
         case 48:     return .tab
+        // Page Up, ⌦ (Forward Delete), Page Down: no action of the app's
+        case 116, 117, 121: return nil
         default:
             let typed = characters.first.map { $0.isASCII ? characters : (latin() ?? characters) } ?? ""
             return typed.first.map(BrowserModel.KeyInput.char)
