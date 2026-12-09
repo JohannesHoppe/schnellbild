@@ -53,7 +53,9 @@ final class PartialFilesTests: XCTestCase {
         XCTAssertEqual(ArchiveName.format(of: "x.part1.rar.part"), .rar)
         XCTAssertNil(ArchiveName.format(of: "x.part2.rar"))
         XCTAssertNil(ArchiveName.format(of: "x.part2.rar.part"))
-        XCTAssertEqual(ArchiveName.firstVolumeNames(of: "x.part2.rar"), ["x.part1.rar", "x.part01.rar", "x.part001.rar"])
+        // UnRAR's VolNameToFirstName: the width of the later volume, then each narrower one
+        XCTAssertEqual(ArchiveName.firstVolumeNames(of: "x.part2.rar"), ["x.part1.rar"])
+        XCTAssertEqual(ArchiveName.firstVolumeNames(of: "x.part002.rar"), ["x.part001.rar", "x.part01.rar", "x.part1.rar"])
 
         XCTAssertEqual(VLCSafety.reader(for: URL(fileURLWithPath: "/x/film.mkv.part"))?.demux, "mkv")
         XCTAssertEqual(VLCSafety.reader(for: URL(fileURLWithPath: "/x/film.avi.crdownload"))?.demux, "avi")
@@ -68,7 +70,8 @@ final class PartialFilesTests: XCTestCase {
     // MARK: Content
 
     func testNamesWorthALookAtTheContent() {
-        for name in ["IMG", "x.xyz", "x.part", "x.xyz.part", "dump.bin", "x.dat"] {
+        // "x.part2.rar" too: its headers say whether it is an archive of its own or a later volume
+        for name in ["IMG", "x.xyz", "x.part", "x.xyz.part", "dump.bin", "x.dat", "x.part2.rar", "x.part02.rar.part"] {
             XCTAssertTrue(ContentSniffer.isUnknown(name), name)
         }
         for name in ["x.jpg", "x.mp4.part", "x.txt", "x.pdf", "x.rar", "x.r00", "x.z01", "x.7z.002", ".hidden", "x.ts"] {

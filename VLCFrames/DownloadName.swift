@@ -6,11 +6,15 @@ import Foundation
 /// marking it as not finished. Shared by the app and the thumbnail extension.
 public enum DownloadName {
     /// The in-progress endings, lower case: Firefox, JDownloader and
-    /// Transmission ".part" (Firefox's `nsIBackgroundFileSaver.idl`,
-    /// Transmission's `PartialFileSuffix`), ".partial", Chrome and other
-    /// Chromium browsers ".crdownload" (Chromium's `kCrdownloadSuffix`),
-    /// Opera ".opdownload", qBittorrent ".!qB" (its `QB_EXT`), µTorrent and
-    /// BitTorrent ".!ut" / ".!bt", ".download".
+    /// Transmission ".part" (Firefox's `contentAreaUtils.js` and
+    /// `nsExternalHelperAppService.cpp`, JDownloader's
+    /// `DownloadLinkDownloadable.getFileOutputPart`, Transmission's
+    /// `PartialFileSuffix`), ".partial", Chrome and other Chromium browsers
+    /// ".crdownload" (Chromium's `kCrdownloadSuffix`), Opera ".opdownload",
+    /// qBittorrent ".!qB" (its `QB_EXT`), µTorrent and BitTorrent ".!ut" /
+    /// ".!bt", Safari ".download". The same endings make the type
+    /// `art.haushoppe.schnellbild.download-in-progress` (Info.plist), which
+    /// the thumbnail extension takes.
     public static let suffixes = ["part", "partial", "crdownload", "opdownload", "!qb", "!ut", "!bt", "download"]
 
     /// The name without a download's in-progress endings ("film.mp4.part" →

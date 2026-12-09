@@ -56,31 +56,45 @@ enum ArchiveName {
         return Int(stem.pathExtension.dropFirst(4))
     }
 
-    /// For a later volume, the names its first volume can have
-    /// ("x.part2.rar" → "x.part1.rar", "x.part01.rar" …); empty for anything else.
+    /// For a later volume, the names its first volume can have; empty for
+    /// anything else. New-style RAR as UnRAR's `VolNameToFirstName`: the
+    /// later volume's width, the rightmost digit 1 and the others 0
+    /// ("x.part0002.rar" → "x.part0001.rar"), then each narrower width, since
+    /// `NextVolumeName` widens a number only past all nines ("x.part10.rar"
+    /// after "x.part9.rar"). "x.z01" … "x.z99" are a split ZIP's segments
+    /// (APPNOTE 8.3.3) or old-style RAR volumes (`NextVolumeName` goes on
+    /// from "x.y99" to "x.z00"): either first volume.
     static func firstVolumeNames(of name: String) -> [String] {
         let lower = name.lowercased() as NSString
         let ext = lower.pathExtension
         let stem = (name as NSString).deletingPathExtension
         if ext == "rar", let part = rarPart(of: name), part > 1 {
             let base = (stem as NSString).deletingPathExtension
-            return ["\(base).part1.rar", "\(base).part01.rar", "\(base).part001.rar"]
+            let width = (stem as NSString).pathExtension.count - "part".count
+            return (1...max(width, 1)).reversed().map { "\(base).part\(String(repeating: "0", count: $0 - 1))1.rar" }
+        }
+        if ext.hasPrefix("z"), let part = oldStyleRarPart(ext) {
+            return part % 100 == 0 ? ["\(stem).rar"] : ["\(stem).zip", "\(stem).rar"]
         }
         if oldStyleRarPart(ext) != nil { return ["\(stem).rar"] }
-        if ext.count == 3, ext.hasPrefix("z"), Int(ext.dropFirst()) != nil { return ["\(stem).zip"] }
-        if ext.count == 3, let n = Int(ext), n > 1 { return ["\(stem).001"] }
+        // 7-Zip's volumes: the number padded with zeros to three digits,
+        // wider past ".999" (`MultiOutStream.cpp`), so never "0" before four
+        if ext.count >= 3, ext.allSatisfy { ("0"..."9").contains($0) }, ext.count == 3 || !ext.hasPrefix("0"),
+           let n = Int(ext), n > 1 { return ["\(stem).001"] }
         return []
     }
 
-    /// The letters of old-style RAR volumes: UnRAR counts "x.r00" to "x.r99",
-    /// then "x.s00" on (`NextVolumeName`); "z" is ZIP's ("x.z01").
-    private static let oldStyleLetters = Array("rstuvwxy")
+    /// The letters of old-style RAR volumes as UnRAR's `NextVolumeName`
+    /// counts them: "x.r00" to "x.r99", then the letter goes up by one
+    /// ("x.s00" … "x.z99", "x.{00" …), the number always two digits. "~"
+    /// (volumes 1200 to 1299) is the last printable ASCII character it reaches.
+    static let oldStyleLetters = Array("rstuvwxyz{|}~")
 
     /// An old-style RAR volume's number by its extension ("r00" 0, "r99"
-    /// 99, "s00" 100), lower case; nil for any other extension.
+    /// 99, "s00" 100, "z05" 805), lower case; nil for any other extension.
     static func oldStyleRarPart(_ ext: String) -> Int? {
         guard ext.count == 3, let letter = oldStyleLetters.firstIndex(of: ext.first!),
-              ext.dropFirst().allSatisfy(\.isASCII), let number = Int(ext.dropFirst()) else { return nil }
+              ext.dropFirst().allSatisfy { ("0"..."9").contains($0) }, let number = Int(ext.dropFirst()) else { return nil }
         return letter * 100 + number
     }
 
@@ -130,11 +144,14 @@ enum ArchiveName {
         let lower = name.lowercased()
         var files = [url]
         if rarPart(of: lower) != nil {
-            let stem = ((name as NSString).deletingPathExtension as NSString).deletingPathExtension
+            // UnRAR's `NextVolumeName`: the first volume's width, wider only
+            // past all nines ("x.part9.rar" → "x.part10.rar", "x.part0001.rar"
+            // → "x.part0002.rar")
+            let numbered = (name as NSString).deletingPathExtension as NSString
+            let stem = numbered.deletingPathExtension
+            let width = numbered.pathExtension.count - "part".count
             for i in 2... {
-                let candidates = [String(format: "%@.part%d.rar", stem, i), String(format: "%@.part%02d.rar", stem, i),
-                                  String(format: "%@.part%03d.rar", stem, i)]
-                guard let found = candidates.lazy.compactMap({ folder[$0] }).first else { break }
+                guard let found = folder[stem + ".part" + String(format: "%0\(width)d", i) + ".rar"] else { break }
                 files.append(found)
             }
         } else {
@@ -577,8 +594,8 @@ struct LibArchiveReader: ArchiveReader {
 
     /// An entry's name: UTF-8 where the archive says so or the bytes are
     /// valid UTF-8; else a ZIP name in a legacy code page (no UTF-8 flag:
-    /// Windows' Explorer and older tools write the system's DOS code page),
-    /// read in the code page of the user's language, else DOS Latin 1, so
+    /// Windows' Explorer and 7-Zip write the system's OEM code page),
+    /// read in the OEM code page of the user's language, else CP437, so
     /// distinct names stay distinct.
     static func name(of entry: OpaquePointer) -> String {
         if let utf8 = sb_archive_entry_pathname_utf8(entry), let name = String(validatingCString: utf8) { return name }
@@ -586,34 +603,80 @@ struct LibArchiveReader: ArchiveReader {
         return legacyName(Data(bytes: raw, count: strlen(raw)))
     }
 
-    static func legacyName(_ bytes: Data) -> String {
+    static func legacyName(_ bytes: Data, encodings: [String.Encoding] = legacyEncodings) -> String {
         if let name = String(data: bytes, encoding: .utf8) { return name }
-        for encoding in legacyEncodings {
+        for encoding in encodings {
             if let name = String(data: bytes, encoding: encoding) { return name }
         }
         return String(decoding: bytes, as: UTF8.self)
     }
 
-    /// The DOS / Windows code pages tried for names, by the user's language;
-    /// DOS Latin 1 (CP850) last, which reads any byte.
-    static let legacyEncodings: [String.Encoding] = {
-        func cf(_ encoding: CFStringEncodings) -> String.Encoding {
-            String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(encoding.rawValue)))
+    /// The code pages tried for names, by the system's first language.
+    static let legacyEncodings = legacyEncodings(for: Locale.preferredLanguages.first ?? "en")
+
+    /// The Windows code pages tried for names in a language (a BCP 47
+    /// tag): the OEM code page Windows has for it (`oemCodePage`), then
+    /// CP437, the ZIP format's own (APPNOTE 6.3.10, D.1 and D.2), which
+    /// reads any byte.
+    static func legacyEncodings(for tag: String) -> [String.Encoding] {
+        let oem = oemCodePage(for: tag)
+        return (oem == 437 ? [437] : [oem, 437]).compactMap { page in
+            // GB 18030 for 936: it holds every name CP936 can write
+            let encoding = CFStringConvertWindowsCodepageToEncoding(page == 936 ? 54936 : page)
+            guard encoding != kCFStringEncodingInvalidId else { return nil }
+            return String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(encoding))
         }
-        let language = Locale.preferredLanguages.first.map { Locale(identifier: $0).language } ?? Locale.Language(identifier: "en")
-        var list: [String.Encoding] = []
-        switch language.languageCode?.identifier {
-        case "ja": list = [.shiftJIS]
-        case "zh": list = [language.script?.identifier == "Hant" ? cf(.big5) : cf(.GB_18030_2000)]
-        case "ko": list = [cf(.dosKorean)]
-        case "ru", "uk", "be", "bg": list = [cf(.dosRussian)]
-        case "el": list = [cf(.dosGreek)]
-        case "tr": list = [cf(.dosTurkish)]
-        case "cs", "pl", "hu", "sk", "sl", "hr", "ro": list = [cf(.dosLatin2)]
-        default: break
+    }
+
+    /// The OEM code page Windows gives a language (a BCP 47 tag), from
+    /// Microsoft's locale data as .NET ships it (`IcuLocaleData.cs`,
+    /// `NameIndexToNumericData`), by language, its script where that
+    /// changes it, and for English its region; 437 for a language Windows
+    /// gives none or gives 437. Arabic, Persian, Urdu, Uyghur, Kurdish and
+    /// Sindhi have CP720 there, which CoreFoundation doesn't decode: they
+    /// read as CP437.
+    static func oemCodePage(for tag: String) -> UInt32 {
+        let language = Locale(identifier: tag).language
+        guard let code = language.languageCode?.identifier else { return 437 }
+        if code == "en" {
+            return language.region.map { englishLatin1Regions.contains($0.identifier) } == true ? 850 : 437
         }
-        return list + [cf(.dosLatin1)]
+        if let script = language.script?.identifier, let page = oemCodePages["\(code)-\(script)"] { return page }
+        return oemCodePages[code] ?? 437
+    }
+
+    /// The OEM code pages other than 437 by language, and by language and
+    /// script where the script changes it (a tag without a script takes the
+    /// script `Locale` gives it: "sr" is Cyrillic, "uz" Latin, "zh-TW"
+    /// Traditional).
+    static let oemCodePages: [String: UInt32] = {
+        var pages: [String: UInt32] = [
+            "el": 737, "he": 862, "th": 874, "ja": 932, "zh": 936, "zh-Hant": 950, "ko": 949, "vi": 1258,
+            "sr-Cyrl": 855, "bs-Cyrl": 855, "az-Cyrl": 866, "uz-Cyrl": 866, "mn-Mong": 437,
+        ]
+        let groups: [UInt32: [String]] = [
+            775: ["et", "lt", "lv"],
+            850: ["af", "arn", "bin", "br", "ca", "co", "cy", "da", "de", "dsb", "es", "eu", "ff", "fi", "fo", "fr", "fy",
+                  "ga", "gd", "gl", "gn", "gsw", "hsb", "ibb", "id", "is", "it", "jv", "kl", "kr", "lb", "moh", "ms", "nb",
+                  "nl", "nn", "no", "nso", "oc", "pap", "pt", "quc", "quz", "rm", "se", "sma", "smj", "smn", "sms", "sv",
+                  "tn", "tzm", "wo", "xh", "zu"],
+            852: ["bs", "cs", "hr", "hu", "pl", "ro", "sk", "sl", "sq", "sr", "tk"],
+            857: ["az", "tr", "uz"],
+            866: ["ba", "be", "bg", "ky", "mk", "mn", "ru", "sah", "tg", "tt", "uk"],
+        ]
+        for (page, languages) in groups { for language in languages { pages[language] = page } }
+        return pages
     }()
+
+    /// The regions whose English has OEM code page 850 on Windows (the rest,
+    /// the United States among them, 437).
+    static let englishLatin1Regions: Set<String> = [
+        "001", "029", "AG", "AI", "AS", "AU", "BB", "BE", "BM", "BS", "BW", "BZ", "CA", "CC", "CK", "CM", "CX", "DM", "ER",
+        "FJ", "FK", "FM", "GB", "GD", "GG", "GH", "GI", "GM", "GU", "GY", "HK", "ID", "IE", "IM", "IO", "JE", "JM", "KE",
+        "KI", "KN", "KY", "LC", "LR", "LS", "MG", "MH", "MO", "MP", "MS", "MT", "MU", "MW", "NA", "NF", "NG", "NR", "NU",
+        "NZ", "PG", "PK", "PN", "PR", "PW", "RW", "SB", "SC", "SD", "SH", "SL", "SS", "SX", "SZ", "TC", "TK", "TO", "TT",
+        "TV", "TZ", "UG", "UM", "VC", "VG", "VI", "VU", "WS", "ZM",
+    ]
 
     static func error(_ archive: OpaquePointer) -> ArchiveError {
         let message = sb_archive_error_string(archive).map { String(cString: $0) } ?? String(localized: "unknown error")
@@ -955,14 +1018,63 @@ final class ArchiveStore: @unchecked Sendable {
         RegularFile.head(of: url, count: 6).flatMap(format(in:))
     }
 
-    /// The format the first bytes of a file show.
+    /// The format the first bytes of a file show. A RAR volume after the
+    /// first isn't an archive of its own (it is read through the first),
+    /// when the bytes reach far enough to say so (`isLaterRarVolume`).
     static func format(in head: Data) -> ArchiveFormat? {
         guard head.count >= 4 else { return nil }
         let bytes = [UInt8](head.prefix(6))
-        if bytes.starts(with: [0x52, 0x61, 0x72, 0x21]) { return .rar }               // "Rar!"
+        if bytes.starts(with: [0x52, 0x61, 0x72, 0x21]) { return isLaterRarVolume(head) ? nil : .rar }   // "Rar!"
         if bytes.starts(with: [0x50, 0x4B, 0x03, 0x04]) || bytes.starts(with: [0x50, 0x4B, 0x07, 0x08]) { return .zip }   // "PK"
         if bytes.starts(with: [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]) { return .sevenZip }
         return nil
+    }
+
+    /// Whether a RAR's first bytes show a volume after the first, by its
+    /// headers as UnRAR decides (`arcread.cpp`, `archive.cpp`), not by its
+    /// name: so "Holiday.part2.rar" that is an archive of its own opens.
+    /// RAR 5: the main header's volume flag with a volume number other than
+    /// 0 (`MHFL_VOLUME`, `MHFL_VOLNUMBER`). RAR 1.5 to 4: the main header's
+    /// volume flag without `MHD_FIRSTVOLUME` and the first file header
+    /// continuing from the volume before (`LHD_SPLIT_BEFORE`: only archives
+    /// with encrypted headers state `MHD_FIRSTVOLUME` for certain). False
+    /// where the bytes don't say (they end before, an archive comment comes
+    /// first, RAR 5's headers are encrypted).
+    static func isLaterRarVolume(_ head: Data) -> Bool {
+        let bytes = [UInt8](head)
+        let rar4: [UInt8] = [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00]
+        let rar5: [UInt8] = [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00]
+        if bytes.starts(with: rar5) {
+            var at = 8 + 4  // the header's CRC32
+            func vint() -> UInt64? {
+                var value: UInt64 = 0
+                for shift in stride(from: 0, to: 70, by: 7) {
+                    guard at < bytes.count else { return nil }
+                    let byte = bytes[at]
+                    at += 1
+                    value |= UInt64(byte & 0x7F) << UInt64(shift)
+                    if byte & 0x80 == 0 { return value }
+                }
+                return nil
+            }
+            guard vint() != nil, vint() == 1, let flags = vint() else { return false }   // size, type: main
+            if flags & 0x0001 != 0 { guard vint() != nil else { return false } }         // HFL_EXTRA: its size
+            if flags & 0x0002 != 0 { guard vint() != nil else { return false } }         // HFL_DATA: its size
+            guard let archiveFlags = vint(), archiveFlags & 0x0001 != 0, archiveFlags & 0x0002 != 0,
+                  let number = vint() else { return false }
+            return number != 0
+        }
+        guard bytes.starts(with: rar4), bytes.count >= 7 + 7 else { return false }
+        func u16(_ offset: Int) -> Int { Int(bytes[offset]) | Int(bytes[offset + 1]) << 8 }
+        // Main header: CRC 2, type 1 (0x73), flags 2, size 2
+        guard bytes[9] == 0x73 else { return false }
+        let mainFlags = u16(10)
+        guard mainFlags & 0x0001 != 0, mainFlags & 0x0100 == 0 else { return false }
+        // Encrypted headers (3.0 and later) state the first volume
+        if mainFlags & 0x0080 != 0 { return true }
+        let file = 7 + u16(12)
+        guard file + 5 <= bytes.count, bytes[file + 2] == 0x74 else { return false }   // HEAD_FILE
+        return u16(file + 3) & 0x0001 != 0
     }
 
     // MARK: Index

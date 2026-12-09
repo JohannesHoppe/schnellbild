@@ -69,6 +69,13 @@ func link(_ locale: String, _ field: String, _ key: String) -> String { text(loc
 // Every folder with a name.txt is a locale (de-DE, ja, zh-Hans …)
 let locales = ((try? FileManager.default.contentsOfDirectory(atPath: metadata.path)) ?? [])
     .filter { FileManager.default.fileExists(atPath: metadata.appendingPathComponent("\($0)/name.txt").path) }.sorted()
+// Each locale's screenshots are those of one of the app's languages (app.json's
+// screenshots.languages); a locale without one fails before anything is sent,
+// rather than going to the Store without screenshots
+if pricesMode == nil, let languages = (app["screenshots"] as? [String: Any])?["languages"] as? [String: String] {
+    let missing = locales.filter { languages[$0] == nil }
+    if !missing.isEmpty { fail("app.json's screenshots.languages has no language for \(missing.joined(separator: ", "))") }
+}
 
 // MARK: - API
 
