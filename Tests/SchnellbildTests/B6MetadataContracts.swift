@@ -97,8 +97,11 @@ private enum Make {
 // MARK: - B6.1 GoPro GPMF
 
 private extension B6Contracts {
-    static let gpmf: [Contract] = [
-        Contract("B6-01") { _ in
+    static let gpmf: [Contract] = makeGpmf()
+
+    private static func makeGpmf() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B6-01") { _ in
             // Big-endian key, type, size, repeat; the data rounded up to 32 bits
             let bytes = Make.klv("GPSU", "U", 16, 1, Array("170417173103.000".utf8)) + Make.klv("STNM", "c", 1, 3, Array("GPS".utf8))
                 + Make.klv("GPS5", "l", 20, 1, Make.hero5Sample)
@@ -106,8 +109,8 @@ private extension B6Contracts {
             try expect(items.map(\.key), ["GPSU", "STNM", "GPS5"], "keys")
             try expect(items[1].data, 32..<35, "STNM's 3 bytes, then padding to 36")
             try expect([items[2].type, UInt8(items[2].structSize), UInt8(items[2].repeatCount)], [UInt8(ascii: "l"), 20, 1], "type, size, repeat")
-        },
-        Contract("B6-02") { _ in
+        })
+        rows.append(Contract("B6-02") { _ in
             let cases: [(Character, [UInt8], Double)] = [
                 ("b", [0xFF], -1), ("B", [0xFF], 255), ("s", [0xFF, 0xFE], -2), ("S", [0xFF, 0xFE], 65_534),
                 ("l", Make.be([-5]), -5), ("L", Make.be32(4_000_000_000), 4_000_000_000),
@@ -120,17 +123,17 @@ private extension B6Contracts {
                 try expect(GPMF.decode(bytes, at: 0, types: [type.asciiValue!]), [value], "type \(type)")
             }
             try expect(GPMF.typeSize(UInt8(ascii: "U")) == nil && GPMF.typeSize(UInt8(ascii: "F")) == nil, "U and F are no numbers")
-        },
-        Contract("B6-03") { _ in
+        })
+        rows.append(Contract("B6-03") { _ in
             let stream = Make.klv("STRM", "\0", 4, UInt16(Make.gps5(utc: nil).count / 4), Make.gps5(utc: nil))
             let device = Make.klv("DEVC", "\0", 4, UInt16(stream.count / 4), stream)
             try expect(GPMF.fixes(in: device).count, 1, "GPS5 nested in DEVC/STRM")
-        },
-        Contract("B6-04") { _ in
+        })
+        rows.append(Contract("B6-04") { _ in
             // '#': Huffman-compressed STRM payloads, not decoded
             try expect(GPMF.fixes(in: Make.klv("GPS5", "#", 20, 1, Make.hero5Sample)).isEmpty, "a compressed GPS item is skipped")
-        },
-        Contract("B6-05") { _ in
+        })
+        rows.append(Contract("B6-05") { _ in
             // GPMF_ScaledData: scal_count > 1 and != elements → GPMF_ERROR_SCALE_COUNT
             let three = Make.klv("SCAL", "l", 4, 3, Make.be([10_000_000, 10_000_000, 1_000])) + Make.klv("GPS5", "l", 20, 1, Make.hero5Sample)
             try expect(GPMF.fixes(in: three).isEmpty, "three divisors for five elements: no samples")
@@ -138,12 +141,12 @@ private extension B6Contracts {
             try expect(Make.near(GPMF.fixes(in: one).first?.point.latitude, 33.1264969), "one divisor for all")
             try expect(Make.near(GPMF.fixes(in: Make.hero5Scale + Make.klv("GPS5", "l", 20, 1, Make.hero5Sample)).first?.altitude, -20.184),
                        "one divisor per element")
-        },
-        Contract("B6-06") { _ in
+        })
+        rows.append(Contract("B6-06") { _ in
             try expect(GPMF.expandType(Array("f[8]L".utf8)), Array("ffffffffL".utf8), "f[8]L")
             try expect(GPMF.fixes(in: Make.gps9()).count, 1, "a '?' structure by its TYPE")
-        },
-        Contract("B6-07", variants: ["GPS5", "GPS9"]) { variant in
+        })
+        rows.append(Contract("B6-07", variants: ["GPS5", "GPS9"]) { variant in
             if variant == "GPS5" {
                 let fix = GPMF.fixes(in: Make.hero5Scale + Make.klv("GPS5", "l", 20, 1, Make.hero5Sample)).first
                 try expect(Make.near(fix?.point.latitude, 33.1264969) && Make.near(fix?.point.longitude, -117.3273542)
@@ -153,16 +156,16 @@ private extension B6Contracts {
                 try expect(Make.near(fix?.point.latitude, 48.8738) && Make.near(fix?.point.longitude, 2.295) && Make.near(fix?.altitude, 35),
                            "lat, long, alt in deg, deg, m")
             }
-        },
-        Contract("B6-08", variants: ["GPS5"]) { _ in
+        })
+        rows.append(Contract("B6-08", variants: ["GPS5"]) { _ in
             // gpmf-parser issue #4: GPS5's altitude is the height above the WGS 84 ellipsoid
             let fix = try XCTUnwrap(GPMF.fixes(in: Make.gps5(utc: "240601100000.000")).first)
             try expect(fix.stream, "GPS5", "the stream")
             let facts = await CaptureReader.facts(of: try Make.fixture("gopro-gps5.mp4"), companions: Companions(), track: false)
             try expect(facts.place?.location.altitudeReference, .ellipsoid, "GoPro GPS5 altitude above the ellipsoid")
             try expect(facts.place?.location.altitudeLabel, String(localized: "Height above ellipsoid"), "the Inspector's label")
-        },
-        Contract("B6-09", variants: ["GPS9"]) { _ in
+        })
+        rows.append(Contract("B6-09", variants: ["GPS9"]) { _ in
             // Unverified (no real GPS9 sample): day 0 = 2000-01-01, DOP as SCAL leaves it; the altitude's datum not stated
             let fix = try XCTUnwrap(GPMF.fixes(in: Make.gps9(fix: 3, dop: 120)).first)
             try expect(fix.time, try Make.utc("2025-07-01T09:30:00Z"), "days since 2000, seconds since midnight")
@@ -170,17 +173,17 @@ private extension B6Contracts {
             try expect(fix.fix, 3, "fix")
             let facts = await CaptureReader.facts(of: try Make.fixture("gopro-gps9.mp4"), companions: Companions(), track: false)
             try expect(facts.place?.location.altitudeReference, .seaLevel, "GPS9's altitude labelled as before")
-        },
-        Contract("B6-10", variants: ["GPS5"]) { _ in
+        })
+        rows.append(Contract("B6-10", variants: ["GPS5"]) { _ in
             try expect(GPMF.gpsTime(Array("170417173103.000".utf8)), try Make.utc("2017-04-17T17:31:03Z"), "hero5.raw GPSU")
             try expect(GPMF.gpsTime(Array("240231000000.000".utf8)) == nil, "31 February is no time")
-        },
-        Contract("B6-11", variants: ["GPS5"]) { _ in
+        })
+        rows.append(Contract("B6-11", variants: ["GPS5"]) { _ in
             // Unverified: the stream's GPSU goes to its first sample only
             let fixes = GPMF.fixes(in: Make.gps5(utc: "170417173103.000", samples: 3))
             try expect(fixes.map { $0.time != nil }, [true, false, false], "GPSU on sample 0")
-        },
-        Contract("B6-12", variants: ["GPS5", "GPS9"]) { variant in
+        })
+        rows.append(Contract("B6-12", variants: ["GPS5", "GPS9"]) { variant in
             if variant == "GPS5" {
                 // GoPro's max-heromode.mp4: GPSU 23:45:14.000, 16.470, 17.460, 18.450 in payloads 1.001 s apart
                 let seconds = ["14.000", "16.470", "17.460", "18.450"]
@@ -197,8 +200,8 @@ private extension B6Contracts {
                 try expect(Make.near(found?.time?.timeIntervalSince1970, try Make.utc("2025-07-01T09:30:00Z").timeIntervalSince1970 - 2, 0.001),
                            "the first payload's own time")
             }
-        },
-        Contract("B6-13", variants: ["GPS5", "GPS9"]) { variant in
+        })
+        rows.append(Contract("B6-13", variants: ["GPS5", "GPS9"]) { variant in
             if variant == "GPS5" {
                 try expect(GPMF.fixes(in: Make.gps5(fix: 0, utc: nil)).first?.isLocked, false, "0: no lock")
                 try expect(GPMF.fixes(in: Make.gps5(fix: 2, utc: nil)).first?.isLocked, true, "2: 2D lock")
@@ -208,8 +211,8 @@ private extension B6Contracts {
                 try expect(GPMF.fixes(in: Make.gps9(fix: 0)).first?.isLocked, false, "fix 0")
                 try expect(GPMF.fixes(in: Make.gps9(fix: 3)).first?.isLocked, true, "fix 3")
             }
-        },
-        Contract("B6-14", variants: ["GPS5", "GPS9"]) { variant in
+        })
+        rows.append(Contract("B6-14", variants: ["GPS5", "GPS9"]) { variant in
             if variant == "GPS5" {
                 try expect(GPMF.fixes(in: Make.gps5(dop: 606, utc: nil)).first?.dilution, 6.06, "GPSP / 100 (hero5.raw 606)")
                 try expect(GPMF.fixes(in: Make.gps5(dop: 499, utc: nil)).first?.isGood, true, "under 500 is good")
@@ -217,19 +220,19 @@ private extension B6Contracts {
             } else {
                 try expect(GPMF.fixes(in: Make.gps9(dop: 120)).first?.dilution, 1.2, "GPS9's DOP by its SCAL")
             }
-        },
-        Contract("B6-15") { _ in
+        })
+        rows.append(Contract("B6-15") { _ in
             // Karma's GPS RAW stream (GPRI) is not one of the README's GPS keys
             let karma = Make.klv("GPRI", "l", 20, 1, Make.hero5Sample)
             try expect(GPMF.fixes(in: karma).isEmpty, "GPRI not read")
-        },
-        Contract("B6-16") { _ in
+        })
+        rows.append(Contract("B6-16") { _ in
             let movie = MP4Boxes.read(try XCTUnwrap(FileBytes(try Make.fixture("gopro-gps5.mp4"))))
             try expect(movie?.telemetry.count, 10, "the hdlr 'meta' track with a 'gpmd' sample description")
             let plain = MP4Boxes.read(try XCTUnwrap(FileBytes(try Make.fixture("plain.mp4"))))
             try expect(plain?.telemetry.isEmpty, true, "no such track, no telemetry")
-        },
-        Contract("B6-17") { _ in
+        })
+        rows.append(Contract("B6-17") { _ in
             // A GoPro's header holds its own clock (hero5: 10:31:43 vs GPSU 17:31:03Z); without GPS it is read as a camera clock
             let ftyp = Make.box("ftyp", Array("mp41".utf8) + [0, 0, 0, 0])
             let mdat = Make.box("mdat", [UInt8](repeating: 0, count: 16))
@@ -249,8 +252,9 @@ private extension B6Contracts {
                 return await CaptureReader.facts(of: url, companions: Companions()).time
             }
             try expect(time?.isCameraClock, true, "the camera's clock, without zone")
-        },
-    ]
+        })
+        return rows
+    }
 }
 
 // MARK: - B6.2 Pictures
@@ -263,34 +267,37 @@ private extension B6Contracts {
         return props
     }
 
-    static let pictures: [Contract] = [
-        Contract("B6-18") { _ in
+    static let pictures: [Contract] = makePictures()
+
+    private static func makePictures() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B6-18") { _ in
             let time = CaptureReader.picture(exif([kCGImagePropertyExifDateTimeOriginal: "2024:06:18 22:31:09"])).time
             try expect(time?.date, ClockReading(floating: try Make.utc("2024-06-18T22:31:09Z"), offset: nil).instant(), "YYYY:MM:DD HH:MM:SS")
             let blank = CaptureReader.picture(exif([kCGImagePropertyExifDateTimeOriginal: "    :  :     :  :  ",
                                                     kCGImagePropertyExifDateTimeDigitized: "2019:11:19 13:47:00",
                                                     kCGImagePropertyExifOffsetTimeDigitized: "+00:00"])).time
             try expect(blank?.date, try Make.utc("2019-11-19T13:47:00Z"), "a blank one is unknown: the next")
-        },
-        Contract("B6-19") { _ in
+        })
+        rows.append(Contract("B6-19") { _ in
             let time = CaptureReader.picture(exif([kCGImagePropertyExifDateTimeOriginal: "2024:06:18 22:31:09",
                                                    kCGImagePropertyExifOffsetTimeOriginal: "+09:00"])).time
             try expect(time?.date, try Make.utc("2024-06-18T13:31:09Z"), "OffsetTimeOriginal with DateTimeOriginal")
             try expect(ClockReading.offset("+05:45"), 20_700, "±HH:MM")
             try expect(ClockReading.offset("   ") == nil, "blank: unknown")
-        },
-        Contract("B6-20") { _ in
+        })
+        rows.append(Contract("B6-20") { _ in
             // MWG: Exif DateTime is the modification date
             let time = CaptureReader.picture(exif([kCGImagePropertyExifOffsetTime: "+00:00"],
                                                   tiff: [kCGImagePropertyTIFFDateTime: "2019:11:19 13:47:00"])).time
             try expect(time == nil, "TIFF DateTime is no capture time")
-        },
-        Contract("B6-21") { _ in
+        })
+        rows.append(Contract("B6-21") { _ in
             // SubSecTimeOriginal is "Merged to DateTimeOriginal" in XMP: its fraction is read there
             let facts = XMPMetadata.read(Make.xmp(#"exif:DateTimeOriginal="2020-02-29T23:59:30.25-01:00""#))
             try expect(facts?.time?.instant(), try Make.utc("2020-03-01T00:59:30Z").addingTimeInterval(0.25), "fraction kept")
-        },
-        Contract("B6-22", variants: ["withGPSTime", "withoutGPSTime"]) { variant in
+        })
+        rows.append(Contract("B6-22", variants: ["withGPSTime", "withoutGPSTime"]) { variant in
             // MWG: the zone MAY be inferred from GPSDateStamp / GPSTimeStamp; without them (Johannes) the Mac's zone stays
             let gps: [CFString: Any]? = variant == "withGPSTime"
                 ? [kCGImagePropertyGPSDateStamp: "2024:06:18", kCGImagePropertyGPSTimeStamp: "13:31:09"] : nil
@@ -302,26 +309,26 @@ private extension B6Contracts {
                 try expect(time.isCameraClock, true, "no zone known")
                 try expect(time.date, ClockReading(floating: try Make.utc("2024-06-18T22:31:09Z"), offset: nil).instant(in: .current), "the Mac's zone")
             }
-        },
-        Contract("B6-23") { _ in
+        })
+        rows.append(Contract("B6-23") { _ in
             let location = MediaLocation.picture([kCGImagePropertyGPSDictionary: [
                 kCGImagePropertyGPSLatitude: 33.85, kCGImagePropertyGPSLatitudeRef: "S",
                 kCGImagePropertyGPSLongitude: 70.1, kCGImagePropertyGPSLongitudeRef: "W"]])
             try expect(location?.point.latitude, -33.85, "S negative")
             try expect(location?.point.longitude, -70.1, "W negative")
-        },
-        Contract("B6-24") { _ in
+        })
+        rows.append(Contract("B6-24") { _ in
             let location = MediaLocation.picture([kCGImagePropertyGPSDictionary: [
                 kCGImagePropertyGPSLatitude: 31.5, kCGImagePropertyGPSLongitude: 35.5,
                 kCGImagePropertyGPSAltitude: 430.5, kCGImagePropertyGPSAltitudeRef: 1]])
             try expect(location?.altitude, -430.5, "1: below sea level, the value absolute")
-        },
-        Contract("B6-25") { _ in
+        })
+        rows.append(Contract("B6-25") { _ in
             let place = CaptureReader.picture([kCGImagePropertyGPSDictionary: [
                 kCGImagePropertyGPSLatitude: 10.0, kCGImagePropertyGPSLongitude: 10.0, kCGImagePropertyGPSHPositioningError: 6.5]]).place
             try expect(place?.accuracy, .metres(6.5), "metres")
-        },
-        Contract("B6-26", variants: ["exif", "xmp", "sony"]) { variant in
+        })
+        rows.append(Contract("B6-26", variants: ["exif", "xmp", "sony"]) { variant in
             switch variant {
             case "exif":
                 try expect(MediaLocation.picture([kCGImagePropertyGPSDictionary: [
@@ -338,15 +345,15 @@ private extension B6Contracts {
                     """.utf8))
                 try expect(clip == nil, "Sony's 'V'")
             }
-        },
-        Contract("B6-27") { _ in
+        })
+        rows.append(Contract("B6-27") { _ in
             let location = MediaLocation.picture([kCGImagePropertyGPSDictionary: [
                 kCGImagePropertyGPSLatitude: 10.0, kCGImagePropertyGPSLongitude: 10.0,
                 kCGImagePropertyGPSImgDirection: 90.0, kCGImagePropertyGPSImgDirectionRef: "M"]])
             try expect(location?.trueNorth, false, "M: magnetic")
             try expect(location?.direction, 90, "the direction")
-        },
-        Contract("B6-28") { _ in
+        })
+        rows.append(Contract("B6-28") { _ in
             // Unverified (no source orders a sidecar against Exif): the sidecar's time comes first
             let time = try await Make.inFolder { folder -> CaptureTime? in
                 let photo = folder.appendingPathComponent("IMG_1.JPG")
@@ -355,40 +362,44 @@ private extension B6Contracts {
                 return await CaptureReader.facts(of: photo, companions: Companions.of(photo, names: FolderNames(recheck: 0))).time
             }
             try expect(time?.source, .sidecar("IMG_1.xmp"), "sidecar first")
-        },
-    ]
+        })
+        return rows
+    }
 }
 
 // MARK: - B6.3 XMP
 
 private extension B6Contracts {
-    static let xmp: [Contract] = [
-        Contract("B6-29") { _ in
+    static let xmp: [Contract] = makeXmp()
+
+    private static func makeXmp() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B6-29") { _ in
             try expect(XMPMetadata.coordinate("48,51,30.02N").map { abs($0 - (48 + 51 / 60.0 + 30.02 / 3600)) < 1e-9 }, true, "DDD,MM,SSk")
             try expect(XMPMetadata.coordinate("2,17.7W"), -(2 + 17.7 / 60), "DDD,MM.mmk, W negative")
             try expect(Make.near(XMPMetadata.coordinate("048,05.123456S"), -(48 + 5.123456 / 60), 1e-9), "leading zeros, any fraction")
-        },
-        Contract("B6-30") { _ in
+        })
+        rows.append(Contract("B6-30") { _ in
             let facts = XMPMetadata.read(Make.xmp(#"exif:GPSLatitude="31,30N" exif:GPSLongitude="35,30E" exif:GPSAltitude="4305/10" exif:GPSAltitudeRef="1""#))
             try expect(facts?.location?.altitude, -430.5, "a rational in metres, 1 below sea level")
-        },
-        Contract("B6-31") { _ in
+        })
+        rows.append(Contract("B6-31") { _ in
             let facts = XMPMetadata.read(Make.xmp(#"exif:GPSLatitude="31,30N" exif:GPSLongitude="35,30E" exif:GPSHPositioningError="12/2""#))
             try expect(facts?.accuracy, 6, "exif:GPSHPositioningError")
-        },
-        Contract("B6-32") { _ in
+        })
+        rows.append(Contract("B6-32") { _ in
             // Original before digitized; exif:DateTimeOriginal before photoshop:DateCreated (unverified order)
             let all = XMPMetadata.read(Make.xmp(#"xmp:CreateDate="2003-01-01T00:00:00Z" photoshop:DateCreated="2002-01-01T00:00:00Z" exif:DateTimeOriginal="2001-01-01T00:00:00Z""#))
             try expect(all?.time?.instant(), try Make.utc("2001-01-01T00:00:00Z"), "exif:DateTimeOriginal first")
             let two = XMPMetadata.read(Make.xmp(#"xmp:CreateDate="2003-01-01T00:00:00Z" photoshop:DateCreated="2002-01-01T00:00:00Z""#))
             try expect(two?.time?.instant(), try Make.utc("2002-01-01T00:00:00Z"), "photoshop:DateCreated before xmp:CreateDate")
-        },
-        Contract("B6-33") { _ in
+        })
+        rows.append(Contract("B6-33") { _ in
             try expect(ClockReading.parse("2024-06-18") == nil, "a date without a time is no reading")
             try expect(ClockReading.parse("2024-06-18T22:31+02:00")?.offset, 7_200, "YYYY-MM-DDThh:mmTZD")
             try expect(ClockReading.parse("2024-06-18T22:31:09.5Z")?.offset, 0, "Z")
-        },
-        Contract("B6-34", variants: ["withGPSTime", "withoutGPSTime"]) { variant in
+        })
+        rows.append(Contract("B6-34", variants: ["withGPSTime", "withoutGPSTime"]) { variant in
             let gps = variant == "withGPSTime" ? #" exif:GPSTimeStamp="2024-06-18T13:31:09Z""# : ""
             let time = try XCTUnwrap(XMPMetadata.read(Make.xmp(#"exif:DateTimeOriginal="2024-06-18T22:31:09""# + gps))?.time)
             if variant == "withGPSTime" {
@@ -397,21 +408,21 @@ private extension B6Contracts {
                 try expect(time.offset == nil, "no zone assumed in the packet")
                 try expect(CaptureTime(time, source: .embeddedXMP).isCameraClock, true, "read in the Mac's zone (Johannes)")
             }
-        },
-        Contract("B6-35") { _ in
+        })
+        rows.append(Contract("B6-35") { _ in
             let names = try await Make.inFolder { folder -> [String] in
                 for name in ["IMG_1.JPG", "IMG_1.xmp", "IMG_1.JPG.xmp"] { try Data().write(to: folder.appendingPathComponent(name)) }
                 return Companions.of(folder.appendingPathComponent("IMG_1.JPG"), names: FolderNames(recheck: 0)).xmp.map(\.name)
             }
             try expect(names, ["IMG_1.xmp", "IMG_1.JPG.xmp"], "the specification's name.xmp first")
-        },
-        Contract("B6-36") { _ in
+        })
+        rows.append(Contract("B6-36") { _ in
             try expect(MP4Boxes.xmpUUID, [0xBE, 0x7A, 0xCF, 0xCB, 0x97, 0xA9, 0x42, 0xE8, 0x9C, 0x71, 0x99, 0x94, 0x91, 0xE3, 0xAF, 0xAC], "BE7ACFCB 97A942E8 9C719994 91E3AFAC")
             let packet = Array("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"/>".utf8)
             let movie = Make.box("ftyp", Array("qt  ".utf8) + [0, 0, 0, 0] + Array("qt  ".utf8)) + Make.box("moov", Make.box("udta", Make.box("XMP_", packet)))
             try expect(MP4Boxes.read(MemoryBytes(movie))?.xmp, packet, "moov/udta/XMP_")
-        },
-        Contract("B6-37", variants: ["quicktime", "classicQuickTime", "iso"]) { variant in
+        })
+        rows.append(Contract("B6-37", variants: ["quicktime", "classicQuickTime", "iso"]) { variant in
             let uuid = Array("<uuid/>".utf8), udta = Array("<udta/>".utf8)
             let boxes = Make.box("uuid", MP4Boxes.xmpUUID + uuid) + Make.box("moov", Make.box("udta", Make.box("XMP_", udta)))
             switch variant {
@@ -424,12 +435,12 @@ private extension B6Contracts {
                 let ftyp = Make.box("ftyp", Array("mp42".utf8) + [0, 0, 0, 0] + Array("mp42isom".utf8))
                 try expect(MP4Boxes.read(MemoryBytes(ftyp + boxes))?.xmp, uuid, "ISO: the uuid box first")
             }
-        },
-        Contract("B6-38") { _ in
+        })
+        rows.append(Contract("B6-38") { _ in
             let text = try Make.source("MP4Boxes.swift")
             try expect(text.contains("(XMP Specification Part 3, 1.2.7.1)") && !text.contains("Part 3, 1.2.6"), "the comment cites MPEG-4's 1.2.7.1")
-        },
-        Contract("B6-39") { _ in
+        })
+        rows.append(Contract("B6-39") { _ in
             // The file's own QuickTime data (©xyz) before XMP in the movie
             let packet = Make.xmp(#"exif:GPSLatitude="41,24.12N" exif:GPSLongitude="2,10.41E""#)
             let xyz = Array("+59.9075+010.7531/".utf8)
@@ -442,42 +453,46 @@ private extension B6Contracts {
                 return await CaptureReader.facts(of: url, companions: Companions()).place?.source
             }
             try expect(source, .file, "native first")
-        },
-    ]
+        })
+        return rows
+    }
 }
 
 // MARK: - B6.4 QuickTime / MP4
 
 private extension B6Contracts {
-    static let quickTime: [Contract] = [
-        Contract("B6-40") { _ in
+    static let quickTime: [Contract] = makeQuickTime()
+
+    private static func makeQuickTime() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B6-40") { _ in
             func mvhd(_ seconds: UInt32) -> [UInt8] { Make.box("mvhd", [0, 0, 0, 0] + Make.be32(seconds) + [UInt8](repeating: 0, count: 92)) }
             let box = MP4Boxes.Box(type: "mvhd", payload: 8..<108)
             try expect(MP4Boxes.creationTime(mvhd(1_717_243_200 + 2_082_844_800), box), Date(timeIntervalSince1970: 1_717_243_200), "seconds since 1904, UTC")
             try expect(MP4Boxes.creationTime(mvhd(0), box) == nil, "zero: not set")
-        },
-        Contract("B6-41") { _ in
+        })
+        rows.append(Contract("B6-41") { _ in
             // hero5.mp4's ©xyz: 00 12 15 c7 "+33.1265-117.3274/"
             let bytes: [UInt8] = Make.box("\u{A9}xyz", [0x00, 0x12, 0x15, 0xC7] + Array("+33.1265-117.3274/".utf8))
             let location = MP4Boxes.userDataLocation(bytes, MP4Boxes.Box(type: "\u{A9}xyz", payload: 8..<bytes.count))
             try expect(location?.point.latitude, 33.1265, "latitude")
             try expect(location?.point.longitude, -117.3274, "longitude")
-        },
-        Contract("B6-42") { _ in
+        })
+        rows.append(Contract("B6-42") { _ in
             let found = GeoPoint.iso6709("+27.5916+086.5640+8850/")
             try expect(found?.point.latitude, 27.5916, "latitude")
             try expect(found?.point.longitude, 86.564, "longitude")
             try expect(found?.altitude, 8850, "altitude")
-        },
-        Contract("B6-43") { _ in
+        })
+        rows.append(Contract("B6-43") { _ in
             // Unverified (ISO 6709 not public): DDMM.mm by the digit count
             let found = GeoPoint.iso6709("+4808.23+01134.54/")
             try expect(Make.near(found?.point.latitude, 48 + 8.23 / 60) && Make.near(found?.point.longitude, 11 + 34.54 / 60), "DDMM.mm")
-        },
-        Contract("B6-44") { _ in
+        })
+        rows.append(Contract("B6-44") { _ in
             try expect(ClockReading.parse("4/21/2012") == nil, "QTFF's date-only example is no time")
-        },
-        Contract("B6-45") { _ in
+        })
+        rows.append(Contract("B6-45") { _ in
             // Unverified (AVFoundation's behaviour): the QuickTime metadata location before the user data's
             func item(_ identifier: AVMetadataIdentifier, _ value: String) -> AVMetadataItem {
                 let item = AVMutableMetadataItem()
@@ -488,34 +503,38 @@ private extension B6Contracts {
             let location = await MediaLocation.video([item(.quickTimeUserDataLocationISO6709, "+10.0+020.0/"),
                                                       item(.quickTimeMetadataLocationISO6709, "+48.1372+011.5756/")])
             try expect(location?.point.latitude, 48.1372, "quickTimeMetadataLocationISO6709 first")
-        },
-    ]
+        })
+        return rows
+    }
 }
 
 // MARK: - B6.5 Sony
 
 private extension B6Contracts {
-    static let sony: [Contract] = [
-        Contract("B6-46") { _ in
+    static let sony: [Contract] = makeSony()
+
+    private static func makeSony() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B6-46") { _ in
             let name = try await Make.inFolder { folder -> String? in
                 for name in ["C0001.MP4", "C0001M01.XML"] { try Data().write(to: folder.appendingPathComponent(name)) }
                 return Companions.of(folder.appendingPathComponent("C0001.MP4"), names: FolderNames(recheck: 0)).clipXML?.name
             }
             try expect(name, "C0001M01.XML", "the clip's M01.XML")
-        },
-        Contract("B6-47") { _ in
+        })
+        rows.append(Contract("B6-47") { _ in
             let facts = SonyClipXML.read(Data(#"<NonRealTimeMeta><CreationDate value="2024-11-30T10:08:55+09:00"/></NonRealTimeMeta>"#.utf8))
             try expect(facts?.time?.instant(), try Make.utc("2024-11-30T01:08:55Z"), "CreationDate@value")
-        },
-        Contract("B6-48") { _ in
+        })
+        rows.append(Contract("B6-48") { _ in
             // Kept: an XDCAM clip's M01.XMP is not looked for
             let xmp = try await Make.inFolder { folder -> [String] in
                 for name in ["C0001.MP4", "C0001M01.XMP"] { try Data().write(to: folder.appendingPathComponent(name)) }
                 return Companions.of(folder.appendingPathComponent("C0001.MP4"), names: FolderNames(recheck: 0)).xmp.map(\.name)
             }
             try expect(xmp, [], "not read")
-        },
-        Contract("B6-49") { _ in
+        })
+        rows.append(Contract("B6-49") { _ in
             // Unverified (no Sony schema): ExifGPS items as the cameras write them
             let facts = SonyClipXML.read(Data("""
                 <NonRealTimeMeta><AcquisitionRecord><Group name="ExifGPS"><Item name="LatitudeRef" value="N"/>
@@ -523,8 +542,9 @@ private extension B6Contracts {
                 <Item name="Status" value="A"/></Group></AcquisitionRecord></NonRealTimeMeta>
                 """.utf8))
             try expect(Make.near(facts?.location?.point.latitude, 35.646291), "35:38:46.649")
-        },
-    ]
+        })
+        return rows
+    }
 }
 
 // MARK: - B6.6 DJI
@@ -548,23 +568,26 @@ private extension B6Contracts {
         return log
     }
 
-    static let dji: [Contract] = [
-        Contract("B6-50", variants: ["phantom", "oldfirmware", "mini", "m300"]) { variant in
+    static let dji: [Contract] = makeDji()
+
+    private static func makeDji() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B6-50", variants: ["phantom", "oldfirmware", "mini", "m300"]) { variant in
             let expected: [String: (Double, Double)] = ["phantom": (-20.2533, 149.0251), "oldfirmware": (-20.2533, 149.0251),
                                                         "mini": (48.0771, -121.7458), "m300": (36.6146, -6.1120)]
             let point = try djiLog(variant).first?.point
             try expect(point.map { [$0.latitude, $0.longitude] }, expected[variant].map { [$0.0, $0.1] }, "longitude first, except M300's 'M'")
-        },
-        Contract("B6-51", variants: ["mavic2", "air2", "fpv"]) { variant in
+        })
+        rows.append(Contract("B6-51", variants: ["mavic2", "air2", "fpv"]) { variant in
             let point = try djiLog(variant).first?.point
             let expected = variant == "mavic2" ? [-20.2533, 149.0251] : [41.420684, 2.162162]
             try expect(point.map { [$0.latitude, $0.longitude] }, expected, "[latitude] [longitude]")
             if variant == "air2" { try expect(try djiLog(variant).first?.altitude, 27.3, "[altitude:]") }
-        },
-        Contract("B6-52", variants: ["fpv"]) { _ in
+        })
+        rows.append(Contract("B6-52", variants: ["fpv"]) { _ in
             try expect(Make.near(try djiLog("fpv").first?.altitude, 27.3), "DJI FPV: [altitude:] × 10")
-        },
-        Contract("B6-53", variants: ["phantom", "oldfirmware", "mini", "m300", "mavic2", "air2", "fpv"]) { variant in
+        })
+        rows.append(Contract("B6-53", variants: ["phantom", "oldfirmware", "mini", "m300", "mavic2", "air2", "fpv"]) { variant in
             let expected: [String: String] = ["phantom": "2017-08-05T14:11:51.000", "oldfirmware": "2017-08-05T14:11:51.000",
                                               "m300": "2022-06-21T16:06:17.000", "mavic2": "2017-08-05T14:11:51.393",
                                               "air2": "2022-05-01T15:01:58.531", "fpv": "2021-03-02T10:00:00.123"]
@@ -574,19 +597,19 @@ private extension B6Contracts {
             formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             let floating = try XCTUnwrap(formatter.date(from: text + "Z"))
             try expect(Make.near(start?.floating.timeIntervalSince1970, floating.timeIntervalSince1970, 0.0005), "the date line, ms from the first 3 digits")
-        },
-        Contract("B6-54") { _ in
+        })
+        rows.append(Contract("B6-54") { _ in
             // DJI_SRT_Parser: "the time zone is not specified"; kept (Johannes): without a GPS time the Mac's zone
             let start = try XCTUnwrap(try djiLog("m300").start)
             try expect(start.offset == nil, "no zone")
             try expect(CaptureTime(start, source: .djiLog("x")).isCameraClock, true, "read in the Mac's zone")
-        },
-        Contract("B6-55") { _ in
+        })
+        rows.append(Contract("B6-55") { _ in
             // Kept: the ISO form "…T…Z" is not read
             let block = "1\n00:00:00,000 --> 00:00:01,000\n2022-06-21T16:06:17.000Z\nGPS(36.6146,-6.1120,0.0M)\n"
             try expect(DJIFlightLog.read(Data(block.utf8))?.start == nil, "no clock")
-        },
-        Contract("B6-56", variants: ["mini", "mavic2"]) { variant in
+        })
+        rows.append(Contract("B6-56", variants: ["mini", "mavic2"]) { variant in
             // Kept: RTK(…) without GPS(…), and radian coordinates, are not read
             if variant == "mini" {
                 let block = "1\n00:00:00,000 --> 00:00:01,000\nF/5.6, RTK (-58.851745, -34.237922, 15), D 698.70m\n"
@@ -595,17 +618,18 @@ private extension B6Contracts {
                 let block = "1\n2017.08.05 14:11:51,393,525\n[latitude : -0.3534] [longtitude : 2.6] [iso : 100]\n"
                 try expect(DJIFlightLog.read(Data(block.utf8))?.first?.point?.latitude, -0.3534, "taken as degrees")
             }
-        },
-        Contract("B6-57", variants: ["phantom", "oldfirmware", "mini", "m300"]) { variant in
+        })
+        rows.append(Contract("B6-57", variants: ["phantom", "oldfirmware", "mini", "m300"]) { variant in
             // Kept: GPS(…)'s third value, BAROMETER, Hb and H are no altitude
             try expect(try djiLog(variant).first?.altitude == nil, "no altitude")
-        },
-        Contract("B6-58") { _ in
+        })
+        rows.append(Contract("B6-58") { _ in
             // Unverified (no source): zeros are no fix
             let block = "1\n2022-05-01 15:01:58,531,716\n[latitude: 0.000000] [longitude: 0.000000] [altitude: 0.000000]\n"
             try expect(DJIFlightLog.read(Data(block.utf8))?.first == nil, "(0, 0): no point")
-        },
-    ]
+        })
+        return rows
+    }
 }
 
 // MARK: - B6.7 GPX
@@ -619,32 +643,35 @@ private extension B6Contracts {
             """.utf8))
     }
 
-    static let gpx: [Contract] = [
-        Contract("B6-59", variants: ["gpx10", "gpx11"]) { variant in
+    static let gpx: [Contract] = makeGpx()
+
+    private static func makeGpx() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B6-59", variants: ["gpx10", "gpx11"]) { variant in
             let track = gpx(variant, #"<trkpt lat="60.39" lon="5.32"><time>2024-05-17T08:00:00Z</time></trkpt>"#)
             try expect(track?.segments.first?.first?.point.latitude, 60.39, "trk/trkseg/trkpt@lat")
-        },
-        Contract("B6-60", variants: ["gpx10", "gpx11"]) { variant in
+        })
+        rows.append(Contract("B6-60", variants: ["gpx10", "gpx11"]) { variant in
             let track = gpx(variant, #"<trkpt lat="10" lon="180"><time>2024-05-17T08:00:00Z</time></trkpt><trkpt lat="10" lon="181"><time>2024-05-17T08:01:00Z</time></trkpt>"#)
             try expect(track?.segments.first?.map(\.point.longitude), [180], "WGS 84 degrees, 180 taken (1.1: < 180), 181 not")
-        },
-        Contract("B6-61", variants: ["gpx10", "gpx11"]) { variant in
+        })
+        rows.append(Contract("B6-61", variants: ["gpx10", "gpx11"]) { variant in
             let track = gpx(variant, #"<trkpt lat="60.39" lon="5.32"><ele>12.5</ele><time>2024-05-17T08:00:00Z</time></trkpt>"#)
             try expect(track?.segments.first?.first?.altitude, 12.5, "metres")
-        },
-        Contract("B6-62", variants: ["gpx10", "gpx11"]) { variant in
+        })
+        rows.append(Contract("B6-62", variants: ["gpx10", "gpx11"]) { variant in
             let track = gpx(variant, #"<trkpt lat="60.39" lon="5.32"><time>2024-05-17T08:00:00.5</time></trkpt>"#)
             try expect(track?.segments.first?.first?.time, try Make.utc("2024-05-17T08:00:00Z").addingTimeInterval(0.5), "UTC, fractions")
-        },
-        Contract("B6-63", variants: ["gpx10", "gpx11"]) { variant in
+        })
+        rows.append(Contract("B6-63", variants: ["gpx10", "gpx11"]) { variant in
             let track = try XCTUnwrap(gpx(variant, """
                 <trkpt lat="60.0" lon="5.0"><time>2024-05-17T08:00:00Z</time></trkpt><trkpt lat="60.1" lon="5.0"><time>2024-05-17T08:02:00Z</time></trkpt>
                 </trkseg><trkseg><trkpt lat="61.0" lon="5.0"><time>2024-05-17T08:04:00Z</time></trkpt>
                 """))
             try expect(Make.near(track.place(at: try Make.utc("2024-05-17T08:01:00Z"))?.point.latitude, 60.05), "between two points of a segment")
             try expect(track.place(at: try Make.utc("2024-05-17T08:03:00Z")) == nil, "not across a reception gap")
-        },
-        Contract("B6-64") { _ in
+        })
+        rows.append(Contract("B6-64") { _ in
             // A clock without zone placed on a UTC track by the zone its GPS time gives
             let place = try await Make.inFolder { folder -> CapturePlace? in
                 try Data("""
@@ -659,8 +686,9 @@ private extension B6Contracts {
             }
             try expect(place?.source, .gpxTrack("walk.gpx"), "placed on the track")
             try expect(Make.near(place?.location.point.latitude, 35.05), "at 13:31 UTC")
-        },
-    ]
+        })
+        return rows
+    }
 }
 
 // MARK: - B6.8 Map links and pasted coordinates
@@ -668,59 +696,66 @@ private extension B6Contracts {
 private extension B6Contracts {
     static func point(_ text: String) -> [Double]? { GeoPoint.parse(text).map { [$0.latitude, $0.longitude] } }
 
-    static let links: [Contract] = [
-        Contract("B6-65", variants: ["geo"]) { _ in
+    static let links: [Contract] = makeLinks()
+
+    private static func makeLinks() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B6-65", variants: ["geo"]) { _ in
             try expect(point("geo:48.137,11.575"), [48.137, 11.575], "latitude, longitude")
             try expect(point("geo:48.137,11.575,520;u=35"), [48.137, 11.575], "with an altitude and uncertainty")
-        },
-        Contract("B6-66", variants: ["geo"]) { _ in
+        })
+        rows.append(Contract("B6-66", variants: ["geo"]) { _ in
             try expect(point("geo:48.137,11.575;crs=wgs84"), [48.137, 11.575], "WGS 84 named")
             try expect(point("geo:48.137,11.575;crs=epsg-4326x") == nil, "another CRS isn't read as WGS 84")
-        },
-        Contract("B6-67", variants: ["android"]) { _ in
+        })
+        rows.append(Contract("B6-67", variants: ["android"]) { _ in
             try expect(point("geo:0,0?q=34.99,-106.61(Treasure)"), [34.99, -106.61], "geo:0,0?q=lat,lng(label)")
             try expect(point("geo:0,0?q=my+street+address") == nil, "a search is no place")
-        },
-        Contract("B6-68", variants: ["appleLegacy"]) { _ in
+        })
+        rows.append(Contract("B6-68", variants: ["appleLegacy"]) { _ in
             try expect(point("https://maps.apple.com/?q=Pizza&ll=50.894967,4.341626"), [50.894967, 4.341626], "ll, latitude first")
             try expect(point("https://maps.apple.com/?address=Berlin&ll=52.52,13.405"), [52.52, 13.405], "ll over address")
-        },
-        Contract("B6-69", variants: ["appleUnified"]) { _ in
+        })
+        rows.append(Contract("B6-69", variants: ["appleUnified"]) { _ in
             try expect(point("https://maps.apple.com/place?coordinate=48.137,11.575"), [48.137, 11.575], "place?coordinate=")
             try expect(point("https://maps.apple.com/directions?source=48.137,11.575") == nil, "kept: source not read")
             try expect(point("https://maps.apple.com/search?query=pizza&center=48.137,11.575"), [48.137, 11.575], "kept: a search's centre taken")
-        },
-        Contract("B6-70", variants: ["osm"]) { _ in
+        })
+        rows.append(Contract("B6-70", variants: ["osm"]) { _ in
             try expect(point("https://www.openstreetmap.org/?mlat=60.39&mlon=5.32#map=15/60.40/5.33"), [60.39, 5.32], "the marker before #map=")
             try expect(point("https://www.openstreetmap.org/#map=15/60.40/5.33"), [60.4, 5.33], "#map=zoom/lat/lon")
             try expect(point("https://www.openstreetmap.org/?lat=60.4&lon=5.33&zoom=15"), [60.4, 5.33], "the old permalink")
-        },
-        Contract("B6-71", variants: ["google"]) { _ in
+        })
+        rows.append(Contract("B6-71", variants: ["google"]) { _ in
             try expect(point("https://www.google.com/maps/search/?api=1&query=47.5951518%2C-122.3316393"), [47.5951518, -122.3316393], "query")
             try expect(point("https://www.google.com/maps/dir/?api=1&origin=47.5,-122.3") == nil, "kept: origin not read")
-        },
-        Contract("B6-72", variants: ["google"]) { _ in
+        })
+        rows.append(Contract("B6-72", variants: ["google"]) { _ in
             // Unverified (undocumented): the pin's !3d!4d before the view's @
             try expect(point("https://www.google.com/maps/place/X/@48.1,11.5,15z/data=!3m1!4b1!4m5!3m4!8m2!3d48.137!4d11.575"), [48.137, 11.575], "!3d!4d")
-        },
-        Contract("B6-73", variants: ["google"]) { _ in
+        })
+        rows.append(Contract("B6-73", variants: ["google"]) { _ in
             try expect(GeoPoint.isShortMapLink("https://maps.app.goo.gl/abc") && point("https://maps.app.goo.gl/abc") == nil, "a short link isn't resolved")
             try expect(!GeoPoint.isShortMapLink("https://osm.org/go/0EEQjE--"), "kept: OSM short links not recognised")
-        },
-        Contract("B6-74") { _ in
+        })
+        rows.append(Contract("B6-74") { _ in
             // Unverified (no standard): the forms CLAUDE.md lists
             try expect(point("48.137 N 11.575 E"), [48.137, 11.575], "hemisphere letters")
             try expect(point("48,137 11,575"), [48.137, 11.575], "decimal commas")
             try expect(point("N 48° 8' 14\" E 11° 34' 27\"").map { $0.map { ($0 * 1e4).rounded() / 1e4 } }, [48.1372, 11.5742], "D°M'S\"")
-        },
-    ]
+        })
+        return rows
+    }
 }
 
 // MARK: - B6.9 Order of preference
 
 private extension B6Contracts {
-    static let order: [Contract] = [
-        Contract("B6-75") { _ in
+    static let order: [Contract] = makeOrder()
+
+    private static func makeOrder() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B6-75") { _ in
             // CLAUDE.md's time order: an XMP sidecar, then the file's own (DateTimeOriginal, DateTimeDigitized), …, the movie header last
             let times = try await Make.inFolder { folder -> [MetadataSource?] in
                 let photo = folder.appendingPathComponent("IMG_3.JPG")
@@ -735,19 +770,20 @@ private extension B6Contracts {
                 return [own, movie, header]
             }
             try expect(times, [.file, .embeddedXMP, .movieHeader], "DateTimeDigitized; XMP in the movie before its header; the header last")
-        },
-        Contract("B6-76") { _ in
+        })
+        rows.append(Contract("B6-76") { _ in
             // GoPro's first good fix (else the first locked one)
             let facts = await CaptureReader.facts(of: try Make.fixture("gopro-gps5.mp4"), companions: Companions(), track: false)
             try expect(facts.place?.source, .goPro, "GoPro")
             try expect(facts.place?.accuracy, .dilution(1.8), "the first good fix's DOP")
-        },
-        Contract("B6-77") { _ in
+        })
+        rows.append(Contract("B6-77") { _ in
             try expect(CaptureReader.trackSamples, 300, "at most 300 payloads")
             let points = (0..<1_000).map { GeoTrack.Point(point: GeoPoint(latitude: Double($0) / 100, longitude: 0)!) }
             let thinned = GeoTrack.thinned(points)
             try expect(thinned.count, 500, "thinned to 500")
             try expect(thinned.last, points.last, "the last kept")
-        },
-    ]
+        })
+        return rows
+    }
 }

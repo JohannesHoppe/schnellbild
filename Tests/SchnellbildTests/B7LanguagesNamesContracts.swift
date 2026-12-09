@@ -94,8 +94,11 @@ enum B7Contracts {
 
     // MARK: 1. Plural categories (CLDR)
 
-    static let plurals: [Contract] = [
-        Contract("B7-01", variants: languages) { language in
+    static let plurals: [Contract] = makePlurals()
+
+    private static func makePlurals() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B7-01", variants: languages) { language in
             let table = try stringsdict(language)
             for key in table.keys.sorted() {
                 for (category, numbers) in cldrWholeNumbers[language]! {
@@ -105,13 +108,13 @@ enum B7Contracts {
                     }
                 }
             }
-        },
-        Contract("B7-02", variants: languages) { language in
+        })
+        rows.append(Contract("B7-02", variants: languages) { language in
             for (key, categories) in try stringsdict(language) {
                 try expect(Set(categories.keys), cldrCategories(language), "\(language) \(key): the categories")
             }
-        },
-        Contract("B7-03") { _ in
+        })
+        rows.append(Contract("B7-03") { _ in
             let test = try String(contentsOf: repository.appendingPathComponent("Tests/SchnellbildTests/LocalizationTests.swift"), encoding: .utf8)
             for line in [#""cs": ["one", "few", "other"], "pl": ["one", "few", "many", "other"],"#,
                          #""ru": ["one", "few", "many", "other"], "uk": ["one", "few", "many", "other"],"#,
@@ -122,20 +125,21 @@ enum B7Contracts {
                          #"let want = needed[language] ?? ["one", "other"]"#] {
                 try expect(test.contains(line), "LocalizationTests holds \(line)")
             }
-        },
-        Contract("B7-05", variants: ["fr", "es", "it", "pt-BR", "pl", "cs", "ru", "uk"]) { language in
+        })
+        rows.append(Contract("B7-05", variants: ["fr", "es", "it", "pt-BR", "pl", "cs", "ru", "uk"]) { language in
             let zero = ["fr": "one", "pt-BR": "one", "es": "other", "it": "other", "cs": "other", "pl": "many", "ru": "many", "uk": "many"]
             let table = try stringsdict(language)
             for key in table.keys {
                 try expect(try category(of: 0, key, language, in: table).contains(zero[language]!), true, "\(language) \(key): 0")
             }
-        },
-        Contract("B7-06", variants: ["es", "fr", "it", "pt-BR"]) { language in
+        })
+        rows.append(Contract("B7-06", variants: ["es", "fr", "it", "pt-BR"]) { language in
             for (key, categories) in try stringsdict(language) {
                 try expect(categories["many"], categories["other"], "\(language) \(key): many reads as other")
             }
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: 2. ISO 639-2 → ISO 639-1
 
@@ -159,15 +163,18 @@ enum B7Contracts {
     static let locBibliographic = ["alb", "arm", "baq", "bur", "chi", "cze", "dut", "fre", "geo", "ger", "gre", "ice", "mac",
                                    "mao", "may", "per", "rum", "slo", "tib", "wel"]
 
-    static let trackLanguages: [Contract] = [
-        Contract("B7-07", variants: locBibliographic) { code in
+    static let trackLanguages: [Contract] = makeTrackLanguages()
+
+    private static func makeTrackLanguages() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B7-07", variants: locBibliographic) { code in
             let pairs = Dictionary(uniqueKeysWithValues: locCoded.split(separator: " ").map { pair in
                 let parts = pair.split(separator: ":")
                 return (String(parts[0]), String(parts[1]))
             })
             try expect(MediaTrack.languageCode(code), pairs[code], code)
-        },
-        Contract("B7-08", variants: ["B codes", "T codes", "tags"]) { variant in
+        })
+        rows.append(Contract("B7-08", variants: ["B codes", "T codes", "tags"]) { variant in
             let pairs = locCoded.split(separator: " ").map { $0.split(separator: ":").map(String.init) }
             switch variant {
             case "tags":
@@ -181,18 +188,18 @@ enum B7Contracts {
                 try expect(codes.count, variant == "B codes" ? 20 : 183, "the list's \(variant)")
                 for pair in codes { try expect(MediaTrack.languageCode(pair[0]), pair[1], pair[0]) }
             }
-        },
-        Contract("B7-09") { _ in
+        })
+        rows.append(Contract("B7-09") { _ in
             try expect(MediaTrack.languageCode("und"), nil, "und")
             try expect(MediaTrack.languageCode("UND"), nil, "UND")
-        },
-        Contract("B7-10", variants: ["mul", "zxx", "mis", "qaa-qtz"]) { variant in
+        })
+        rows.append(Contract("B7-10", variants: ["mul", "zxx", "mis", "qaa-qtz"]) { variant in
             let codes = variant == "qaa-qtz" ? ["qaa", "qab", "qmz", "qtz"] : [variant]
             for code in codes { try expect(MediaTrack.languageCode(code), nil, "\(code) names no language") }
             if variant == "qaa-qtz" { try expect(MediaTrack.languageCode("qua"), "qua", "qua lies past qtz") }
             try expect(MediaTrack(id: 1, name: "x", language: codes[0]).language, nil, "a track tagged \(codes[0])")
-        },
-        Contract("B7-11", variants: ["no 639-1 code", "iw", "in", "ji"]) { variant in
+        })
+        rows.append(Contract("B7-11", variants: ["no 639-1 code", "iw", "in", "ji"]) { variant in
             switch variant {
             case "iw": try expect(MediaTrack.languageCode("iw"), "he", "iw")
             case "in": try expect(MediaTrack.languageCode("in"), "id", "in")
@@ -204,14 +211,15 @@ enum B7Contracts {
                     try expect(MediaTrack.languageCode(code), code, code)
                 }
             }
-        },
-        Contract("B7-12") { _ in
+        })
+        rows.append(Contract("B7-12") { _ in
             // Foundation's part on the Mac the tests run on (observed on macOS 27.2)
             for (code, alpha2) in [("eng", "en"), ("deu", "de"), ("jpn", "ja"), ("nob", "nb"), ("heb", "he")] {
                 try expect(MediaTrack.languageCode(code), alpha2, code)
             }
-        },
-    ]
+        })
+        return rows
+    }
 
     /// The Library of Congress's ISO 639-2 codes without an ISO 639-1 code.
     static let locUncoded = """
@@ -233,8 +241,11 @@ enum B7Contracts {
     /// Microsoft's OEM code page per language (.NET's `IcuLocaleData.cs`,
     /// `NameIndexToNumericData`; Wine's `make_unicode` the same), with the
     /// bytes of a name that only that code page reads as given.
-    static let codePages: [Contract] = [
-        Contract("B7-13", variants: ["en-US", "en-GB", "de", "fr", "es", "it", "pt-BR", "nl", "pl", "sv", "da", "nb", "fi", "cs", "tr",
+    static let codePages: [Contract] = makeCodePages()
+
+    private static func makeCodePages() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B7-13", variants: ["en-US", "en-GB", "de", "fr", "es", "it", "pt-BR", "nl", "pl", "sv", "da", "nb", "fi", "cs", "tr",
                                      "ru", "uk", "ja", "ko", "zh-Hans", "zh-Hant"]) { tag in
             let oem: [String: UInt32] = ["en-US": 437, "en-GB": 850, "pl": 852, "cs": 852, "tr": 857, "ru": 866, "uk": 866,
                                          "ja": 932, "ko": 949, "zh-Hans": 54936, "zh-Hant": 950]
@@ -250,12 +261,12 @@ enum B7Contracts {
             }
             if tag == "en-US" { try expect(LibArchiveReader.legacyName(Data([0x9B, 0x31]), encodings: encodings), "¢1", "CP437") }
             if tag == "en-GB" { try expect(LibArchiveReader.legacyName(Data([0x9B, 0x31]), encodings: encodings), "ø1", "CP850") }
-        },
-        Contract("B7-14", variants: ["el", "hu", "sk", "sl", "hr", "ro", "be", "bg"]) { tag in
+        })
+        rows.append(Contract("B7-14", variants: ["el", "hu", "sk", "sl", "hr", "ro", "be", "bg"]) { tag in
             let page: UInt32 = tag == "el" ? 737 : ["be", "bg"].contains(tag) ? 866 : 852
             try expect(LibArchiveReader.legacyEncodings(for: tag).first, windows(page), "\(tag): \(page)")
-        },
-        Contract("B7-15", variants: ["sr-Latn", "sr-Cyrl", "bs", "sq", "mk", "ky", "tt", "mn", "az", "uz", "he", "et", "lt", "lv",
+        })
+        rows.append(Contract("B7-15", variants: ["sr-Latn", "sr-Cyrl", "bs", "sq", "mk", "ky", "tt", "mn", "az", "uz", "he", "et", "lt", "lv",
                                      "th", "vi"]) { tag in
             let pages: [String: UInt32] = ["sr-Latn": 852, "bs": 852, "sq": 852, "sr-Cyrl": 855, "mk": 866, "ky": 866, "tt": 866,
                                            "mn": 866, "az": 857, "uz": 857, "he": 862, "et": 775, "lt": 775, "lv": 775,
@@ -263,13 +274,13 @@ enum B7Contracts {
             try expect(LibArchiveReader.legacyEncodings(for: tag).first, windows(pages[tag]!), "\(tag): \(pages[tag]!)")
             // Serbian as macOS names it ("sr" is Cyrillic there; Windows' "sr" is Latin)
             if tag == "sr-Cyrl" { try expect(LibArchiveReader.oemCodePage(for: "sr"), 855, "sr") }
-        },
-        Contract("B7-44", variants: ["ar", "fa"]) { tag in
+        })
+        rows.append(Contract("B7-44", variants: ["ar", "fa"]) { tag in
             // Windows: CP720, which CoreFoundation has no encoding for
             try expect(CFStringConvertWindowsCodepageToEncoding(720), kCFStringEncodingInvalidId, "CP720 in CoreFoundation")
             try expect(LibArchiveReader.legacyEncodings(for: tag), [windows(437)], "\(tag): read as CP437")
-        },
-        Contract("B7-16") { _ in
+        })
+        rows.append(Contract("B7-16") { _ in
             // CP437 last for every language, alone where Windows gives none or 437
             for tag in ["de", "ja", "zh-Hant", "ru", "vi", "hi", "ka", "en-US", "en-DE"] {
                 try expect(LibArchiveReader.legacyEncodings(for: tag).last, windows(437), "\(tag): CP437 last")
@@ -278,36 +289,40 @@ enum B7Contracts {
             // CP437 reads every byte, so distinct names stay distinct
             let all = Data((0x20...0xFF).map { UInt8($0) })
             try expect(String(data: all, encoding: windows(437)) != nil, "CP437 reads every byte")
-        },
-        Contract("B7-17") { _ in
+        })
+        rows.append(Contract("B7-17") { _ in
             try expect(LibArchiveReader.legacyEncodings, LibArchiveReader.legacyEncodings(for: Locale.preferredLanguages.first ?? "en"),
                        "the system's first language decides")
-        },
-        Contract("B7-18", variants: ["7-Zip"]) { _ in
+        })
+        rows.append(Contract("B7-18", variants: ["7-Zip"]) { _ in
             // 7-Zip writes the system's OEM code page (ZipHandlerOut.cpp: CP_OEMCP): "Müller" from a German Windows
             try expect(LibArchiveReader.legacyName(Data([0x4D, 0x81, 0x6C, 0x6C, 0x65, 0x72]), encodings: LibArchiveReader.legacyEncodings(for: "de")),
                        "Müller", "CP850")
-        },
-        Contract("B7-45", variants: ["Info-ZIP"]) { _ in
+        })
+        rows.append(Contract("B7-45", variants: ["Info-ZIP"]) { _ in
             // Info-ZIP's writer not looked up: names without the UTF-8 flag read as for 7-Zip
             try expect(LibArchiveReader.legacyName(Data([0x4D, 0x94, 0x6C, 0x6C, 0x65, 0x72]), encodings: LibArchiveReader.legacyEncodings(for: "de")),
                        "Möller", "CP850")
             try expect(LibArchiveReader.legacyName(Data("Übersicht".utf8)), "Übersicht", "valid UTF-8 first")
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: 4. Archive volume names
 
-    static let volumes: [Contract] = [
-        Contract("B7-19", variants: ["RAR old style"]) { _ in
+    static let volumes: [Contract] = makeVolumes()
+
+    private static func makeVolumes() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B7-19", variants: ["RAR old style"]) { _ in
             let names = ["x.rar"] + (0..<100).map { String(format: "x.r%02d", $0) } + ["x.s00", "x.s01"]
             try withFolder(names) { folder in
                 try expect(ArchiveName.allFiles(of: folder.appendingPathComponent("x.rar")).map(\.lastPathComponent), names, "the set")
             }
             try expect(ArchiveName.oldStyleRarPart("s00"), 100, "s00")
             try expect(ArchiveName.firstVolumeNames(of: "x.r42"), ["x.rar"], "x.r42")
-        },
-        Contract("B7-20", variants: ["RAR old style", "split ZIP"]) { variant in
+        })
+        rows.append(Contract("B7-20", variants: ["RAR old style", "split ZIP"]) { variant in
             if variant == "RAR old style" {
                 // .y99 → .z00 … .z99 → .{00 (NextVolumeName increments the letter)
                 let names = ["x.rar"] + (0..<902).compactMap(ArchiveName.oldStyleRarExtension).map { "x.\($0)" }
@@ -325,8 +340,8 @@ enum B7Contracts {
                 }
                 try expect(ArchiveName.firstVolumeNames(of: "x.z01").contains("x.zip"), "x.z01 belongs to x.zip")
             }
-        },
-        Contract("B7-21", variants: ["RAR new style"]) { _ in
+        })
+        rows.append(Contract("B7-21", variants: ["RAR new style"]) { _ in
             // The width kept (part0001 … part0003), widened only past all nines (part9 → part10)
             let wide = (1...3).map { String(format: "x.part%04d.rar", $0) }
             try withFolder(wide) { folder in
@@ -340,8 +355,8 @@ enum B7Contracts {
             try expect(ArchiveName.firstVolumeNames(of: "x.part10.rar"), ["x.part01.rar", "x.part1.rar"], "part10's first")
             try expect(ArchiveName.format(of: "x.part0001.rar"), .rar, "the first volume")
             try expect(ArchiveName.format(of: "x.part0002.rar"), nil, "a later one")
-        },
-        Contract("B7-22", variants: ["RAR old style", "RAR new style"]) { variant in
+        })
+        rows.append(Contract("B7-22", variants: ["RAR old style", "RAR new style"]) { variant in
             // UnRAR decides by the headers: arcread.cpp (MHD_VOLUME, MHD_FIRSTVOLUME; RAR 5's MHFL_VOLNUMBER), archive.cpp (SplitBefore)
             let (first, later) = variant == "RAR new style" ? ("rar5-vols.part1.rar", "rar5-vols.part2.rar") : ("rar3-old.rar", "rar3-old.r00")
             try expect(ArchiveStore.format(in: try fixture(first).prefix(512)), .rar, "\(first): an archive")
@@ -361,14 +376,14 @@ enum B7Contracts {
                 try expect(ArchiveName.format(ofFile: stray), nil, "a later volume")
                 try expect(ArchiveName.allFiles(of: alone), [alone], "opened alone")
             }
-        },
-        Contract("B7-23", variants: ["split ZIP"]) { _ in
+        })
+        rows.append(Contract("B7-23", variants: ["split ZIP"]) { _ in
             try withFolder(["s.z01", "s.z02", "s.z03", "s.zip"]) { folder in
                 try expect(ArchiveName.volumes(of: folder.appendingPathComponent("s.zip")).map(\.lastPathComponent),
                            ["s.z01", "s.z02", "s.z03", "s.zip"], "z01 … zip last")
             }
-        },
-        Contract("B7-24", variants: ["7z / byte split"]) { _ in
+        })
+        rows.append(Contract("B7-24", variants: ["7z / byte split"]) { _ in
             // 7-Zip: name + "." + number padded to three digits (MultiOutStream.cpp), wider past 999
             try withFolder(["a.7z.001", "a.7z.002", "a.7z.003"]) { folder in
                 try expect(ArchiveName.volumes(of: folder.appendingPathComponent("a.7z.001")).map(\.lastPathComponent),
@@ -378,8 +393,8 @@ enum B7Contracts {
             try expect(ArchiveName.format(of: "a.zip.001"), .zip, ".zip.001")
             try expect(ArchiveName.firstVolumeNames(of: "a.7z.002"), ["a.7z.001"], ".002")
             try expect(ArchiveName.firstVolumeNames(of: "a.7z.1000"), ["a.7z.001"], ".1000")
-        },
-        Contract("B7-25", variants: ["RAR old style", "split ZIP", "7z / byte split"]) { variant in
+        })
+        rows.append(Contract("B7-25", variants: ["RAR old style", "split ZIP", "7z / byte split"]) { variant in
             let lists: [[String]] = try ["Info.plist", "ExportedTypes.plist"].map { name in
                 let types = try plist(name)["CFBundleDocumentTypes"] as? [[String: Any]] ?? []
                 let volume = types.first { $0["CFBundleTypeName"] as? String == "Archive volume" }
@@ -397,8 +412,8 @@ enum B7Contracts {
                 try expect(declared.contains(ext), "\(ext) is a related item")
                 try expect(!ArchiveName.firstVolumeNames(of: "x." + ext).isEmpty, "\(ext) is a later volume")
             }
-        },
-        Contract("B7-26", variants: ["RAR old style", "RAR new style", "split ZIP", "7z / byte split"]) { variant in
+        })
+        rows.append(Contract("B7-26", variants: ["RAR old style", "RAR new style", "split ZIP", "7z / byte split"]) { variant in
             let (first, rest): (String, [String])
             switch variant {
             case "RAR old style": (first, rest) = ("MOVIE.RAR", ["MOVIE.R00", "movie.r01"])
@@ -410,39 +425,43 @@ enum B7Contracts {
                 let found = ArchiveName.allFiles(of: folder.appendingPathComponent(first)).map(\.lastPathComponent)
                 try expect(Set(found), Set([first] + rest), "found ignoring case")
             }
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: 5. Download endings
 
-    static let downloads: [Contract] = [
-        Contract("B7-27", variants: ["Firefox"]) { _ in
+    static let downloads: [Contract] = makeDownloads()
+
+    private static func makeDownloads() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B7-27", variants: ["Firefox"]) { _ in
             // contentAreaUtils.js: file.path + ".part"; nsExternalHelperAppService.cpp: random name + extension + ".part"
             try expect(DownloadName.finalName(of: "Holiday.jpg.part"), "Holiday.jpg", ".part")
             try expect(DownloadName.finalName(of: "a1b2c3d4.mp4.part"), "a1b2c3d4.mp4", "a clicked download")
-        },
-        Contract("B7-28", variants: ["Chromium"]) { _ in
+        })
+        rows.append(Contract("B7-28", variants: ["Chromium"]) { _ in
             try expect(DownloadName.finalName(of: "Holiday.mp4.crdownload"), "Holiday.mp4", ".crdownload")
-        },
-        Contract("B7-29", variants: ["Transmission"]) { _ in
+        })
+        rows.append(Contract("B7-29", variants: ["Transmission"]) { _ in
             try expect(DownloadName.finalName(of: "Holiday.mkv.part"), "Holiday.mkv", ".part")
-        },
-        Contract("B7-30", variants: ["qBittorrent"]) { _ in
+        })
+        rows.append(Contract("B7-30", variants: ["qBittorrent"]) { _ in
             try expect(DownloadName.finalName(of: "Holiday.mkv.!qB"), "Holiday.mkv", ".!qB")
-        },
-        Contract("B7-31", variants: ["Opera"]) { _ in
+        })
+        rows.append(Contract("B7-31", variants: ["Opera"]) { _ in
             try expect(DownloadName.finalName(of: "Holiday.mp4.opdownload"), "Holiday.mp4", ".opdownload")
-        },
-        Contract("B7-32", variants: ["µTorrent", "BitTorrent"]) { variant in
+        })
+        rows.append(Contract("B7-32", variants: ["µTorrent", "BitTorrent"]) { variant in
             let ending = variant == "µTorrent" ? "!ut" : "!bt"
             try expect(DownloadName.finalName(of: "Holiday.mkv." + ending), "Holiday.mkv", ending)
-        },
-        Contract("B7-33", variants: ["JDownloader"]) { _ in
+        })
+        rows.append(Contract("B7-33", variants: ["JDownloader"]) { _ in
             // DownloadLinkDownloadable.getFileOutputPart: getFileOutput() + ".part"
             try expect(DownloadName.finalName(of: "Holiday.mp4.part"), "Holiday.mp4", ".part")
             try expect(DownloadName.finalName(of: "Holiday.mp4.part.part"), "Holiday.mp4", "every ending")
-        },
-        Contract("B7-34", variants: ["Safari"]) { _ in
+        })
+        rows.append(Contract("B7-34", variants: ["Safari"]) { _ in
             try expect(DownloadName.finalName(of: "Holiday.mov.download"), "Holiday.mov", ".download")
             // The download type the thumbnail extension takes names the same endings as the app
             for name in ["Info.plist", "ExportedTypes.plist"] {
@@ -452,16 +471,20 @@ enum B7Contracts {
                 let endings = (tags?["public.filename-extension"] as? [String] ?? []).map { $0.lowercased() }
                 try expect(Set(endings), Set(DownloadName.suffixes), "\(name): the download type's endings")
             }
-        },
-        Contract("B7-35", variants: [".partial"]) { _ in
+        })
+        rows.append(Contract("B7-35", variants: [".partial"]) { _ in
             try expect(DownloadName.finalName(of: "Holiday.jpg.partial"), "Holiday.jpg", ".partial")
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: 6. App Store screenshots
 
-    static let store: [Contract] = [
-        Contract("B7-39") { _ in
+    static let store: [Contract] = makeStore()
+
+    private static func makeStore() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B7-39") { _ in
             // The script itself, compiled and run on a metadata folder with a
             // locale app.json gives no screenshot language: it fails before
             // anything is sent
@@ -507,8 +530,9 @@ enum B7Contracts {
             // Every locale with one: the script goes on (to the API key, missing here)
             let (_, next) = try run(["de-DE": "de", "en-US": "en", "xx": "en"])
             try expect(next.contains("can't read the key at ASC_KEY_PATH"), "with every locale it goes on: \(next)")
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: 7. Map label languages
 
@@ -518,8 +542,11 @@ enum B7Contracts {
         variant == "16 others" ? MapLanguages.supported.filter { !["pt-BR", "nb", "zh-Hans", "zh-Hant"].contains($0) } : [variant]
     }
 
-    static let map: [Contract] = [
-        Contract("B7-42", variants: mapVariants) { variant in
+    static let map: [Contract] = makeMap()
+
+    private static func makeMap() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B7-42", variants: mapVariants) { variant in
             let tags: [String: [String]] = ["pt-BR": ["pt-BR", "pt-PT", "pt"], "nb": ["nb", "nn", "no", "nb-NO"],
                                             "zh-Hans": ["zh-Hans", "zh-CN", "zh-SG", "zh"], "zh-Hant": ["zh-Hant", "zh-TW", "zh-HK", "zh-MO"]]
             let cases = variant == "16 others" ? mapLanguages(variant).map { ($0, $0) } : tags[variant]!.map { ($0, variant) }
@@ -529,16 +556,17 @@ enum B7Contracts {
                 let shown = Bundle.preferredLocalizations(from: languages, forPreferences: [tag]).first
                 try expect(shown, code, "\(tag): the app's language")
             }
-        },
-        Contract("B7-43", variants: mapVariants) { variant in
+        })
+        rows.append(Contract("B7-43", variants: mapVariants) { variant in
             let sample: [String: String] = ["ru": "Москва", "uk": "Київ", "ja": "とうきょう東京", "ko": "서울", "zh-Hans": "北京", "zh-Hant": "臺北"]
             for language in mapLanguages(variant) {
                 let text = sample[language] ?? "München"
                 try expect(MapLanguages.writes(language, text), true, "\(language) writes \(text)")
                 try expect(MapLanguages.writes(language, language == "ko" ? "北京" : "서울"), false, "\(language) not another script")
             }
-        },
-    ]
+        })
+        return rows
+    }
 }
 
 final class B7LanguagesNamesContractTests: XCTestCase {

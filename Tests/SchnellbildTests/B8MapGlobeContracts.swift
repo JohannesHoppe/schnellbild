@@ -17,8 +17,11 @@ enum B8Contracts {
 
     // MARK: PMTiles v3
 
-    static let pmtiles: [Contract] = [
-        Contract("B8-01", variants: ["reader", "writer"]) { variant in
+    static let pmtiles: [Contract] = makePmtiles()
+
+    private static func makePmtiles() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B8-01", variants: ["reader", "writer"]) { variant in
             // 127 bytes of header, the magic "PMTiles", version 3
             if variant == "reader" {
                 let good = B8.archive([(0, 1, B8.landTile())])
@@ -42,8 +45,8 @@ enum B8Contracts {
                 """)
                 try expect(out, #"["PMTiles\u0003", 127, "refused"]"#, "magic and version, the root right after 127 bytes, version 2 refused")
             }
-        },
-        Contract("B8-02", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-02", variants: ["reader", "writer"]) { variant in
             // Little-endian u64 offsets and counts at 0x08 … 0x58
             if variant == "reader" {
                 var data = B8.archive([(0, 1, B8.landTile())])
@@ -64,8 +67,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[127, true, true, true, true, 3, 3, 2]", "offsets in order, addressed 3, entries 3, contents 2")
             }
-        },
-        Contract("B8-03", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-03", variants: ["reader", "writer"]) { variant in
             // 0x60 clustered, 0x61 IC, 0x62 TC, 0x63 TT, 0x64 MinZ, 0x65 MaxZ
             if variant == "reader" {
                 let h = try PMTilesArchive(data: B8.archive([(0, 1, B8.landTile())], minZoom: 3, maxZoom: 9)).header
@@ -81,8 +84,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[[1, 2, 2, 1, 2, 6], 6]", "clustered, gzip, gzip, MVT, zoom 2 to 6")
             }
-        },
-        Contract("B8-05", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-05", variants: ["reader", "writer"]) { variant in
             // Clustered: 0x01; the first tile entry at offset 0, the others at the same or a lower offset (a repeat)
             if variant == "reader" {
                 var data = B8.archive([(0, 1, B8.landTile()), (1, 1, B8.landTile(kind: "x"))])
@@ -104,8 +107,8 @@ enum B8Contracts {
                 try expect(offsets.first, 0, "the first entry at offset 0")
                 try expect(offsets.count == 3 && offsets[2] == 0 && offsets[1] > 0, "the repeat points back to the first tile's bytes: \(offsets)")
             }
-        },
-        Contract("B8-06", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-06", variants: ["reader", "writer"]) { variant in
             // 0x00 Unknown, 0x01 None, 0x02 gzip, 0x03 brotli, 0x04 zstd
             if variant == "reader" {
                 try expect((0...4).map { PMTilesArchive.Compression(rawValue: $0) },
@@ -122,8 +125,8 @@ enum B8Contracts {
                 """)
                 try expect(out, #"[true, true, "refused", "refused", "refused"]"#, "none and gzip read, unknown, brotli and zstd refused")
             }
-        },
-        Contract("B8-07", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-07", variants: ["reader", "writer"]) { variant in
             // IC: the root directory, the metadata and every leaf
             if variant == "reader" {
                 for ic: UInt8 in [1, 2] {
@@ -144,8 +147,8 @@ enum B8Contracts {
                 """)
                 try expect(out, #"[2, 1, "t"]"#, "IC gzip: root and metadata in gzip")
             }
-        },
-        Contract("B8-08", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-08", variants: ["reader", "writer"]) { variant in
             // TC: the compression of all tiles; one the reader can't unpack is refused at opening
             if variant == "reader" {
                 for tc: UInt8 in [1, 2] {
@@ -169,8 +172,8 @@ enum B8Contracts {
                 """)
                 try expect(out, #"[2, "read", "refused", "refused", "refused"]"#, "writes gzip tiles; reads a source of gzip tiles only")
             }
-        },
-        Contract("B8-09", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-09", variants: ["reader", "writer"]) { variant in
             // TT: 0x01 MVT; the map draws MVT only, another type is refused at opening
             if variant == "reader" {
                 try expect((try? PMTilesArchive(data: B8.archive([(0, 1, B8.landTile())], type: 1))) != nil, "MVT opens")
@@ -190,8 +193,8 @@ enum B8Contracts {
                 """)
                 try expect(out, #"[1, "read", "refused", "refused", "refused"]"#, "writes MVT; reads a source of MVT only")
             }
-        },
-        Contract("B8-10", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-10", variants: ["reader", "writer"]) { variant in
             // MinZ / MaxZ, MaxZ ≥ MinZ; beyond MaxZ the renderer draws from the MaxZ tile
             if variant == "reader" {
                 let renderer = MapRenderer(archive: try PMTilesArchive(data: B8.archive([(0, 1, B8.landTile())], minZoom: 0, maxZoom: 7)), places: nil)
@@ -205,8 +208,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[0, 7]", "MinZ 0, MaxZ 7")
             }
-        },
-        Contract("B8-12", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-12", variants: ["reader", "writer"]) { variant in
             // The entry count, ids, runs, lengths and offsets as protobuf varints (300 = AC 02)
             if variant == "reader" {
                 let value = try Data([0xAC, 0x02]).withUnsafeBytes { raw -> UInt64 in
@@ -223,8 +226,8 @@ enum B8Contracts {
                 """)
                 try expect(out, #"["ac02", 300]"#, "300 written and read")
             }
-        },
-        Contract("B8-13", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-13", variants: ["reader", "writer"]) { variant in
             // Tile ids delta-encoded
             if variant == "reader" {
                 let entries = PMTilesArchive.parseDirectory(Data([2, 5, 4, 1, 1, 10, 20, 1, 0]))
@@ -235,8 +238,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "0205040101" + "0a14" + "0100", "count 2, ids as 5 and 4")
             }
-        },
-        Contract("B8-14", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-14", variants: ["reader", "writer"]) { variant in
             // In the order count, TileIDs, RunLengths, Lengths, Offsets
             if variant == "reader" {
                 let entries = PMTilesArchive.parseDirectory(Data([2, 1, 2, 3, 1, 10, 20, 1, 0]))
@@ -250,8 +253,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "0201020301" + "0a14" + "0100", "count, ids, runs, lengths, offsets")
             }
-        },
-        Contract("B8-15", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-15", variants: ["reader", "writer"]) { variant in
             // Offset 0 after the first entry: the previous entry's offset + length; else value − 1
             if variant == "reader" {
                 try expect(PMTilesArchive.parseDirectory(Data([2, 1, 1, 1, 1, 10, 20, 1, 0]))?.map(\.offset), [0, 10], "0: right after")
@@ -264,8 +267,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[[1, 0, 51], [0, 10, 50]]", "written 1, 0, 51; read back 0, 10, 50")
             }
-        },
-        Contract("B8-16", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-16", variants: ["reader", "writer"]) { variant in
             // Run length 0: a leaf directory, its offset in the leaf section; a tile's in the data section
             if variant == "reader" {
                 let archive = try PMTilesArchive(data: B8.archive([(1, 1, B8.landTile(kind: "a")), (2, 1, B8.landTile(kind: "b"))], leafLevels: 1))
@@ -279,8 +282,8 @@ enum B8Contracts {
                                "the builder's tile \(sample.z)/\(sample.x)/\(sample.y), read by the app through its leaf")
                 }
             }
-        },
-        Contract("B8-17", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-17", variants: ["reader", "writer"]) { variant in
             // A length MUST be greater than 0
             if variant == "reader" {
                 try expect(PMTilesArchive.slice(Data(count: 100), 10, 0) == nil, "a length of 0 is missing")
@@ -294,8 +297,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[[true], 1]", "the empty tile left out")
             }
-        },
-        Contract("B8-18", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-18", variants: ["reader", "writer"]) { variant in
             // A run of 3 from tile 5: tiles 5, 6 and 7
             if variant == "reader" {
                 let archive = try PMTilesArchive(data: B8.archive([(5, 3, B8.landTile())]))
@@ -310,8 +313,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[[5, 3], [8, 1]]", "one entry of run 3")
             }
-        },
-        Contract("B8-19", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-19", variants: ["reader", "writer"]) { variant in
             // More than one level of leaves is discouraged; the spec sets no maximum
             if variant == "reader" {
                 let three = try PMTilesArchive(data: B8.archive([(0, 1, B8.landTile())], leafLevels: 3))
@@ -332,8 +335,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[true, true]", "the root points at leaves, the leaves at tiles: one level")
             }
-        },
-        Contract("B8-20", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-20", variants: ["reader", "writer"]) { variant in
             // TileID along the Hilbert curves, the spec's table
             let table: [(z: Int, x: Int, y: Int, id: UInt64)] = [(0, 0, 0, 0), (1, 0, 0, 1), (1, 0, 1, 2), (1, 1, 1, 3), (1, 1, 0, 4), (2, 0, 0, 5), (12, 3423, 1763, 19_078_479)]
             if variant == "reader" {
@@ -346,8 +349,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[" + table.map { "[\($0.z), \($0.x), \($0.y)]" }.joined(separator: ", ") + "]", "the spec's tiles")
             }
-        },
-        Contract("B8-21", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-21", variants: ["reader", "writer"]) { variant in
             // Leaf directories compressed one by one
             if variant == "reader" {
                 let archive = try PMTilesArchive(data: B8.archive([(1, 1, B8.landTile(kind: "a")), (4, 1, B8.landTile(kind: "b"))], twoLeaves: true))
@@ -362,8 +365,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[true, true]", "each leaf a gzip member of its own")
             }
-        },
-        Contract("B8-22", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-22", variants: ["reader", "writer"]) { variant in
             // MVT archives' metadata has vector_layers; attribution, type baselayer
             if variant == "reader" {
                 let archive = try PMTilesArchive(data: B8.archive([(0, 1, B8.landTile())], metadata: #"{"vector_layers":[{"id":"earth"}],"type":"baselayer"}"#))
@@ -377,13 +380,17 @@ enum B8Contracts {
                 try expect(metadata["attribution"] as? String, "© OpenStreetMap contributors", "attribution")
                 try expect(metadata["type"] as? String, "baselayer", "type")
             }
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: gzip and deflate
 
-    static let gzip: [Contract] = [
-        Contract("B8-23", variants: ["decompress", "unpack", "writer"]) { variant in
+    static let gzip: [Contract] = makeGzip()
+
+    private static func makeGzip() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B8-23", variants: ["decompress", "unpack", "writer"]) { variant in
             // ID1 31, ID2 139, CM 8; a decompressor must check them
             if variant == "writer" {
                 try expect(try B8.python(#"print(b.gzip_bytes(b"tile")[:3].hex())"#), "1f8b08", "ID1, ID2, CM")
@@ -396,15 +403,15 @@ enum B8Contracts {
                 bad[at] = value
                 try expect(B8.read(bad, variant), nil, "byte \(at) = \(value) refused")
             }
-        },
-        Contract("B8-24", variants: ["decompress", "unpack"]) { variant in
+        })
+        rows.append(Contract("B8-24", variants: ["decompress", "unpack"]) { variant in
             // FLG: FEXTRA (XLEN), FNAME, FCOMMENT (zero-terminated), FHCRC, in that order before the data
             let fields = [0x03, 0x00, 0x41, 0x42, 0x43] + Array("a.svg".utf8) + [0] + Array("note".utf8) + [0] + [0x12, 0x34]
             let member = B8.member(B8.storedHello, flags: 4 | 8 | 16 | 2, fields: fields)
             try expect(B8.read(member, variant), "hello", "past FEXTRA, FNAME, FCOMMENT and FHCRC")
             if variant == "unpack" { try expect(Gzip.unpack(member)?.integrity, .intact, "intact") }
-        },
-        Contract("B8-25", variants: ["decompress", "unpack"]) { variant in
+        })
+        rows.append(Contract("B8-25", variants: ["decompress", "unpack"]) { variant in
             // A reserved FLG bit (5 to 7) set: an error indication
             for bit: UInt8 in [0x20, 0x40, 0x80] {
                 let member = B8.member(B8.storedHello, flags: bit)
@@ -416,8 +423,8 @@ enum B8Contracts {
                     try expect(unpacked.map { String(decoding: $0.data, as: UTF8.self) }, "hello", "what decodes still shows")
                 }
             }
-        },
-        Contract("B8-26", variants: ["decompress", "unpack"]) { variant in
+        })
+        rows.append(Contract("B8-26", variants: ["decompress", "unpack"]) { variant in
             // CRC32 (ISO 3309) and ISIZE (size mod 2^32); the decompressor need not check them
             let wrongCRC = B8.member(B8.storedHello, crc: 0xDEAD_BEEF), wrongSize = B8.member(B8.storedHello, size: 6)
             if variant == "decompress" {
@@ -429,8 +436,8 @@ enum B8Contracts {
                 try expect(Gzip.unpack(wrongSize)?.integrity, .damaged, "an ISIZE that doesn't match")
                 try expect(CRC32.of(Data("hello".utf8)), B8.rfcCRC(Array("hello".utf8)), "the CRC32 as RFC 1952 §8 computes it")
             }
-        },
-        Contract("B8-27", variants: ["decompress", "unpack"]) { variant in
+        })
+        rows.append(Contract("B8-27", variants: ["decompress", "unpack"]) { variant in
             // A series of members
             let two = B8.member(B8.storedHello) + B8.member(B8.stored(Array("world!".utf8)))
             if variant == "decompress" {
@@ -439,18 +446,22 @@ enum B8Contracts {
                 try expect(B8.read(two, variant), "helloworld!", "both members")
                 try expect(Gzip.unpack(two)?.integrity, .intact, "intact")
             }
-        },
-        Contract("B8-29", variants: ["decompress", "unpack"]) { variant in
+        })
+        rows.append(Contract("B8-29", variants: ["decompress", "unpack"]) { variant in
             // Compression's COMPRESSION_ZLIB is raw deflate (RFC 1951): a stored block
             try expect(String(decoding: RawDeflate.decode(Data(B8.storedHello), capacity: 100), as: UTF8.self), "hello", "RawDeflate")
             try expect(B8.read(B8.member(B8.storedHello), variant), "hello", "inside gzip's frame")
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: Mapbox Vector Tile 2.1
 
-    static let vectorTiles: [Contract] = [
-        Contract("B8-30", variants: ["reader", "writer"]) { variant in
+    static let vectorTiles: [Contract] = makeVectorTiles()
+
+    private static func makeVectorTiles() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B8-30", variants: ["reader", "writer"]) { variant in
             // Tile: repeated Layer layers = 3
             if variant == "reader" {
                 var tile = OfflineMapTests.Proto()
@@ -464,8 +475,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[3, 3]", "layers as field 3")
             }
-        },
-        Contract("B8-31", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-31", variants: ["reader", "writer"]) { variant in
             // Layer: version 15, name 1, features 2, keys 3, values 4, extent 5 (default 4096)
             if variant == "reader" {
                 var layer = OfflineMapTests.Proto()
@@ -492,8 +503,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[[15, 0], [1, 2], [2, 2], [3, 2], [4, 2], [5, 0]]", "version first, then name, features, keys, values, extent")
             }
-        },
-        Contract("B8-32", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-32", variants: ["reader", "writer"]) { variant in
             // Value: string 1, float 2, double 3, int 4, uint 5, sint 6, bool 7
             if variant == "reader" {
                 func value(_ build: (inout OfflineMapTests.Proto) -> Void) throws -> VectorTile.Value? {
@@ -522,8 +533,8 @@ enum B8Contracts {
                 """)
                 try expect(out, #"["x", 2, -2, true]"#, "string, int, sint, bool")
             }
-        },
-        Contract("B8-33", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-33", variants: ["reader", "writer"]) { variant in
             // Feature: tags 2 (packed), type 3, geometry 4 (packed); UNKNOWN 0, POINT 1, LINESTRING 2, POLYGON 3
             if variant == "reader" {
                 try expect((0...3).map { VectorTile.GeometryType(rawValue: $0) }, [.unknown, .point, .line, .polygon], "the types")
@@ -539,8 +550,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[[2, 2], [3, 0], [4, 2]]", "tags packed, type, geometry packed")
             }
-        },
-        Contract("B8-34", variants: ["reader"]) { _ in
+        })
+        rows.append(Contract("B8-34", variants: ["reader"]) { _ in
             // Tags in pairs, indices within the keys and values
             func read(_ tags: [UInt64]) -> Bool {
                 var layer = OfflineMapTests.Proto()
@@ -555,8 +566,8 @@ enum B8Contracts {
                 return (try? VectorTile(data: Data(tile.bytes))) != nil
             }
             try expect([read([0, 0]), read([0]), read([1, 0]), read([0, 1])], [true, false, false, false], "a pair, an odd count, a key index 1, a value index 1")
-        },
-        Contract("B8-35", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-35", variants: ["reader", "writer"]) { variant in
             // CommandInteger: id & 7, count >> 3; MoveTo 1, LineTo 2, ClosePath 7: MoveTo(1) 9, LineTo(1) 10, ClosePath(1) 15
             if variant == "reader" {
                 let f = try B8.decode([9, 4, 4, 18, 2, 0, 0, 2, 15], type: 3)
@@ -566,8 +577,8 @@ enum B8Contracts {
                 let out = try B8.python(#"print(json.dumps(b.packed(b.encode_lines([[(1, 1), (2, 2), (3, 3)]]))))"#)
                 try expect(out, "[9, 2, 2, 18, 2, 2, 2, 2]", "MoveTo(1) 9, LineTo(2) 18")
             }
-        },
-        Contract("B8-36", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-36", variants: ["reader", "writer"]) { variant in
             // ParameterInteger zigzag: (n >> 1) ^ -(n & 1); encoded (v << 1) ^ (v >> 31)
             let pairs: [(UInt64, Int)] = [(0, 0), (1, -1), (2, 1), (3, -2), (4_294_967_294, 2_147_483_647), (4_294_967_295, -2_147_483_648)]
             if variant == "reader" {
@@ -578,8 +589,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[" + pairs.map { String($0.0) }.joined(separator: ", ") + "]", "encoded as the spec's pairs")
             }
-        },
-        Contract("B8-37", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-37", variants: ["reader", "writer"]) { variant in
             // Coordinates relative to the cursor; MoveTo starts a new line / ring / point
             if variant == "reader" {
                 let f = try B8.decode([9, 2, 2, 10, 2, 2, 9, 10, 10, 10, 1, 1], type: 2)
@@ -591,15 +602,15 @@ enum B8Contracts {
                 let out = try B8.python(#"print(json.dumps(b.decode_lines(b.encode_lines([[(1, 1), (2, 2)], [(7, 7), (6, 6)]]))))"#)
                 try expect(out, "[[[1, 1], [2, 2]], [[7, 7], [6, 6]]]", "two lines round trip")
             }
-        },
-        Contract("B8-38", variants: ["reader"]) { _ in
+        })
+        rows.append(Contract("B8-38", variants: ["reader"]) { _ in
             // ClosePath ends at the ring's start; its count MUST be 1 (the reader is lenient)
             let f = try B8.decode([9, 0, 0, 26, 2, 0, 0, 2, 1, 0, 15], type: 3)
             try expect(f.points.last, CGPoint(x: 0, y: 0), "back to the first point")
             let counted = try B8.decode([9, 0, 0, 26, 2, 0, 0, 2, 1, 0, 23], type: 3)
             try expect(counted.points.count, 5, "a count of 2 read as one ClosePath")
-        },
-        Contract("B8-39", variants: ["reader"]) { _ in
+        })
+        rows.append(Contract("B8-39", variants: ["reader"]) { _ in
             // Exterior rings clockwise, interior counterclockwise (y down): the hole stays open under non-zero filling
             // Outer square 0…4096 clockwise, inner 1024…3072 counterclockwise
             let outer: [UInt64] = [9, 0, 0, 26, 8192, 0, 0, 8192, 8191, 0, 15]
@@ -608,8 +619,8 @@ enum B8Contracts {
             let image = try B8.render(tile, TileKey(z: 7, x: 0, y: 0))
             try expect(B8.pixel(image, 20, 20), B8.rgb(MapPalette.light.land), "inside the outer ring: land")
             try expect(B8.pixel(image, 128, 128), B8.rgb(MapPalette.light.water), "inside the hole: the water below")
-        },
-        Contract("B8-40", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-40", variants: ["reader", "writer"]) { variant in
             // 0 is the top or left edge, extent the bottom or right; y down
             if variant == "reader" {
                 // A square over the tile's top-left quarter (0…2048)
@@ -621,13 +632,17 @@ enum B8Contracts {
                 let out = try B8.python(#"print(json.dumps([[round(v, 6) for v in b.tile_to_lat_lon(0, 0, 0, 4096, g, g)] for g in (0, 4096)]))"#)
                 try expect(out, "[[85.051129, -180.0], [-85.051129, 180.0]]", "0: north-west corner, 4096: south-east")
             }
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: Protomaps basemap layers and kinds
 
-    static let basemap: [Contract] = [
-        Contract("B8-41", variants: ["reader", "writer"]) { variant in
+    static let basemap: [Contract] = makeBasemap()
+
+    private static func makeBasemap() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B8-41", variants: ["reader", "writer"]) { variant in
             // earth: polygons of kind earth
             if variant == "reader" {
                 let line = B8.tile([("earth", [B8.feature(2, [9, 0, 2048, 10, 8192, 0])])])
@@ -641,8 +656,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[[2, 2]]", "one feature, the polygon, without attributes")
             }
-        },
-        Contract("B8-42", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-42", variants: ["reader", "writer"]) { variant in
             // water: waterway lines from zoom 9 (river), 9 / 10 (canal), 13 (stream), beyond the map's zoom 7
             if variant == "reader" {
                 for kind in ["river", "canal", "stream"] {
@@ -662,8 +677,8 @@ enum B8Contracts {
                     try expect(lines.count, 0, "water lines in tile 7/\(x)/\(y)")
                 }
             }
-        },
-        Contract("B8-43", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-43", variants: ["reader", "writer"]) { variant in
             // boundaries: kind country / region, kind_detail = admin level, disputed true
             if variant == "reader" {
                 func border(_ kind: String, _ detail: Int, zoom: Int = 7) throws -> Bool {
@@ -682,8 +697,8 @@ enum B8Contracts {
                 """)
                 try expect(out, "[true, false, false, false]", "the state borders as the renderer draws them")
             }
-        },
-        Contract("B8-44", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-44", variants: ["reader", "writer"]) { variant in
             // Glaciers: landuse from zoom 2, landcover from zoom 0 (owner: the map's landcover needs a new map build)
             if variant == "reader" {
                 let landuse = B8.tile([("earth", [B8.feature(3, B8.square)]), ("landuse", [B8.feature(3, B8.square, tags: [0, 0])])], keys: ["kind"], values: ["glacier"])
@@ -701,8 +716,8 @@ enum B8Contracts {
                 """)
                 try expect(out, #"[["landuse"], 1]"#, "landcover left out, landuse's glacier kept")
             }
-        },
-        Contract("B8-45", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-45", variants: ["reader", "writer"]) { variant in
             // roads: highway, major_road (trunk, primary; secondary and tertiary from zoom 9), minor_road …; no medium_road (Tiles v4)
             if variant == "reader" {
                 try expect(MapStyle.roads.map(\.kind), ["minor_road", "major_road", "highway"], "the road kinds styled")
@@ -723,8 +738,8 @@ enum B8Contracts {
                 try expect(kinds.isSubset(of: ["highway", "major_road", "minor_road", "other"]), "the pinned map's road kinds: \(kinds.sorted())")
                 try expect(kinds.contains("major_road") && kinds.contains("highway"), "highways and major roads drawn")
             }
-        },
-        Contract("B8-47", variants: ["reader", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-47", variants: ["reader", "writer"]) { variant in
             // min_zoom = the vendor's zoom + 1: 512 px zooms to 256 px logical zooms, the app's zoom (256 points a tile)
             if variant == "reader" {
                 try expect(WebMercator.worldSize(zoom: 0), 256, "the app's zoom: 256 points a tile")
@@ -762,13 +777,17 @@ enum B8Contracts {
                 """)
                 try expect(out, "[13]", "min_zoom kept as the vendor wrote it")
             }
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: Web Mercator, flat map and globe
 
-    static let mercator: [Contract] = [
-        Contract("B8-48", variants: ["flat", "globe"]) { variant in
+    static let mercator: [Contract] = makeMercator()
+
+    private static func makeMercator() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B8-48", variants: ["flat", "globe"]) { variant in
             // EPSG:3857: x = Rλ, y = R ln tan(π/4 + φ/2), in the unit square y = 1/2 − y/(2πR)
             for lat in [-60.0, 0, 30, 45, 80] {
                 let expected = 0.5 - log(tan(Double.pi / 4 + lat * .pi / 360)) / (2 * .pi)
@@ -785,8 +804,8 @@ enum B8Contracts {
                 try expect(hypot(p.x - q.x, p.y - q.y) < 1e-6, "the globe at the flat zoom places as Web Mercator: \(p) \(q)")
                 try expect(try B8.text("OfflineMap/GlobeShaders.swift").contains("return (1 - log(tan(lat) + 1 / cos(lat)) / PI) / 2;"), "the shader's formula")
             }
-        },
-        Contract("B8-49", variants: ["flat", "globe", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-49", variants: ["flat", "globe", "writer"]) { variant in
             // Inverse: φ = π/2 − 2 atan(e^(−y/R))
             let y = 0.2
             let expected = (Double.pi / 2 - 2 * atan(exp(-(0.5 - y) * 2 * .pi))) * 180 / .pi
@@ -803,8 +822,8 @@ enum B8Contracts {
                 let out = try B8.python(#"print(repr(b.tile_to_lat_lon(0, 0, 0, 4096, 0, 0.2 * 4096)[0]))"#)
                 try expect(abs((Double(out) ?? 0) - expected) < 1e-9, "the builder's latitude at y 0.2: \(out)")
             }
-        },
-        Contract("B8-50", variants: ["flat", "globe", "writer"]) { variant in
+        })
+        rows.append(Contract("B8-50", variants: ["flat", "globe", "writer"]) { variant in
             // A square world: y = ±π, φ = atan(sinh π) = 85.0511287798066°
             let limit = atan(sinh(Double.pi)) * 180 / .pi
             switch variant {
@@ -818,46 +837,50 @@ enum B8Contracts {
                 let out = try B8.python(#"h = open(written([(0, b"x")]), "rb").read(); print(json.dumps(struct.unpack("<4i", h[102:118])))"#)
                 try expect(out, "[-1800000000, -850511287, 1800000000, 850511287]", "the bounds, ±\(limit)° × 10⁷ cut")
             }
-        },
-        Contract("B8-51", variants: ["flat", "globe"]) { variant in
+        })
+        rows.append(Contract("B8-51", variants: ["flat", "globe"]) { variant in
             // The world 256 · 2^z wide
             let size = variant == "flat" ? WebMercator.worldSize(zoom: 3)
                 : GlobeProjection(camera: MapCamera(center: Coordinate(latitude: 0, longitude: 0), zoom: 3), size: CGSize(width: 800, height: 600)).worldSize
             try expect(size, 2048, "zoom 3")
-        },
-        Contract("B8-52", variants: ["globe"]) { _ in
+        })
+        rows.append(Contract("B8-52", variants: ["globe"]) { _ in
             // Scale factor sec φ; the sphere's circumference the world's width: R = w / 2π, at the flat zoom w / 2π · sec φ
             let size = CGSize(width: 960, height: 640)
             let far = GlobeProjection(camera: MapCamera(center: Coordinate(latitude: 40, longitude: 0), zoom: 2), size: size)
             try expect(abs(far.radius - far.worldSize / (2 * .pi)) < 1e-9, "far out: w / 2π")
             let flat = GlobeProjection(camera: MapCamera(center: Coordinate(latitude: 40, longitude: 0), zoom: GlobeProjection.flatZoom(for: size)), size: size)
             try expect(abs(flat.radius - flat.worldSize / (2 * .pi) / cos(40 * Double.pi / 180)) < 1e-6, "flat: w / 2π · sec 40°")
-        },
-        Contract("B8-53", variants: ["globe"]) { _ in
+        })
+        rows.append(Contract("B8-53", variants: ["globe"]) { _ in
             // The tiles end at ±85.05°: at the flat zoom the globe shows them there as the flat map does
             try await B8.polarBandMatches()
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: Astronomy
 
-    static let astronomy: [Contract] = [
-        Contract("B8-54") { _ in
+    static let astronomy: [Contract] = makeAstronomy()
+
+    private static func makeAstronomy() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B8-54") { _ in
             // JD 2440587.5 at 1970-01-01 0h UTC; NOAA's getJD for a calendar date
             try expect(Astronomy.julianDay(Date(timeIntervalSince1970: 0)), 2_440_587.5, "the Unix epoch")
             let date = ISO8601DateFormatter().date(from: "2024-06-20T00:00:00Z")!
             try expect(Astronomy.julianDay(date), B8.noaaJD(year: 2024, month: 6, day: 20), "NOAA's getJD, 2024-06-20")
-        },
-        Contract("B8-55") { _ in try B8.sunMatchesNOAA("Julian century (G)") },
-        Contract("B8-56") { _ in try B8.sunMatchesNOAA("geometric mean longitude (I)") },
-        Contract("B8-57") { _ in try B8.sunMatchesNOAA("geometric mean anomaly (J)") },
-        Contract("B8-58") { _ in try B8.sunMatchesNOAA("eccentricity (K)") },
-        Contract("B8-59") { _ in try B8.sunMatchesNOAA("equation of the centre (L)") },
-        Contract("B8-60") { _ in try B8.sunMatchesNOAA("true and apparent longitude (M, P)") },
-        Contract("B8-61") { _ in try B8.sunMatchesNOAA("obliquity (Q, R)") },
-        Contract("B8-62") { _ in try B8.sunMatchesNOAA("right ascension and declination (S, T)") },
-        Contract("B8-63") { _ in try B8.sunMatchesNOAA("equation of time (U, V)") },
-        Contract("B8-64") { _ in
+        })
+        rows.append(Contract("B8-55") { _ in try B8.sunMatchesNOAA("Julian century (G)") })
+        rows.append(Contract("B8-56") { _ in try B8.sunMatchesNOAA("geometric mean longitude (I)") })
+        rows.append(Contract("B8-57") { _ in try B8.sunMatchesNOAA("geometric mean anomaly (J)") })
+        rows.append(Contract("B8-58") { _ in try B8.sunMatchesNOAA("eccentricity (K)") })
+        rows.append(Contract("B8-59") { _ in try B8.sunMatchesNOAA("equation of the centre (L)") })
+        rows.append(Contract("B8-60") { _ in try B8.sunMatchesNOAA("true and apparent longitude (M, P)") })
+        rows.append(Contract("B8-61") { _ in try B8.sunMatchesNOAA("obliquity (Q, R)") })
+        rows.append(Contract("B8-62") { _ in try B8.sunMatchesNOAA("right ascension and declination (S, T)") })
+        rows.append(Contract("B8-63") { _ in try B8.sunMatchesNOAA("equation of time (U, V)") })
+        rows.append(Contract("B8-64") { _ in
             // The subsolar point: hour angle 0, lon = (720 − minutes − EoT) / 4
             for text in ["2024-06-20T20:51:00Z", "2026-01-03T06:00:00Z", "2025-09-22T12:00:00Z"] {
                 let date = ISO8601DateFormatter().date(from: text)!
@@ -868,8 +891,8 @@ enum B8Contracts {
                 let point = Astronomy.subsolarPoint(at: date)
                 try expect(abs(point.longitude - lon) < 1e-9 && abs(point.latitude - noaa.declination) < 1e-9, "\(text): \(point), NOAA \(noaa.declination), \(lon)")
             }
-        },
-        Contract("B8-65") { _ in
+        })
+        rows.append(Contract("B8-65") { _ in
             // ERFA gmst82 (IAU 1982), UT1 taken as UTC
             for jd in [2_451_545.0, 2_460_481.37, 2_440_587.5, 2_469_000.8] {
                 let erfa = B8.erfaGMST82(jd)
@@ -877,63 +900,68 @@ enum B8Contracts {
                 d = min(d, 360 - d)
                 try expect(d < 1e-6, "GMST at JD \(jd): \(Astronomy.siderealTime(julianDay: jd)), ERFA \(erfa)")
             }
-        },
-        Contract("B8-66") { _ in
+        })
+        rows.append(Contract("B8-66") { _ in
             // ERFA prec76 from J2000: ζ, z, θ
             for jd in [2_460_481.37, 2_415_020.0, 2_488_070.0] {
                 try expect(B8.maxDifference(Astronomy.precession(julianDay: jd), B8.erfaPmat76(jd)) < 1e-12, "precession at JD \(jd)")
             }
-        },
-        Contract("B8-67") { _ in
+        })
+        rows.append(Contract("B8-67") { _ in
             // R3(−z) · R2(θ) · R3(−ζ), with ERFA's rz and ry
             let a = 0.3
             try expect(B8.maxDifference(Astronomy.rotationZ(a), B8.erfaRz(a)) < 1e-15, "rz")
             try expect(B8.maxDifference(Astronomy.rotationY(a), B8.erfaRy(a)) < 1e-15, "ry")
             try expect(B8.maxDifference(Astronomy.precession(julianDay: 2_470_000), B8.erfaPmat76(2_470_000)) < 1e-12, "the product")
-        },
-        Contract("B8-68") { _ in
+        })
+        rows.append(Contract("B8-68") { _ in
             // Earth-fixed from J2000: R3(GMST) × precession
             let date = ISO8601DateFormatter().date(from: "2026-12-09T18:30:00Z")!
             let jd = Astronomy.julianDay(date)
             let expected = B8.erfaRz(B8.erfaGMST82(jd) * .pi / 180) * B8.erfaPmat76(jd)
             try expect(B8.maxDifference(Astronomy.celestialToEarth(at: date), expected) < 1e-9, "celestialToEarth")
-        },
-        Contract("B8-73") { _ in
+        })
+        rows.append(Contract("B8-73") { _ in
             // Meeus' chapter and equation numbers as GlobeMath.swift cites them (unverified: the book wasn't available)
             let source = try B8.text("OfflineMap/GlobeMath.swift")
             for cited in ["Algorithms, ch. 25 and 28", "(Meeus 12.4)", "(Meeus 21.2 to 21.4", "(Meeus 28.3"] {
                 try expect(source.contains(cited), "GlobeMath.swift cites \(cited)")
             }
-        },
-    ]
+        })
+        return rows
+    }
 
     // MARK: OSMF attribution
 
-    static let attribution: [Contract] = [
-        Contract("B8-69") { _ in
+    static let attribution: [Contract] = makeAttribution()
+
+    private static func makeAttribution() -> [Contract] {
+        var rows: [Contract] = []
+        rows.append(Contract("B8-69") { _ in
             // "© OpenStreetMap" (an accepted historical form), in a corner of the map
             try expect(try B8.text("OfflineMap/MapView.swift").contains(#"Text(verbatim: "© OpenStreetMap")"#), "the credit's words")
             try expect(try B8.text("OfflineMap/MapChrome.swift").contains(".overlay(alignment: .bottomTrailing) {\n                MapAttribution("), "in the bottom corner")
-        },
-        Contract("B8-70") { _ in
+        })
+        rows.append(Contract("B8-70") { _ in
             // A link to openstreetmap.org/copyright; the origin and licence reachable
             try expect(MapAttribution.copyrightPage.absoluteString, "https://www.openstreetmap.org/copyright", "the link")
             try expect(try B8.text("OfflineMap/MapView.swift").contains(#"Text("Map data © OpenStreetMap contributors")"#), "the credit in full")
-        },
-        Contract("B8-71") { _ in
+        })
+        rows.append(Contract("B8-71") { _ in
             // Collapsed after five seconds or on interaction; then an (i) in the corner
             let chrome = try B8.text("OfflineMap/MapChrome.swift"), view = try B8.text("OfflineMap/MapView.swift")
             try expect(chrome.contains("try? await Task.sleep(for: .seconds(5))\n            withAnimation(Motion.animation) { attributionCollapsed = true }"), "after 5 s")
             try expect(chrome.contains("surface(keepFree(in: size)) { withAnimation(Motion.animation) { attributionCollapsed = true } }"), "on the first interaction")
             try expect(view.contains(#"Image(systemName: "info.circle")"#), "the (i)")
-        },
-        Contract("B8-72") { _ in
+        })
+        rows.append(Contract("B8-72") { _ in
             // The guidelines have no "small map" rule: collapsing is allowed for every interactive map
             let view = try B8.text("OfflineMap/MapView.swift")
             try expect(!view.contains("small map"), "MapView.swift cites no small-map rule")
             try expect(view.contains("as they allow for every interactive map"), "it names the rule it follows")
-        },
-    ]
+        })
+        return rows
+    }
 }
 
 final class B8MapGlobeContractTests: XCTestCase {
