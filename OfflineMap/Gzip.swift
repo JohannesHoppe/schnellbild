@@ -8,14 +8,16 @@ import Foundation
 /// Two ways, for two kinds of reader:
 /// - `decompress`: all or nothing, as PMTiles stores its directories and
 ///   tiles. Nil for a frame that is cut short or malformed, or whose
-///   deflate data doesn't unpack to exactly its ISIZE (its CRC32 isn't
+///   deflate data doesn't unpack to exactly its ISIZE, or whose header sets
+///   a reserved flag bit (`reservedFlags`) (its CRC32 isn't
 ///   checked: the map's files are checked by SHA-256 when the app is
 ///   built); the map's readers take a tile refused so as missing. An ISIZE of 0 is an empty member
 ///   without its data being looked at (Compression's decoder gives nothing
 ///   for both an empty stream and a broken one).
 /// - `unpack`: as much as there is, for a picture (an SVGZ). A file cut
 ///   short or damaged gives what its deflate data unpacks to up to the
-///   damage, with what the CRC32 and ISIZE say about it (`Integrity`), so
+///   damage, with what the CRC32, ISIZE and the reserved flag bits say
+///   about it (`Integrity`), so
 ///   the picture shows as far as it decodes. Members that follow a whole
 ///   one are unpacked after it, as gzip(1) does; other bytes after a whole
 ///   member (zeros padding a block) are passed over.
@@ -29,7 +31,8 @@ public enum Gzip {
     public enum Integrity: Equatable, Sendable {
         /// The deflate stream ended, and its CRC32 and ISIZE match.
         case intact
-        /// The deflate stream is broken, or its CRC32 or ISIZE don't match.
+        /// The deflate stream is broken, its CRC32 or ISIZE don't match, or
+        /// a header sets a reserved flag bit.
         case damaged
         /// The bytes end before the deflate stream or the trailer does.
         case truncated
@@ -60,9 +63,18 @@ public enum Gzip {
         return p <= n ? p : nil
     }
 
+    /// FLG's bits 5 to 7, reserved: RFC 1952 2.3.1.2, "A compliant
+    /// decompressor must give an error indication if any reserved bit is
+    /// non-zero".
+    static let reservedFlags: UInt8 = 0xE0
+
+    private static func hasReservedFlags(_ bytes: UnsafeRawBufferPointer) -> Bool {
+        bytes.count > 3 && bytes[3] & reservedFlags != 0
+    }
+
     static func decompress(_ bytes: UnsafeRawBufferPointer) -> Data? {
         let n = bytes.count
-        guard n >= 18, let p = dataStart(bytes), p < n - 8 else { return nil }
+        guard n >= 18, !hasReservedFlags(bytes), let p = dataStart(bytes), p < n - 8 else { return nil }
         let size = bytes.le32(n - 4)
         guard size <= largestOutput else { return nil }
         if size == 0 { return Data() }
@@ -83,6 +95,9 @@ public enum Gzip {
 
     static func unpack(_ bytes: UnsafeRawBufferPointer) -> Unpacked? {
         guard var p = dataStart(bytes) else { return nil }
+        // A member whose header sets a reserved flag bit is unpacked all the
+        // same (the picture shows as far as it decodes) and flagged damaged
+        var reserved = hasReservedFlags(bytes)
         var data = Data()
         while true {
             let member = unpackMember(UnsafeRawBufferPointer(rebasing: bytes[p...]), limit: largestOutput - data.count)
@@ -90,10 +105,11 @@ public enum Gzip {
             // After a whole member, gzip(1) unpacks a member that follows
             // and passes over anything else (zeros padding a block, say):
             // the member read is whole either way
-            guard member.integrity == .intact, let next = member.next,
-                  let start = dataStart(UnsafeRawBufferPointer(rebasing: bytes[(p + next)...])) else {
-                return Unpacked(data: data, integrity: member.integrity)
+            let rest = member.next.map { UnsafeRawBufferPointer(rebasing: bytes[(p + $0)...]) }
+            guard member.integrity == .intact, let next = member.next, let rest, let start = dataStart(rest) else {
+                return Unpacked(data: data, integrity: reserved && member.integrity == .intact ? .damaged : member.integrity)
             }
+            reserved = reserved || hasReservedFlags(rest)
             p += next + start
         }
     }

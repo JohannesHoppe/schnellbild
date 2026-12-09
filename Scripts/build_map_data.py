@@ -150,6 +150,14 @@ def parse_header(b):
     return h
 
 
+def check_source_tiles(h):
+    """Raises unless the source's tiles are what the builder reads: Mapbox Vector Tiles (tile
+    type 1) in gzip (tile compression 2), PMTiles v3 §3.2."""
+    if h["tile_compression"] != 2 or h["tile_type"] != 1:
+        raise ValueError(f"source tiles of compression {h['tile_compression']} and type {h['tile_type']}: "
+                         "the builder reads gzip (2) Mapbox Vector Tiles (1)")
+
+
 def decompress(data, compression):
     if compression == 1:
         return data
@@ -1530,6 +1538,7 @@ def main():
     source = Source(env, args.cache, upstream=args.upstream)
     print(f"==> Source: {env['PROTOMAPS_URL']}" + ("" if args.upstream else f" (archived in {env['SOURCE_RELEASE_TAG']})"), file=sys.stderr)
     header, entries = source.entries(max(max_zoom, places_zoom))
+    check_source_tiles(header)
     # Each stored tile once (runs and duplicates point at the same bytes)
     stored = {}
     for tile_id, run, length, offset in entries:

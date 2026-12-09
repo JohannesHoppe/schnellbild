@@ -77,9 +77,10 @@ final class MapLink {
 /// `MapProxy`. Drag or two-finger scroll moves it; pinch, ⌘-scroll, double
 /// click and the + / − buttons zoom, from the whole world to about zoom 12.
 /// The map data's credit sits in a corner, as the OpenStreetMap Foundation's
-/// attribution guidelines allow for a small map: "© OpenStreetMap", which
-/// becomes an ⓘ after 5 s or the first move; the ⓘ shows the credit with
-/// a link to openstreetmap.org/copyright (the browser goes online).
+/// attribution guidelines (2021-06-25) ask of an interactive map:
+/// "© OpenStreetMap", which collapses into an ⓘ after 5 s or the first move,
+/// as they allow for every interactive map; the ⓘ shows the credit with a
+/// link to openstreetmap.org/copyright (the browser goes online).
 public struct MapView<Overlay: View>: View {
     @Binding var camera: MapCamera
     let markers: [MapMarker]
