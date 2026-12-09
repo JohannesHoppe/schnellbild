@@ -406,7 +406,11 @@ enum B8Contracts {
         })
         rows.append(Contract("B8-24", variants: ["decompress", "unpack"]) { variant in
             // FLG: FEXTRA (XLEN), FNAME, FCOMMENT (zero-terminated), FHCRC, in that order before the data
-            let fields = [0x03, 0x00, 0x41, 0x42, 0x43] + Array("a.svg".utf8) + [0] + Array("note".utf8) + [0] + [0x12, 0x34]
+            var fields: [UInt8] = [0x03, 0x00, 0x41, 0x42, 0x43]
+            fields += Array("a.svg".utf8)
+            fields += [0]
+            fields += Array("note".utf8)
+            fields += [0, 0x12, 0x34]
             let member = B8.member(B8.storedHello, flags: 4 | 8 | 16 | 2, fields: fields)
             try expect(B8.read(member, variant), "hello", "past FEXTRA, FNAME, FCOMMENT and FHCRC")
             if variant == "unpack" { try expect(Gzip.unpack(member)?.integrity, .intact, "intact") }
@@ -790,7 +794,8 @@ enum B8Contracts {
         rows.append(Contract("B8-48", variants: ["flat", "globe"]) { variant in
             // EPSG:3857: x = Rλ, y = R ln tan(π/4 + φ/2), in the unit square y = 1/2 − y/(2πR)
             for lat in [-60.0, 0, 30, 45, 80] {
-                let expected = 0.5 - log(tan(Double.pi / 4 + lat * .pi / 360)) / (2 * .pi)
+                let angle: Double = Double.pi / 4 + lat * Double.pi / 360
+                let expected: Double = 0.5 - log(tan(angle)) / (2 * Double.pi)
                 let actual = variant == "flat" ? Double(WebMercator.unitPoint(Coordinate(latitude: lat, longitude: 90)).y) : GlobeGeometry.mercatorY(lat)
                 try expect(abs(actual - expected) < 1e-12, "y at \(lat)°: \(actual), the source \(expected)")
             }
@@ -808,7 +813,9 @@ enum B8Contracts {
         rows.append(Contract("B8-49", variants: ["flat", "globe", "writer"]) { variant in
             // Inverse: φ = π/2 − 2 atan(e^(−y/R))
             let y = 0.2
-            let expected = (Double.pi / 2 - 2 * atan(exp(-(0.5 - y) * 2 * .pi))) * 180 / .pi
+            let power: Double = -(0.5 - y) * 2 * Double.pi
+            let radians: Double = Double.pi / 2 - 2 * atan(exp(power))
+            let expected: Double = radians * 180 / Double.pi
             switch variant {
             case "flat":
                 try expect(abs(WebMercator.coordinate(unit: CGPoint(x: 0.5, y: y)).latitude - expected) < 1e-9, "latitude at y 0.2")
@@ -850,7 +857,9 @@ enum B8Contracts {
             let far = GlobeProjection(camera: MapCamera(center: Coordinate(latitude: 40, longitude: 0), zoom: 2), size: size)
             try expect(abs(far.radius - far.worldSize / (2 * .pi)) < 1e-9, "far out: w / 2π")
             let flat = GlobeProjection(camera: MapCamera(center: Coordinate(latitude: 40, longitude: 0), zoom: GlobeProjection.flatZoom(for: size)), size: size)
-            try expect(abs(flat.radius - flat.worldSize / (2 * .pi) / cos(40 * Double.pi / 180)) < 1e-6, "flat: w / 2π · sec 40°")
+            let secant: Double = 1 / cos(40 * Double.pi / 180)
+            let flatRadius: Double = flat.worldSize / (2 * Double.pi) * secant
+            try expect(abs(flat.radius - flatRadius) < 1e-6, "flat: w / 2π · sec 40°")
         })
         rows.append(Contract("B8-53", variants: ["globe"]) { _ in
             // The tiles end at ±85.05°: at the flat zoom the globe shows them there as the flat map does
@@ -1248,21 +1257,26 @@ enum B8 {
     static func noaaSun(_ jd: Double) -> NOAASun {
         func rad(_ d: Double) -> Double { d * .pi / 180 }
         func deg(_ r: Double) -> Double { r * 180 / .pi }
-        let g = (jd - 2_451_545) / 36_525
-        let i = (280.46646 + g * (36000.76983 + g * 0.0003032)).truncatingRemainder(dividingBy: 360)
-        let iMod = i < 0 ? i + 360 : i
-        let j = 357.52911 + g * (35999.05029 - 0.0001537 * g)
-        let k = 0.016708634 - g * (0.000042037 + 0.0000001267 * g)
-        let l = sin(rad(j)) * (1.914602 - g * (0.004817 + 0.000014 * g)) + sin(rad(2 * j)) * (0.019993 - 0.000101 * g) + sin(rad(3 * j)) * 0.000289
-        let m = iMod + l
-        let p = m - 0.00569 - 0.00478 * sin(rad(125.04 - 1934.136 * g))
-        let q = 23 + (26 + (21.448 - g * (46.815 + g * (0.00059 - g * 0.001813))) / 60) / 60
-        let r = q + 0.00256 * cos(rad(125.04 - 1934.136 * g))
-        let s = deg(atan2(cos(rad(r)) * sin(rad(p)), cos(rad(p))))   // the spreadsheet's ATAN2(x; y)
-        let t = deg(asin(sin(rad(r)) * sin(rad(p))))
-        let u = tan(rad(r / 2)) * tan(rad(r / 2))
-        let v = 4 * deg(u * sin(2 * rad(iMod)) - 2 * k * sin(rad(j)) + 4 * k * u * sin(rad(j)) * cos(2 * rad(iMod))
-                        - 0.5 * u * u * sin(4 * rad(iMod)) - 1.25 * k * k * sin(2 * rad(j)))
+        let g: Double = (jd - 2_451_545) / 36_525
+        let i: Double = (280.46646 + g * (36000.76983 + g * 0.0003032)).truncatingRemainder(dividingBy: 360)
+        let iMod: Double = i < 0 ? i + 360 : i
+        let j: Double = 357.52911 + g * (35999.05029 - 0.0001537 * g)
+        let k: Double = 0.016708634 - g * (0.000042037 + 0.0000001267 * g)
+        let l1: Double = sin(rad(j)) * (1.914602 - g * (0.004817 + 0.000014 * g))
+        let l2: Double = sin(rad(2 * j)) * (0.019993 - 0.000101 * g)
+        let l3: Double = sin(rad(3 * j)) * 0.000289
+        let l: Double = l1 + l2 + l3
+        let m: Double = iMod + l
+        let p: Double = m - 0.00569 - 0.00478 * sin(rad(125.04 - 1934.136 * g))
+        let q: Double = 23 + (26 + (21.448 - g * (46.815 + g * (0.00059 - g * 0.001813))) / 60) / 60
+        let r: Double = q + 0.00256 * cos(rad(125.04 - 1934.136 * g))
+        let s: Double = deg(atan2(cos(rad(r)) * sin(rad(p)), cos(rad(p))))   // the spreadsheet's ATAN2(x; y)
+        let t: Double = deg(asin(sin(rad(r)) * sin(rad(p))))
+        let u: Double = tan(rad(r / 2)) * tan(rad(r / 2))
+        let v1: Double = u * sin(2 * rad(iMod)) - 2 * k * sin(rad(j))
+        let v2: Double = 4 * k * u * sin(rad(j)) * cos(2 * rad(iMod))
+        let v3: Double = 0.5 * u * u * sin(4 * rad(iMod)) + 1.25 * k * k * sin(2 * rad(j))
+        let v: Double = 4 * deg(v1 + v2 - v3)
         return NOAASun(declination: t, rightAscension: s < 0 ? s + 360 : s, eot: v)
     }
 

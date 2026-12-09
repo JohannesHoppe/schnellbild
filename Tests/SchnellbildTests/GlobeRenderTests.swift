@@ -220,7 +220,12 @@ final class GlobeRenderTests: XCTestCase {
             let (image, _) = try XCTUnwrap(r.snapshot(scene, scale: 1))
             try save(image, "globe-blended-air-\(zoom)-\(pitch)")
             let px = pixels(image)
-            return (0..<(px.count / 4)).filter { Int(px[$0 * 4 + 2]) >= 140 && Int(px[$0 * 4 + 2]) > Int(px[$0 * 4]) + 90 }.count
+            var count = 0
+            for pixel in 0..<(px.count / 4) {
+                let red = Int(px[pixel * 4]), blue = Int(px[pixel * 4 + 2])
+                if blue >= 140 && blue > red + 90 { count += 1 }
+            }
+            return count
         }
         XCTAssertGreaterThan(try rimPixels(0.5, 0), 100, "the rim around the whole Earth, straight down")
         for (zoom, pitch) in [(2.0, 4.0), (4.0, 8.0), (8.0, 30.0)] {

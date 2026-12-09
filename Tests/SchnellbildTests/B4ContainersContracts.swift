@@ -175,7 +175,10 @@ enum B4Contracts {
                 try expect(frames.map(\.time), [960, 1040], "signed relative times")
                 try expect(frames.map(\.keyframe), [true, false], "the keyframe bit")
             } else {
-                let block = [0x81] + withUnsafeBytes(of: Int16(-500).bigEndian, Array.init) + [0x80] + Array("ONE".utf8)
+                var block: [UInt8] = [0x81]
+                block += withUnsafeBytes(of: Int16(-500).bigEndian, Array.init)
+                block += [0x80]
+                block += Array("ONE".utf8)
                 let body = B4.info() + B4.subtitleTracks() + B4.cluster(1000, B4.el(0xA3, block))
                 try expect(B4.lines(B4.mkv(body), 0, 5).first?.start, 0.5, "a negative relative time")
             }
@@ -529,18 +532,24 @@ enum B4Contracts {
             let sps = B4.nal(0x67, B4.bits(["01000010", "00000000", "00011110", "1", "1", "1", "1", "010", "0", "0001000", "00110", "1", "1"].joined()))
             let aud = B4.nal(0x09, [0xF0])
             // Several access units in one PES (the PTS is the first's)
-            let several = try index(B4.split(B4.pes(pts: 0, aud + sps + B4.nal(0x65, [0x88, 0x84]))) + B4.split(B4.pes(pts: 3600, aud + B4.nal(0x41, [0x9A]) + aud + B4.nal(0x41, [0x9B])))
-                                    + B4.split(B4.pes(pts: 10800, aud + B4.nal(0x41, [0x9C]))))
+            let idr: [UInt8] = aud + sps + B4.nal(0x65, [0x88, 0x84])
+            let twoUnits: [UInt8] = aud + B4.nal(0x41, [0x9A]) + aud + B4.nal(0x41, [0x9B])
+            let third: [UInt8] = aud + B4.nal(0x41, [0x9C])
+            var severalPackets: [B4.Packet] = B4.split(B4.pes(pts: 0, idr))
+            severalPackets += B4.split(B4.pes(pts: 3600, twoUnits))
+            severalPackets += B4.split(B4.pes(pts: 10800, third))
+            let several = try index(severalPackets)
             try expect(several.map(\.time), [0, 3600, 7200, 10800], "each access unit a frame, the second of a PES a frame's time later")
-            let second = try TransportIndex(B4.Reader(B4.ts(variant, B4.tables() + B4.split(B4.pes(pts: 0, aud + sps + B4.nal(0x65, [0x88, 0x84])))
-                                                             + B4.split(B4.pes(pts: 3600, aud + B4.nal(0x41, [0x9A]) + aud + B4.nal(0x41, [0x9B])))
-                                                             + B4.split(B4.pes(pts: 10800, aud + B4.nal(0x41, [0x9C]))))))
+            let second = try TransportIndex(B4.Reader(B4.ts(variant, B4.tables() + severalPackets)))
             let frames = try second.frames(inChunk: 0)
             // (from its start code 00 00 01: a four-byte one's leading zero ends the unit before)
-            try expect(try second.annexB(of: frames[2]), Array((aud + B4.nal(0x41, [0x9B])).dropFirst()), "the second unit's data alone")
+            let secondUnit: [UInt8] = aud + B4.nal(0x41, [0x9B])
+            try expect(try second.annexB(of: frames[2]), Array(secondUnit.dropFirst()), "the second unit's data alone")
             // A whole frame in a PES without a PTS
-            let untimed = try index(B4.split(B4.pes(pts: 0, aud + sps + B4.nal(0x65, [0x88, 0x84]))) + B4.split(B4.pes(pts: 3600, aud + B4.nal(0x41, [0x9A])))
-                                    + B4.split(B4.pes(pts: nil, aud + B4.nal(0x41, [0x9B]))))
+            var untimedPackets: [B4.Packet] = B4.split(B4.pes(pts: 0, idr))
+            untimedPackets += B4.split(B4.pes(pts: 3600, aud + B4.nal(0x41, [0x9A])))
+            untimedPackets += B4.split(B4.pes(pts: nil, secondUnit))
+            let untimed = try index(untimedPackets)
             try expect(untimed.map(\.time), [0, 3600, 7200], "a PES without a PTS holding a frame")
             // A field pair (H.264 field pictures: field_pic_flag, opposite bottom_field_flag, the same frame_num) stays one frame
             let fieldSPS = B4.nal(0x67, B4.bits(["01001101", "00000000", "00011110", "1", "1", "1", "1", "010", "0", "0001000", "00110", "0", "1"].joined()))
@@ -593,7 +602,10 @@ enum B4Contracts {
             try expect(MP4Boxes.boxes(in: free + toEnd, 0..<(free.count + toEnd.count)).map(\.type), ["free"], "size 0 within a box ends its level")
             let large: [UInt8] = [0, 0, 0, 1] + Array("free".utf8) + [0, 0, 0, 0, 0, 0, 0, 12] + [0, 0, 0, 0]
             try expect(MP4Boxes.boxes(in: large, 0..<large.count).isEmpty, true, "a 64-bit size smaller than 16")
-            let file = B4.box("ftyp", Array("isom".utf8) + [0, 0, 0, 0]) + [0, 0, 0, 0] + Array("mdat".utf8) + [1, 2, 3]
+            var file: [UInt8] = B4.box("ftyp", Array("isom".utf8) + [0, 0, 0, 0])
+            file += [0, 0, 0, 0]
+            file += Array("mdat".utf8)
+            file += [1, 2, 3]
             try expect(MP4Boxes.read(MemoryBytes(file)) != nil, "a top-level mdat of size 0")
         })
         rows.append(Contract("B4-57", variants: movies) { _ in
@@ -635,7 +647,12 @@ enum B4Contracts {
         rows.append(Contract("B4-60", variants: ["MP4", "QT"]) { _ in
             // ©xyz: a 16-bit length of the text alone (Android's MPEG4Writer writes 0x0012 for 18 bytes; FFmpeg reads it so), a language, the text
             let text = Array("+48.8584+002.2945/".utf8)
-            let box = B4.box("\u{A9}xyz", B4.be(UInt64(text.count), 2) + [0x15, 0xC7] + text + [0, 4, 0x15, 0xC7] + Array("abcd".utf8))
+            var payload: [UInt8] = B4.be(UInt64(text.count), 2)
+            payload += [0x15, 0xC7]
+            payload += text
+            payload += [0, 4, 0x15, 0xC7]
+            payload += Array("abcd".utf8)
+            let box = B4.box("\u{A9}xyz", payload)
             let location = MP4Boxes.userDataLocation(box, MP4Boxes.boxes(in: box, 0..<box.count)[0])
             try expect(location.map { [$0.point.latitude, $0.point.longitude] }, [48.8584, 2.2945], "the first string alone")
         })
@@ -719,11 +736,17 @@ enum B4Contracts {
         rows.append(Contract("B4-71", variants: ["fMP4"]) { _ in
             // mfro at the end gives the mfra's size; tfra entries: time and moof offset (4 / 8 bytes) and three sized fields
             let moof = B4.box("moof", [0])
-            let lead = B4.box("ftyp", Array("iso6".utf8) + [0, 0, 0, 0]) + B4.box("moov", []) + moof
+            var lead: [UInt8] = B4.box("ftyp", Array("iso6".utf8) + [0, 0, 0, 0])
+            lead += B4.box("moov", [])
+            lead += moof
             let last = UInt64(lead.count)
-            let file = lead + moof
-            let tfra = B4.box("tfra", [1, 0, 0, 0] + B4.be(1, 4) + B4.be(0, 4) + B4.be(1, 4) + B4.be(0, 8) + B4.be(last, 8) + [1, 1, 1])
-            let mfra = B4.box("mfra", tfra + B4.box("mfro", [0, 0, 0, 0] + B4.be(UInt64(8 + tfra.count + 16), 4)))
+            let file: [UInt8] = lead + moof
+            var entry: [UInt8] = [1, 0, 0, 0]
+            for (value, width) in [(UInt64(1), 4), (0, 4), (1, 4), (0, 8), (last, 8)] { entry += B4.be(value, width) }
+            entry += [1, 1, 1]
+            let tfra: [UInt8] = B4.box("tfra", entry)
+            let mfroPayload: [UInt8] = [0, 0, 0, 0] + B4.be(UInt64(8 + tfra.count + 16), 4)
+            let mfra: [UInt8] = B4.box("mfra", tfra + B4.box("mfro", mfroPayload))
             try expect(MP4Boxes.lastFragment(MemoryBytes(file + mfra), after: UInt64(lead.count - moof.count)), last, "the last moof")
         })
         rows.append(Contract("B4-72", variants: ["MP4", "3GP"]) { _ in
@@ -976,7 +999,11 @@ enum B4 {
     }
 
     static func simpleVideo() -> [Packet] {
-        tables() + split(pes(pts: 0, nal(0x65, [0x88]))) + split(pes(pts: 3600, nal(0x41, [0x9A]))) + split(pes(pts: 7200, nal(0x41, [0x9A])))
+        var packets: [Packet] = tables()
+        packets += split(pes(pts: 0, nal(0x65, [0x88])))
+        packets += split(pes(pts: 3600, nal(0x41, [0x9A])))
+        packets += split(pes(pts: 7200, nal(0x41, [0x9A])))
+        return packets
     }
 
     // MARK: Boxes
@@ -1002,8 +1029,13 @@ enum B4 {
         let deltas = times ?? [(UInt32(samples.count), 1000)]
         let stts = full("stts", be(UInt64(deltas.count), 4) + deltas.flatMap { be(UInt64($0.0), 4) + be(UInt64($0.1), 4) })
         let stbl = box("stbl", stsd + stts + stsc + stsz + stco)
-        let mdhd = mdhdVersion == 1 ? full("mdhd", version: 1, be(0, 8) + be(0, 8) + be(UInt64(timescale), 4) + be(duration, 8) + [0, 0, 0, 0])
-                                    : full("mdhd", be(0, 4) + be(0, 4) + be(UInt64(timescale), 4) + be(duration, 4) + [0, 0, 0, 0])
+        let wide = mdhdVersion == 1 ? 8 : 4
+        var mdhdPayload: [UInt8] = be(0, wide)
+        mdhdPayload += be(0, wide)
+        mdhdPayload += be(UInt64(timescale), 4)
+        mdhdPayload += be(duration, wide)
+        mdhdPayload += [0, 0, 0, 0]
+        let mdhd = mdhdVersion == 1 ? full("mdhd", version: 1, mdhdPayload) : full("mdhd", mdhdPayload)
         let hdlr = full("hdlr", be(0, 4) + Array(handler.utf8) + [UInt8](repeating: 0, count: 12))
         let mdia = box("mdia", mdhd + hdlr + box("minf", stbl))
         let tkhd = tkhdVersion == 1 ? full("tkhd", version: 1, be(0, 8) + be(0, 8) + be(UInt64(trackID), 4) + [UInt8](repeating: 0, count: 64))

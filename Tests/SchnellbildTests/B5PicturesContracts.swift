@@ -688,8 +688,14 @@ enum B5Contracts {
         })
         // stand-alone markers (TEM, RSTm, SOI, EOI) have no length; fill bytes FF
         rows.append(Contract("B5-78") { _ in
-            try expect(IntegrityCheck.jpegScanStart(MemoryBytes(soi + soi + [0xFF, 0xFF, 0xD0] + scan)), 2 + 2 + 3 + 4, "SOI, fill, RST0 then SOS")
-            try expect(IntegrityCheck.jpegScanStart(MemoryBytes(soi + [0xFF, 0x01] + eoi + scan)), 2 + 2 + 2 + 4, "TEM and EOI")
+            var fill: [UInt8] = soi + soi
+            fill += [0xFF, 0xFF, 0xD0]
+            fill += scan
+            try expect(IntegrityCheck.jpegScanStart(MemoryBytes(fill)), 11, "SOI, fill, RST0 then SOS: 2 + 2 + 3 + 4")
+            var tem: [UInt8] = soi + [0xFF, 0x01]
+            tem += eoi
+            tem += scan
+            try expect(IntegrityCheck.jpegScanStart(MemoryBytes(tem)), 10, "TEM and EOI: 2 + 2 + 2 + 4")
         })
         // FF in entropy-coded data is stuffed with 00: no EOI inside the scan; an EOI before it is a thumbnail's
         rows.append(Contract("B5-79") { _ in

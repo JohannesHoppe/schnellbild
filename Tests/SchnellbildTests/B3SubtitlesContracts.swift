@@ -193,13 +193,18 @@ enum B3Contracts {
             try expect(hd.top, 720 - 28 - 72 * 0.04 + 1, "measured +1")
         })
         rows.append(Contract("B3-20", variants: ["srt"]) { _ in
-            try expect(hd.middle, 360 + (0.06 * cos(CGFloat.pi / 4) * 72 + 2.132) / 2, "measured 2.132")
+            let shadow: CGFloat = 0.06 * cos(CGFloat.pi / 4) * 72
+            let middle: CGFloat = 360 + (shadow + 2.132) / 2
+            try expect(hd.middle, middle, "measured 2.132")
         })
         rows.append(Contract("B3-21", variants: ["srt"]) { _ in
             try expect(hd.left, 51 + 72 * 0.04, "margin, then the outline")
         })
         rows.append(Contract("B3-22", variants: ["srt"]) { _ in
-            try expect(hd.right, 1280 - 51 - 72 * 0.04 - 0.06 * cos(CGFloat.pi / 4) * 72 - 1.624, "measured 1.624")
+            let outline: CGFloat = 72 * 0.04
+            let shadow: CGFloat = 0.06 * cos(CGFloat.pi / 4) * 72
+            let right: CGFloat = 1280 - 51 - outline - shadow - 1.624
+            try expect(hd.right, right, "measured 1.624")
         })
         rows.append(Contract("B3-23", variants: ["srt", "tx3g"]) { _ in
             let inks = [CGRect(x: 2, y: -5, width: 100, height: 40), CGRect(x: 1, y: -10, width: 60, height: 50)]

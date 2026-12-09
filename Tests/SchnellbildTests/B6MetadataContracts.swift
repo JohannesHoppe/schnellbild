@@ -237,8 +237,10 @@ private extension B6Contracts {
             let ftyp = Make.box("ftyp", Array("mp41".utf8) + [0, 0, 0, 0])
             let mdat = Make.box("mdat", [UInt8](repeating: 0, count: 16))
             let created = UInt32(1_717_243_200 + 2_082_844_800)
-            let mvhd = Make.box("mvhd", [0, 0, 0, 0] + Make.be32(created) + Make.be32(created) + Make.be32(1_000) + Make.be32(1_000)
-                                + [UInt8](repeating: 0, count: 80))
+            var mvhdPayload: [UInt8] = [0, 0, 0, 0]
+            for value in [created, created, 1_000, 1_000] { mvhdPayload += Make.be32(value) }
+            mvhdPayload += [UInt8](repeating: 0, count: 80)
+            let mvhd = Make.box("mvhd", mvhdPayload)
             let full: [UInt8] = [0, 0, 0, 0]
             let stsd = Make.box("stsd", full + Make.be32(1) + Make.box("gpmd", [UInt8](repeating: 0, count: 8)))
             let table = Make.box("stbl", stsd + Make.box("stsz", full + Make.be32(16) + Make.be32(1))

@@ -42,7 +42,11 @@ enum ExifJPEG {
         var tiff: [UInt8] = Array("MM".utf8) + [0, 42] + be32(8) + ifd(first, at: 8)
         if !exif.isEmpty { tiff += ifd(exif, at: exifAt) }
         if !gps.isEmpty { tiff += ifd(gps, at: gpsAt) }
-        let segment: [UInt8] = [0xFF, 0xE1] + be16(2 + 6 + tiff.count) + Array("Exif".utf8) + [0, 0] + tiff
+        var segment: [UInt8] = [0xFF, 0xE1]
+        segment += be16(2 + 6 + tiff.count)
+        segment += Array("Exif".utf8)
+        segment += [0, 0]
+        segment += tiff
         jpeg.insert(contentsOf: segment, at: 2)
         return jpeg
     }
