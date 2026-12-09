@@ -412,7 +412,15 @@ enum EmbeddedPreview {
         if components == 2 || components == 4 {
             // Cn, Typ (0 colour, 1 opacity), Asoc (the colour's number, 0 the whole picture)
             let colours = components - 1
-            let channels = (0..<colours).flatMap { u16($0) + u16(0) + u16($0 + 1) } + u16(colours) + u16(1) + u16(0)
+            var channels: [UInt8] = []
+            for colour in 0..<colours {
+                channels += u16(colour)
+                channels += u16(0)
+                channels += u16(colour + 1)
+            }
+            channels += u16(colours)
+            channels += u16(1)
+            channels += u16(0)
             header += box("cdef", u16(components) + channels)
         }
         var file = box("jP  ", [0x0D, 0x0A, 0x87, 0x0A]) + box("ftyp", Array("jp2 ".utf8) + u32(0) + Array("jp2 ".utf8))
