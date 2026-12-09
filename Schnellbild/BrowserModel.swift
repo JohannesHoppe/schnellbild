@@ -6407,7 +6407,15 @@ final class BrowserModel: ObservableObject {
             foldersChanged(damaged.flatMap { FileChange.removed($0).affectedFolders })
             let holders = damaged.map { $0.deletingLastPathComponent() }
             notifyFolderChanges(holders)
-            if shows(any: holders) { refresh(changed: holders) }
+            // The folder shown read again in place (`relist`: the listing,
+            // selection and scroll position stay while it reads), not loaded
+            // anew, which empties the listing until it has read it
+            if let folderPath, !isFiltering, deep == nil,
+               holders.contains(where: { Self.canonicalPath($0) == folderPath }) {
+                relist(force: true)
+            } else if shows(any: holders) {
+                refresh(changed: holders)
+            }
         }
         if !failures.isEmpty { fileActions.report(TransferFailure(failures: failures)) }
         Self.testLog("\(Date().timeIntervalSince1970) moved \(undoParts.count) into \(folder.lastPathComponent): \(outcomes.flatMap(\.done).map(\.from.lastPathComponent))")
