@@ -52,7 +52,7 @@ final class SubtitleLinesTests: XCTestCase {
     }
 
     func testTextWithoutTags() {
-        XCTAssertEqual(SubtitleReader.plainText("<i>Hello</i>\r\n<font color=\"red\">you</font>"), ["Hello", "you"])
+        XCTAssertEqual(SubtitleReader.subRipText("<i>Hello</i>\r\n<font color=\"red\">you</font>"), ["Hello", "you"])
         XCTAssertEqual(ASSText.parse("{\\i1}Hello{\\i0}\\Nyou\\hthere", style: nil, in: script).text, ["Hello", "you\u{00A0}there"])
     }
 
@@ -60,25 +60,30 @@ final class SubtitleLinesTests: XCTestCase {
     func testManyUnclosedBlocksAndTagsReadFast() {
         let blocks = String(repeating: "{\\", count: 100_000), tags = String(repeating: "<", count: 100_000)
         let started = Date()
-        XCTAssertEqual(SubtitleReader.plainText(blocks).first?.count, 200_000)
-        XCTAssertEqual(SubtitleReader.plainText(tags + ">").first?.count, 100_001)
+        XCTAssertEqual(SubtitleReader.subRipText(blocks).first?.count, 200_000)
+        XCTAssertEqual(SubtitleReader.subRipText(tags + ">").first?.count, 100_001)
         XCTAssertNil(SubtitleReader.subRipAlignment(blocks))
         XCTAssertLessThan(Date().timeIntervalSince(started), 2)
     }
 
     /// SubRip with ASS's override blocks, and `<` that opens no tag.
     func testSubRipTextWithoutTagsAndBlocks() {
-        XCTAssertEqual(SubtitleReader.plainText("{\\an8}Sign text"), ["Sign text"])
-        XCTAssertEqual(SubtitleReader.plainText("{\\i1}a{\\i0} b"), ["a b"])
-        XCTAssertEqual(SubtitleReader.plainText("I <3 you"), ["I <3 you"])
-        XCTAssertEqual(SubtitleReader.plainText("a < b and c > d"), ["a < b and c > d"])
-        XCTAssertEqual(SubtitleReader.plainText("{not a block} <"), ["{not a block} <"])
-        XCTAssertEqual(SubtitleReader.plainText("<b>bold</b> and <font color=\"#ff0000\">red</font>"), ["bold and red"])
+        XCTAssertEqual(SubtitleReader.subRipText("{\\an8}Sign text"), ["Sign text"])
+        XCTAssertEqual(SubtitleReader.subRipText("{\\i1}a{\\i0} b"), ["a b"])
+        XCTAssertEqual(SubtitleReader.subRipText("I <3 you"), ["I <3 you"])
+        // subsdec takes "< b" for the tag <b> (spaces may follow `<`) and skips to its `>`
+        XCTAssertEqual(SubtitleReader.subRipText("a < b and c > d"), ["a  d"])
+        XCTAssertEqual(SubtitleReader.subRipText("a <span>b</span> <x>c"), ["a b <x>c"], "closed: hidden; not: shown")
+        XCTAssertEqual(SubtitleReader.subRipText("a<br>b<BR/>c"), ["a", "b", "c"])
+        XCTAssertEqual(SubtitleReader.subRipText("{y:i}a{c:$0000ff}b"), ["ab"], "MicroDVD's blocks")
+        XCTAssertEqual(SubtitleReader.subRipText("a\\Hb"), ["a\u{00A0}b"])
+        XCTAssertEqual(SubtitleReader.subRipText("{not a block} <"), ["{not a block} <"])
+        XCTAssertEqual(SubtitleReader.subRipText("<b>bold</b> and <font color=\"#ff0000\">red</font>"), ["bold and red"])
         // SSA's escapes, as VLC's subsdec reads SubRip: \N and \n break the line, \h a space that doesn't
-        XCTAssertEqual(SubtitleReader.plainText("Hello\\NWorld", escapes: true), ["Hello", "World"])
-        XCTAssertEqual(SubtitleReader.plainText("Hello\\nWorld", escapes: true), ["Hello", "World"])
-        XCTAssertEqual(SubtitleReader.plainText("a\\hb", escapes: true), ["a\u{00A0}b"])
-        XCTAssertEqual(SubtitleReader.plainText("Hello\\NWorld"), ["Hello\\NWorld"], "3GPP text keeps them")
+        XCTAssertEqual(SubtitleReader.subRipText("Hello\\NWorld"), ["Hello", "World"])
+        XCTAssertEqual(SubtitleReader.subRipText("Hello\\nWorld"), ["Hello", "World"])
+        XCTAssertEqual(SubtitleReader.subRipText("a\\hb"), ["a\u{00A0}b"])
+        XCTAssertEqual(SubtitleReader.timedText("Hello\\NWorld"), ["Hello\\NWorld"], "3GPP text keeps them")
     }
 
     /// An ASS line's text is what the overlay draws: one parser for both.
@@ -92,16 +97,18 @@ final class SubtitleLinesTests: XCTestCase {
     }
 
     func testASSColours() {
-        XCTAssertEqual(ASSStyles.colour("&H00FFFFFF"), ASSStyles.RGBA(r: 1, g: 1, b: 1, a: 1))
-        XCTAssertEqual(ASSStyles.colour("&H000000FF")?.r, 1)
-        XCTAssertEqual(ASSStyles.colour("&H80000000")?.a ?? 0, 1 - 128.0 / 255, accuracy: 0.001)
+        XCTAssertEqual(ASSStyles.headerColour("&H00FFFFFF"), ASSStyles.RGBA(r: 1, g: 1, b: 1, a: 1))
+        XCTAssertEqual(ASSStyles.headerColour("&H000000FF").r, 1)
+        XCTAssertEqual(ASSStyles.headerColour("&H80000000").a, 1 - 128.0 / 255, accuracy: 0.001)
         // A signed decimal colour, modulo 2³² as libass reads it: -2147483640 is &H80000008
-        XCTAssertEqual(ASSStyles.colour("-2147483640"), ASSStyles.colour("&H80000008"))
+        XCTAssertEqual(ASSStyles.headerColour("-2147483640"), ASSStyles.headerColour("&H80000008"))
+        XCTAssertEqual(ASSStyles.headerColour("0x000000FF").r, 1, "0x is hexadecimal too")
     }
 
     /// Style values libass reads otherwise than the obvious way: a
-    /// Fontsize of 0 or below is none, SSA's outline is its BackColour,
-    /// and ScaledBorderAndShadow says whether outlines scale.
+    /// Fontsize as it is written, SSA's outline in its BackColour with
+    /// AlphaLevel's alpha and the shadow at half, and ScaledBorderAndShadow
+    /// off unless the script says.
     func testASSStyleFieldsAsLibassReadsThem() {
         let v4 = ASSStyles.parse("""
             [Script Info]
@@ -111,12 +118,13 @@ final class SubtitleLinesTests: XCTestCase {
             Style: Default,Arial,0,&H00FFFFFF,&H000000FF,&H0000FF00,&H40FF0000
             Style: Small,Arial,-18,&H00FFFFFF,&H000000FF,&H0000FF00,&H40FF0000
             """)
-        XCTAssertEqual(v4.style("Default").size, ASSStyles.Style().size)
-        XCTAssertEqual(v4.style("Small").size, ASSStyles.Style().size)
-        XCTAssertEqual(v4.style("Default").outlineColour, ASSStyles.colour("&H40FF0000"))
+        XCTAssertEqual(v4.style("Default").size, 0)
+        XCTAssertEqual(v4.style("Small").size, -18)
+        XCTAssertEqual(v4.style("Default").outlineColour, ASSStyles.headerColour("&H00FF0000"))
+        XCTAssertEqual(v4.style("Default").back, ASSStyles.headerColour("&H80FF0000"))
         XCTAssertFalse(v4.scaledBorderAndShadow)
-        XCTAssertTrue(script.scaledBorderAndShadow, "a script that doesn't say")
-        XCTAssertEqual(script.style("Default").outlineColour, ASSStyles.colour("&H00000000"), "V4+ keeps its own")
+        XCTAssertFalse(script.scaledBorderAndShadow, "a script that doesn't say: libass's 0")
+        XCTAssertEqual(script.style("Default").outlineColour, ASSStyles.headerColour("&H00000000"), "V4+ keeps its own")
     }
 
     // MARK: ASS override tags
@@ -136,20 +144,18 @@ final class SubtitleLinesTests: XCTestCase {
         XCTAssertEqual(script.playResX, 1280)
         XCTAssertEqual(script.playResY, 720)
         let sign = script.style("Sign")
-        XCTAssertEqual(sign.alignment, 8)
+        XCTAssertEqual(sign.alignment, 6, "numpad 8: top (4), centre (2)")
         XCTAssertEqual(sign.marginL, 10)
-        XCTAssertTrue(sign.bold)
+        XCTAssertEqual(sign.bold, 1)
         // libass's defaults: PlayResX from PlayResY (4:3) and the other way round
         XCTAssertEqual(ASSStyles.parse("[Script Info]\nPlayResY: 720").playResX, 960)
         XCTAssertEqual(ASSStyles.parse("[Script Info]\nPlayResX: 640").playResY, 480)
         XCTAssertEqual(ASSStyles.parse("").playResX, 384)
-        // SSA's alignments: 5 top left, 10 middle centre
-        XCTAssertEqual(ASSStyles.numpad(ssa: 5), 7)
-        XCTAssertEqual(ASSStyles.numpad(ssa: 10), 5)
     }
 
-    /// A style's Alignment that names none (also Int's smallest) is the
-    /// bottom centre; drawing such a line doesn't trap.
+    /// A style's Alignment as libass keeps it (numpad2align for V4+: out of
+    /// range by its size, 10 and above at the top; SSA's own numbers, 8 and
+    /// 4 as VSFilter moves them); drawing any of them doesn't trap.
     func testASSStyleAlignmentOutOfRange() throws {
         func alignment(_ value: String, section: String = "[V4+ Styles]") -> Int {
             ASSStyles.parse("""
@@ -158,15 +164,17 @@ final class SubtitleLinesTests: XCTestCase {
                 Style: Default,Arial,20,\(value)
                 """).style("Default").alignment
         }
-        XCTAssertEqual(alignment("-9223372036854775808"), 2)
-        XCTAssertEqual(alignment("9223372036854775807"), 2)
-        XCTAssertEqual(alignment("0"), 2)
-        XCTAssertEqual(alignment("10"), 2)
-        XCTAssertEqual(alignment("x"), 2)
-        XCTAssertEqual(alignment("9"), 9)
-        XCTAssertEqual(alignment("-9223372036854775808", section: "[V4 Styles]"), 2)
-        XCTAssertEqual(alignment("8", section: "[V4 Styles]"), 2, "SSA's 8 names no alignment")
-        XCTAssertEqual(alignment("6", section: "[V4 Styles]"), 8)
+        XCTAssertEqual(alignment("-9223372036854775808"), 0, "0 modulo 2³²: no side, at the bottom")
+        XCTAssertEqual(alignment("9223372036854775807"), 1, "-1 modulo 2³²: 1")
+        XCTAssertEqual(alignment("0"), 0)
+        XCTAssertEqual(alignment("10"), 5, "top left")
+        XCTAssertEqual(alignment("-3"), 3)
+        XCTAssertEqual(alignment("x"), 0)
+        XCTAssertEqual(alignment("9"), 7)
+        XCTAssertEqual(alignment("-9223372036854775808", section: "[V4 Styles]"), 0)
+        XCTAssertEqual(alignment("8", section: "[V4 Styles]"), 3, "SSA's 8: bottom right")
+        XCTAssertEqual(alignment("4", section: "[V4 Styles]"), 11, "SSA's 4: middle right")
+        XCTAssertEqual(alignment("6", section: "[V4 Styles]"), 6)
         let styles = ASSStyles.parse("""
             [Script Info]
             PlayResY: 720
@@ -178,9 +186,8 @@ final class SubtitleLinesTests: XCTestCase {
         XCTAssertNotNil(SubtitleOverlay.image([line], kind: .ass(styles), width: 640, height: 360, decoded: nil))
     }
 
-    /// A style the script doesn't define: its Default, else the default
-    /// `Style()`, the same on every launch; `\r` with an unknown name goes
-    /// back to the event's style.
+    /// A style the script doesn't define: its Default, else libass's own
+    /// (`Style()`); `\r` with an unknown name goes back to the event's style.
     func testASSUnknownStyles() {
         let styles = ASSStyles.parse("""
             [V4+ Styles]
@@ -195,23 +202,23 @@ final class SubtitleLinesTests: XCTestCase {
         XCTAssertEqual(script.style("Missing").font, "Arial", "the script's Default")
         let text = ASSText.parse("a{\\rFoo}b", style: "Signs", in: styles)
         XCTAssertEqual(text.lines[0].map(\.style.font), ["Signs Font"], "\\rFoo: the event's own style (one run)")
-        XCTAssertEqual(text.alignment, 8)
+        XCTAssertEqual(text.alignment, 6)
     }
 
     func testASSOverrideTags() {
         let text = ASSText.parse("{\\an8\\pos(100,50)\\an2\\pos(1,1)}A {\\b1\\c&H0000FF&}bold{\\b0\\fs+2}\\Nnext{\\fnCourier New\\i1\\u1\\s1\\bord4\\shad3\\3c&HFF0000&\\alpha&H80&}x{\\r}y\\hz",
                                  style: "Default", in: script)
         // The first \an and \pos count
-        XCTAssertEqual(text.alignment, 8)
+        XCTAssertEqual(text.alignment, 6)
         XCTAssertEqual(text.position, ASSText.Point(x: 100, y: 50))
         XCTAssertEqual(text.lines.count, 2)
         XCTAssertEqual(text.lines[0].map(\.text), ["A ", "bold"])
         let bold = text.lines[0][1].style
-        XCTAssertTrue(bold.bold)
+        XCTAssertEqual(bold.weight, 700)
         XCTAssertEqual(bold.primary, ASSStyles.RGBA(r: 1, g: 0, b: 0, a: 1), "&HBBGGRR&: red")
         XCTAssertEqual(text.lines[1].map(\.text), ["next", "x", "y\u{00A0}z"])
         let next = text.lines[1][0].style
-        XCTAssertFalse(next.bold)
+        XCTAssertEqual(next.weight, 400)
         XCTAssertEqual(next.size, 48 * 1.2, accuracy: 0.001, "\\fs+2: two tenths more, as libass")
         let x = text.lines[1][1].style
         XCTAssertEqual(x.font, "Courier New")
@@ -232,9 +239,10 @@ final class SubtitleLinesTests: XCTestCase {
         XCTAssertEqual(text.lines[0].map(\.text), ["a", "bcd e"], "the drawing left out, the other tags passed over")
         XCTAssertEqual(text.lines[0][1].style, ASSText.RunStyle(script.style("Sign")), "\\b and \\fs without values, then \\rSign")
         XCTAssertEqual(text.alignment, 2, "the event's style's, not the \\r one's")
-        XCTAssertNil(text.position)
+        XCTAssertEqual(text.position, ASSText.Point(x: 1, y: 2), "\\move: where it starts")
+        XCTAssertFalse(text.collides)
         XCTAssertEqual(ASSText.parse("{\\q2}a\\nb", style: nil, in: script).lines.count, 2, "\\q2: \\n breaks the line")
-        XCTAssertEqual(ASSText.parse("{\\a6}a", style: nil, in: script).alignment, 8, "SSA's top centre")
+        XCTAssertEqual(ASSText.parse("{\\a6}a", style: nil, in: script).alignment, 6, "SSA's top centre")
     }
 
     func testASSEventsFromTheFixture() throws {
@@ -259,7 +267,7 @@ final class SubtitleLinesTests: XCTestCase {
         XCTAssertNil(SubtitleReader.subRipAlignment("{\\a6}SSA's"))
         XCTAssertNil(SubtitleReader.subRipAlignment("{\\an８}"), "ASCII digits only")
         XCTAssertNil(SubtitleReader.subRipAlignment("{an8} {\\an8"))
-        XCTAssertEqual(SubtitleReader.plainText("{\\an9}top\\Nright", escapes: true), ["top", "right"])
+        XCTAssertEqual(SubtitleReader.subRipText("{\\an9}top\\Nright"), ["top", "right"])
     }
 
     /// `srtalign.mkv`'s second track: SubRip lines at the top right.
@@ -275,22 +283,24 @@ final class SubtitleLinesTests: XCTestCase {
     // MARK: The overlay
 
     /// The placement of text lines at each alignment: at the look's edges,
-    /// stacked the look's gap apart, the last lowest.
+    /// each baseline below the one before by the tallest ink and the gap
+    /// (VLC's uniform line step), the last lowest.
     func testTextLinePlacement() {
         var look = SubtitleOverlay.vlcLook(width: 1280, height: 720, decoded: (1280, 720))
         look.gap = 10
         let inks = [CGRect(x: 2, y: -5, width: 100, height: 40), CGRect(x: 1, y: -10, width: 60, height: 50)]
+        let origins = { SubtitleOverlay.placement(inks, alignment: $0, look) }
         func inkBoxes(_ alignment: Int) -> [CGRect] {
-            zip(inks, SubtitleOverlay.placement(inks, alignment: alignment, look)).map { $0.offsetBy(dx: $1.x, dy: $1.y) }
+            zip(inks, origins(alignment)).map { $0.offsetBy(dx: $1.x, dy: $1.y) }
         }
         let bottom = inkBoxes(2)
         XCTAssertEqual(bottom[1].minY, look.bottom, accuracy: 0.001, "the last line lowest")
-        XCTAssertEqual(bottom[0].minY, bottom[1].maxY + 10, accuracy: 0.001)
+        XCTAssertEqual(origins(2)[0].y - origins(2)[1].y, 50 + 10, accuracy: 0.001, "the step: the tallest ink and the gap")
         XCTAssertEqual(bottom[0].midX, look.centre, accuracy: 0.001)
         XCTAssertEqual(bottom[1].midX, look.centre, accuracy: 0.001)
         let top = inkBoxes(8)
         XCTAssertEqual(top[0].maxY, look.top, accuracy: 0.001)
-        XCTAssertEqual(top[0].minY, top[1].maxY + 10, accuracy: 0.001)
+        XCTAssertEqual(origins(8)[0].y - origins(8)[1].y, 60, accuracy: 0.001)
         let middle = inkBoxes(4)
         XCTAssertEqual((middle[0].maxY + middle[1].minY) / 2, look.middle, accuracy: 0.001)
         XCTAssertEqual(middle[0].minX, look.left, accuracy: 0.001)

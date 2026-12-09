@@ -153,19 +153,16 @@ final class SubtitleReaderFuzzTests: XCTestCase {
                             clusters: [Cluster(time: 0, lines: events.enumerated().map { (Int16($0.offset * 1000), 1000, $0.element) })])
         let read = try XCTUnwrap(SubtitleReader.lines(in: MemoryBytes(file), subtitleIndex: 0, from: 0, to: 10))
         XCTAssertEqual(read.lines.count, 4)
-        for line in read.lines {
-            let event = try XCTUnwrap(line.ass)
-            XCTAssertEqual(event.readOrder, 0, line.text.joined())
-            XCTAssertTrue(event.marginL.isFinite && event.marginR.isFinite && event.marginV.isFinite)
-        }
+        // ReadOrder by atoi: "1e999" is 1, the rest no number or beyond an int
+        XCTAssertEqual(read.lines.compactMap { $0.ass?.readOrder }, [0, 0, 1, 0])
         guard case .ass(let styles) = read.kind else { return XCTFail("ASS") }
-        XCTAssertTrue(styles.playResX.isFinite && styles.playResX > 0 && styles.playResY.isFinite && styles.playResY > 0)
+        XCTAssertTrue(styles.playResX > 0 && styles.playResY > 0)
         let style = styles.style("Default")
-        for value in [style.size, style.outline, style.shadow, style.marginL, style.marginR, style.marginV] {
-            XCTAssertTrue(value.isFinite, "\(style)")
+        for value in [style.size, style.outline, style.shadow] {
+            XCTAssertTrue(value.isFinite && abs(value) <= 1_000_000, "\(style)")
         }
         let tags = ASSText.parse(events[3].components(separatedBy: ",,").last ?? "", style: "Default", in: styles)
-        XCTAssertNil(tags.position, "no \\pos of NaN")
+        XCTAssertEqual(tags.position, ASSText.Point(x: 0, y: 0), "\\pos(nan,inf): no digits, 0 as libass reads them")
         for run in tags.lines.flatMap({ $0 }) { XCTAssertTrue(run.style.size.isFinite && run.style.outline.isFinite) }
         // Drawn without trapping
         _ = SubtitleOverlay.image(read.lines, kind: read.kind, width: 320, height: 180, decoded: nil)
@@ -221,7 +218,7 @@ final class SubtitleReaderFuzzTests: XCTestCase {
                 Format: Name, Fontname, Fontsize, PrimaryColour, Outline, Shadow, Alignment, MarginL, MarginR, MarginV
                 Style: Default,Arial,\(noise(2)),\(noise(2)),\(noise(2)),\(noise(2)),\(noise(1)),\(noise(2)),\(noise(2)),\(noise(2))
                 """)
-            XCTAssertTrue(styles.playResX.isFinite && styles.playResY.isFinite)
+            XCTAssertTrue(styles.playResX > 0 && styles.playResY > 0)
             let text = ASSText.parse(noise(12), style: "Default", in: styles)
             if let position = text.position { XCTAssertTrue(position.x.isFinite && position.y.isFinite) }
             for run in text.lines.flatMap({ $0 }) { XCTAssertTrue(run.style.size.isFinite) }
