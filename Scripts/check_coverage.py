@@ -14,12 +14,12 @@ and compares every measure with Scripts/coverage-minimums.json:
 
 The check fails when a measure falls below its minimum, when a package is
 measured that has no minimums, or when one with minimums isn't measured
-(its coverage file missing). `--raise` sets every minimum to today's value,
-rounded down to a whole percent, where that is higher, never lower: run it on
-CI's coverage files (the artifacts `coverage` and `scripts-coverage`) after
-adding tests and commit the file. Whole percents, since code that depends on
-timing (a wait, a race the tests provoke) runs a little more or less from one
-run to the next. Values are percentages rounded down to one decimal. A
+(its coverage file missing). `--raise` sets every minimum to today's value
+less `SLACK` (one percent), rounded down to a whole percent, where that is
+higher, never lower: run it on CI's coverage files (the artifacts `coverage`
+and `scripts-coverage`) after adding tests and commit the file. The slack,
+since code that depends on timing (a wait, a race the tests provoke) runs a
+little more or less from one run to the next. Values are percentages rounded down to one decimal. A
 package CI's coverage can't measure is listed under "unmeasured" with the
 reason, and isn't held.
 
@@ -47,6 +47,10 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEASURES = ("statements", "branches", "functions", "lines")
+# How far below a run's value `--raise` sets the minimum: two CI runs of one
+# commit measured VLCFrames' statements at 84.0 and 83.8 % (code that depends
+# on timing runs a little more or less)
+SLACK = 1.0
 
 
 def floor1(value):
@@ -176,8 +180,8 @@ def raised(measured, minimums):
             if value is None:
                 new[measure] = least
             else:
-                whole = float(math.floor(value))
-                new[measure] = whole if least is None else max(least, whole)
+                held = float(math.floor(value - SLACK))
+                new[measure] = held if least is None else max(least, held)
         result[package] = new
     return result
 

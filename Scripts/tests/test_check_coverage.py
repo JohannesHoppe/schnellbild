@@ -98,15 +98,15 @@ class RatchetTests(unittest.TestCase):
         problems = check_coverage.compare({}, {"OfflineMap": {"lines": 1.0}})
         self.assertEqual(problems, ["OfflineMap: has minimums but wasn't measured"])
 
-    def test_raise_rounds_down_to_a_whole_percent(self):
+    def test_raise_holds_a_percent_below_rounded_down(self):
         new = check_coverage.raised({"Scripts": {"statements": 36.5, "branches": 35.2, "functions": 28.6, "lines": 36.5}}, {})
-        self.assertEqual(new["Scripts"], {"statements": 36.0, "branches": 35.0, "functions": 28.0, "lines": 36.0})
+        self.assertEqual(new["Scripts"], {"statements": 35.0, "branches": 34.0, "functions": 27.0, "lines": 35.0})
 
     def test_raise_never_lowers(self):
         minimums = {"Schnellbild": {"statements": 70.0, "branches": None, "functions": 50.0,
                                     "lines": None}}
         new = check_coverage.raised(self.measured, minimums)["Schnellbild"]
-        self.assertEqual(new, {"statements": 70.0, "branches": None, "functions": 60.0, "lines": 58.0})
+        self.assertEqual(new, {"statements": 70.0, "branches": None, "functions": 59.0, "lines": 57.0})
 
 
 class CommandTests(unittest.TestCase):
