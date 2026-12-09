@@ -1,6 +1,6 @@
 # Third-party notices
 
-Schnellbild's own source code is under the MIT License (see [LICENSE](LICENSE)). The app as distributed (`Schnellbild.app`, the DMG) also contains the components below. Each keeps its own license; the MIT License covers only Schnellbild's own code. The app's About window shows every license text in full: Schnellbild's MIT License first, then one section per component (what it does in Schnellbild, who holds the copyright, the license, the license's text), and for VLCKit each library inside it under its own heading. The texts ship in the app as `Contents/Resources/LICENSE` and `Contents/Resources/Licenses` ([Resources/Licenses](Resources/Licenses) in this repository).
+Schnellbild's own source code is under the MIT License (see [LICENSE](LICENSE)). The app as distributed (`Schnellbild.app`, the DMG and the Mac App Store version) also contains the components below. Each keeps its own license; the MIT License covers only Schnellbild's own code. The app's About window shows every license text in full: Schnellbild's MIT License first, then one section per component (what it does in Schnellbild, who holds the copyright, the license, the license's text), and for VLCKit each library inside it under its own heading. The texts ship in the app as `Contents/Resources/LICENSE` and `Contents/Resources/Licenses` ([Resources/Licenses](Resources/Licenses) in this repository).
 
 ## In the app
 
