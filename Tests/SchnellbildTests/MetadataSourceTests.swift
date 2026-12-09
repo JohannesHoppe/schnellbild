@@ -89,6 +89,25 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertEqual(found.track.count, 3)
     }
 
+    /// GoPro (gpmf-parser issue #160): GPSU is timed wrong in the first
+    /// payloads of HERO10 and earlier; "use a later payload and compute
+    /// back". The fixture's GPSU as in GoPro's MAX sample: 00.000, 02.470,
+    /// 03.460 … in payloads 1.001 s apart: the start from the second payload,
+    /// which the third confirms, 10:00:01.469 (the first would say 10:00:00).
+    func testAGoProStartSkipsAFirstGPSUTheNextDoesntConfirm() async throws {
+        let folder = try folder(["gopro-gpsu-late.mp4": "GX010003.MP4"])
+        let facts = await CaptureReader.facts(of: folder.appendingPathComponent("GX010003.MP4"))
+        let time = try XCTUnwrap(facts.time)
+        XCTAssertEqual(time.source, .goPro)
+        XCTAssertEqual(time.date.timeIntervalSince1970, try utc("2024-06-01T10:00:01Z").timeIntervalSince1970 + 0.469, accuracy: 0.001)
+        XCTAssertEqual(facts.place?.location.altitudeReference, .ellipsoid, "GPS5's height above the WGS 84 ellipsoid")
+        // No payload confirmed by the next: the last one read
+        let file = try XCTUnwrap(FileBytes(try fixture("gopro-gpsu-late.mp4")))
+        let movie = try XCTUnwrap(MP4Boxes.read(file))
+        let two = try XCTUnwrap(CaptureReader.telemetry(file, Array(movie.telemetry.prefix(2)), starts: Array(movie.telemetryStarts.prefix(2))))
+        XCTAssertEqual(try XCTUnwrap(two.time).timeIntervalSince1970, try utc("2024-06-01T10:00:01Z").timeIntervalSince1970 + 0.469, accuracy: 0.001)
+    }
+
     func testGoProTelemetryGPS9() async throws {
         let folder = try folder(["gopro-gps9.mp4": "GX010002.MP4"])
         let facts = await CaptureReader.facts(of: folder.appendingPathComponent("GX010002.MP4"))
@@ -281,10 +300,10 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertEqual(darktable.place?.accuracy, .metres(6))
         XCTAssertEqual(darktable.time?.isCameraClock, true)
 
-        // name.ext.xmp before name.xmp
+        // name.xmp (the XMP Specification's) before name.ext.xmp
         try FileManager.default.copyItem(at: try fixture("darktable.xmp"), to: folder.appendingPathComponent("IMG_0001.JPG.xmp"))
         let both = Companions.of(first, names: names)
-        XCTAssertEqual(both.xmp.map(\.name), ["IMG_0001.JPG.xmp", "IMG_0001.xmp"])
+        XCTAssertEqual(both.xmp.map(\.name), ["IMG_0001.xmp", "IMG_0001.JPG.xmp"])
     }
 
     func testXMPValues() {
@@ -443,10 +462,28 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertEqual(time.date, try utc("2024-06-18T13:31:09Z"))
         XCTAssertTrue(time.text.hasSuffix("(UTC+09:00)"), time.text)
         XCTAssertTrue(CaptureTime(try XCTUnwrap(ClockReading.parse("2024-06-18T22:31:09-03:30")), source: .file).text.hasSuffix("(UTC-03:30)"))
-        // DateTime with OffsetTime when the original is missing
-        let digitized = CaptureReader.picture([kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFDateTime: "2019:11:19 13:47:00"],
-                                               kCGImagePropertyExifDictionary: [kCGImagePropertyExifOffsetTime: "-08:00"]] as [CFString: Any])
+        // DateTimeDigitized with OffsetTimeDigitized when the original is missing
+        let digitized = CaptureReader.picture([kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeDigitized: "2019:11:19 13:47:00",
+                                                                                kCGImagePropertyExifOffsetTimeDigitized: "-08:00"]] as [CFString: Any])
         XCTAssertEqual(digitized.time?.date, try utc("2019-11-19T21:47:00Z"))
+        // TIFF's DateTime is when the file was changed (MWG), no capture time
+        let modified = CaptureReader.picture([kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFDateTime: "2019:11:19 13:47:00"],
+                                              kCGImagePropertyExifDictionary: [kCGImagePropertyExifOffsetTime: "-08:00"]] as [CFString: Any])
+        XCTAssertNil(modified.time)
+
+        // A clock without zone takes the one its GPS time gives (MWG), within a few seconds
+        func gps(_ clock: String, _ date: String, _ time: String, status: String = "A") -> CaptureTime? {
+            CaptureReader.picture([kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: clock],
+                                   kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSDateStamp: date, kCGImagePropertyGPSTimeStamp: time,
+                                                                   kCGImagePropertyGPSStatus: status]] as [CFString: Any]).time
+        }
+        let tokyo = try XCTUnwrap(gps("2024:06:18 22:31:09", "2024:06:18", "13:31:07"))
+        XCTAssertEqual(tokyo.offset, 9 * 3600)
+        XCTAssertFalse(tokyo.isCameraClock)
+        XCTAssertEqual(tokyo.date, try utc("2024-06-18T13:31:09Z"))
+        XCTAssertEqual(gps("2024:06:18 03:00:00", "2024:06:17", "21:15:00")?.offset, 5 * 3600 + 45 * 60, "Nepal, across midnight")
+        XCTAssertNil(gps("2024:06:18 22:31:09", "2024:06:18", "13:20:00")?.offset, "eleven minutes apart: no zone")
+        XCTAssertNil(gps("2024:06:18 22:31:09", "2024:06:18", "13:31:09", status: "V")?.offset, "an interrupted measurement")
     }
 
     func testTheCaptureDateComesFromASidecar() async throws {
@@ -510,7 +547,11 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertEqual(byLabel[String(localized: "Source")], String(localized: "GPS from GoPro telemetry"))
         XCTAssertEqual(byLabel[String(localized: "Accuracy")], PlaceAccuracy.dilution(1.8).text)
         XCTAssertNotNil(byLabel[String(localized: "Route")])
+        XCTAssertNotNil(byLabel[String(localized: "Altitude")], "an altitude above sea level")
         XCTAssertEqual(Set(rows.map(\.label)).count, rows.count, "labels are the rows' ids")
+        // GoPro's GPS5: the height above the WGS 84 ellipsoid, named so
+        let ellipsoidal = InspectorView.locationRows(MediaLocation(point: point, altitude: 12, altitudeReference: .ellipsoid))
+        XCTAssertEqual(ellipsoidal.map(\.label), [String(localized: "Coordinates"), String(localized: "Height above ellipsoid")])
         XCTAssertNil(MetadataSource.file.timeText, "the file's own date needs no note")
     }
 

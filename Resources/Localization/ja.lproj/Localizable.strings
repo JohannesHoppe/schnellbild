@@ -462,6 +462,7 @@
 "Orientation" = "向き";
 "Coordinates" = "座標";
 "Altitude" = "高度";
+"Height above ellipsoid" = "楕円体高";
 "Direction" = "方角";
 "Colour Space" = "色空間";
 "Frames" = "フレーム";

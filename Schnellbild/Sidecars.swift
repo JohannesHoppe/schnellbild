@@ -17,6 +17,40 @@ struct ClockReading: Equatable, Sendable {
         return floating.addingTimeInterval(-Double(zone.secondsFromGMT(for: guess)))
     }
 
+    /// A GPS time beside a clock without zone agrees with it within this,
+    /// once the zone is taken off: the Metadata Working Group's guidelines
+    /// (2.0, p. 33) allow inferring the zone from EXIF's GPSDateStamp and
+    /// GPSTimeStamp, "verifying that the DateTimeOriginal plus inferred
+    /// offset is within a few seconds of the GPS date and time".
+    static let zoneAgreement: TimeInterval = 5
+
+    /// The clock with the zone that `utc`, the GPS's moment of it, gives:
+    /// their difference in whole quarter hours (as zones are), within ±14
+    /// hours and `zoneAgreement`. Unchanged when it states an offset, or the
+    /// two don't agree.
+    func zoned(byUTC utc: Date) -> ClockReading {
+        guard offset == nil else { return self }
+        let difference = floating.timeIntervalSince(utc)
+        guard difference.isFinite else { return self }
+        let zone = (difference / 900).rounded() * 900
+        guard abs(difference - zone) <= Self.zoneAgreement, abs(zone) <= 14 * 3600 else { return self }
+        return ClockReading(floating: floating, offset: Int(zone))
+    }
+
+    /// EXIF's GPSDateStamp ("2024:06:18") and GPSTimeStamp as ImageIO gives it
+    /// ("20:31:09", seconds with a fraction too), in UTC.
+    static func gpsTime(date: String, time: String) -> Date? {
+        let day = date.trimmingCharacters(in: .whitespaces).split(separator: ":").map { Int($0) }
+        let clock = time.trimmingCharacters(in: .whitespaces).split(separator: ":").map { Double($0) }
+        guard day.count == 3, clock.count == 3, let year = day[0], let month = day[1], let dayOfMonth = day[2],
+              let hour = clock[0], let minute = clock[1], let second = clock[2],
+              (1900...2200).contains(year), (1...12).contains(month), (1...31).contains(dayOfMonth),
+              hour >= 0, hour < 24, hour == hour.rounded(), minute >= 0, minute < 60, minute == minute.rounded(),
+              second >= 0, second < 61,
+              let midnight = floatingDate(year, month, dayOfMonth, 0, 0, 0) else { return nil }
+        return midnight.addingTimeInterval(hour * 3600 + minute * 60 + second)
+    }
+
     /// ISO 8601 as XMP, GPX, QuickTime and Sony's XML write it:
     /// "2024-06-18T22:31:09+02:00", "…09.123Z", "…T22:31+0200", "2024-06-18 22:31:09";
     /// also EXIF's "2024:06:18 22:31:09". A date without a time is no reading.
@@ -139,7 +173,9 @@ enum SidecarFile {
 /// (a rational) with `exif:GPSAltitudeRef` (1: below sea level),
 /// `exif:GPSHPositioningError` (metres), the capture time from
 /// `exif:DateTimeOriginal`, else `photoshop:DateCreated`, else
-/// `xmp:CreateDate` (ISO 8601, the offset optional). Properties may be
+/// `xmp:CreateDate` (ISO 8601, the offset optional; without one, the zone
+/// `exif:GPSTimeStamp` gives, `ClockReading.zoned(byUTC:)`). A fix whose
+/// `exif:GPSStatus` is "V" (interrupted) is none. Properties may be
 /// attributes of `rdf:Description` or elements of their own.
 enum XMPMetadata {
     static let exif = "http://ns.adobe.com/exif/1.0/"
@@ -157,7 +193,8 @@ enum XMPMetadata {
     static func read(_ data: Data) -> Facts? {
         guard let parser = SafeXML.parser(for: data, limit: largest) else { return nil }
         let collector = PropertyCollector(wanted: [
-            exif: ["GPSLatitude", "GPSLongitude", "GPSAltitude", "GPSAltitudeRef", "GPSHPositioningError", "DateTimeOriginal"],
+            exif: ["GPSLatitude", "GPSLongitude", "GPSAltitude", "GPSAltitudeRef", "GPSHPositioningError", "DateTimeOriginal",
+                   "GPSTimeStamp", "GPSStatus"],
             xmp: ["CreateDate"], photoshop: ["DateCreated"],
         ])
         parser.delegate = collector
@@ -168,10 +205,17 @@ enum XMPMetadata {
         let values = collector.values
         guard !values.isEmpty else { return nil }
         var facts = Facts()
+        // 'V': "the measurement is interrupted" (EXIF's GPSStatus)
+        let interrupted = values[exif + "GPSStatus"]?.trimmingCharacters(in: .whitespaces).uppercased() == "V"
         for key in [exif + "DateTimeOriginal", photoshop + "DateCreated", xmp + "CreateDate"] {
             if let text = values[key], let time = ClockReading.parse(text) { facts.time = time; break }
         }
-        if let lat = values[exif + "GPSLatitude"].flatMap(coordinate), let lon = values[exif + "GPSLongitude"].flatMap(coordinate),
+        // exif:GPSTimeStamp: "Time stamp of GPS data, in Coordinated Universal Time"
+        // (XMP's EXIF namespace), the zone of a clock without one as for EXIF
+        if !interrupted, let time = facts.time, let gps = values[exif + "GPSTimeStamp"].flatMap(ClockReading.parse) {
+            facts.time = time.zoned(byUTC: gps.instant(in: TimeZone(identifier: "UTC")!))
+        }
+        if !interrupted, let lat = values[exif + "GPSLatitude"].flatMap(coordinate), let lon = values[exif + "GPSLongitude"].flatMap(coordinate),
            !(lat == 0 && lon == 0), let point = GeoPoint(latitude: lat, longitude: lon) {
             var location = MediaLocation(point: point)
             if let altitude = values[exif + "GPSAltitude"].flatMap(rational), altitude.isFinite, abs(altitude) < 100_000 {
@@ -387,7 +431,8 @@ private final class ClipCollector: NSObject, XMLParserDelegate {
 /// - Mavic 2, Air, Air 2, Air 2S, Mini 2, Mavic 3, FPV: a date line
 ///   `2022-08-07 13:40:40,774,808` or `2021-12-25 12:27:52.373`, then
 ///   `[latitude: 41.42] [longitude: 2.23]` (Mavic 2: `[longtitude : …]`) with
-///   `[altitude: 117.0]` or `[rel_alt: 2.4 abs_alt: 120.4]`.
+///   `[altitude: 117.0]` or `[rel_alt: 2.4 abs_alt: 120.4]` (an FPV's
+///   `[altitude:]` is a tenth of its altitude: `isFPV`).
 /// The clock is the drone's local time, with no offset. Zeros mean no fix.
 enum DJIFlightLog {
     static let largest = 128 << 20
@@ -414,6 +459,8 @@ enum DJIFlightLog {
         let blocks = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n\n")
             .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         guard !blocks.isEmpty else { return nil }
+        let fpv = isFPV(String(text.prefix(65_536)))
+        func parse(_ block: String) -> Record { Self.parse(block, fpv: fpv) }
         var log = Log(first: nil, start: nil, track: [])
         // The first fix and clock, from the start
         for block in blocks.prefix(2_000) {
@@ -460,7 +507,17 @@ enum DJIFlightLog {
         return sources.compactMapValues { try? NSRegularExpression(pattern: $0, options: $0.hasPrefix("GPS") ? [] : [.caseInsensitive]) }
     }()
 
-    static func parse(_ block: String) -> Record {
+    /// DJI_SRT_Parser's test for a DJI FPV's log, whose `[altitude:]` is a
+    /// tenth of the altitude ("Correct altitude divided by 10 problem in DJI
+    /// FPV drone", index.js): font size 28, a date with milliseconds and an
+    /// `[altitude: …]`. Asked of the log's start (its blocks all have one form).
+    static func isFPV(_ text: String) -> Bool {
+        text.contains(#"font size="28""#)
+            && text.range(of: #"\d{4}-\d{1,2}-\d{1,2} \d{1,2}:\d{2}:\d{2}.\d{3}"#, options: .regularExpression) != nil
+            && text.range(of: #"\[altitude: -?\d.*\]"#, options: .regularExpression) != nil
+    }
+
+    static func parse(_ block: String, fpv: Bool = false) -> Record {
         var record = Record()
         let text = String(block.prefix(8_192))
         let range = NSRange(text.startIndex..., in: text)
@@ -479,7 +536,11 @@ enum DJIFlightLog {
         if let g = groups("latitude"), let g2 = groups("longitude") {
             lat = g[0].flatMap(Double.init)
             lon = g2[0].flatMap(Double.init)
-            record.altitude = (groups("absolute")?[0] ?? groups("altitude")?[0]).flatMap(Double.init)
+            if let absolute = groups("absolute")?[0].flatMap(Double.init) {
+                record.altitude = absolute
+            } else {
+                record.altitude = groups("altitude")?[0].flatMap(Double.init).map { fpv ? $0 * 10 : $0 }
+            }
         } else if let g = groups("gps"), let a = g[0].flatMap(Double.init), let b = g[1].flatMap(Double.init) {
             // Longitude first, except the Matrice 300's form; a "latitude" beyond 90° says it was the other way
             if g[3] == "M" || abs(b) > 90 { (lat, lon) = (a, b) } else { (lat, lon) = (b, a) }

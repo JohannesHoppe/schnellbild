@@ -197,7 +197,7 @@ struct InspectorView: View {
         if let altitude = location.altitude {
             let metres = Measurement(value: altitude, unit: UnitLength.meters)
                 .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
-            rows.append(InfoRow(label: String(localized: "Altitude"), value: metres))
+            rows.append(InfoRow(label: location.altitudeLabel, value: metres))
         }
         if let direction = location.direction {
             let degrees = Int(direction.rounded()) % 360

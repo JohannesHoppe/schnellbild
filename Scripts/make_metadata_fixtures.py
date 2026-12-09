@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the fixtures of MetadataSourceTests into the folder given
 (Tests/SchnellbildTests/Metadata): tiny MP4 / QuickTime files built box by box
-(a GoPro GPMF track with GPS5, one with GPS9, Android's ©xyz, XMP in a uuid box
+(a GoPro GPMF track with GPS5, one whose first GPSU is off, one with GPS9, Android's ©xyz, XMP in a uuid box
 and in udta/XMP_), DJI flight logs in each known form, a Sony clip XML, XMP
 sidecars and a GPX track. Every place is a public landmark or a road between
 them, every time made up; no camera, phone or person took part. Standard
@@ -156,6 +156,14 @@ def main(folder):
         payloads.append(gps5_payload(points, fix, "2406011000%06.3f" % (i * 1.001), dop))
     write("gopro-gps5.mp4", telemetry_movie(payloads, utc(2024, 6, 1, 12, 0, 0)))
     write("gopro-chunked.mp4", telemetry_movie(payloads[:5], utc(2024, 6, 1, 12, 0, 0), chunked=True))
+
+    # GoPro, GPS5 with its first GPSU off as in GoPro's own sample
+    # (gpmf-parser's samples/max-heromode.mp4: 14.000, 16.470, 17.460, 18.450 …):
+    # locked from the start, the first gap 2.47 s, the later ones 0.99 s
+    seconds = [0.0, 2.47, 3.46, 4.45, 5.44, 6.43]
+    late = [gps5_payload(route((62.1008 + i * 0.0002, 7.2059 + i * 0.0003), (0.00001, 0.000015), 18), 3,
+                         "2406011000%06.3f" % s, 150) for i, s in enumerate(seconds)]
+    write("gopro-gpsu-late.mp4", telemetry_movie(late, utc(2024, 6, 1, 12, 0, 0)))
 
     # GoPro, GPS9 (HERO11 on): along the Champs-Élysées; 2025-07-01 09:30 UTC
     days = (utc(2025, 7, 1, 0, 0, 0) - utc(2000, 1, 1, 0, 0, 0)) // 86400

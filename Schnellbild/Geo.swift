@@ -81,6 +81,13 @@ extension GeoPoint {
             // geo:48.137,11.575;u=35, with an altitude geo:48.137,11.575,520
             // (RFC 5870), or Android's geo:0,0?q=48.137,11.575(Label)
             let body = text.dropFirst(4)
+            let path = body.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+            // RFC 5870, 3.4.1: consumers "MUST NOT ignore the 'crs' parameter if given";
+            // only WGS 84 is read ("wgs84", the default and the one registered)
+            for parameter in path.split(separator: ";").dropFirst() {
+                let pieces = parameter.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+                if pieces.first == "crs", pieces.count < 2 || pieces[1] != "wgs84" { return nil }
+            }
             let coordinates = body.split(whereSeparator: { $0 == ";" || $0 == "?" }).first.map(String.init) ?? ""
             let parts = coordinates.split(separator: ",", omittingEmptySubsequences: false)
             let own = parts.count == 3 && Double(parts[2].trimmingCharacters(in: .whitespaces)) != nil
@@ -332,15 +339,37 @@ extension GeoPoint {
 /// A file's place with what else its metadata says about it.
 struct MediaLocation: Equatable, Sendable {
     var point: GeoPoint
-    /// Metres above sea level (negative below).
+    /// Metres above `altitudeReference` (negative below).
     var altitude: Double?
     /// Where the camera looked, in degrees, and whether from true north.
     var direction: Double?
     var trueNorth = true
+    var altitudeReference = AltitudeReference.seaLevel
 
-    /// From ImageIO's properties of a picture (its GPS dictionary).
+    /// What an altitude is measured from.
+    enum AltitudeReference: Sendable {
+        /// Sea level, as EXIF's GPSAltitude, XMP's exif:GPSAltitude and
+        /// GPX's `ele` state it.
+        case seaLevel
+        /// The WGS 84 ellipsoid, which lies tens of metres above or below sea
+        /// level: GoPro's GPS5 ("we are currently using the height above the
+        /// ellipsoid WGS84", GoPro's maintainer in gpmf-parser issue #4).
+        case ellipsoid
+    }
+
+    /// The Inspector's name for the altitude.
+    var altitudeLabel: String {
+        switch altitudeReference {
+        case .seaLevel: return String(localized: "Altitude")
+        case .ellipsoid: return String(localized: "Height above ellipsoid")
+        }
+    }
+
+    /// From ImageIO's properties of a picture (its GPS dictionary); none
+    /// where GPSStatus is "V": "the measurement is interrupted" (EXIF 2.32).
     static func picture(_ properties: [CFString: Any]) -> MediaLocation? {
-        guard let gps = properties[kCGImagePropertyGPSDictionary] as? [CFString: Any] else { return nil }
+        guard let gps = properties[kCGImagePropertyGPSDictionary] as? [CFString: Any],
+              (gps[kCGImagePropertyGPSStatus] as? String)?.trimmingCharacters(in: .whitespaces).uppercased() != "V" else { return nil }
         func number(_ key: CFString) -> Double? { (gps[key] as? NSNumber)?.doubleValue ?? (gps[key] as? String).flatMap(Double.init) }
         guard var lat = number(kCGImagePropertyGPSLatitude), var lon = number(kCGImagePropertyGPSLongitude) else { return nil }
         if (gps[kCGImagePropertyGPSLatitudeRef] as? String)?.uppercased() == "S" { lat = -abs(lat) }

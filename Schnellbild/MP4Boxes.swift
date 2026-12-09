@@ -84,7 +84,7 @@ enum MP4Boxes {
         let payload: Range<Int>
     }
 
-    /// The top-level `uuid` box's id for XMP (XMP Specification Part 3, 1.2.6).
+    /// The top-level `uuid` box's id for XMP (XMP Specification Part 3, 1.2.7.1).
     static let xmpUUID: [UInt8] = [0xBE, 0x7A, 0xCF, 0xCB, 0x97, 0xA9, 0x42, 0xE8, 0x9C, 0x71, 0x99, 0x94, 0x91, 0xE3, 0xAF, 0xAC]
     /// A movie index larger than this isn't read (GoPro's are a few MB).
     static let largestIndex = 64 << 20
@@ -99,7 +99,8 @@ enum MP4Boxes {
         var created: Date?
         /// `moov/udta/©xyz`.
         var location: MediaLocation?
-        /// `moov/udta/XMP_` or the top-level XMP `uuid` box.
+        /// `moov/udta/XMP_` or the top-level XMP `uuid` box (a QuickTime
+        /// file's the first, any other's the second, the other one failing that).
         var xmp: [UInt8]?
         /// Where each telemetry sample of a `gpmd` track lies.
         var telemetry: [Range<UInt64>] = []
@@ -260,6 +261,7 @@ enum MP4Boxes {
         var xmpBox: Range<UInt64>?
         var count = 0
         var sawFileType = false
+        var quickTime = false
         var fragmentsSkipped = false
         walk: while at < source.size, count < largestBoxCount {
             count += 1
@@ -276,7 +278,10 @@ enum MP4Boxes {
             default: size = UInt64(size32)
             }
             guard size >= header, size <= source.size - at else { break }
-            if count == 1 { sawFileType = ["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot"].contains(type) }
+            if count == 1 {
+                sawFileType = ["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot"].contains(type)
+                quickTime = type != "ftyp" || compatibleBrands(source, at: at + header, size: size - header).contains("qt  ")
+            }
             if type == "moov" { movieIndex = at + header..<at + size }
             if type == "uuid", size - header >= 16, head.count >= Int(header) + 16,
                Array(head[Int(header)..<Int(header) + 16]) == xmpUUID {
@@ -291,13 +296,29 @@ enum MP4Boxes {
         guard sawFileType else { return nil }
         var movie = Movie()
         // An empty XMP box counts as none (the user data's XMP is read then)
+        var uuidXMP: [UInt8]?
         if let xmpBox, !xmpBox.isEmpty, xmpBox.count <= largestXMP, let bytes = source.read(at: xmpBox.lowerBound, count: Int(xmpBox.count)) {
-            movie.xmp = bytes
+            uuidXMP = bytes
         }
-        guard let movieIndex, movieIndex.count <= largestIndex,
-              let bytes = source.read(at: movieIndex.lowerBound, count: Int(movieIndex.count)) else { return movie }
-        readIndex(bytes, into: &movie, fileSize: source.size)
+        if let movieIndex, movieIndex.count <= largestIndex,
+           let bytes = source.read(at: movieIndex.lowerBound, count: Int(movieIndex.count)) {
+            readIndex(bytes, into: &movie, fileSize: source.size)
+        }
+        // XMP Part 3: QuickTime keeps XMP in moov/udta/XMP_ (1.2.4.1), MPEG-4 in the
+        // top-level uuid box (1.2.7.1). Adobe's XMP Toolkit (MPEG4_Handler.cpp)
+        // takes the uuid box first in an ISO file and ignores it in a QuickTime
+        // one, where the user data's comes first
+        movie.xmp = quickTime ? movie.xmp ?? uuidXMP : uuidXMP ?? movie.xmp
         return movie
+    }
+
+    /// An `ftyp` box's compatible brands (after the major brand and the minor
+    /// version); "qt  " among them makes a QuickTime file, as Adobe's XMP
+    /// Toolkit tells them (`MPEG4_CheckFormat`); one without `ftyp` is classic
+    /// QuickTime.
+    static func compatibleBrands(_ source: ByteSource, at offset: UInt64, size: UInt64) -> [String] {
+        guard size >= 8, let bytes = source.read(at: offset, count: Int(min(size, 1_024))) else { return [] }
+        return stride(from: 8, to: bytes.count - 3, by: 4).compactMap { bytes.fourCC($0) }
     }
 
     /// The `moov` box's payload.
