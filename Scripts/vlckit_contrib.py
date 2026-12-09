@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks the third-party libraries VLC's contrib build linked into VLCKit
-and writes their licence texts.
+and VLC's own libraries, and writes the third-party licence texts.
 
     vlckit_contrib.py <VLC tree> <VLCKit binary> <licences file> [--report <file>]
                       --versions <VLCKit tag> <VLC version>
@@ -20,6 +20,16 @@ VideoLAN's build links every static library in the contrib prefix
 - Its licence files (those at the top of its source, and EXTRA_LICENCE_FILES)
   go into the licences file, one section per library; a library without any
   fails the build.
+
+VLC's own libraries (libvlc, libvlccore, libcompat and the plugin archives
+left after the modules to delete; vlc_archives): a module states one licence
+for all its files (VLC_MODULE_LICENSE, which vlckit_licenses.py reads), but a
+file it compiles in can be under another (VLC 3.0.24's deinterlace module
+includes Yadif's GPL-2+ headers; Scripts/vlc-patches/0009 leaves them out). So each object of a linked one is traced through the
+dependency file the compiler wrote for it in VLC's build folder (.deps/*.Plo)
+to every file of VLC's tree it was made from, headers included, and a file
+whose header states the GPL alone fails the build, as does an object whose
+dependency file isn't there (check_vlc).
 
 Exits with 1 on any of these, after printing all of them (and writing them to
 the report file). Run by Scripts/build_vlckit_lgpl.sh once VLCKit is built.
@@ -88,7 +98,7 @@ LIBRARIES = {
 # files are part of what VLC's contrib builds of them
 FORBIDDEN = {
     "libzvbi.a": "GPL-2 (src/packet-830.*, src/pdc.*), GPL-2+ (src/exp-vtx.c)",
-    "libpostproc.a": "GPL-2+ (FFmpeg's LICENSE.md)",
+    "libpostproc.a": "GPL (a package of its own, which VLC's contrib builds only with GPL on: contrib/src/postproc/rules.mak, REQUIRE_GPL)",
     "libx264.a": "GPL-2+", "libx262.a": "GPL-2+", "libx265.a": "GPL-2+", "liba52.a": "GPL-2+",
     "libfaad.a": "GPL-2+", "libmpeg2.a": "GPL-2+", "libdca.a": "GPL-2+", "libmad.a": "GPL-2+",
     "libdvdcss.a": "GPL-2+", "libdvdread.a": "GPL-2+", "libdvdnav.a": "GPL-2+",
@@ -393,6 +403,162 @@ def check(vlc, binary_symbols, libraries, build, nm_archive=None):
     return problems, packages, report
 
 
+# VLC's own libraries VLCKit links besides its plugins (buildMobileVLCKit.sh's
+# COREFILES), below lib/ of each install folder
+VLC_CORE = ("libvlc.a", "libvlccore.a", os.path.join("vlc", "libcompat.a"))
+# VLC's own source folders (what an object of VLC's libraries is compiled from)
+VLC_SOURCE_FOLDERS = ("modules", "src", "lib", "compat")
+# Files of VLC's tree whose header names the GPL without putting the file
+# under it, by path in the tree, each with the reason
+VLC_NOT_GPL_HEADERS = {}
+# Sources automake tracks no dependencies for: plain assembly, which includes
+# nothing, so the source alone is what the object is made from
+UNTRACKED_SUFFIXES = (".s", ".asm")
+
+
+def vlc_archives(vlc):
+    """VLC's own static libraries that VLCKit links, in each install folder
+    (install-<platform>/<arch>, buildMobileVLCKit.sh's PREFIX): lib/libvlc.a,
+    lib/libvlccore.a, lib/vlc/libcompat.a and the plugin archives in
+    lib/vlc/plugins (the flat copies its list of modules to delete leaves,
+    whose names it links)."""
+    found = []
+    for prefix in sorted(glob.glob(os.path.join(vlc, "install-*", "*"))):
+        lib = os.path.join(prefix, "lib")
+        found += [os.path.join(lib, c) for c in VLC_CORE if os.path.isfile(os.path.join(lib, c))]
+        found += sorted(glob.glob(os.path.join(lib, "vlc", "plugins", "*.a")))
+    return found
+
+
+def dependency_files(vlc):
+    """automake's dependency files in VLC's build folders (build-<platform>/<arch>:
+    <folder>/.deps/<object>.Plo or .Po, which the compiler writes with -MD
+    while it compiles the object), by the object's name without ".o"."""
+    found = collections.defaultdict(list)
+    for build in sorted(glob.glob(os.path.join(vlc, "build-*"))):
+        for root, dirs, files in os.walk(build):
+            dirs.sort()
+            if os.path.basename(root) != ".deps":
+                continue
+            for name in sorted(files):
+                stem, suffix = os.path.splitext(name)
+                if suffix in (".Plo", ".Po"):
+                    found[stem].append(os.path.join(root, name))
+    return found
+
+
+def dependencies(path):
+    """The files a dependency file names for its object: the prerequisites of
+    its rules ("<object>: <source> <header> \\"), in order. The empty rules
+    -MP adds for each header ("<header>:") add none; automake's placeholder
+    ("# dummy", the object never compiled) names none."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read().replace("\\\n", " ")
+    files = []
+    for line in text.splitlines():
+        rule = re.match(r"^((?:[^:\\]|\\.)+):(?:\s+(.*))?$", line)
+        if not rule or line.lstrip().startswith("#"):
+            continue
+        files += [p.replace("\\ ", " ") for p in re.findall(r"(?:[^\s\\]|\\ )+", rule.group(2) or "")]
+    return list(dict.fromkeys(files))
+
+
+def resolve(path, dependency_file, top):
+    """A path of a dependency file as the file it names: absolute as it is,
+    relative from the folder the compiler ran in (the .deps folder's parent or
+    one above it, up to `top`); None when it isn't there."""
+    if os.path.isabs(path):
+        return path if os.path.isfile(path) else None
+    folder = os.path.dirname(os.path.dirname(dependency_file))
+    top = os.path.realpath(top)
+    while True:
+        candidate = os.path.normpath(os.path.join(folder, path))
+        if os.path.isfile(candidate):
+            return candidate
+        if os.path.realpath(folder) == top or os.path.dirname(folder) == folder:
+            return None
+        folder = os.path.dirname(folder)
+
+
+def vlc_sources(vlc):
+    """VLC's own source files (VLC_SOURCE_FOLDERS) by name without suffix."""
+    found = collections.defaultdict(list)
+    for part in VLC_SOURCE_FOLDERS:
+        for root, dirs, files in os.walk(os.path.join(vlc, part)):
+            dirs.sort()
+            for name in sorted(files):
+                if name.endswith(SOURCE_SUFFIXES):
+                    found[os.path.splitext(name)[0]].append(os.path.join(root, name))
+    return found
+
+
+def check_vlc(vlc, binary_symbols, archives, deps, nm_archive=None, sources=None):
+    """Checks VLC's own static libraries `archives` (vlc_archives) against
+    the names defined in the binary. A module states its licence once
+    (VLC_MODULE_LICENSE, which vlckit_licenses.py reads), while every file it
+    is compiled from has its own header: so each object of a linked library
+    (one of its names is defined in the binary; then every object of it,
+    which may be more than the linker took, never less) is traced
+    through its dependency file (`deps`, dependency_files) to every file of
+    VLC's tree it was made from, its source and each header it includes, and
+    a file whose header states the GPL alone fails, as does an object without
+    its dependency file. Files outside VLC's tree (the SDK's) are not VLC's.
+    Returns (problems, report lines)."""
+    nm_archive = nm_archive or (lambda path: nm(path, "--defined-only", "-g"))
+    top = os.path.realpath(vlc)
+    problems, report = [], []
+    verdicts = {}
+    linked = 0
+    for archive in archives:
+        name = os.path.basename(archive)
+        members = archive_members(nm_archive(archive))
+        if not any(s in binary_symbols for _, symbols in members for s in symbols if not s.startswith("___clang_")):
+            continue
+        linked += 1
+        files = set()
+        for member, _ in members:
+            stem = member[:-2] if member.endswith(".o") else member
+            made_from, named = [], False
+            for dependency_file in deps.get(stem, []):
+                for path in dependencies(dependency_file):
+                    named = True
+                    real = resolve(path, dependency_file, vlc)
+                    if real is not None:
+                        made_from.append(real)
+                    elif not os.path.isabs(path) or os.path.realpath(path).startswith(top + os.sep):
+                        problems.append(f"{name}({member}): {path}, named by {os.path.relpath(dependency_file, vlc)}, "
+                                        "isn't there")
+            if not named:
+                if sources is None:
+                    sources = vlc_sources(vlc)
+                untracked = [s for stem_ in member_stems(member) for s in sources.get(stem_, [])
+                             if s.endswith(UNTRACKED_SUFFIXES)]
+                if not untracked:
+                    problems.append(f"{name}({member}): linked, no dependency file .deps/{stem}.Plo in VLC's build "
+                                    "names what it was made from")
+                    continue
+                made_from = untracked
+            for path in made_from:
+                real = os.path.realpath(path)
+                if not real.startswith(top + os.sep):
+                    continue
+                relative = os.path.relpath(real, top)
+                files.add(relative)
+                if real not in verdicts:
+                    with open(real, "rb") as f:
+                        verdicts[real] = states_gpl(f.read(8000).decode("latin-1"))
+                problem = f"{name}({member}): made from vlc/{relative}, which states the GPL"
+                if verdicts[real] and relative not in VLC_NOT_GPL_HEADERS and problem not in problems:
+                    problems.append(problem)
+        report.append(f"{name}: {len(members)} objects, made from {len(files)} files of VLC's tree")
+        report += [f"  vlc/{f}" for f in sorted(files)]
+    if not archives:
+        problems.append("no library of VLC's own found in its install folders (install-*/*/lib)")
+    elif linked == 0:
+        problems.append("no object of VLC's own libraries found in the binary: the symbols weren't read")
+    return problems, report
+
+
 def write_licences(path, vlc, build, packages, libraries, versions):
     """The licences file: what is linked, then a section per package (a line
     of 80 "=", its name, a line of 80 "="; Schnellbild's About window splits
@@ -461,6 +627,9 @@ def main():
     if sum(1 for line in symbols.splitlines() if " t " in line) < 1000:
         sys.exit("!! the binary has no local symbols: can't tell which objects are linked")
     problems, packages, report = check(vlc, defined, libraries, build)
+    vlc_problems, vlc_report = check_vlc(vlc, defined, vlc_archives(vlc), dependency_files(vlc))
+    problems += vlc_problems
+    report += ["", "VLC's own libraries:"] + vlc_report
     linked_names = [os.path.basename(l) for l in libraries if os.path.basename(l) in LIBRARIES]
     missing = write_licences(licences_path, vlc, build, packages, linked_names, versions)
     problems += [f"{package}: no licence file in its source" for package in missing]
@@ -471,7 +640,7 @@ def main():
     for problem in problems:
         print(f"!! {problem}", file=sys.stderr)
     if problems:
-        sys.exit(f"!! {len(problems)} problems with the third-party libraries")
+        sys.exit(f"!! {len(problems)} problems with the third-party libraries or VLC's own")
 
 
 if __name__ == "__main__":

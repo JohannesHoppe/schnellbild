@@ -96,7 +96,8 @@ GPL_SYMBOLS = {
     # src/pdc.*) are GPL-2, src/exp-vtx.c GPL-2+; the whole library stays out
     "libzvbi": ["_vbi_*", "_vbi3_*", "_vlc_entry__codec_libzvbi"],
     # FFmpeg 8.1's AArch64 AC-3 DSP and CRC code (GPL-2+ headers;
-    # Scripts/vlc-patches/0006) and libpostproc (GPL by FFmpeg's LICENSE.md)
+    # Scripts/vlc-patches/0006) and libpostproc (a package of its own, which
+    # VLC's contrib builds only with GPL on: contrib/src/postproc/rules.mak)
     "FFmpeg (GPL files)": ["_ff_ac3dsp_init_aarch64", "_ff_ac3_exponent_min_neon", "_ff_ac3_extract_exponents_neon",
                            "_ff_float_to_fixed24_neon", "_ff_ac3_sum_square_butterfly_int32_neon",
                            "_ff_ac3_sum_square_butterfly_float_neon", "_ff_crc32_aarch64",

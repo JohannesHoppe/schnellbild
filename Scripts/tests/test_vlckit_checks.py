@@ -340,6 +340,142 @@ class Contrib(unittest.TestCase):
         self.assertEqual(missing, ["ffmpeg", "freetype2"])
 
 
+YADIF_HEADER = """/*
+ * Copyright (C) 2006 Michael Niedermayer <michaelni@gmx.at>
+ *
+ * This file is part of FFmpeg.
+ *
+ * FFmpeg is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ */
+"""
+
+
+class VLCObjects(unittest.TestCase):
+    """vlckit_contrib.check_vlc on a VLC build made here: the install folder
+    with the plugin archives buildMobileVLCKit.sh links and the build folder
+    with the dependency files the compiler wrote."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.vlc = os.path.join(self.temp.name, "vlc")
+        self.plugins = os.path.join(self.vlc, "install-MacOSXOS", "arm64", "lib", "vlc", "plugins")
+        self.build = os.path.join(self.vlc, "build-MacOSXOS", "arm64")
+        os.makedirs(self.plugins)
+
+        def write(path, text):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
+                f.write(text)
+        self.write = write
+        deinterlace = os.path.join(self.vlc, "modules", "video_filter", "deinterlace")
+        write(os.path.join(deinterlace, "deinterlace.c"), LGPL_HEADER + "vlc_module_begin()\n")
+        write(os.path.join(deinterlace, "algo_yadif.c"), LGPL_HEADER + '#include "yadif.h"\n')
+        write(os.path.join(deinterlace, "yadif.h"), YADIF_HEADER + "static void yadif_filter_line_c(void) {}\n")
+        write(os.path.join(self.vlc, "include", "vlc_common.h"), LGPL_HEADER)
+        write(os.path.join(self.vlc, "modules", "codec", "telx.c"), LGPL_HEADER + "vlc_module_begin()\n")
+        for name in ("libdeinterlace_plugin.a", "libtelx_plugin.a"):
+            write(os.path.join(self.plugins, name), "")
+        # The deps as clang writes them with -MD -MP: absolute paths from
+        # VLC's configure, the SDK's headers outside the tree
+        deps = os.path.join(self.build, "modules", "video_filter", "deinterlace", ".deps")
+        common = os.path.join(self.vlc, "include", "vlc_common.h")
+        write(os.path.join(deps, "libdeinterlace_plugin_la-deinterlace.Plo"),
+              f"video_filter/deinterlace/libdeinterlace_plugin_la-deinterlace.lo: \\\n"
+              f"  {deinterlace}/deinterlace.c {common} \\\n  /Applications/Xcode.app/SDK/usr/include/stdio.h\n"
+              f"{common}:\n/Applications/Xcode.app/SDK/usr/include/stdio.h:\n")
+        write(os.path.join(deps, "libdeinterlace_plugin_la-algo_yadif.Plo"),
+              f"video_filter/deinterlace/libdeinterlace_plugin_la-algo_yadif.lo: \\\n"
+              f"  {deinterlace}/algo_yadif.c {deinterlace}/yadif.h \\\n  {common}\n"
+              f"{deinterlace}/yadif.h:\n{common}:\n")
+        # Relative paths, from the folder the compiler ran in (modules/)
+        write(os.path.join(self.build, "modules", "codec", ".deps", "libtelx_plugin_la-telx.Plo"),
+              "codec/libtelx_plugin_la-telx.lo: ../../../modules/codec/telx.c ../../../include/vlc_common.h\n")
+        self.nm = {
+            "libdeinterlace_plugin.a": ("\n/p/libdeinterlace_plugin.a(libdeinterlace_plugin_la-deinterlace.o):\n"
+                                        "0 T _vlc_entry__video_filter_deinterlace_libdeinterlace\n\n"
+                                        "/p/libdeinterlace_plugin.a(libdeinterlace_plugin_la-algo_yadif.o):\n"
+                                        "0 T _RenderYadif\n"),
+            "libtelx_plugin.a": "\n/p/libtelx_plugin.a(libtelx_plugin_la-telx.o):\n0 T _vlc_entry__codec_telx\n",
+        }
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def run_check(self, binary):
+        archives = contrib.vlc_archives(self.vlc)
+        return contrib.check_vlc(self.vlc, set(binary), archives, contrib.dependency_files(self.vlc),
+                                 nm_archive=lambda path: self.nm[os.path.basename(path)])
+
+    def test_the_archives_are_those_buildmobilevlckit_links(self):
+        core = os.path.join(self.vlc, "install-MacOSXOS", "arm64", "lib")
+        self.write(os.path.join(core, "libvlccore.a"), "")
+        self.write(os.path.join(self.plugins, "video_filter", "librotate_plugin.a"), "")
+        names = [os.path.relpath(a, core) for a in contrib.vlc_archives(self.vlc)]
+        self.assertEqual(names, ["libvlccore.a", "vlc/plugins/libdeinterlace_plugin.a", "vlc/plugins/libtelx_plugin.a"])
+
+    def test_a_gpl_header_an_lgpl_module_includes_fails(self):
+        # The module states the LGPL (its .c files), yadif.h the GPL
+        problems, report = self.run_check({"_vlc_entry__video_filter_deinterlace_libdeinterlace",
+                                           "_vlc_entry__codec_telx"})
+        self.assertEqual(problems, ["libdeinterlace_plugin.a(libdeinterlace_plugin_la-algo_yadif.o): made from "
+                                    "vlc/modules/video_filter/deinterlace/yadif.h, which states the GPL"])
+        self.assertIn("libdeinterlace_plugin.a: 2 objects, made from 4 files of VLC's tree", report)
+        # The SDK's headers are not VLC's
+        self.assertFalse(any("stdio.h" in line for line in report), report)
+
+    def test_relative_paths_are_read_from_where_the_compiler_ran(self):
+        problems, report = self.run_check({"_vlc_entry__codec_telx"})
+        self.assertEqual(problems, [])
+        self.assertIn("libtelx_plugin.a: 1 objects, made from 2 files of VLC's tree", report)
+        self.assertIn("  vlc/modules/codec/telx.c", report)
+
+    def test_a_module_built_without_the_gpl_header_passes(self):
+        # What Scripts/vlc-patches/0009 makes of it: no Yadif in the module
+        self.write(os.path.join(self.build, "modules", "video_filter", "deinterlace", ".deps",
+                                "libdeinterlace_plugin_la-algo_yadif.Plo"), "# dummy\n")
+        self.nm["libdeinterlace_plugin.a"] = self.nm["libdeinterlace_plugin.a"].split("\n\n/p/")[0] + "\n"
+        problems, _ = self.run_check({"_vlc_entry__video_filter_deinterlace_libdeinterlace"})
+        self.assertEqual(problems, [])
+
+    def test_an_object_without_its_dependency_file_fails(self):
+        os.remove(os.path.join(self.build, "modules", "video_filter", "deinterlace", ".deps",
+                               "libdeinterlace_plugin_la-deinterlace.Plo"))
+        problems, _ = self.run_check({"_vlc_entry__video_filter_deinterlace_libdeinterlace"})
+        self.assertIn("libdeinterlace_plugin.a(libdeinterlace_plugin_la-deinterlace.o): linked, no dependency "
+                      "file .deps/libdeinterlace_plugin_la-deinterlace.Plo in VLC's build names what it was made from",
+                      problems)
+
+    def test_plain_assembly_without_a_dependency_file_is_checked_by_its_source(self):
+        self.write(os.path.join(self.vlc, "modules", "codec", "arm_neon", "copy.s"), GPL2_HEADER + "copy:\n")
+        self.nm["libtelx_plugin.a"] += "\n/p/libtelx_plugin.a(copy.o):\n0 T _copy\n"
+        problems, _ = self.run_check({"_vlc_entry__codec_telx"})
+        self.assertEqual(problems, ["libtelx_plugin.a(copy.o): made from vlc/modules/codec/arm_neon/copy.s, "
+                                    "which states the GPL"])
+
+    def test_a_file_a_dependency_file_names_that_isnt_there_fails(self):
+        os.remove(os.path.join(self.vlc, "include", "vlc_common.h"))
+        problems, _ = self.run_check({"_vlc_entry__codec_telx"})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("../../../include/vlc_common.h, named by build-MacOSXOS/arm64/modules/codec/.deps/"
+                      "libtelx_plugin_la-telx.Plo, isn't there", problems[0])
+
+    def test_a_module_not_in_the_binary_and_no_module_at_all(self):
+        problems, report = self.run_check({"_vlc_entry__codec_telx"})
+        self.assertFalse(any("deinterlace" in line for line in problems + report))
+        problems, _ = self.run_check({"_something_else"})
+        self.assertEqual(problems, ["no object of VLC's own libraries found in the binary: the symbols weren't read"])
+        problems, _ = contrib.check_vlc(self.vlc, set(), [], {})
+        self.assertEqual(problems, ["no library of VLC's own found in its install folders (install-*/*/lib)"])
+
+    def test_the_dependency_files_rules(self):
+        path = os.path.join(self.temp.name, "x.Plo")
+        self.write(path, "a.lo: a.c dir\\ with\\ space/b.h \\\n c.h\nb.h:\n# dummy\n")
+        self.assertEqual(contrib.dependencies(path), ["a.c", "dir with space/b.h", "c.h"])
+
+
 class Audit(unittest.TestCase):
     def test_no_library_is_both_audited_and_forbidden(self):
         self.assertEqual(set(contrib.LIBRARIES) & set(contrib.FORBIDDEN), set())
