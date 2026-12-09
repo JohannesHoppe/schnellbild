@@ -3,7 +3,7 @@ es_out: with a subtitle track chosen, the subtitle decoders go on first
 When the buffering ends VLC lets every decoder go on at once; the video's
 first picture was now and then shown before the subtitle decoder, released
 in the same moment, had handed its line to the video output (seen in one
-run of thirty). With a subtitle track chosen at the start (sub-track-id) and
+run of thirty). With a subtitle track chosen at the start (sub-track-id or sub-track) and
 a video, the subtitle decoders are released first and the others 10 ms
 later; the clock's start is set those 10 ms later as well, so the first
 picture and sound are not late for it. Applied after 0003, with patch -p1
@@ -16,9 +16,9 @@ diff --git a/src/input/es_out.c b/src/input/es_out.c
       * decoder, busy with a block it was given, finishes it first, so the
       * line it holds reaches the first picture (an idle one with nothing to
       * decode doesn't hold the start) */
--    if( b_video && var_GetInteger( p_sys->p_input, "sub-track-id" ) >= 0 )
+-    if( b_video && ( var_GetInteger( p_sys->p_input, "sub-track-id" ) >= 0 || var_GetInteger( p_sys->p_input, "sub-track" ) >= 0 ) )
 +    /* Changed for Schnellbild on 2026-11-17: Scripts/vlc-patches/0004-es_out-with-a-subtitle-track-chosen-the-subtitle-decoders-go-on-first.patch */
-+    const bool b_spu_first = b_video && var_GetInteger( p_sys->p_input, "sub-track-id" ) >= 0;
++    const bool b_spu_first = b_video && ( var_GetInteger( p_sys->p_input, "sub-track-id" ) >= 0 || var_GetInteger( p_sys->p_input, "sub-track" ) >= 0 );
 +    if( b_spu_first )
      {
          for( int i = 0; i < p_sys->i_es; i++ )

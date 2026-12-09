@@ -3,7 +3,7 @@ decoder: with a subtitle track chosen, the first picture waits for the buffering
 VLC shows a video's first picture as soon as it is decoded, while the
 input still buffers, and holds its subtitles until the buffering ends:
 that first picture never carries a line that begins with it. When a
-subtitle track is chosen at the start (sub-track-id), the decoder's very
+subtitle track is chosen at the start (sub-track-id or sub-track), the decoder's very
 first picture waits for the buffering to end like the pictures after it
 and is shown at its time, with its subtitles. After a seek the first
 picture is shown at once, as before (a paused video shows where it went).
@@ -48,7 +48,7 @@ diff --git a/src/input/decoder.c b/src/input/decoder.c
      p_owner->b_first = true;
      p_owner->b_has_data = false;
 +    p_owner->b_first_waits = fmt->i_cat == VIDEO_ES && p_input != NULL
-+        && var_InheritInteger( p_input, "sub-track-id" ) >= 0;
++        && ( var_InheritInteger( p_input, "sub-track-id" ) >= 0 || var_InheritInteger( p_input, "sub-track" ) >= 0 );
  
      p_owner->error = false;
  

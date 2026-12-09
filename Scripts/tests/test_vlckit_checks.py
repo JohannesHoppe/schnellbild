@@ -426,6 +426,42 @@ class VLCObjects(unittest.TestCase):
         # The SDK's headers are not VLC's
         self.assertFalse(any("stdio.h" in line for line in report), report)
 
+    def test_an_object_is_traced_in_its_own_librarys_folder(self):
+        # VLC's own objects of one name: src/misc/stats.c in libvlccore, a
+        # GPL module's modules/misc/stats.c elsewhere; libtool's renamed
+        # duplicates (lt1-item.o) by their own name; a plugin's dummy.o in its
+        # module's folder, not another module's
+        core = os.path.join(self.vlc, "install-MacOSXOS", "arm64", "lib")
+        self.write(os.path.join(core, "libvlccore.a"), "")
+        self.write(os.path.join(self.plugins, "libmux_dummy_plugin.a"), "")
+        for path, header in (("src/misc/stats.c", LGPL_HEADER), ("modules/misc/stats.c", YADIF_HEADER),
+                             ("src/input/item.c", LGPL_HEADER), ("modules/mux/dummy.c", LGPL_HEADER),
+                             ("modules/control/dummy.c", YADIF_HEADER)):
+            self.write(os.path.join(self.vlc, path), header)
+        for folder, name, source in (("src/misc", "stats", "src/misc/stats.c"),
+                                     ("modules/misc", "stats", "modules/misc/stats.c"),
+                                     ("src/input", "item", "src/input/item.c"),
+                                     ("modules/mux", "dummy", "modules/mux/dummy.c"),
+                                     ("modules/control", "dummy", "modules/control/dummy.c")):
+            self.write(os.path.join(self.build, folder, ".deps", name + ".Plo"),
+                       f"{name}.lo: {os.path.join(self.vlc, source)}\n")
+        self.nm["libvlccore.a"] = ("\n/p/libvlccore.a(stats.o):\n0 T _vlc_stats\n\n"
+                                   "/p/libvlccore.a(lt1-item.o):\n0 T _input_item_New\n")
+        self.nm["libmux_dummy_plugin.a"] = "\n/p/libmux_dummy_plugin.a(dummy.o):\n0 T _vlc_entry__mux_dummy\n"
+        problems, report = self.run_check({"_vlc_stats", "_vlc_entry__mux_dummy", "_vlc_entry__codec_telx"})
+        self.assertEqual(problems, [])
+        self.assertIn("  vlc/src/misc/stats.c", report)
+        self.assertIn("  vlc/src/input/item.c", report)
+        self.assertIn("  vlc/modules/mux/dummy.c", report)
+
+    def test_bisons_skeleton_exception_is_no_gpl(self):
+        header = ("/* A Bison parser, made by GNU Bison 3.8.2.  */\n/* This program is free software: you can "
+                  "redistribute it and/or modify it under the terms of the GNU General Public License as published "
+                  "by the Free Software Foundation, either version 3 of the License, or (at your option) any later "
+                  "version.  */\n/* As a special exception, you may create a larger work that contains part or all "
+                  "of the Bison parser skeleton and distribute that work under terms of your choice */\n")
+        self.assertFalse(contrib.states_gpl(header))
+
     def test_relative_paths_are_read_from_where_the_compiler_ran(self):
         problems, report = self.run_check({"_vlc_entry__codec_telx"})
         self.assertEqual(problems, [])

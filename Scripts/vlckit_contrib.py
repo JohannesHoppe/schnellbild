@@ -168,6 +168,11 @@ def states_gpl(head):
     text = " ".join(text.split())
     if re.search(r"Affero General Public License", text, re.IGNORECASE):
         return True
+    # Bison's parser skeleton: the GPL with an exception for the parsers it
+    # writes, which may be distributed under terms of one's choice
+    if re.search(r"special exception.*Bison parser skeleton|Bison parser skeleton.*special exception", text,
+                 re.IGNORECASE):
+        return False
     if not re.search(r"General Public License", text, re.IGNORECASE) and not BARE_GPL.search(text):
         return False
     if re.search(r"Lesser General Public|Library General Public|(?<![\w-])LGPL", text, re.IGNORECASE):
@@ -492,6 +497,35 @@ def vlc_sources(vlc):
     return found
 
 
+# The folder of VLC's build each of its own libraries is compiled in; a
+# plugin archive's objects are in modules/
+VLC_LIBRARY_FOLDERS = {"libvlc.a": "lib", "libvlccore.a": "src", "libcompat.a": "compat"}
+
+
+def dependency_candidates(deps, member, library, entry):
+    """The dependency files that can be the archive member's: libtool's
+    renamed duplicates (`lt1-item.o`) by their own name (item), those in the
+    library's own build folder, and for a plugin (its entry symbol
+    `vlc_entry__<path in modules/, "/" as "_">`) those in its module's
+    folder. Several left: all of them (one name in one folder)."""
+    stem = member[:-2] if member.endswith(".o") else member
+    stem = re.sub(r"^lt\d+-", "", stem)
+    files = deps.get(stem, [])
+    folder = VLC_LIBRARY_FOLDERS.get(library, "modules")
+
+    def within_build(path):
+        parts = path.split(os.sep)
+        start = next((i for i, part in enumerate(parts) if part.startswith("build-")), None)
+        return parts[start + 2:] if start is not None else parts
+
+    inside = [f for f in files if within_build(f)[:1] == [folder]]
+    if entry and folder == "modules" and len(inside) > 1:
+        module = [f for f in inside if entry.startswith("_vlc_entry__" + "_".join(within_build(f)[1:-2]) + "_")
+                  or entry == "_vlc_entry__" + "_".join(within_build(f)[1:-2])]
+        inside = module or inside
+    return inside
+
+
 def check_vlc(vlc, binary_symbols, archives, deps, nm_archive=None, sources=None):
     """Checks VLC's own static libraries `archives` (vlc_archives) against
     the names defined in the binary. A module states its licence once
@@ -516,10 +550,11 @@ def check_vlc(vlc, binary_symbols, archives, deps, nm_archive=None, sources=None
             continue
         linked += 1
         files = set()
+        entry = next((s for _, symbols in members for s in symbols if s.startswith("_vlc_entry__")), None)
         for member, _ in members:
-            stem = member[:-2] if member.endswith(".o") else member
+            stem = re.sub(r"^lt\d+-", "", member[:-2] if member.endswith(".o") else member)
             made_from, named = [], False
-            for dependency_file in deps.get(stem, []):
+            for dependency_file in dependency_candidates(deps, member, name, entry):
                 for path in dependencies(dependency_file):
                     named = True
                     real = resolve(path, dependency_file, vlc)
@@ -627,16 +662,9 @@ def main():
     if sum(1 for line in symbols.splitlines() if " t " in line) < 1000:
         sys.exit("!! the binary has no local symbols: can't tell which objects are linked")
     problems, packages, report = check(vlc, defined, libraries, build)
-    # VLC's own libraries are traced and reported, not held: the trace doesn't
-    # read a real build right yet (seen in run 48199014770: objects of one name
-    # in src/ and modules/ mixed up, libtool's renamed members such as
-    # lt1-item.o without a dependency file of that name, Bison's skeleton with
-    # its exception read as the GPL). A GPL file of VLC's own is held by its
-    # symbols meanwhile (vlckit_licenses.py GPL_SYMBOLS: Yadif)
     vlc_problems, vlc_report = check_vlc(vlc, defined, vlc_archives(vlc), dependency_files(vlc))
-    report += ["", "VLC's own libraries:"] + vlc_report + ["", "VLC's own, to read (not held yet):"] + vlc_problems
-    for problem in vlc_problems:
-        print(f"?? {problem}", file=sys.stderr)
+    problems += vlc_problems
+    report += ["", "VLC's own libraries:"] + vlc_report
     linked_names = [os.path.basename(l) for l in libraries if os.path.basename(l) in LIBRARIES]
     missing = write_licences(licences_path, vlc, build, packages, linked_names, versions)
     problems += [f"{package}: no licence file in its source" for package in missing]

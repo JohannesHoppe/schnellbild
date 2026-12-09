@@ -4,7 +4,7 @@ When the buffering ends VLC waits for the video and sound decoders to have
 their first data, not for the subtitle decoders: a subtitle decoder still
 busy with the line at the start (looking for the video output, which the
 video decoder makes only then) handed its line over after the first picture
-was shown. With a subtitle track chosen at the start (sub-track-id) and a
+was shown. With a subtitle track chosen at the start (sub-track-id or sub-track) and a
 video, VLC also waits for the subtitle decoders that are busy with a block;
 an idle one with nothing to decode doesn't hold the start (input_DecoderWait
 stops waiting on a decoder that is idle with an empty queue). Applied after
@@ -31,11 +31,11 @@ diff --git a/src/input/es_out.c b/src/input/es_out.c
          if( p_es->p_dec_record )
              input_DecoderWait( p_es->p_dec_record );
 +    }
-+    /* A subtitle track chosen at the start (sub-track-id) with a video: its
++    /* A subtitle track chosen at the start (sub-track-id or sub-track) with a video: its
 +     * decoder, busy with a block it was given, finishes it first, so the
 +     * line it holds reaches the first picture (an idle one with nothing to
 +     * decode doesn't hold the start) */
-+    if( b_video && var_GetInteger( p_sys->p_input, "sub-track-id" ) >= 0 )
++    if( b_video && ( var_GetInteger( p_sys->p_input, "sub-track-id" ) >= 0 || var_GetInteger( p_sys->p_input, "sub-track" ) >= 0 ) )
 +    {
 +        for( int i = 0; i < p_sys->i_es; i++ )
 +        {
