@@ -14,9 +14,12 @@ and compares every measure with Scripts/coverage-minimums.json:
 
 The check fails when a measure falls below its minimum, when a package is
 measured that has no minimums, or when one with minimums isn't measured
-(its coverage file missing). `--raise` sets every minimum to today's value
-where that is higher, never lower: run it after adding tests and commit the
-file. Values are percentages rounded down to one decimal.
+(its coverage file missing). `--raise` sets every minimum to today's value,
+rounded down to a whole percent, where that is higher, never lower: run it on
+CI's coverage files (the artifacts `coverage` and `scripts-coverage`) after
+adding tests and commit the file. Whole percents, since code that depends on
+timing (a wait, a race the tests provoke) runs a little more or less from one
+run to the next. Values are percentages rounded down to one decimal.
 
 Packages: the top folder of a source file (Schnellbild, VLCFrames,
 OfflineMap, FormatReader, ThumbnailExtension), the shims of the C modules
@@ -159,7 +162,8 @@ def raised(measured, minimums):
             if value is None:
                 new[measure] = least
             else:
-                new[measure] = value if least is None else max(least, value)
+                whole = float(math.floor(value))
+                new[measure] = whole if least is None else max(least, whole)
         result[package] = new
     return result
 

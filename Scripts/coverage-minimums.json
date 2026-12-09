@@ -1,5 +1,5 @@
 {
-  "_comment": "Minimum coverage per package in percent, held by Scripts/check_coverage.py (ci.yml: Swift and C; scripts-tests.yml: Scripts). Raised with --raise from CI's measurement, never lowered; the goal is 100 for every measure. 'excluded': files left out of their package on purpose, each with its reason.",
+  "_comment": "Minimum coverage per package in percent, held by Scripts/check_coverage.py (ci.yml: Swift and C; scripts-tests.yml: Scripts). Raised with --raise from CI's measurement (whole percents), never lowered; the goal is 100 for every measure. 'excluded': files left out of their package on purpose, each with its reason.",
   "packages": {
     "FormatReader": {
       "statements": 0.0,
@@ -32,10 +32,10 @@
       "lines": 0.0
     },
     "Scripts": {
-      "statements": 0.0,
-      "branches": 0.0,
-      "functions": 0.0,
-      "lines": 0.0
+      "statements": 36.0,
+      "branches": 35.0,
+      "functions": 28.0,
+      "lines": 36.0
     },
     "VLCFrames": {
       "statements": 0.0,

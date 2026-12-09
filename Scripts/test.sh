@@ -103,7 +103,9 @@ if [ "${#coverage[@]}" -gt 0 ]; then
     xcrun llvm-profdata merge -sparse "$BIN/codecov/"*.profraw -o build/coverage/swift.profdata
     objects=()
     for bundle in "${bundles[@]}"; do
+        # The test binary, not its debug symbols (a .dSYM folder beside it)
         for executable in "$bundle/Contents/MacOS/"*; do
+            [ -f "$executable" ] && [ -x "$executable" ] || continue
             objects+=(-object "$executable")
         done
     done
