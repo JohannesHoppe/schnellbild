@@ -136,7 +136,7 @@ enum IntegrityCheck {
 
     /// The first box of a file made of ISO base media boxes (HEIF, AVIF,
     /// JPEG 2000's JP2, JPEG XL's container, MP4, QuickTime, 3GP).
-    static let boxStarts: Set<String> = ["ftyp", "jP  ", "JXL ", "wide", "free", "skip", "mdat", "moov", "pnot"]
+    static let boxStarts: Set<String> = MP4Boxes.firstBoxes.union(["jP  ", "JXL "])
 
     /// The last `count` bytes (fewer in a smaller file).
     private static func tail(_ bytes: ByteSource, _ count: Int) -> [UInt8] {
