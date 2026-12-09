@@ -8,8 +8,10 @@ import Foundation
 /// run-length encoded (a byte with its two upper bits set repeats the next
 /// byte its lower six bits' times). 1, 2, 4 or 8 bits per pixel per plane
 /// in 1 to 4 planes: up to 4 bits in all a colour of the header's palette
-/// (1 bit: black and white), 8 bits of one plane a colour of the 256-colour
-/// palette after the picture (byte 12, then 768 bytes), grey without one;
+/// (1 bit: black and white; version 3, "without palette information": the
+/// EGA's default colours; 2 bits in one plane before version 3: CGA's
+/// palette), 8 bits of one plane a colour of the 256-colour palette after
+/// the picture (version 5, byte 12, then 768 bytes), grey without one;
 /// 8 bits in 3 or 4 planes red, green, blue (and alpha). A DCX holds up to
 /// 1023 PCX pages: the first is shown. Decoded here, no library.
 enum PCXDecoder {
@@ -148,9 +150,11 @@ enum PCXDecoder {
     }
 
     /// The palette for a picture of up to 8 bits a pixel (256 colours,
-    /// red, green, blue): black and white for 1 bit; the header's 16 for
-    /// up to 4 bits (the EGA colours where the header holds none); for more
-    /// the 256 after the picture (byte 12 before them), else grey.
+    /// red, green, blue): black and white for 1 bit; for up to 4 bits the
+    /// header's 16 (the EGA colours where the header holds none, or where
+    /// version 3 says it holds no palette; CGA's palette for 2 bits in one
+    /// plane of versions 0 and 2, `cgaColours`); for more the 256 after
+    /// the picture (version 5, byte 12 before them), else grey.
     static func colours(of header: Header, in data: Data) -> [UInt8] {
         var palette = [UInt8](repeating: 0, count: 768)
         let b = data.startIndex
@@ -159,10 +163,18 @@ enum PCXDecoder {
         case 1:
             palette[3] = 255; palette[4] = 255; palette[5] = 255
         case 2...4:
-            let own = Array(data[b + 16..<b + 64])
-            palette.replaceSubrange(0..<48, with: own.allSatisfy { $0 == 0 } ? egaColours : own)
+            if header.version == 3 {
+                palette.replaceSubrange(0..<48, with: egaColours)
+            } else if header.bitsPerPlane == 2, header.planes == 1, header.version < 3 {
+                palette.replaceSubrange(0..<12, with: cgaColours(background: data[b + 16], palette: data[b + 19]))
+            } else {
+                let own = Array(data[b + 16..<b + 64])
+                palette.replaceSubrange(0..<48, with: own.allSatisfy { $0 == 0 } ? egaColours : own)
+            }
         default:
-            if data.count >= headerSize + 769, data[data.endIndex - 769] == 12 {
+            // ZSoft: "check the version number in the header; if it contains
+            // a 5 there is a palette", then the 12 769 bytes before the end
+            if header.version == 5, data.count >= headerSize + 769, data[data.endIndex - 769] == 12 {
                 palette = Array(data[data.endIndex - 768..<data.endIndex])
             } else {
                 // Grey, spread over the colours there are
@@ -176,7 +188,23 @@ enum PCXDecoder {
         return palette
     }
 
-    /// The 16 colours of the EGA's default palette.
+    /// The four colours of a CGA picture (320 × 200, 2 bits a pixel) as
+    /// ZSoft stores them: the background, one of the 16 colours, in the
+    /// upper four bits of header byte 16; the palette in the upper three
+    /// bits of byte 19, ordered C, P, I (C: colour burst, 1 monochrome;
+    /// P: 0 the palette with yellow, 1 the one with white; I: 1 bright).
+    /// The colours are the CGA's on an RGBI monitor: green, red, brown;
+    /// cyan, magenta, light grey; with the colour burst off cyan, red,
+    /// light grey; bright adds 8 to each colour's number.
+    static func cgaColours(background: UInt8, palette: UInt8) -> [UInt8] {
+        let monochrome = palette & 0x80 != 0, withWhite = palette & 0x40 != 0, bright = palette & 0x20 != 0
+        let numbers = monochrome ? [3, 4, 7] : withWhite ? [3, 5, 7] : [2, 4, 6]
+        let all = [Int(background >> 4)] + numbers.map { $0 + (bright ? 8 : 0) }
+        return all.flatMap { egaColours[$0 * 3..<$0 * 3 + 3] }
+    }
+
+    /// The 16 colours of the EGA's default palette: the CGA's 16 in their
+    /// numbers' order, as an RGBI monitor shows them (6 brown).
     static let egaColours: [UInt8] = [
         0, 0, 0, 0, 0, 170, 0, 170, 0, 0, 170, 170, 170, 0, 0, 170, 0, 170, 170, 85, 0, 170, 170, 170,
         85, 85, 85, 85, 85, 255, 85, 255, 85, 85, 255, 255, 255, 85, 85, 255, 85, 255, 255, 255, 85, 255, 255, 255,

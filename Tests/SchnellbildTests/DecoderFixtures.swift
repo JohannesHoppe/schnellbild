@@ -160,7 +160,8 @@ enum DecoderFixtures {
     enum PCXKind: String, CaseIterable {
         /// 1 bit, 1 plane: black and white.
         case mono = "1-bit"
-        /// 2 bits, 1 plane: 4 colours of the header's palette.
+        /// 2 bits, 1 plane: 4 colours of the header's palette (version 5,
+        /// RGB triples; CGA's palette is read before version 3 only).
         case cga = "2-bit"
         /// 1 bit in 4 planes: 16 colours of the header's palette (EGA).
         case ega = "4-bit-planes"

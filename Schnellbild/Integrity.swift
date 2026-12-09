@@ -179,8 +179,8 @@ enum IntegrityCheck {
             guard let marker = bytes.read(at: at, count: 4), marker[0] == 0xFF else { return nil }
             // Fill bytes before a marker
             if marker[1] == 0xFF { at += 1; continue }
-            // Markers without a length
-            if marker[1] == 0x01 || (0xD0...0xD7).contains(marker[1]) { at += 2; continue }
+            // Markers without a length (T.81 table B.1: TEM, RSTm, SOI, EOI)
+            if marker[1] == 0x01 || (0xD0...0xD9).contains(marker[1]) { at += 2; continue }
             guard let length = marker.u16(2), length >= 2 else { return nil }
             at += 2 + UInt64(length)
             if marker[1] == 0xDA { return at }
@@ -257,8 +257,10 @@ enum IntegrityCheck {
     }
 
     /// Boxes one after the other to the file's end: a box running past
-    /// it is cut off (one of size 0 runs to the end; JPEG 2000's code
-    /// stream box so ends with the code stream's end marker).
+    /// it is cut off (one of size 0 runs to the end). JPEG 2000's code
+    /// stream box ends with the code stream's end marker (EOC, FF D9),
+    /// whether its size is stated or 0. A size smaller than the box's own
+    /// header (8 bytes, 16 with a 64-bit size) says nothing.
     static func boxes(_ bytes: ByteSource) -> Integrity {
         var at: UInt64 = 0
         var count = 0
@@ -276,8 +278,9 @@ enum IntegrityCheck {
                 size = size64
             default: size = UInt64(size32)
             }
-            guard size >= 8 else { return .whole }
+            guard size >= (size32 == 1 ? 16 : 8) else { return .whole }
             if size > left { return .incomplete }
+            if head.fourCC(4) == "jp2c", bytes.read(at: at + size - 2, count: 2) != [0xFF, 0xD9] { return .incomplete }
             at += size
         }
         return .whole
