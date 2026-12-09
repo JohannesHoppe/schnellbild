@@ -70,7 +70,7 @@ private extension String {
 struct VideoTracks: Equatable, Sendable {
     var audio: [MediaTrack] = []
     var subtitles: [MediaTrack] = []
-    /// The sound track playing (nil: none known).
+    /// The sound track playing (nil: none, or none known yet).
     var audioID: Int?
     /// The subtitles shown (nil: none).
     var subtitleID: Int?
@@ -95,11 +95,27 @@ struct VideoTracks: Equatable, Sendable {
         return tracks.audioID ?? tracks.audio.first?.id
     }
 
+    /// The id a player takes for "no sound track": VLC's own (its
+    /// `currentAudioTrackIndex` -1, "Disable"); the AVKit player mutes.
+    static let noAudio = -1
+
     /// The next one round: each subtitle track, then none, then the first again.
     static func nextSubtitle(after current: Int?, in subtitles: [MediaTrack]) -> Int? {
-        guard !subtitles.isEmpty else { return nil }
-        guard let current, let index = subtitles.firstIndex(where: { $0.id == current }) else { return subtitles[0].id }
-        return index + 1 < subtitles.count ? subtitles[index + 1].id : nil
+        next(after: current, in: subtitles)
+    }
+
+    /// The next one round, as mpv's `cycle audio`: each sound track, then
+    /// none, then the first again (one track: off and on).
+    static func nextAudio(after current: Int?, in audio: [MediaTrack]) -> Int? {
+        next(after: current, in: audio)
+    }
+
+    /// As mpv's `track_next` (player/command.c): after the last track none,
+    /// after none (or a track not listed) the first.
+    private static func next(after current: Int?, in tracks: [MediaTrack]) -> Int? {
+        guard !tracks.isEmpty else { return nil }
+        guard let current, let index = tracks.firstIndex(where: { $0.id == current }) else { return tracks[0].id }
+        return index + 1 < tracks.count ? tracks[index + 1].id : nil
     }
 }
 

@@ -296,7 +296,8 @@ enum ShortcutAction: String, CaseIterable {
         let group: ShortcutGroup
         let scope: ShortcutScope
         let standard: [String]
-        /// As in Phiewer, where Phiewer's keys differ; nil: Schnellbild's.
+        /// Phiewer's own keys for the action (`docs/phiewer-shortcuts.md`);
+        /// nil: Phiewer has none for it (`keys(in:)` makes the preset).
         var phiewer: [String]? = nil
         let performer: String?
     }
@@ -313,17 +314,15 @@ enum ShortcutAction: String, CaseIterable {
         case .gridRowUp:         return Spec(group: .grid, scope: .grid, standard: ["up"], performer: "up")
         case .gridRowDown:       return Spec(group: .grid, scope: .grid, standard: ["down"], performer: "down")
         case .gridOpen:          return Spec(group: .grid, scope: .grid, standard: ["space", "f3"], performer: "space")
-        case .gridBack:          return Spec(group: .grid, scope: .grid, standard: ["delete"], phiewer: [], performer: "delete")
+        case .gridBack:          return Spec(group: .grid, scope: .grid, standard: ["delete"], performer: "delete")
         case .gridFirst:         return Spec(group: .grid, scope: .grid, standard: ["home"], performer: "home")
         case .gridLast:          return Spec(group: .grid, scope: .grid, standard: ["end"], performer: "end")
         case .toggleList:        return Spec(group: .grid, scope: Self.gridAndFull, standard: ["l"], phiewer: ["~@l"], performer: "l")
         case .largerThumbnails:  return Spec(group: .grid, scope: .grid, standard: ["+", "@+"], performer: "+")
         case .smallerThumbnails: return Spec(group: .grid, scope: .grid, standard: ["-", "@-"], performer: "-")
-        case .gridRename:        return Spec(group: .grid, scope: .grid, standard: ["return", "f2", "$f6"],
-                                             phiewer: ["@r", "return", "f2", "$f6"], performer: "f2")
+        case .gridRename:        return Spec(group: .grid, scope: .grid, standard: ["return", "f2", "$f6"], phiewer: ["@r"], performer: "f2")
         case .newFolder:         return Spec(group: .grid, scope: Self.gridAndFull, standard: ["@$n", "f7"], performer: "f7")
-        case .trash:             return Spec(group: .grid, scope: Self.gridAndFull, standard: ["@delete", "f8"],
-                                             phiewer: ["delete", "@delete", "f8"], performer: nil)
+        case .trash:             return Spec(group: .grid, scope: Self.gridAndFull, standard: ["@delete", "f8"], phiewer: ["delete"], performer: nil)
         case .gridClear:         return Spec(group: .grid, scope: .grid, standard: ["escape"], performer: "escape")
 
         case .fullPrevious:      return Spec(group: .fullView, scope: Self.viewing, standard: ["left"], phiewer: ["@left"], performer: "left")
@@ -344,10 +343,10 @@ enum ShortcutAction: String, CaseIterable {
         // Photos only (`BrowserModel.histogramApplies`), as Lightroom's clipping warning (J there)
         case .histogram:         return Spec(group: .fullView, scope: Self.viewing, standard: ["h"], performer: "h")
         // The Inspector: I everywhere, ⌘I as the Finder's Get Info (the Actions menu)
-        case .info:              return Spec(group: .general, scope: Self.everywhere, standard: ["i", "@i"], performer: "i")
-        case .fullRename:        return Spec(group: .fullView, scope: .full, standard: ["f2"], phiewer: ["@r", "f2"], performer: "f2")
-        case .closeFullView:     return Spec(group: .fullView, scope: .full, standard: ["escape", "delete", "return"],
-                                             phiewer: ["escape", "return"], performer: "escape")
+        // (Phiewer's "Sidebar Expand/Collapse Get Info")
+        case .info:              return Spec(group: .general, scope: Self.everywhere, standard: ["i", "@i"], phiewer: ["^@2"], performer: "i")
+        case .fullRename:        return Spec(group: .fullView, scope: .full, standard: ["f2"], phiewer: ["@r"], performer: "f2")
+        case .closeFullView:     return Spec(group: .fullView, scope: .full, standard: ["escape", "delete", "return"], performer: "escape")
 
         case .subtitles:         return Spec(group: .videos, scope: Self.viewing, standard: ["v"], performer: "v")
         case .nextSubtitle:      return Spec(group: .videos, scope: Self.viewing, standard: ["^@s"], performer: nil)
@@ -364,7 +363,7 @@ enum ShortcutAction: String, CaseIterable {
         case .listShow:          return Spec(group: .slideshow, scope: .list, standard: ["return"], performer: "return")
         case .listTakeOut:       return Spec(group: .slideshow, scope: .list, standard: ["delete"], performer: "delete")
         case .endSlideshow:      return Spec(group: .slideshow, scope: .show, standard: ["escape", "s", "return", "delete"],
-                                             phiewer: ["escape", "~@s", "return", "delete"], performer: "escape")
+                                             phiewer: ["~@s"], performer: "escape")
 
         case .startTour:         return Spec(group: .atlas, scope: .grid, standard: ["t"], performer: "t")
         case .tourPause:         return Spec(group: .atlas, scope: .tour, standard: ["space"], performer: "space")
@@ -384,7 +383,7 @@ enum ShortcutAction: String, CaseIterable {
         case .back:              return Spec(group: .general, scope: Self.gridAndFull, standard: ["@["], performer: "@[")
         case .forward:           return Spec(group: .general, scope: Self.gridAndFull, standard: ["@]"], performer: "@]")
         case .enclosingFolder:   return Spec(group: .general, scope: Self.gridAndFull, standard: ["@up"], performer: "@up")
-        case .reload:            return Spec(group: .general, scope: Self.gridAndFull, standard: ["@r"], phiewer: [], performer: nil)
+        case .reload:            return Spec(group: .general, scope: Self.gridAndFull, standard: ["@r"], performer: nil)
         case .sortName:          return Spec(group: .general, scope: Self.gridAndFull, standard: ["@1"], performer: nil)
         case .sortKind:          return Spec(group: .general, scope: Self.gridAndFull, standard: ["@2"], performer: nil)
         case .sortModified:      return Spec(group: .general, scope: Self.gridAndFull, standard: ["@3"], performer: nil)
@@ -419,12 +418,25 @@ enum ShortcutAction: String, CaseIterable {
     /// Schnellbild's own keys.
     var standardKeys: [KeyChord] { spec.standard.compactMap(KeyChord.init(stored:)) }
 
+    /// Phiewer's own keys for the action (none where Phiewer has none).
+    var phiewerKeys: [KeyChord] { (spec.phiewer ?? []).compactMap(KeyChord.init(stored:)) }
+
     func keys(in preset: ShortcutPreset) -> [KeyChord] {
         switch preset {
         case .schnellbild: return standardKeys
-        case .phiewer:     return (spec.phiewer ?? spec.standard).compactMap(KeyChord.init(stored:))
+        case .phiewer:     return Self.asInPhiewer[self] ?? []
         }
     }
+
+    /// The preset "As in Phiewer": Phiewer's keys of each action first, then
+    /// Schnellbild's own keys that Phiewer gives no other action where both
+    /// work (⌫ is Phiewer's Delete, so neither Back in the grid nor closing
+    /// the full view keeps it; L, the next view, stays beside ⌥⌘L).
+    private static let asInPhiewer: [ShortcutAction: [KeyChord]] = Dictionary(uniqueKeysWithValues: allCases.map { action in
+        let own = action.phiewerKeys
+        let taken = allCases.filter { $0 != action && $0.scope.overlaps(action.scope) }.flatMap(\.phiewerKeys)
+        return (action, own + action.standardKeys.filter { !own.contains($0) && !taken.contains($0) })
+    })
 
     /// The bookmark (0 … 8) the action opens.
     var bookmarkIndex: Int? { Self.bookmarks.firstIndex(of: self) }

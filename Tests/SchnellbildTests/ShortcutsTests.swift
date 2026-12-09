@@ -27,10 +27,10 @@ final class ShortcutsTests: XCTestCase {
         for action in ShortcutAction.allCases {
             for preset in ShortcutPreset.allCases {
                 let keys = action.keys(in: preset)
-                XCTAssertEqual(keys.count, (preset == .phiewer ? action.spec.phiewer ?? action.spec.standard : action.spec.standard).count,
-                               "\(action) \(preset): every key reads")
                 for key in keys { XCTAssertEqual(KeyChord(stored: key.stored), key, "\(action): \(key.stored)") }
             }
+            XCTAssertEqual(action.standardKeys.count, action.spec.standard.count, "\(action): every key reads")
+            XCTAssertEqual(action.phiewerKeys.count, action.spec.phiewer?.count ?? 0, "\(action): every Phiewer key reads")
             if case .key(let key) = action.performer { XCTAssertNotNil(KeyChord(stored: key.stored)) }
         }
         XCTAssertEqual(chord("@$c"), KeyChord(.char("c"), command: true, shift: true))
@@ -105,9 +105,14 @@ final class ShortcutsTests: XCTestCase {
         XCTAssertEqual(s.keys(.gridRename).first, chord("@r"), "⌘R renames")
         XCTAssertEqual(s.keys(.fullRename).first, chord("@r"))
         XCTAssertEqual(s.keys(.reload), [], "⌘R is Rename there")
-        XCTAssertEqual(s.keys(.toggleList), [chord("~@l")], "⌥⌘L: folder / thumbnail view")
-        XCTAssertEqual(s.keys(.startSlideshow), [chord("~@s")], "⌥⌘S starts and stops the slideshow")
-        XCTAssertTrue(s.keys(.endSlideshow).contains(chord("~@s")))
+        XCTAssertEqual(s.keys(.toggleList), [chord("~@l"), chord("l")], "⌥⌘L: folder / thumbnail view; L, which Phiewer gives nothing, stays")
+        XCTAssertEqual(s.keys(.startSlideshow), [chord("~@s"), chord("s")], "⌥⌘S starts and stops the slideshow")
+        XCTAssertEqual(s.keys(.endSlideshow), [chord("~@s"), chord("escape"), chord("s"), chord("return"), chord("delete")],
+                       "Phiewer's Delete doesn't work in the slideshow: ⌫ stays")
+        XCTAssertEqual(s.keys(.info), [chord("^@2"), chord("i"), chord("@i")], "⌃⌘2: Phiewer's Get Info sidebar")
+        XCTAssertEqual(s.keys(.trash), [chord("delete"), chord("@delete"), chord("f8")])
+        XCTAssertEqual(s.keys(.gridRename), [chord("@r"), chord("return"), chord("f2"), chord("$f6")])
+        XCTAssertEqual(s.keys(.closeFullView), [chord("escape"), chord("return")])
         XCTAssertEqual(s.keys(.bookmark), [chord("@d")], "no Duplicate here: ⌘D stays the bookmark")
         XCTAssertEqual(s.keys(.zoomIn), ShortcutAction.zoomIn.standardKeys, "⌘+ zooms in both")
         XCTAssertFalse(s.hasChanges, "the preset's keys are no change")
@@ -115,6 +120,21 @@ final class ShortcutsTests: XCTestCase {
         XCTAssertFalse(s.differsFromStandard(.search))
         XCTAssertEqual(Shortcuts.differences(of: .phiewer), ShortcutAction.allCases.filter(s.differsFromStandard).count)
         XCTAssertEqual(Shortcuts.differences(of: .schnellbild), 0)
+    }
+
+    /// One rule for every action: Phiewer's keys first, then Schnellbild's
+    /// own that Phiewer gives no other action where both work.
+    func testAsInPhiewerKeepsSchnellbildsKeysPhiewerLeavesFree() {
+        for action in ShortcutAction.allCases {
+            let keys = action.keys(in: .phiewer)
+            XCTAssertEqual(Array(keys.prefix(action.phiewerKeys.count)), action.phiewerKeys, "\(action): Phiewer's first")
+            for key in action.standardKeys {
+                let phiewersElsewhere = ShortcutAction.allCases.contains {
+                    $0 != action && $0.scope.overlaps(action.scope) && $0.phiewerKeys.contains(key)
+                }
+                XCTAssertEqual(keys.contains(key), !phiewersElsewhere, "\(action): \(key.text)")
+            }
+        }
     }
 
     // MARK: Changing keys
@@ -162,7 +182,7 @@ final class ShortcutsTests: XCTestCase {
         s.remove(chord("v"), from: .subtitles)
         let again = Shortcuts(defaults: defaults)
         XCTAssertEqual(again.preset, .phiewer)
-        XCTAssertEqual(again.keys(.toggleList), [chord("j")])
+        XCTAssertEqual(again.keys(.toggleList), [chord("j"), chord("l")])
         XCTAssertEqual(again.keys(.subtitles), [], "no key is kept as no key")
         XCTAssertEqual(again.keys(.trash), s.keys(.trash))
         XCTAssertEqual(defaults.dictionary(forKey: Shortcuts.customKey)?.count, 2, "only what differs from the preset")

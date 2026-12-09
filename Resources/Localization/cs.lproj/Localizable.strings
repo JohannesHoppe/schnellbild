@@ -332,7 +332,6 @@
 "This video has no subtitles" = "Toto video nemá titulky";
 "Subtitles: %@" = "Titulky: %@";
 "Audio: %@" = "Zvuková stopa: %@";
-"This video has only one audio track" = "Toto video má jen jednu zvukovou stopu";
 "Speed %@" = "Rychlost %@";
 "Track %lld" = "Stopa %lld";
 "Play" = "Přehrát";
@@ -353,7 +352,7 @@
 "Videos" = "Videa";
 "Subtitles on / off (remembered, with the language chosen)" = "Titulky zap. / vyp. (zapamatováno, se zvoleným jazykem)";
 "Next subtitle track, then none" = "Další stopa titulků, potom žádná";
-"Next audio track (the language is remembered)" = "Další zvuková stopa (jazyk se zapamatuje)";
+"Next audio track, then none (the language is remembered)" = "Další zvuková stopa, potom žádná (jazyk se zapamatuje)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Pomaleji / rychleji (0,5× … 2×, dokud se aplikace neukončí)";
 "Normal speed" = "Normální rychlost";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "Ovládací lišta za úchyt: zůstane tam u každého videa; dvojité kliknutí na úchyt: zpět dolů";

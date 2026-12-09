@@ -332,7 +332,6 @@
 "This video has no subtitles" = "Bu videoda altyazı yok";
 "Subtitles: %@" = "Altyazı: %@";
 "Audio: %@" = "Ses parçası: %@";
-"This video has only one audio track" = "Bu videoda yalnızca bir ses parçası var";
 "Speed %@" = "Hız %@";
 "Track %lld" = "Parça %lld";
 "Play" = "Oynat";
@@ -353,7 +352,7 @@
 "Videos" = "Videolar";
 "Subtitles on / off (remembered, with the language chosen)" = "Altyazılar açık / kapalı (seçilen dille birlikte hatırlanır)";
 "Next subtitle track, then none" = "Sonraki altyazı parçası, ardından hiçbiri";
-"Next audio track (the language is remembered)" = "Sonraki ses parçası (dil hatırlanır)";
+"Next audio track, then none (the language is remembered)" = "Sonraki ses parçası, ardından hiçbiri (dil hatırlanır)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Daha yavaş / daha hızlı (0,5× … 2×, uygulama kapanana dek)";
 "Normal speed" = "Normal hız";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "Denetim çubuğu tutamağından: her videoda orada kalır; tutamağa çift tıklama: yeniden alta";

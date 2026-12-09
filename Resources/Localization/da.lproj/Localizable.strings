@@ -332,7 +332,6 @@
 "This video has no subtitles" = "Denne video har ingen undertekster";
 "Subtitles: %@" = "Undertekster: %@";
 "Audio: %@" = "Lydspor: %@";
-"This video has only one audio track" = "Denne video har kun ét lydspor";
 "Speed %@" = "Hastighed %@";
 "Track %lld" = "Spor %lld";
 "Play" = "Afspil";
@@ -353,7 +352,7 @@
 "Videos" = "Videoer";
 "Subtitles on / off (remembered, with the language chosen)" = "Undertekster til / fra (huskes, med det valgte sprog)";
 "Next subtitle track, then none" = "Næste underteksspor, derefter ingen";
-"Next audio track (the language is remembered)" = "Næste lydspor (sproget huskes)";
+"Next audio track, then none (the language is remembered)" = "Næste lydspor, derefter intet (sproget huskes)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Langsommere / hurtigere (0,5× … 2×, indtil appen lukkes)";
 "Normal speed" = "Normal hastighed";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "Betjeningslinjen i dens greb: den bliver der for hver video; dobbeltklik på grebet: tilbage nederst";

@@ -332,7 +332,6 @@
 "This video has no subtitles" = "Tässä videossa ei ole tekstityksiä";
 "Subtitles: %@" = "Tekstitys: %@";
 "Audio: %@" = "Ääniraita: %@";
-"This video has only one audio track" = "Tässä videossa on vain yksi ääniraita";
 "Speed %@" = "Nopeus %@";
 "Track %lld" = "Raita %lld";
 "Play" = "Toista";
@@ -353,7 +352,7 @@
 "Videos" = "Videot";
 "Subtitles on / off (remembered, with the language chosen)" = "Tekstitys päälle / pois (muistetaan valitun kielen kanssa)";
 "Next subtitle track, then none" = "Seuraava tekstitysraita, sitten ei mitään";
-"Next audio track (the language is remembered)" = "Seuraava ääniraita (kieli muistetaan)";
+"Next audio track, then none (the language is remembered)" = "Seuraava ääniraita, sitten ei mitään (kieli muistetaan)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Hitaammin / nopeammin (0,5× … 2×, kunnes appi suljetaan)";
 "Normal speed" = "Normaali nopeus";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "Säädinpalkki kahvastaan: se pysyy siinä jokaisessa videossa; kaksoisosoitus kahvaan: takaisin alas";

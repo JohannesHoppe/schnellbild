@@ -2079,9 +2079,17 @@ final class BrowserModel: ObservableObject {
         }
     }
 
-    /// A sound track chosen: its language is remembered.
+    /// A sound track chosen (`VideoTracks.noAudio`: none, for this video):
+    /// its language is remembered.
     func selectAudio(_ id: Int) {
-        guard videoOnScreen, let track = videoTracks.audio.first(where: { $0.id == id }) else { return }
+        guard videoOnScreen else { return }
+        guard id != VideoTracks.noAudio else {
+            if !videoTracks.audio.isEmpty { activePlayer?.selectAudioTrack(id) }
+            videoTracks.audioID = nil
+            note("waveform", String(localized: "Audio: \(String(localized: "Off"))"))
+            return
+        }
+        guard let track = videoTracks.audio.first(where: { $0.id == id }) else { return }
         if let language = track.language {
             defaults.set(language, forKey: Self.audioLanguageKey)
         }
@@ -2090,16 +2098,11 @@ final class BrowserModel: ObservableObject {
         note("waveform", String(localized: "Audio: \(track.name)"))
     }
 
-    /// ⌃⌘A: the next sound track, round.
+    /// ⌃⌘A, as mpv's `cycle audio`: the next sound track, after the last
+    /// none, then the first again.
     func nextAudioTrack() {
         guard videoOnScreen else { return }
-        let audio = videoTracks.audio
-        guard audio.count > 1 else {
-            note("waveform", String(localized: "This video has only one audio track"))
-            return
-        }
-        let index = audio.firstIndex { $0.id == videoTracks.audioID } ?? -1
-        selectAudio(audio[(index + 1) % audio.count].id)
+        selectAudio(VideoTracks.nextAudio(after: videoTracks.audioID, in: videoTracks.audio) ?? VideoTracks.noAudio)
     }
 
     /// < / >: a step slower or faster (`PlaybackSpeed.steps`).
@@ -7709,6 +7712,11 @@ final class AVPlaybackControl: PlaybackControl {
     /// A file whose sound tracks are in no alternate group (AVFoundation
     /// would play them all at once): one is chosen by enabling it alone.
     private var audioItemTracks: [(track: AVPlayerItemTrack, language: String?)] = []
+    /// The one sound track of a file that has one: listed, so it can be
+    /// turned off (⌃⌘A, the menus).
+    private var oneSound: MediaTrack?
+    /// No sound track chosen (`VideoTracks.noAudio`): the player is muted.
+    private var soundOff = false
     private var tracksTask: Task<Void, Never>?
 
     /// Reads the video's subtitle and sound tracks (once).
@@ -7722,7 +7730,13 @@ final class AVPlaybackControl: PlaybackControl {
             self.legible = legible
             self.subtitleOptions = legible?.options.filter { !$0.hasMediaCharacteristic(.containsOnlyForcedSubtitles) } ?? []
             self.audible = (audible?.options.count ?? 0) > 1 ? audible : nil
-            if self.audible == nil, let sound = try? await asset.loadTracks(withMediaType: .audio), sound.count > 1 {
+            let sound = self.audible == nil ? (try? await asset.loadTracks(withMediaType: .audio)) ?? [] : []
+            if sound.count == 1 {
+                let tag = try? await sound[0].load(.extendedLanguageTag)
+                let code = try? await sound[0].load(.languageCode)
+                let language = (tag ?? nil) ?? (code ?? nil)
+                self.oneSound = MediaTrack(id: 0, name: MediaTrack.name(title: nil, language: language, number: 1), language: language)
+            } else if sound.count > 1 {
                 var languages: [CMPersistentTrackID: String] = [:]
                 for track in sound {
                     let tag = try? await track.load(.extendedLanguageTag)
@@ -7766,7 +7780,11 @@ final class AVPlaybackControl: PlaybackControl {
                            language: $0.element.language)
             }
             tracks.audioID = audioItemTracks.firstIndex { $0.track.isEnabled }
+        } else if let oneSound {
+            tracks.audio = [oneSound]
+            tracks.audioID = oneSound.id
         }
+        if soundOff { tracks.audioID = nil }
         return tracks
     }
 
@@ -7815,6 +7833,10 @@ final class AVPlaybackControl: PlaybackControl {
 
     func selectAudioTrack(_ id: Int) {
         noteOwnChange()
+        // No sound track: muted, the track chosen stays (an audible group
+        // need not allow an empty selection)
+        soundOff = id == VideoTracks.noAudio
+        player.isMuted = soundOff
         if let audible, let item = player.currentItem, audible.options.indices.contains(id) {
             item.select(audible.options[id], in: audible)
         } else if audioItemTracks.indices.contains(id) {

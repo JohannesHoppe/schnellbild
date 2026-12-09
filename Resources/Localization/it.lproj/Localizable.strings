@@ -332,7 +332,6 @@
 "This video has no subtitles" = "Questo video non ha sottotitoli";
 "Subtitles: %@" = "Sottotitoli: %@";
 "Audio: %@" = "Traccia audio: %@";
-"This video has only one audio track" = "Questo video ha una sola traccia audio";
 "Speed %@" = "Velocità %@";
 "Track %lld" = "Traccia %lld";
 "Play" = "Riproduci";
@@ -353,7 +352,7 @@
 "Videos" = "Video";
 "Subtitles on / off (remembered, with the language chosen)" = "Sottotitoli sì / no (ricordato, con la lingua scelta)";
 "Next subtitle track, then none" = "Traccia sottotitoli successiva, poi nessuna";
-"Next audio track (the language is remembered)" = "Traccia audio successiva (la lingua viene ricordata)";
+"Next audio track, then none (the language is remembered)" = "Traccia audio successiva, poi nessuna (la lingua viene ricordata)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Più lento / più veloce (0,5× … 2×, fino alla chiusura dell’app)";
 "Normal speed" = "Velocità normale";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "La barra dei controlli dalla maniglia: resta lì per ogni video; doppio clic sulla maniglia: di nuovo in basso";

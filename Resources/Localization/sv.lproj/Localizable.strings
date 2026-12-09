@@ -332,7 +332,6 @@
 "This video has no subtitles" = "Den här videon har inga undertexter";
 "Subtitles: %@" = "Undertexter: %@";
 "Audio: %@" = "Ljudspår: %@";
-"This video has only one audio track" = "Den här videon har bara ett ljudspår";
 "Speed %@" = "Hastighet %@";
 "Track %lld" = "Spår %lld";
 "Play" = "Spela upp";
@@ -353,7 +352,7 @@
 "Videos" = "Videor";
 "Subtitles on / off (remembered, with the language chosen)" = "Undertexter på / av (sparas, med valt språk)";
 "Next subtitle track, then none" = "Nästa undertextspår, sedan inget";
-"Next audio track (the language is remembered)" = "Nästa ljudspår (språket sparas)";
+"Next audio track, then none (the language is remembered)" = "Nästa ljudspår, sedan inget (språket sparas)";
 "Slower / faster (0.5× … 2×, until the app quits)" = "Långsammare / snabbare (0,5× … 2×, tills appen avslutas)";
 "Normal speed" = "Normal hastighet";
 "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom" = "Reglagefältet i sitt grepp: det stannar där för varje video; dubbelklick på greppet: tillbaka längst ned";

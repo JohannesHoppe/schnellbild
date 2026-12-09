@@ -141,7 +141,7 @@ struct ShortcutsHelpView: View {
             ("Videos", [
                 Row(.action(.subtitles), action: "Subtitles on / off (remembered, with the language chosen)"),
                 Row(.action(.nextSubtitle), action: "Next subtitle track, then none"),
-                Row(.action(.nextAudio), action: "Next audio track (the language is remembered)"),
+                Row(.action(.nextAudio), action: "Next audio track, then none (the language is remembered)"),
                 Row(.pair(.slower, .faster), action: "Slower / faster (0.5× … 2×, until the app quits)"),
                 Row(.action(.normalSpeed), action: "Normal speed"),
                 Row(.words("drag"), action: "The control bar by its grip: it stays there for every video; double-click the grip: back to the bottom"),
