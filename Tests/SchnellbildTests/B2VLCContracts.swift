@@ -1,4 +1,5 @@
 import XCTest
+import AppKit
 import VLCKit
 import VLCFrames
 @testable import Schnellbild
@@ -89,6 +90,48 @@ private enum Make {
         }
         await Task.detached { held.player.stop() }.value
         return found
+    }
+
+    struct SubtitleChoice: Sendable, CustomStringConvertible {
+        var chosen: Int?, vlcID: Int?, on: Int?, listed: [Int] = [], language: String?
+        var description: String { "chosen \(chosen.map(String.init) ?? "-"), VLC's id \(vlcID.map(String.init) ?? "-"), on \(on.map(String.init) ?? "-"), listed \(listed)" }
+    }
+
+    private final class Box<T>: @unchecked Sendable {
+        var value: T
+        init(_ value: T) { self.value = value }
+    }
+
+    /// Plays a clip as the app does with subtitles on: its tracks read
+    /// before it plays, the first subtitle track chosen then (as the model
+    /// chooses), until VLC has a subtitle track on (10 s at most).
+    @MainActor
+    static func subtitleChosenBeforePlaying(_ name: String) async throws -> SubtitleChoice {
+        let url = try clip(name)
+        let control = VLCPlaybackControl(source: .file(url, head: VLCSafety.head(of: url)), subtitles: true, onStateChange: { _, _ in })
+        defer { control.stop() }
+        let chosen = Box<Int?>(nil)
+        control.onTracksChanged = { control in
+            guard chosen.value == nil, let first = control.tracks.subtitles.first else { return }
+            chosen.value = first.id
+            control.selectSubtitleTrack(first.id)
+        }
+        control.setVolume(0)
+        control.attach(to: NSView())
+        var seen = SubtitleChoice()
+        let end = Date().addingTimeInterval(10)
+        while Date() < end {
+            try await Task.sleep(for: .milliseconds(50))
+            if let on = control.tracks.subtitleID, let media = control.player.media {
+                seen.on = on
+                seen.vlcID = chosen.value.flatMap { LibVLCVideo.streamIDs(of: media)[$0] }
+                seen.listed = control.tracks.subtitles.map(\.id)
+                seen.language = control.tracks.subtitles.first?.language
+                break
+            }
+        }
+        seen.chosen = chosen.value
+        return seen
     }
 
     /// The size the media's video track states.
@@ -309,7 +352,7 @@ private let library: [Contract] = [
 /// `add_string`, `add_float`, `add_module` in the files B2-24 … B2-34 cite).
 private let declaredMediaOptions: Set<String> = [
     "demux", "avformat-format", "sub-autodetect-file", "mkv-preload-local-dir", "mkv-use-chapter-codec", "play-and-pause",
-    "codec", "sub-track-id", "start-time", "audio", "spu", "avcodec-threads", "avcodec-skip-idct", "avcodec-skiploopfilter",
+    "codec", "sub-track-id", "sub-track", "start-time", "audio", "spu", "avcodec-threads", "avcodec-skip-idct", "avcodec-skiploopfilter",
     "deinterlace", "avi-index",
 ]
 
@@ -324,7 +367,8 @@ private let mediaOptions: [Contract] = [
         var options = VLCSafety.options(for: URL(fileURLWithPath: "/x/a.flv"))
         let app = await MainActor.run { VLCPlaybackControl.mediaOptions }
         options += variant == "app"
-            ? app + [VLCPlaybackControl.softwareDecoder, VLCPlaybackControl.subtitleTrack(2), VLCPlaybackControl.startTime(1.5)]
+            ? app + [VLCPlaybackControl.softwareDecoder, VLCPlaybackControl.subtitleTrack(2),
+                     VLCPlaybackControl.subtitleChannel(0), VLCPlaybackControl.startTime(1.5)]
             : VLCFrameGrab.options + [VLCFrameGrab.startTime(lengthMs: 10_000)]
         for option in options { try expect(declaredMediaOptions.contains(optionName(option)), "\(option): an option VLC declares") }
     },
@@ -356,8 +400,18 @@ private let mediaOptions: [Contract] = [
         try expect(list.last, "any", "every other decoder after FFmpeg's")
     },
     Contract("B2-32") { _ in
-        // Pinned: the id from the player's track lists goes to VLC as it is
-        try expect(VLCPlaybackControl.subtitleTrack(3), ":sub-track-id=3", "sub-track-id")
+        // A transport stream whose Teletext subtitles are VLC's stream 0x101
+        // (its PID), number 1 in the track list: chosen before playing by the
+        // list's number, it opens on, and while playing the player's id names
+        // the track the list describes
+        let seen = try await Make.subtitleChosenBeforePlaying("teletext.ts")
+        try expect(seen.chosen != nil, "a subtitle track read before playing")
+        try expect(seen.vlcID != seen.chosen, "VLC's id and the track list's number differ (\(seen))")
+        try expect(seen.on, seen.vlcID, "the track on is the one chosen, by VLC's id")
+        try expect(seen.listed, seen.vlcID.map { [$0] } ?? [], "the player's list by VLC's ids")
+        try expect(seen.language, "en", "the track named from the track list (its \"eng\", as a two-letter code)")
+        try expect(VLCPlaybackControl.subtitleChannel(0), ":sub-track=0", "sub-track")
+        try expect(VLCPlaybackControl.subtitleTrack(0x101), ":sub-track-id=257", "sub-track-id")
     },
     Contract("B2-33", variants: ["app", "thumbnail"]) { variant in
         let option = variant == "app" ? VLCPlaybackControl.startTime(1.5) : VLCFrameGrab.startTime(lengthMs: 1_000)

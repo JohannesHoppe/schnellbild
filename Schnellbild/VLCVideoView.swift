@@ -238,11 +238,13 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         // it has none): no choice keeps that one, or none (else VLC would
         // turn on a track of its choosing)
         if wantedSubtitle == nil, !reported.subtitles.isEmpty { wantedSubtitle = .some(reported.subtitleID) }
-        if case .some(.some(let id)) = wantedSubtitle, tracks.subtitles.contains(where: { $0.id == id }) {
+        // Chosen by the track list's numbers: VLC's own ids come once it plays
+        choiceByTrackNumber = true
+        if case .some(.some(let id)) = wantedSubtitle, let channel = tracks.subtitles.firstIndex(where: { $0.id == id }) {
             softwareDecoding = true
             subtitleOnceOpen = id
             media.addOption(Self.softwareDecoder)
-            media.addOption(Self.subtitleTrack(id))
+            media.addOption(Self.subtitleChannel(channel))
             openedInSoftware = true
             BrowserModel.testLog("vlc: software decoding for subtitles from the start, subtitles \(id) | \(BrowserModel.testClock) ms")
         }
@@ -277,6 +279,12 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// The subtitle track a media opens with, by the id the player's track
     /// lists give it.
     nonisolated static func subtitleTrack(_ id: Int) -> String { ":sub-track-id=\(id)" }
+
+    /// The subtitle track a media opens with, by its place among the
+    /// subtitle tracks (VLC counts them as it adds them, `i_channel`, in the
+    /// order of the media's track list): before it plays only the track
+    /// list's numbers are known, not VLC's ids (`LibVLCVideo.streamIDs`).
+    nonisolated static func subtitleChannel(_ index: Int) -> String { ":sub-track=\(index)" }
 
     private func makeMedia(subtitles: Int? = nil) -> VLCMedia {
         let media: VLCMedia
@@ -522,6 +530,13 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// the end) or finds its tracks; `.some(nil)`: no subtitles.
     private var wantedSubtitle: Int??
     private var wantedAudio: Int?
+    /// The subtitle choice was made before playing, by the track list's
+    /// numbers; once VLC's ids are known it goes by them (`learnStreamIDs`).
+    private var choiceByTrackNumber = false
+    /// VLC's ids of the media's streams by their numbers in the track list,
+    /// as learned while it played (`LibVLCVideo.streamIDs`; kept for the
+    /// media opened again, whose streams are numbered alike).
+    private var streamIDs: [Int: Int] = [:]
     private var speed = 1.0
 
     /// Decoding in software, so subtitles can be drawn (`makeMedia`).
@@ -850,11 +865,14 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
 
     var tracks: VideoTracks {
         let info = player.media?.tracksInformation as? [[String: Any]] ?? []
-        func list(_ ids: [Any]?, _ type: String) -> [MediaTrack] {
+        // The track list goes by its own numbers, the player's lists by VLC's
+        // ids (`streamIDs`): a player's track is found by the id its number has
+        func list(_ ids: [Any]?, _ type: String, byVLCID: Bool = true) -> [MediaTrack] {
             let ids = (ids as? [NSNumber])?.map(\.intValue).filter { $0 >= 0 } ?? []
             return ids.enumerated().map { number, id in
                 let facts = info.first {
-                    ($0[VLCMediaTracksInformationId] as? NSNumber)?.intValue == id && $0[VLCMediaTracksInformationType] as? String == type
+                    guard let listed = ($0[VLCMediaTracksInformationId] as? NSNumber)?.intValue else { return false }
+                    return (byVLCID ? streamIDs[listed] ?? listed : listed) == id && $0[VLCMediaTracksInformationType] as? String == type
                 }
                 let language = facts?[VLCMediaTracksInformationLanguage] as? String
                 let title = facts?[VLCMediaTracksInformationDescription] as? String
@@ -870,7 +888,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             func ids(_ type: String) -> [Any] {
                 info.filter { $0[VLCMediaTracksInformationType] as? String == type }.compactMap { $0[VLCMediaTracksInformationId] }
             }
-            tracks.subtitles = list(ids(VLCMediaTracksInformationTypeText), VLCMediaTracksInformationTypeText)
+            tracks.subtitles = list(ids(VLCMediaTracksInformationTypeText), VLCMediaTracksInformationTypeText, byVLCID: false)
             let fileDefault = defaultSubtitleIndex.flatMap { tracks.subtitles.indices.contains($0) ? tracks.subtitles[$0].id : nil }
             tracks.subtitleID = softwareDecoding ? subtitleOnceOpen : fileDefault
             return tracks
@@ -894,6 +912,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// the new track's running line (`beginHandover`).
     func selectSubtitleTrack(_ id: Int?) {
         wantedSubtitle = .some(id)
+        // Before it plays the tracks are known by the track list's numbers only
+        choiceByTrackNumber = !started
         // (while it opens again the choice goes to the new media: `decodeInSoftware`)
         guard !reopening else { return }
         let time = Double(standingMs) / 1000
@@ -924,7 +944,10 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// with the file's default ones).
     private func applyChoices() {
         // The app draws the line VLC can't yet: VLC takes the track later
-        if let wanted = wantedSubtitle, handover == nil || handover?.selected == true || handover?.track != wanted {
+        // (a choice by the track list's numbers waits for VLC's ids: the media
+        // opened with that track)
+        if !choiceByTrackNumber, let wanted = wantedSubtitle,
+           handover == nil || handover?.selected == true || handover?.track != wanted {
             let ids = (player.videoSubTitlesIndexes as? [NSNumber])?.map(\.intValue) ?? []
             let target = wanted ?? -1
             if Int(player.currentVideoSubTitleIndex) != target, target == -1 || ids.contains(target) {
@@ -1054,6 +1077,27 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         return ms + Int(since * 1000 * Double(player.rate))
     }
 
+    /// VLC's ids of the streams the media has now, and a subtitle choice
+    /// made by the track list's numbers turned into them: the player's lists,
+    /// `:sub-track-id` and the model go by VLC's ids from here on.
+    private func learnStreamIDs() {
+        guard let media = player.media else { return }
+        streamIDs.merge(LibVLCVideo.streamIDs(of: media)) { _, new in new }
+        guard choiceByTrackNumber else { return }
+        switch wantedSubtitle {
+        case .some(.some(let number)):
+            guard let id = streamIDs[number] else { return }   // its stream not added yet
+            wantedSubtitle = .some(id)
+            if subtitleOnceOpen == number { subtitleOnceOpen = id }
+        default:
+            if let number = subtitleOnceOpen {
+                guard let id = streamIDs[number] else { return }
+                subtitleOnceOpen = id
+            }
+        }
+        choiceByTrackNumber = false
+    }
+
     /// A track found or the media playing: the menus list the tracks, the
     /// choices apply to them (the model's first: subtitles it turns off never
     /// make VLC decode in software), and the model learns the tracks as
@@ -1062,6 +1106,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// what the player has on, which before `applyChoices` can still be the
     /// file's default track, so it is told again after them.
     private func tracksFound() {
+        learnStreamIDs()
         onTracksChanged(self)
         applyChoices()
         onTracksChanged(self)

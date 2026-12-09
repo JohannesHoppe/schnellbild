@@ -2339,7 +2339,7 @@ final class BrowserModel: ObservableObject {
 
     /// ".ts" names TypeScript code far more often than an MPEG transport
     /// stream (a TV or IPTV recording): such a file is a video only when its
-    /// first bytes show a transport stream (a sync byte every 188 or 192
+    /// first bytes show a transport stream (sync bytes every 188, 192 or 204
     /// bytes, as VLC opens it: `VLCSafety.container`), read once and kept
     /// by `ContentSniffer`; `mediaKind` asks only what is kept, the
     /// listings and walks read it (off the main thread). Inside archives

@@ -167,6 +167,36 @@ extension LibVLCVideo {
         }
     }
 
+    /// VLC's own ids of the media's streams (`es->i_id`, what the player's
+    /// track lists and `:sub-track-id` go by), by their numbers in the
+    /// media's track list (`i_meta_id`, `tracksInformation`). They differ
+    /// where the demuxer gives its streams ids (a transport stream its PIDs,
+    /// ASF its stream numbers): the stream's information then states
+    /// "Original ID" (es_out.c `EsOutUpdateInfo`); else the id is the
+    /// number. Only streams the input has now: VLC drops a stream's
+    /// information with the stream (`EsDeleteInfo`), so none are known
+    /// before the media plays or once it has stopped.
+    public static func streamIDs(of media: VLCMedia) -> [Int: Int] {
+        guard let getInfo, let item = inputItem(of: media) else { return [:] }
+        func value(_ category: String, _ key: String) -> String? {
+            guard let text = getInfo(item, category, key) else { return nil }
+            defer { free(text) }
+            let value = String(cString: text)
+            return value.isEmpty ? nil : value
+        }
+        var ids: [Int: Int] = [:]
+        for track in media.tracksInformation as? [[String: Any]] ?? [] {
+            guard let number = (track[VLCMediaTracksInformationId] as? NSNumber)?.intValue, number >= 0 else { continue }
+            let category = "Stream \(number)"
+            if let original = value(category, "Original ID").flatMap({ Int($0) }) {
+                ids[number] = original
+            } else if value(category, "Codec") != nil {   // every stream's information names its codec
+                ids[number] = number
+            }
+        }
+        return ids
+    }
+
     /// The colours VLC knows of the media's video stream: the first stream
     /// whose information states a transfer function. nil while none does.
     ///
