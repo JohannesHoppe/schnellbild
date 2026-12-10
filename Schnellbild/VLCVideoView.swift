@@ -3,6 +3,7 @@ import AppKit
 import VLCKit
 import VLCFrames
 import CoreImage
+import os
 
 /// Where players stop and are let go: a few at a time on a queue of their
 /// own. Each may wait long on a share that stalls; on the system's threads,
@@ -159,14 +160,22 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// VLC has reported "playing": its own choice of sound track is made.
     private var hasPlayed = false
 
-    /// How long the first picture waits for the tracks: a file that takes
-    /// longer to read (a slow share) starts in hardware, and subtitles
+    /// How long the first picture waits for VLC to read the tracks: a file
+    /// that takes longer (a slow share) starts in hardware, and subtitles
     /// chosen then open it again in software where it stands
-    /// (`decodeInSoftware`).
-    static let parseWait: Duration = .milliseconds(300)
+    /// (`decodeInSoftware`). Under `--ui-testing` the parse's own limit (5 s),
+    /// so a busy runner never decides how a local file starts; the test of
+    /// tracks that come late sets it (`--vlc-parse-wait=<ms>`).
+    static let parseWait: Duration = TestSwitches.milliseconds("--vlc-parse-wait=")
+        ?? (TestSwitches.on ? .milliseconds(Int(parseTimeout)) : .milliseconds(300))
+    /// libVLC's limit for reading the tracks (ms).
+    static let parseTimeout: Int32 = 5000
+    /// VLC has read the tracks (`mediaDidFinishParsing`, on its own thread):
+    /// the wait is over even when the main thread hasn't taken them yet.
+    private nonisolated let parseFinished = OSAllocatedUnfairLock(initialState: false)
     /// UI tests (`--vlc-parse-delay=<ms>`): the tracks arrive that much
     /// later, as from a slow share.
-    static let parseDelay = TestSwitches.milliseconds("--vlc-parse-delay=")
+    nonisolated static let parseDelay = TestSwitches.milliseconds("--vlc-parse-delay=")
     /// When the reading began (test log).
     private var parseBegan = Date()
     /// The subtitle track VLC would turn on by itself (its place among the
@@ -192,7 +201,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         guard case .file(let url, _) = source else { return }
         media.delegate = self
         parseBegan = Date()
-        parsing = media.parse(options: Self.parseOptions, timeout: 5000) == 0
+        parsing = media.parse(options: Self.parseOptions, timeout: Self.parseTimeout) == 0
         guard parsing else { return }
         defaultSubtitleRead = Task { await Blocking.run(.userInitiated) { SubtitleReader.defaultSubtitleIndex(of: url) } }
         Task { @MainActor [weak self] in
@@ -206,6 +215,12 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// plays).
     private func parseTookTooLong() {
         guard parsing else { return }
+        // Read in time, its tracks waiting for the main thread (busy at
+        // launch): `tracksKnown` follows
+        guard !parseFinished.withLock({ $0 }) else {
+            BrowserModel.testLog("vlc: tracks read within \(Self.parseWait), taken after it | \(BrowserModel.testClock) ms")
+            return
+        }
         parsing = false
         guard player.delegate != nil else { return }   // stopped meanwhile
         BrowserModel.testLog("vlc: tracks not read within \(Self.parseWait), playing | \(BrowserModel.testClock) ms")
@@ -213,6 +228,10 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     }
 
     nonisolated func mediaDidFinishParsing(_ aMedia: VLCMedia) {
+        // Tracks held back for a test (a slow share) count as not read yet
+        let heldBack = Self.parseDelay != nil
+        parseFinished.withLock { $0 = !heldBack }
+        BrowserModel.testLog("vlc: parse finished | \(BrowserModel.testClock) ms")
         Task { @MainActor in
             if let delay = Self.parseDelay { try? await Task.sleep(for: delay) }
             // (within `parseWait` like the parse: `tracksKnown` comes too late after it)

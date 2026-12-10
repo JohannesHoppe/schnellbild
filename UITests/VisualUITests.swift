@@ -687,14 +687,15 @@ final class VisualUITests: SchnellbildUITestCase {
 
     /// Tracks that come late (a slow share, here held back 3 s with
     /// `--vlc-parse-delay`) don't hold the first picture: VLC starts in
-    /// hardware after `VLCPlaybackControl.parseWait` and opens the video
+    /// hardware after `VLCPlaybackControl.parseWait` (here 300 ms, as for
+    /// users) and opens the video
     /// again in software once its subtitles are known, the line running
     /// then on the first picture shown after.
     func testVLCStartsAtOnceWhenItsTracksComeLate() throws {
         let log = testLog("app.log")
         continueAfterFailure = true   // the log below shows on a failure too
         defer { print("app log:\n" + ((try? String(contentsOf: log, encoding: .utf8)) ?? "(none)")) }
-        let video = try openVideo("tracks.mkv", vlc: true, extra: ["--test-log=\(log.lastPathComponent)", "--vlc-parse-delay=3000"])
+        let video = try openVideo("tracks.mkv", vlc: true, extra: ["--test-log=\(log.lastPathComponent)", "--vlc-parse-delay=3000", "--vlc-parse-wait=300"])
         eventually("the subtitles are on", timeout: 20) { text(of: video).contains("subtitles 1/2 en") }
         eventually("opened again in software", timeout: 20) { text(of: video).contains("media 2, ") }
         waitForSoftwarePictures(of: video)
