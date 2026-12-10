@@ -840,10 +840,10 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             if let size = output.bufferSize, !texts.isEmpty {
                 // Drawn off the main thread (at a 4K video's size the picture
                 // is large); held pictures show once it lies over them
-                let kind = handover.lines.kind, decoded = output.proposedSize
+                let kind = handover.lines.kind, decoded = output.proposedSize, stored = output.subtitleStorage
                 overlayTask = Task { @MainActor [weak self] in
                     let image = await detachedCancellable(priority: .userInitiated) {
-                        SubtitleOverlay.image(running, kind: kind, width: size.width, height: size.height, decoded: decoded)
+                        SubtitleOverlay.image(running, kind: kind, width: size.width, height: size.height, decoded: decoded, stored: stored)
                     }
                     guard let self, !Task.isCancelled, self.handover?.shown == texts else { return }
                     self.overlayTask = nil

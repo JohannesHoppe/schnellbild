@@ -188,6 +188,7 @@ final class VLCFrameOutput: @unchecked Sendable {   // state behind `lock`; the 
         drawnOrder = []
         shownSize = CGSize(width: w, height: h)
         decodedSize = proposed
+        storedSize = (shown.visibleWidth, shown.visibleHeight)
         hardwareSource = source.hasPrefix("CVP")
         formatPending = false
         // VLC's earlier output has closed: nothing draws into the old scratch
@@ -525,6 +526,14 @@ final class VLCFrameOutput: @unchecked Sendable {   // state behind `lock`; the 
         lock.lock()
         defer { lock.unlock() }
         return decodedSize
+    }
+    /// The track's visible size before its pixels are made square: the
+    /// size VLC's subtitles are stored in (`SubtitleOverlay`).
+    private var storedSize: (width: Int, height: Int)?
+    var subtitleStorage: (width: Int, height: Int)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedSize
     }
     /// A media handed over with a new format whose output VLC hasn't opened
     /// yet (`use(newFormat:)`): the sizes above are still the media's before

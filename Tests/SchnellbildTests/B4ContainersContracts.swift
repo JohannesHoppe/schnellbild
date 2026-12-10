@@ -7,7 +7,7 @@ import XCTest
 /// through the media extension's reader (`ext`: `MatroskaIndex`) and once
 /// through the app's subtitle reader (`app`: `MatroskaSubtitles`) where both
 /// implement them; transport stream rows once with 188-byte packets and once
-/// with 192-byte ones (a 4-byte time code before each).
+/// with 192-byte ones (a 4-byte TP_extra_header before each).
 enum B4Contracts {
     static let rows: [Contract] = matroska + transport + boxes
 
@@ -423,7 +423,7 @@ enum B4Contracts {
             try expect(TransportIndex.packetLayout([UInt8](stream)).map { [$0.size, $0.sync] }, variant == "188" ? [188, 0] : [192, 4], "the packet layout")
         })
         rows.append(Contract("B4-36", variants: ["192"]) { _ in
-            // A 4-byte TP_extra_header before each 188-byte packet (unverified: BDAV isn't public)
+            // A 4-byte TP_extra_header before each 188-byte packet (BDA's BD-ROM white paper, §3.1)
             let index = try TransportIndex(B4.Reader(B4.ts("192", B4.simpleVideo())))
             try expect([index.packetSize, index.syncOffset], [192, 4], "192 bytes, the sync byte at 4")
         })

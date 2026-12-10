@@ -177,9 +177,13 @@ enum B3Contracts {
             try expect(d.alpha(d.x0 - 10, d.y0 - 10) == 0 && d.alpha(5, 5) == 0, "no background box")
         })
         rows.append(Contract("B3-16", variants: ["srt", "tx3g"]) { _ in
-            // unverified (VLC's fmt_dst at run time): 4 % of the picture handed over, whole pixels, scaled by the height's share
+            // Square pixels: laid out in the decoder's padded picture, 4 % of the visible size, scaled by the height's share
             let padded = SubtitleOverlay.vlcLook(width: 1920, height: 1080, decoded: (1920, 1088))
             try expect(padded.left, 76 * 1080 / 1088 + 108 * 0.04, "the left margin")
+            // Widened from 1440 × 1080 at 4:3 (larger than the decoder's 1440 × 1088): in the picture handed over, no padding
+            let widened = SubtitleOverlay.vlcLook(width: 1920, height: 1080, decoded: (1440, 1088))
+            try expect(widened.left, 76 + 108 * 0.04, "the left margin, 4 % of 1920")
+            try expect(widened.top, 1080 - 43 - 108 * 0.04 + 1, "the top margin, 4 % of 1080 unscaled")
         })
         rows.append(Contract("B3-17", variants: ["srt", "tx3g"]) { _ in
             let padded = SubtitleOverlay.vlcLook(width: 1920, height: 1080, decoded: (1920, 1088))
@@ -271,14 +275,31 @@ enum B3Contracts {
             try expect(tracks.lines.first?.alignment, nil, "bottom centre")
         })
         rows.append(Contract("B3-32", variants: ["srt", "tx3g"]) { variant in
-            // unverified (freetype's layout of spaces and empty lines): trimmed, empty lines left out
-            let text = variant == "srt" ? SubtitleReader.subRipText(" a \n\n b ") : SubtitleReader.timedText(" a \n\n b ")
-            try expect(text, ["a", "b"], "trimmed, no empty lines")
+            // Spaces (and FriBidi's WS) at a line's start dropped, at its end kept; empty lines and lines of spaces left out
+            let read = { (text: String) in variant == "srt" ? SubtitleReader.subRipText(text) : SubtitleReader.timedText(text) }
+            try expect(read(" a \n\n   \n b "), ["a ", "b "], "the start dropped, the end kept, empty lines left out")
+            try expect(read("\u{2003}\u{3000}c"), ["c"], "em and ideographic spaces (WS) dropped at the start")
+            try expect(read("\u{00A0}d\u{00A0}"), ["\u{00A0}d\u{00A0}"], "a no-break space (CS) stays")
+            try expect(read("\te"), ["\te"], "a tab (S) stays")
+            // Blanks at a line's end widen its box (FixGlyph), so centred text moves left
+            let plain = SubtitleOverlay.vlcLook(width: 1280, height: 720, decoded: (1280, 720)).font
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: "ab  ", attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): plain]))
+            let box = SubtitleOverlay.layoutBox(line, "ab  ")
+            let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+            try expect(abs(box.maxX - CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))) < 0.001 && box.maxX > ink.maxX + 1,
+                       "the box runs to the blanks' end")
         })
         // B. ASS / SSA
         rows.append(Contract("B3-33", variants: ["ass"]) { _ in
-            // unverified: the frame and the storage size are the picture handed over
+            // Square pixels: frame and storage are the picture handed over
             try expect(SubtitleOverlay.borderScale(script(), height: 1080), 1, "video pixels without SBAS")
+            try expect(SubtitleOverlay.pixelAspect(script(), width: 1920, height: 1080), 1, "no stretch")
+            // Widened from 1440 × 1080: frame 1920 × 1080, storage 1440 × 1080, glyphs stretched by 4:3
+            try expect(SubtitleOverlay.pixelAspect(script(), width: 1920, height: 1080, storage: (1440, 1080)), 4.0 / 3, "stretched")
+            try expect(SubtitleOverlay.borderScale(script(), height: 1080, storage: (1440, 1080)), 1, "outlines by the height")
+            // Made taller from 720 × 480 at 8:9: frame 720 × 540
+            try expect(abs(SubtitleOverlay.borderScale(script(), height: 540, storage: (720, 480)) - 540.0 / 480) < 1e-9, "outlines by 540 / 480")
         })
         rows.append(Contract("B3-34", variants: ["ass"]) { _ in
             try expect(try source("SubtitleOverlay.swift").contains("libass (0.17.5, in our VLCKit)"), "the version named")
@@ -395,13 +416,19 @@ enum B3Contracts {
             try expect(ssa.outlineColour, ASSStyles.RGBA(r: 0, g: 0, b: 1, a: 1 - 64.0 / 255), "the outline in BackColour, AlphaLevel's alpha")
         })
         rows.append(Contract("B3-49", variants: ["ass"]) { _ in
-            // unverified (libass at a FontSize of 0 or below): kept as read, drawn at 18
+            // Kept as read; libass draws a negative size at its magnitude, a size of 0 not at all
             let styles = script(default: "Arial,-18,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,5,0,0,0,100,100,0,0,1,-2,-3,2,40,40,30,1")
             let style = styles.style("Default")
             try expect(style.size, -18, "as read")
             try expect(style.bold == 1 && style.outline == 0 && style.shadow == 0, "!! and clamped at 0")
             let laid = try XCTUnwrap(SubtitleOverlay.layOut(event("A"), styles, width: 1280, height: 720))
-            try expect(abs(laid.lines[0].ascent + laid.lines[0].descent - 18) < 0.001, "drawn at 18")
+            try expect(abs(laid.lines[0].ascent + laid.lines[0].descent - 18) < 0.001, "drawn at 18, the magnitude of -18")
+            let tiny = script(default: "Arial,-40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,40,40,30,1")
+            let large = try XCTUnwrap(SubtitleOverlay.layOut(event("A"), tiny, width: 1280, height: 720))
+            try expect(abs(large.lines[0].ascent + large.lines[0].descent - 40) < 0.001, "drawn at 40, the magnitude of -40")
+            let none = script(default: "Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,40,40,30,1")
+            let zero = SubtitleOverlay.layOut(event("A"), none, width: 1280, height: 720)
+            try expect(zero.map { $0.lines.allSatisfy { $0.text.length == 0 } } ?? true, "a size of 0 draws nothing")
         })
         rows.append(Contract("B3-50", variants: ["ass"]) { _ in
             try expect(ASSStyles.headerColour("0x000000FF").r, 1, "0x")

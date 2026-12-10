@@ -46,6 +46,7 @@ The components are provided by their authors "as is", without warranty of any ki
 | [dmgbuild](https://github.com/dmgbuild/dmgbuild) 1.6.7, [ds_store](https://github.com/al45tair/ds_store) 1.3.3, [mac_alias](https://github.com/al45tair/mac_alias) 2.2.3 | Making the DMG | MIT |
 | Test archives from [rarfile](https://github.com/markokr/rarfile) | Unit tests of RAR reading | ISC ([text](Tests/SchnellbildTests/Archives/LICENSE-rarfile.txt)) |
 | Karma flight telemetry from [gpmf-parser](https://github.com/gopro/gpmf-parser)'s samples, © 2017 GoPro, Inc. | Unit tests of GoPro GPS reading | MIT ([text](Tests/SchnellbildTests/Metadata/LICENSE-gpmf-parser.txt)) |
+| HERO11 telemetry from [gopro-telemetry](https://github.com/JuanIrache/gopro-telemetry)'s samples, © 2019 Juan Irache Duesca | Unit tests of GoPro GPS reading | MIT ([text](Tests/SchnellbildTests/Metadata/LICENSE-gopro-telemetry.txt)) |
 | DJI flight logs from [DJI_SRT_Parser](https://github.com/JuanIrache/DJI_SRT_Parser)'s samples, © 2018 JuanIrache | Unit tests of DJI log reading | MIT ([text](Tests/SchnellbildTests/Metadata/LICENSE-DJI_SRT_Parser.txt)) |
 | Test archives from [libarchive](https://github.com/libarchive/libarchive) 3.7.4 | Unit tests of 7z reading | BSD 2-clause |
 | [RAR](https://www.rarlab.com) 7.23 for macOS (trial), © Alexander Roshal | Making the RAR test archives in `UITests/Fixtures/rar` once (see its README); not used by the build | RAR license (the archives it made are plain data) |

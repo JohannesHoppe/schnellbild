@@ -8,7 +8,9 @@ import Foundation
 /// structure). GPS: `GPS5` (latitude, longitude, altitude, 2D and 3D speed)
 /// with `GPSU` (UTC time, "yymmddhhmmss.sss"), `GPSF` (fix: 0 none, 2 or 3)
 /// and `GPSP` (dilution of precision × 100); `GPS9` (HERO11 on) carries per
-/// sample also days since 2000, seconds since midnight, DOP and fix. The
+/// sample also days since 2000, seconds since midnight, DOP and fix. `GPSA`
+/// (HERO11 on, MAX2) names the altitude's datum: "MSLV", "height above Mean
+/// Sea LeVel" (gpmf-parser issue #204, GoPro's maintainer). The
 /// Karma drone writes its GPS as `GPRI` in a stream named "GPS RAW", which
 /// the README doesn't describe; the stream states its form itself (gpmf-parser's
 /// sample `karma.raw`: `TYPE` "JlllSSSSBB", `UNIT` "s", "deg", "deg", "m", …,
@@ -47,6 +49,13 @@ enum GPMF {
         /// (issue #4); `GPS9`, which times each sample itself; or the Karma
         /// drone's `GPRI`, untimed here, its altitude above sea level.
         var stream = "GPS5"
+        /// Its stream's `GPSA`, the altitude's datum ("MSLV"); nil none.
+        var datum: String?
+
+        /// The altitude is above mean sea level: `GPS9` and `GPRI`, and
+        /// `GPS5` where its stream's `GPSA` says "MSLV" (HERO11 on writes it
+        /// for both streams); else above the WGS 84 ellipsoid.
+        var isAboveSeaLevel: Bool { stream != "GPS5" || datum == "MSLV" }
 
         /// The time is the payload's `GPSU`, not the sample's own.
         var hasStreamTime: Bool { stream == "GPS5" }
@@ -114,6 +123,7 @@ enum GPMF {
         var fixState: Int?
         var dilution: Double?
         var utc: Date?
+        var datum: String?
         var result: [Fix] = []
         for item in level {
             switch item.key {
@@ -127,6 +137,8 @@ enum GPMF {
                 dilution = numbers(bytes, item)?.first.flatMap { $0.isFinite ? $0 / 100 : nil }
             case "GPSU":
                 utc = gpsTime(Array(bytes[item.data]))
+            case "GPSA":
+                datum = String(decoding: bytes[item.data].prefix { $0 != 0 }, as: UTF8.self)
             case "GPS5", "GPS9", "GPRI":
                 let types: [UInt8]
                 if item.type == UInt8(ascii: "?") {
@@ -156,7 +168,7 @@ enum GPMF {
                     let streamTime: Date? = sample == 0 && item.key != "GPRI" ? utc : nil
                     var fix = Fix(point: point, altitude: altitude.isFinite ? altitude : nil,
                                   time: streamTime, fix: fixState, dilution: dilution,
-                                  sample: sample, samples: item.repeatCount, stream: item.key)
+                                  sample: sample, samples: item.repeatCount, stream: item.key, datum: datum)
                     if item.key == "GPS9", values.count >= 9 {
                         let days = values[5], seconds = values[6]
                         if days.isFinite, seconds.isFinite, days > 0, days < 100_000, seconds >= 0, seconds < 86_401 {

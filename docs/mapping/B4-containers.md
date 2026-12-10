@@ -19,8 +19,10 @@ What the app's own container parsers follow: Matroska / WebM (the media extensio
 | FFMKV | FFmpeg `libavformat/matroskaenc.c`, `matroskadec.c`, `matroska.h` (a muxer's and a reader's behaviour, not a specification) | 8.1.2 (VLCKit's contrib sources) | `gh release download vlckit-3.7.5-lgpl-12 -R JohannesHoppe/schnellbild -p VLCKit-contrib-sources.tar` | 2026-12-09 |
 | FFMOV | FFmpeg `libavformat/mov.c`, `movenc.c` | 8.1.2 (as FFMKV) | as FFMKV | 2026-12-09 |
 | FFPS | FFmpeg `libavcodec/h264_parse.c`, `hevc/parse.c`, `h264.h`, `hevc/hevc.h` | 8.1.2 (as FFMKV) | as FFMKV | 2026-12-09 |
+| BDAV | Blu-ray Disc Association, "BD ROM – Audio Visual Application Format Specifications" white paper, §3.1 BDAV MPEG-2 Transport Stream (PDF SHA-256 `630236c3e406a035f6c3ba93f72f40089b54931c6364e717dfb94e65400254d1`) | March 2005 | http://www.blu-raydisc.com/Assets/Downloadablefile/2b_bdrom_audiovisualapplication_0305-12955-15269.pdf, via https://web.archive.org/web/20201103093732/http://www.blu-raydisc.com/Assets/Downloadablefile/2b_bdrom_audiovisualapplication_0305-12955-15269.pdf | 2026-12-10 |
+| VLC | VLC `modules/demux/mpeg/ts.c` (a reader's behaviour, not a specification) | 3.0.24 with VLCKit 3.7.5's patches (`vlc-3.0.24-vlckit-3.7.5-source.tar.gz`) | `gh release download vlckit-3.7.5-lgpl-12 -R JohannesHoppe/schnellbild` | 2026-12-10 |
 
-Not obtained: ISO/IEC 14496-12 and 14496-15 (paid; where FFmpeg's reader settles a layout the row says so), the BDAV / Blu-ray specification of the 192-byte packet (not public).
+Not obtained: ISO/IEC 14496-12 and 14496-15 (paid; where FFmpeg's reader settles a layout the row says so), the Blu-ray Disc format specification itself (not public; BDAV is the association's white paper).
 
 ## Mapping
 
@@ -61,7 +63,7 @@ Not obtained: ISO/IEC 14496-12 and 14496-15 (paid; where FFmpeg's reader settles
 | B4-33 | WebM is Matroska with DocType "webm" and VP8 / VP9 video. | R9559 §4.3; WEBM: "DocType element SHOULD be "webm"." | `MatroskaIndex.init` (DocType not read); `VideoFormatReader.matroska` (codec IDs) | ext | matches |
 | B4-34 | A Matroska file's Segment size against the file's: cut short, incomplete; unknown size says nothing. | R9559 §5.1; R8794 §6.2 | `Schnellbild/Integrity.swift` `IntegrityCheck.frame` | all | matches |
 | B4-35 | Transport stream packets are 188 bytes. | H222 §2.4.3: "Transport stream packets shall be 188 bytes long." | `FormatReader/TransportIndex.swift` `TransportIndex.packetLayout` | 188, 192 | matches |
-| B4-36 | A 192-byte packet is a 4-byte TP_extra_header before a 188-byte packet. | not obtained (BDAV) | `TransportIndex.packetLayout`, `TransportIndex.init` | 192 | unverified |
+| B4-36 | A 192-byte packet is a 4-byte TP_extra_header before a 188-byte packet. | BDAV §3.1: "The length of a source packet is 192 bytes. One source packet consists of one TP_extra_header structure and one MPEG2 transport packet structure. The length of the TP_extra_header structure is 4 bytes and the length of the transport packet structure is 188 bytes."; VLC `modules/demux/mpeg/ts.c:247` `*pi_header_size = 4; /* BluRay TS packets have 4-byte header */` | `TransportIndex.packetLayout`, `TransportIndex.init` | 192 | matches |
 | B4-37 | sync_byte 0x47. | H222 §2.4.3.3: "The sync_byte is a fixed 8-bit field whose value is '0100 0111' (0x47)." | `TransportIndex.packet` | 188, 192 | matches |
 | B4-38 | transport_error_indicator: an uncorrectable error in the packet. | H222 §2.4.3.3: "When set to '1' it indicates that at least 1 uncorrectable bit error exists" | `TransportIndex.packet` (skipped) | 188, 192 | matches |
 | B4-39 | payload_unit_start_indicator: a PES or section starts in the payload. | H222 §2.4.3.3 | `TransportIndex.packet` | 188, 192 | matches |

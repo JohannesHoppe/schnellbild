@@ -260,10 +260,11 @@ extension LibVLCVideo {
     /// The size a picture is shown at, by the full view and the tiles alike:
     /// the track's visible size when it fits in what VLC decodes (else VLC's
     /// own size), turned as VLC turns the picture, with non-square pixels
-    /// widened (or made taller); even sides, as NV12 needs. `visibleHeight`:
-    /// before the pixels are made square (it decides BT.601 or BT.709,
-    /// `VideoColour.isHD`).
-    public static func shownSize(track: Track?, decoded: (width: Int, height: Int)) -> (width: Int, height: Int, visibleHeight: Int) {
+    /// widened (or made taller); even sides, as NV12 needs. `visibleWidth`
+    /// and `visibleHeight`: before the pixels are made square (the height
+    /// decides BT.601 or BT.709, `VideoColour.isHD`; both are the size VLC's
+    /// subtitles are stored in, `SubtitleOverlay`).
+    public static func shownSize(track: Track?, decoded: (width: Int, height: Int)) -> (width: Int, height: Int, visibleWidth: Int, visibleHeight: Int) {
         var w = decoded.width, h = decoded.height
         var aspect = 1.0
         if var track {
@@ -277,10 +278,10 @@ extension LibVLCVideo {
                 aspect = min(max(track.sampleAspect, 0.25), 4)
             }
         }
-        let visibleHeight = h
+        let visibleWidth = w, visibleHeight = h
         if aspect > 1 { w = Int((Double(w) * aspect).rounded()) } else if aspect < 1 { h = Int((Double(h) / aspect).rounded()) }
         func even(_ side: Int) -> Int { max(2, side + side % 2) }
-        return (even(w), even(h), visibleHeight)
+        return (even(w), even(h), visibleWidth, visibleHeight)
     }
 
     /// The video track's visible size and the shape of its pixels: from the

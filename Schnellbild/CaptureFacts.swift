@@ -495,7 +495,7 @@ enum CaptureReader {
     }
 
     /// EXIF's capture times with their offsets, the original first. TIFF's
-    /// DateTime is none: the Metadata Working Group's guidelines (2.0, p. 36)
+    /// DateTime is none: the Metadata Working Group's guidelines (2.0, p. 37)
     /// name it the "Modification date of the digital image file".
     static func pictureClocks(exif: [CFString: Any]) -> [(String?, String?)] {
         [(exif[kCGImagePropertyExifDateTimeOriginal] as? String, exif[kCGImagePropertyExifOffsetTimeOriginal] as? String),
@@ -567,7 +567,7 @@ enum CaptureReader {
             rest.movie?.location.map { CapturePlace(location: $0, source: .file) },
             rest.goPro?.fix.map { fix in
                 CapturePlace(location: MediaLocation(point: fix.point, altitude: fix.altitude,
-                                                     altitudeReference: fix.stream == "GPS5" ? .ellipsoid : .seaLevel), source: .goPro,
+                                                     altitudeReference: fix.isAboveSeaLevel ? .seaLevel : .ellipsoid), source: .goPro,
                              accuracy: fix.dilution.map(PlaceAccuracy.dilution))
             },
             rest.dji?.first.flatMap { record in
@@ -619,7 +619,10 @@ enum CaptureReader {
             // The video began this long before the sample: its payload's
             // start, and the sample's share of the payload (GPS9 times each
             // sample, and a locked one may come after unlocked ones)
-            if time == nil, let timed = found.first(where: { $0.time != nil }), let fixTime = timed.time {
+            // A sample's own time (GPS9) before its payload's GPSU (HERO11: GPSU
+            // 1.4 to 1.5 s after the GPS9 time of the GPS5 sample it is given with)
+            if time == nil, let timed = found.first(where: { $0.time != nil && !$0.hasStreamTime })
+                ?? found.first(where: { $0.time != nil }), let fixTime = timed.time {
                 // Without the payloads' times: one second each, as `payloadLength` takes it
                 let start = index < starts.count ? starts[index] : Double(index)
                 let within = Double(timed.sample) / Double(max(1, timed.samples)) * payloadLength(index, starts: starts)

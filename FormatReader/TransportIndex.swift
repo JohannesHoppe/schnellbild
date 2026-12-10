@@ -31,7 +31,7 @@ final class TransportIndex: @unchecked Sendable {
     /// The most one frame may span in the file (its packets and the others' between).
     static let largestFrame = 32 << 20
 
-    let packetSize: Int        // 192 (AVCHD: a 4-byte time code before each packet) or 188
+    let packetSize: Int        // 192 (Blu-ray / AVCHD: a 4-byte TP_extra_header before each packet) or 188
     let syncOffset: Int        // where the packet's 0x47 lies
     let videoPID: Int
     let codec: Codec
@@ -400,7 +400,7 @@ final class TransportIndex: @unchecked Sendable {
         return Packet(pid: pid, start: data[s + 1] & 0x40 != 0, randomAccess: randomAccess, payload: payload)
     }
 
-    /// 192-byte packets (sync byte after a 4-byte time code) or 188-byte
+    /// 192-byte packets (sync byte after a 4-byte TP_extra_header) or 188-byte
     /// ones: the sync byte where it belongs in the first packets.
     static func packetLayout(_ head: [UInt8]) -> (size: Int, sync: Int)? {
         for (size, sync) in [(192, 4), (188, 0)] {

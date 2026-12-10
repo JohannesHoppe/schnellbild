@@ -48,8 +48,8 @@ import CoreImage
 /// sets it), sized by its Windows ascent and descent (as VSFilter); sizes
 /// and places scaled from the script's PlayResX × PlayResY, outlines and
 /// shadows too with ScaledBorderAndShadow, else from the LayoutRes or the
-/// video's own pixels, glyphs stretched when the LayoutRes's shape isn't
-/// the picture's; lines broken at spaces where they run over the margins
+/// video's stored size, glyphs stretched when that shape isn't the
+/// picture's (a LayoutRes, or pixels made square); lines broken at spaces where they run over the margins
 /// (WrapStyle 1), then words moved down while that evens out two lines
 /// (0 and 3; 2 not at all), spaces at a line's ends left out of its width
 /// and height, an empty line half high; each line aligned by its advance
@@ -68,15 +68,18 @@ import CoreImage
 /// (`\fr…`, `\fax` `\fay`, `\org`), scaling and spacing (`\fscx` `\fscy`
 /// `\fsp`, the styles' ScaleX, ScaleY, Spacing and Angle), `\xbord`
 /// `\ybord` `\xshad` `\yshad`, blur (`\blur` `\be`), clipping (`\clip`
-/// `\iclip`), drawings (`\p`: left out), BorderStyle 3 (a box), bold drawn
+/// `\iclip`), drawings (`\p`: left out), outlines and shadows wider than
+/// high where the glyphs are stretched (libass's `border_scale_x`), BorderStyle 3 (a box), bold drawn
 /// by libass for a font without a bold face, right-to-left reordering, the
 /// Effect field (scrolling).
 enum SubtitleOverlay {
     /// The running lines drawn into a transparent picture of `width` ×
     /// `height` pixels (nil: nothing to draw). `decoded`: the size VLC
-    /// proposed for the pictures (its decoder's, with padding).
+    /// proposed for the pictures (its decoder's, with padding); `stored`:
+    /// the track's visible size before its pixels are made square (nil:
+    /// the picture's own).
     static func image(_ running: [SubtitleLine], kind: SubtitleTrackLines.Kind, width: Int, height: Int,
-                      decoded: (width: Int, height: Int)?) -> CIImage? {
+                      decoded: (width: Int, height: Int)?, stored: (width: Int, height: Int)? = nil) -> CIImage? {
         let texts = running.flatMap(\.text).filter { !$0.isEmpty }
         guard !texts.isEmpty, width > 0, height > 0,
               let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -88,7 +91,7 @@ enum SubtitleOverlay {
         case .text:
             drawText(running, vlcLook(width: width, height: height, decoded: decoded ?? (width, height)), in: context)
         case .ass(let styles):
-            drawASS(running, styles, width: width, height: height, in: context)
+            drawASS(running, styles, width: width, height: height, storage: stored, in: context)
         }
         guard let image = context.makeImage() else { return nil }
         return CIImage(cgImage: image)
@@ -132,10 +135,17 @@ enum SubtitleOverlay {
         // freetype-shadow-distance 0.06 at freetype-shadow-angle -45°
         let shadow = 0.06 * cos(CGFloat.pi / 4) * size
         let black = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+        // The picture VLC lays the line out in: the decoder's padded one while
+        // the picture handed over is no larger (video_output.c's early SPU,
+        // `vd->fmt` within `vd->source`), else the one handed over (widened
+        // from non-square pixels), then without padding
+        let inDecoded = width * height <= decoded.width * decoded.height
+        let laidWidth = inDecoded ? max(decoded.width, width) : width
+        let laidHeight = inDecoded ? max(decoded.height, height) : height
         // Measured (see above): the padded picture the line is laid out in
-        let h = CGFloat(height), padded = CGFloat(max(decoded.height, height))
+        let h = CGFloat(height), padded = CGFloat(laidHeight)
         let bottom = 3.132 + 0.0484 * h + 0.894 * (padded - h) - 1
-        let centre = CGFloat(max(decoded.width, width)) * h / padded / 2 - 1.812 - 0.0237 * size
+        let centre = CGFloat(laidWidth) * h / padded / 2 - 1.812 - 0.0237 * size
         // The other places by VLC's rules (substext.h, SpuRegionPlace) in the
         // padded picture, scaled by the height's share: the box's margins
         // 4 % of the visible height and width (whole pixels), the box the ink
@@ -231,10 +241,12 @@ enum SubtitleOverlay {
         var placed: [CGRect] = []
         for subtitle in ordered {
             let runs = subtitle.runs ?? subtitle.text.map { [TextRun(text: $0)] }
-            let lines = runs.map { line(of: $0, look) }.filter { CTLineGetGlyphCount($0) > 0 }
-            guard !lines.isEmpty else { continue }
+            let laid = runs.map { (line: line(of: $0, look), text: $0.map(\.text).joined()) }
+                .filter { CTLineGetGlyphCount($0.line) > 0 }
+            guard !laid.isEmpty else { continue }
+            let lines = laid.map(\.line)
             let alignment = subtitle.alignment ?? 2
-            let inks = lines.map { CTLineGetBoundsWithOptions($0, .useGlyphPathBounds) }
+            let inks = laid.map { layoutBox($0.line, $0.text) }
             var origins = placement(inks, alignment: alignment, look)
             let box = regionBox(inks, at: origins, look)
             let shift = overlapShift(box, alignment: alignment, placed: placed)
@@ -242,6 +254,25 @@ enum SubtitleOverlay {
             placed.append(box.offsetBy(dx: 0, dy: shift))
             for (line, origin) in zip(lines, origins) { draw(line, at: origin, look, in: context) }
         }
+    }
+
+    /// A line's box as VLC's freetype lays it out: the glyphs' ink, and each
+    /// blank's advance on the baseline (`FixGlyph` gives a glyph without ink
+    /// the box of its advance), so blanks at either end of a line widen it.
+    static func layoutBox(_ line: CTLine, _ text: String) -> CGRect {
+        var box = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        let units = Array(text.utf16)   // CTLine's string indices
+        func isBlank(_ i: Int) -> Bool { Unicode.Scalar(units[i]).map { CharacterSet.whitespaces.contains($0) } ?? false }
+        func x(_ i: Int) -> CGFloat { CTLineGetOffsetForStringIndex(line, i, nil) }
+        var head = 0, tail = units.count
+        while head < tail, isBlank(head) { head += 1 }
+        while tail > head, isBlank(tail - 1) { tail -= 1 }
+        if head > 0 { box = box.union(CGRect(x: x(0), y: 0, width: x(head) - x(0), height: 0)) }
+        if tail < units.count {
+            let end = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+            box = box.union(CGRect(x: x(tail), y: 0, width: end - x(tail), height: 0))
+        }
+        return box
     }
 
     /// The key that carries a run's fill and underline to the drawing.
@@ -486,20 +517,22 @@ enum SubtitleOverlay {
     }
 
     /// An event laid out as libass does before collisions.
-    static func layOut(_ event: SubtitleLine, _ styles: ASSStyles, width: Int, height: Int) -> LaidEvent? {
+    static func layOut(_ event: SubtitleLine, _ styles: ASSStyles, width: Int, height: Int,
+                       storage: (width: Int, height: Int)? = nil) -> LaidEvent? {
         let w = CGFloat(width), h = CGFloat(height)
         let xScale = w / CGFloat(styles.playResX), yScale = h / CGFloat(styles.playResY)
         let raw = event.ass?.text ?? event.text.joined(separator: "\\N")
         let parsed = ASSText.parse(raw, style: event.style, in: styles)
         let base = styles.style(event.style)
-        let stretch = pixelAspect(styles, width: width, height: height)
-        let borderScale = self.borderScale(styles, height: height)
+        let stretch = pixelAspect(styles, width: width, height: height, storage: storage)
+        let borderScale = self.borderScale(styles, height: height, storage: storage)
         var fonts: [String: ASSFont] = [:]
         func font(_ style: ASSText.RunStyle) -> ASSFont {
             let key = "\(style.font)|\(style.weight)|\(style.italic)|\(style.size)"
             if let known = fonts[key] { return known }
-            // A size of 0 or below is drawn at the built-in style's 18
-            let size = style.size > 0 ? style.size : ASSStyles.Style.builtIn.size
+            // libass draws a negative size at its magnitude (`fabs(state->font_size …)`);
+            // a size of 0 scales its glyphs to nothing (left out of the line below)
+            let size = max(abs(style.size), 0.001)
             let made = assFont(style.font, weight: style.weight, italic: style.italic, size: CGFloat(size) * yScale, stretch: stretch)
             fonts[key] = made
             return made
@@ -513,7 +546,7 @@ enum SubtitleOverlay {
         var laid: [LaidLine] = []
         for (k, runs) in parsed.lines.enumerated() {
             let text = NSMutableAttributedString()
-            for run in runs {
+            for run in runs where run.style.size != 0 {
                 runStyles.append(run.style)
                 text.append(NSAttributedString(string: run.text, attributes: [
                     NSAttributedString.Key(kCTFontAttributeName as String): font(run.style).font,
@@ -592,22 +625,33 @@ enum SubtitleOverlay {
                          collides: parsed.collides, shiftsUp: valign == 0, rect: rect)
     }
 
-    /// The pixel aspect libass applies (ass_render_frame's PAR correction):
-    /// with a LayoutRes, the picture's shape over the LayoutRes's; else 1
-    /// (VLC sets the frame's and the video's aspect alike).
-    static func pixelAspect(_ styles: ASSStyles, width: Int, height: Int) -> CGFloat {
-        guard styles.layoutResX > 0, styles.layoutResY > 0, width > 0, height > 0 else { return 1 }
-        return (CGFloat(width) / CGFloat(height)) / (CGFloat(styles.layoutResX) / CGFloat(styles.layoutResY))
+    /// The size libass lays out against (ass_layout_res): the LayoutRes,
+    /// else the storage size VLC sets (the video's visible size before its
+    /// pixels are made square, `libass.c`'s `ass_set_storage_size`); nil:
+    /// the picture's own.
+    private static func layoutRes(_ styles: ASSStyles, storage: (width: Int, height: Int)?) -> (x: CGFloat, y: CGFloat)? {
+        if styles.layoutResX > 0, styles.layoutResY > 0 { return (CGFloat(styles.layoutResX), CGFloat(styles.layoutResY)) }
+        if let storage, storage.width > 0, storage.height > 0 { return (CGFloat(storage.width), CGFloat(storage.height)) }
+        return nil
+    }
+
+    /// The pixel aspect libass applies (ass_render_frame's PAR correction;
+    /// VLC's `ass_set_aspect_ratio` gives the same without a LayoutRes): the
+    /// picture's shape over the layout's. A picture widened from non-square
+    /// pixels stretches the glyphs.
+    static func pixelAspect(_ styles: ASSStyles, width: Int, height: Int, storage: (width: Int, height: Int)? = nil) -> CGFloat {
+        guard let layout = layoutRes(styles, storage: storage), width > 0, height > 0 else { return 1 }
+        return (CGFloat(width) / CGFloat(height)) / (layout.x / layout.y)
     }
 
     /// What outlines and shadows are multiplied by (libass's
-    /// init_font_scale): with ScaledBorderAndShadow the picture over
-    /// PlayResY, else the picture over the LayoutRes, without one the
-    /// video's own pixels (the storage size VLC sets is the video's).
-    static func borderScale(_ styles: ASSStyles, height: Int) -> CGFloat {
+    /// init_font_scale, vertically): with ScaledBorderAndShadow the picture
+    /// over PlayResY, else the picture over the layout's height (the
+    /// LayoutRes, else the storage size).
+    static func borderScale(_ styles: ASSStyles, height: Int, storage: (width: Int, height: Int)? = nil) -> CGFloat {
         if styles.scaledBorderAndShadow { return CGFloat(height) / CGFloat(styles.playResY) }
-        if styles.layoutResX > 0, styles.layoutResY > 0 { return CGFloat(height) / CGFloat(styles.layoutResY) }
-        return 1
+        guard let layout = layoutRes(styles, storage: storage) else { return 1 }
+        return CGFloat(height) / layout.y
     }
 
     /// How far each event moves down (+, from the top) to stay out of the
@@ -640,13 +684,14 @@ enum SubtitleOverlay {
     }
 
     /// The running events, each in its own layout, into `context`.
-    private static func drawASS(_ running: [SubtitleLine], _ styles: ASSStyles, width: Int, height: Int, in context: CGContext) {
+    private static func drawASS(_ running: [SubtitleLine], _ styles: ASSStyles, width: Int, height: Int,
+                                storage: (width: Int, height: Int)?, in context: CGContext) {
         let h = CGFloat(height)
         context.setLineJoin(.round)
         context.setLineCap(.round)
-        let borderScale = self.borderScale(styles, height: height)
+        let borderScale = self.borderScale(styles, height: height, storage: storage)
         let events = running.compactMap { event in
-            layOut(event, styles, width: width, height: height).map {
+            layOut(event, styles, width: width, height: height, storage: storage).map {
                 (start: event.start, readOrder: event.ass?.readOrder ?? 0, layer: event.ass?.layer ?? 0, laid: $0)
             }
         }

@@ -60,6 +60,18 @@ private enum Make {
         return date
     }
 
+    /// A raw GPMF track's payloads: its top-level `DEVC`s, one after another.
+    static func payloads(_ bytes: [UInt8]) -> [Range<UInt64>] {
+        var ranges: [Range<UInt64>] = [], at = 0
+        while at + 8 <= bytes.count {
+            let size = Int(bytes[at + 5]) * (Int(bytes[at + 6]) << 8 | Int(bytes[at + 7]))
+            let end = at + 8 + (size + 3) & ~3
+            ranges.append(UInt64(at)..<UInt64(min(end, bytes.count)))
+            at = end
+        }
+        return ranges
+    }
+
     static func fixture(_ name: String) throws -> URL {
         guard let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Metadata") else {
             throw ContractViolation(description: "missing fixture \(name)")
@@ -166,22 +178,43 @@ private extension B6Contracts {
             try expect(facts.place?.location.altitudeLabel, String(localized: "Height above ellipsoid"), "the Inspector's label")
         })
         rows.append(Contract("B6-09", variants: ["GPS9"]) { _ in
-            // Unverified (no real GPS9 sample): day 0 = 2000-01-01, DOP as SCAL leaves it; the altitude's datum not stated
+            // Kept: day 0 = 2000-01-01 and DOP as SCAL leaves it (not stated); the altitude above sea level
             let fix = try XCTUnwrap(GPMF.fixes(in: Make.gps9(fix: 3, dop: 120)).first)
             try expect(fix.time, try Make.utc("2025-07-01T09:30:00Z"), "days since 2000, seconds since midnight")
             try expect(fix.dilution, 1.2, "DOP / SCAL 100")
             try expect(fix.fix, 3, "fix")
             let facts = await CaptureReader.facts(of: try Make.fixture("gopro-gps9.mp4"), companions: Companions(), track: false)
-            try expect(facts.place?.location.altitudeReference, .seaLevel, "GPS9's altitude labelled as before")
+            try expect(facts.place?.location.altitudeReference, .seaLevel, "GPS9's altitude above sea level")
+            // A HERO11's own telemetry (Metadata/sample-gopro-hero11.raw): GPSA "MSLV" for GPS5 and GPS9 alike
+            let hero11 = [UInt8](try Data(contentsOf: try Make.fixture("sample-gopro-hero11.raw")))
+            let fixes = GPMF.fixes(in: hero11)
+            try expect(Set(fixes.map(\.stream)), ["GPS5", "GPS9"], "both streams")
+            try expect(fixes.allSatisfy { $0.datum == "MSLV" && $0.isAboveSeaLevel }, "every sample above mean sea level")
+            try expect(GPMF.fixes(in: Make.gps5(utc: "170417173103.000")).allSatisfy { !$0.isAboveSeaLevel }, "GPS5 without GPSA: the ellipsoid")
         })
         rows.append(Contract("B6-10", variants: ["GPS5"]) { _ in
             try expect(GPMF.gpsTime(Array("170417173103.000".utf8)), try Make.utc("2017-04-17T17:31:03Z"), "hero5.raw GPSU")
             try expect(GPMF.gpsTime(Array("240231000000.000".utf8)) == nil, "31 February is no time")
         })
         rows.append(Contract("B6-11", variants: ["GPS5"]) { _ in
-            // Unverified: the stream's GPSU goes to its first sample only
+            // Kept: the stream's GPSU goes to its first sample only, nothing taken off
             let fixes = GPMF.fixes(in: Make.gps5(utc: "170417173103.000", samples: 3))
             try expect(fixes.map { $0.time != nil }, [true, false, false], "GPSU on sample 0")
+            // A HERO11 (Metadata/sample-gopro-hero11.raw): each payload's GPSU 1.4 s (once 1.5 s) after its first sample's own GPS9 time
+            let hero11 = [UInt8](try Data(contentsOf: try Make.fixture("sample-gopro-hero11.raw")))
+            let ranges = Make.payloads(hero11)
+            try expect(ranges.count, 11, "eleven payloads")
+            for range in ranges {
+                let payload = GPMF.fixes(in: Array(hero11[Int(range.lowerBound)..<Int(range.upperBound)]))
+                let gpsu = try XCTUnwrap(payload.first { $0.stream == "GPS5" }?.time)
+                let own = try XCTUnwrap(payload.first { $0.stream == "GPS9" }?.time)
+                let late = gpsu.timeIntervalSince(own)
+                try expect(late > 1.398 && late < 1.502, "GPSU 1.4 to 1.5 s after GPS9's own time, not \(late)")
+            }
+            // So the start comes from GPS9's own time, though GPS5 comes first
+            let found = CaptureReader.telemetry(MemoryBytes(hero11), ranges, track: false)
+            try expect(Make.near(found?.time?.timeIntervalSince1970, try Make.utc("2022-09-20T13:29:36Z").timeIntervalSince1970 + 0.899, 0.002),
+                       "13:29:36.899, the first GPS9 sample's own time")
         })
         rows.append(Contract("B6-12", variants: ["GPS5", "GPS9"]) { variant in
             if variant == "GPS5" {

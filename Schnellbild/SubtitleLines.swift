@@ -235,12 +235,22 @@ enum SubtitleReader {
         lines(text.replacingOccurrences(of: "\r", with: "\n"))
     }
 
-    /// Text split into its lines, each without the spaces around it, empty
-    /// lines left out.
+    /// Text split into its lines as VLC's freetype lays them out: each
+    /// without the `layoutSpaces` at its start, a line of nothing else left
+    /// out; the blanks at its end stay (they widen its box).
     private static func lines(_ text: String) -> [String] {
-        text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n").compactMap { line in
+            let kept = line.unicodeScalars.drop { layoutSpaces.contains($0) }
+            return kept.isEmpty ? nil : String(String.UnicodeScalarView(kept))
+        }
     }
+
+    /// What VLC's freetype drops at the start of a line (`IsWhitespaceAt`):
+    /// U+0020 and FriBidi's whitespace class WS (U+000C, U+1680, U+2000 to
+    /// U+200A, U+2028, U+205F, U+3000). A no-break space, U+202F and a tab
+    /// are other classes and stay.
+    static let layoutSpaces = CharacterSet(charactersIn: "\u{0C}\u{20}\u{1680}\u{2028}\u{205F}\u{3000}")
+        .union(CharacterSet(charactersIn: Unicode.Scalar(0x2000)!...Unicode.Scalar(0x200A)!))
 
     /// Where SubRip text puts its line, as VLC's subsdec reads it: the first
     /// override block that is `{\anN}` alone (N 1 … 9, numpad: 1 … 3 at the
@@ -368,14 +378,14 @@ enum TimedText {
             guard low <= high else { continue }
             for i in low...high { styleOf[i] = stretch.run }
         }
-        // Lines as `SubtitleReader` splits them: each without the spaces
-        // around it, empty ones left out
+        // Lines as `SubtitleReader` splits them: each without the layout's
+        // spaces at its start, a line of nothing else left out
         var lines: [String] = [], runs: [[TextRun]] = []
         var lineStart = 0
         for end in scalars.indices.filter({ scalars[$0] == "\n" }) + [scalars.count] {
-            var a = lineStart, b = end
-            while a < b, CharacterSet.whitespaces.contains(scalars[a]) { a += 1 }
-            while b > a, CharacterSet.whitespaces.contains(scalars[b - 1]) { b -= 1 }
+            var a = lineStart
+            let b = end
+            while a < b, SubtitleReader.layoutSpaces.contains(scalars[a]) { a += 1 }
             lineStart = end + 1
             guard a < b else { continue }
             lines.append(String(String.UnicodeScalarView(scalars[a..<b])))
