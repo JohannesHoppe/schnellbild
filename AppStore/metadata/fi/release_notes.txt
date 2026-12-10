@@ -1,0 +1,6 @@
+Uutta: Kartasto. W näyttää kansion ja sen alikansioiden kuvat ja videot kartalla siellä, missä ne on otettu. Kaukaa katsottuna kartta on maapallo, halutessasi päivän ja yön kanssa. T toistaa matkan paikasta toiseen. Kartta on sovelluksessa: mitään ei haeta verkosta.
+
+• Paikat saadaan tiedostojen GPS-tiedoista, XMP-sivutiedostoista, GPX-jäljistä sekä actionkameroiden ja droonien GPS-jäljistä
+• Uudet kuvamuodot: Illustrator (AI), EPS, QOI, PCX ja lisää kameroiden RAW-muotoja
+• Uudet videomuodot: RealMedia, MXF ja 360°-kameroiden videot
+• Korjauksia tekstityksiin, videoihin ja arkistoihin

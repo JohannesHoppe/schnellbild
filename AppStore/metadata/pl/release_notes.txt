@@ -1,0 +1,6 @@
+Nowość: Atlas. W pokazuje na mapie zdjęcia i filmy z folderu i jego podfolderów, w miejscach, w których powstały. Przy dużym oddaleniu mapa jest globusem, jeśli chcesz z dniem i nocą. T odtwarza podróż od miejsca do miejsca. Mapa jest w aplikacji: nic nie trafia do internetu.
+
+• Miejsca pochodzą z danych GPS w plikach, z plików XMP obok zdjęć, ze ścieżek GPX i ze ścieżek GPS kamer sportowych i dronów
+• Nowe formaty obrazów: Illustrator (AI), EPS, QOI, PCX i kolejne formaty RAW z aparatów
+• Nowe formaty wideo: RealMedia, MXF i filmy z kamer 360°
+• Poprawki w napisach, filmach i archiwach

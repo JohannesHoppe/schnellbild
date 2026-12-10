@@ -1,1 +1,6 @@
-This version brings fixes and improvements.
+New: the Atlas. W shows the photos and videos of a folder and its subfolders on a map, where they were taken. Zoomed far out, the map is a globe, with day and night if you like. T plays the trip from place to place. The map is inside the app: nothing goes online.
+
+• The places come from the files' GPS data, XMP sidecars, GPX tracks and the GPS tracks of action cameras and drones
+• New picture formats: Illustrator (AI), EPS, QOI, PCX and more camera RAW formats
+• New video formats: RealMedia, MXF and the videos of 360° cameras
+• Fixes for subtitles, videos and archives

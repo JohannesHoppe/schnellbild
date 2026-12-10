@@ -1,0 +1,6 @@
+Novinka: Atlas. W ukáže fotky a videa ze složky a jejích podsložek na mapě, tam, kde vznikly. Při velkém oddálení je mapa glóbus, podle přání se dnem a nocí. T přehraje cestu z místa na místo. Mapa je v aplikaci: nic nejde na internet.
+
+• Místa pocházejí z dat GPS v souborech, z doprovodných souborů XMP, ze záznamů GPX a ze záznamů GPS akčních kamer a dronů
+• Nové formáty obrázků: Illustrator (AI), EPS, QOI, PCX a další formáty RAW z fotoaparátů
+• Nové formáty videa: RealMedia, MXF a videa z 360° kamer
+• Opravy u titulků, videí a archivů

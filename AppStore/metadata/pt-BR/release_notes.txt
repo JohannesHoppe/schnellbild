@@ -1,0 +1,6 @@
+Novidade: o Atlas. W mostra no mapa as fotos e os vídeos de uma pasta e das subpastas, no lugar onde foram feitos. Bem de longe, o mapa é um globo, com dia e noite se você quiser. T reproduz a viagem de um lugar a outro. O mapa fica dentro do app: nada vai para a internet.
+
+• Os lugares vêm dos dados de GPS dos arquivos, de arquivos XMP auxiliares, de trilhas GPX e das trilhas de GPS de câmeras de ação e drones
+• Novos formatos de imagem: Illustrator (AI), EPS, QOI, PCX e mais formatos RAW de câmeras
+• Novos formatos de vídeo: RealMedia, MXF e os vídeos de câmeras 360°
+• Correções em legendas, vídeos e arquivos compactados

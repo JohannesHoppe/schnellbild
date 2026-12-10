@@ -1,0 +1,6 @@
+Nytt: Atlas. W visar foton och videor i en mapp och dess undermappar på kartan, där de togs. Långt utzoomad är kartan en jordglob, om du vill med dag och natt. T spelar upp resan från plats till plats. Kartan finns i appen: inget går ut på nätet.
+
+• Platserna kommer från filernas GPS-data, XMP-sidofiler, GPX-spår och GPS-spåren från actionkameror och drönare
+• Nya bildformat: Illustrator (AI), EPS, QOI, PCX och fler RAW-format från kameror
+• Nya videoformat: RealMedia, MXF och videor från 360°-kameror
+• Rättningar för undertexter, videor och arkiv

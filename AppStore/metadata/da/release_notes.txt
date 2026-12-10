@@ -1,0 +1,6 @@
+Nyt: Atlas. W viser fotos og videoer fra en mappe og dens undermapper på kortet, dér hvor de blev taget. Langt ude er kortet en globus, hvis du vil med dag og nat. T afspiller turen fra sted til sted. Kortet ligger i appen: intet går online.
+
+• Stederne kommer fra filernes GPS-data, XMP-sidefiler, GPX-spor og GPS-sporene fra actionkameraer og droner
+• Nye billedformater: Illustrator (AI), EPS, QOI, PCX og flere RAW-formater fra kameraer
+• Nye videoformater: RealMedia, MXF og videoer fra 360°-kameraer
+• Rettelser til undertekster, videoer og arkiver

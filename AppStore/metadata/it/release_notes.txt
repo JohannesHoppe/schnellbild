@@ -1,0 +1,6 @@
+Novità: l’Atlante. W mostra sulla mappa le foto e i video di una cartella e delle sue sottocartelle, nel luogo in cui sono stati scattati. Da molto lontano la mappa è un globo, se vuoi con il giorno e la notte. T riproduce il viaggio da un luogo all’altro. La mappa è dentro l’app: nulla va online.
+
+• I luoghi arrivano dai dati GPS dei file, dai file XMP affiancati, dalle tracce GPX e dalle tracce GPS di action cam e droni
+• Nuovi formati di immagine: Illustrator (AI), EPS, QOI, PCX e altri formati RAW delle fotocamere
+• Nuovi formati video: RealMedia, MXF e i video delle fotocamere a 360°
+• Correzioni per sottotitoli, video e archivi

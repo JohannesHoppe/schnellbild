@@ -1,1 +1,6 @@
-Diese Version bringt Fehlerbehebungen und Verbesserungen.
+Neu: der Atlas. W zeigt die Fotos und Videos eines Ordners und seiner Unterordner auf der Karte, dort, wo sie aufgenommen wurden. Weit herausgezoomt wird die Karte zum Globus, auf Wunsch mit Tag und Nacht. T spielt die Reise von Ort zu Ort ab. Die Karte steckt in der App: Nichts geht online.
+
+• Die Orte kommen aus den GPS-Daten der Dateien, aus XMP-Begleitdateien, GPX-Tracks und den GPS-Spuren von Actioncams und Drohnen
+• Neue Bildformate: Illustrator (AI), EPS, QOI, PCX und weitere RAW-Formate von Kameras
+• Neue Videoformate: RealMedia, MXF und die Videos von 360°-Kameras
+• Korrekturen bei Untertiteln, Videos und Archiven

@@ -1,0 +1,6 @@
+Yeni: Atlas. W, bir klasörün ve alt klasörlerinin fotoğraflarını ve videolarını haritada, çekildikleri yerde gösterir. Çok uzaktan bakınca harita bir küredir; isterseniz gece ve gündüzüyle. T geziyi yerden yere oynatır. Harita uygulamanın içindedir: hiçbir şey internete çıkmaz.
+
+• Konumlar dosyaların GPS verilerinden, XMP yan dosyalarından, GPX izlerinden ve aksiyon kameralarıyla dronların GPS izlerinden gelir
+• Yeni görüntü biçimleri: Illustrator (AI), EPS, QOI, PCX ve kameraların daha fazla RAW biçimi
+• Yeni video biçimleri: RealMedia, MXF ve 360° kameraların videoları
+• Altyazılar, videolar ve arşivlerle ilgili düzeltmeler
