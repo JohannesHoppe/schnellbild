@@ -222,9 +222,18 @@ private extension B6Contracts {
             }
         })
         rows.append(Contract("B6-15") { _ in
-            // Karma's GPS RAW stream (GPRI) is not one of the README's GPS keys
-            let karma = Make.klv("GPRI", "l", 20, 1, Make.hero5Sample)
-            try expect(GPMF.fixes(in: karma).isEmpty, "GPRI not read")
+            // gpmf-parser samples/karma.raw, its "GPS RAW" stream with its first GPRI sample
+            let scale = Make.be([1_000_000, 10_000_000, 10_000_000, 1_000, 100, 100, 100, 100, 1, 1])
+            var sample: [UInt8] = [0, 0, 0, 0, 0x08, 0xb2, 0x6f, 0x99] + Make.be([331_253_680, -1_173_310_641, 15_445])
+            sample += Make.be16([25, 42, 59, 33_435]) + [3, 20]
+            var karma = Make.klv("STNM", "c", 1, 7, Array("GPS RAW".utf8)) + Make.klv("TYPE", "c", 1, 10, Array("JlllSSSSBB".utf8))
+            karma += Make.klv("SCAL", "l", 4, 10, scale) + Make.klv("GPRI", "?", 30, 1, sample)
+            let fix = GPMF.fixes(in: karma).first
+            try expect(Make.near(fix?.point.latitude, 33.125368) && Make.near(fix?.point.longitude, -117.3310641),
+                       "latitude and longitude after the time")
+            try expect(Make.near(fix?.altitude, 15.445), "the altitude, m")
+            try expect(fix?.stream, "GPRI", "the stream")
+            try expect(fix?.time == nil && fix?.fix == nil && fix?.dilution == nil, "time, fix and DOP not stated: none")
         })
         rows.append(Contract("B6-16") { _ in
             let movie = MP4Boxes.read(try XCTUnwrap(FileBytes(try Make.fixture("gopro-gps5.mp4"))))
@@ -529,12 +538,18 @@ private extension B6Contracts {
             try expect(facts?.time?.instant(), try Make.utc("2024-11-30T01:08:55Z"), "CreationDate@value")
         })
         rows.append(Contract("B6-48") { _ in
-            // Kept: an XDCAM clip's M01.XMP is not looked for
-            let xmp = try await Make.inFolder { folder -> [String] in
-                for name in ["C0001.MP4", "C0001M01.XMP"] { try Data().write(to: folder.appendingPathComponent(name)) }
-                return Companions.of(folder.appendingPathComponent("C0001.MP4"), names: FolderNames(recheck: 0)).xmp.map(\.name)
+            // XMP3 1.3.4: the .XMP with the XML's base name holds the clip's XMP
+            let (names, source) = try await Make.inFolder { folder -> ([String], MetadataSource?) in
+                let clip = folder.appendingPathComponent("C0001.MP4")
+                try FileManager.default.copyItem(at: try Make.fixture("plain.mp4"), to: clip)
+                for name in ["C0001M01.XML", "C0001M01.XMP"] { try Data().write(to: folder.appendingPathComponent(name)) }
+                try Make.xmp(#"xmp:CreateDate="2024-11-30T10:08:55+09:00""#).write(to: folder.appendingPathComponent("C0001M01.XMP"))
+                let companions = Companions.of(clip, names: FolderNames(recheck: 0))
+                let time = await CaptureReader.facts(of: clip, companions: companions).time
+                return (companions.xmp.map(\.name), time?.source)
             }
-            try expect(xmp, [], "not read")
+            try expect(names, ["C0001M01.XMP"], "the clip's M01.XMP beside its M01.XML")
+            try expect(source, .sidecar("C0001M01.XMP"), "its time read")
         })
         rows.append(Contract("B6-49") { _ in
             // Unverified (no Sony schema): ExifGPS items as the cameras write them
@@ -607,23 +622,44 @@ private extension B6Contracts {
             try expect(CaptureTime(start, source: .djiLog("x")).isCameraClock, true, "read in the Mac's zone")
         })
         rows.append(Contract("B6-55") { _ in
-            // Kept: the ISO form "…T…Z" is not read
-            let block = "1\n00:00:00,000 --> 00:00:01,000\n2022-06-21T16:06:17.000Z\nGPS(36.6146,-6.1120,0.0M)\n"
-            try expect(DJIFlightLog.read(Data(block.utf8))?.start == nil, "no clock")
+            // DJI_SRT_Parser's isoDateRegex: the line as is, "Z" UTC
+            let block = "1\n00:00:00,000 --> 00:00:01,000\n2022-06-21T16:06:17.250Z\nGPS(36.6146,-6.1120,0.0M)\n"
+            let start = try XCTUnwrap(DJIFlightLog.read(Data(block.utf8))?.start)
+            try expect(start.offset, 0, "UTC")
+            try expect(Make.near(start.instant().timeIntervalSince1970, try Make.utc("2022-06-21T16:06:17Z").timeIntervalSince1970 + 0.25, 0.0005),
+                       "2022-06-21 16:06:17.25 UTC")
+            try expect(CaptureTime(start, source: .djiLog("x")).isCameraClock, false, "not the Mac's zone")
         })
         rows.append(Contract("B6-56", variants: ["mini", "mavic2"]) { variant in
-            // Kept: RTK(…) without GPS(…), and radian coordinates, are not read
             if variant == "mini" {
+                // fixRTK: RTK(…) in a block without GPS(…) is read as GPS(…), longitude first
                 let block = "1\n00:00:00,000 --> 00:00:01,000\nF/5.6, RTK (-58.851745, -34.237922, 15), D 698.70m\n"
-                try expect(DJIFlightLog.read(Data(block.utf8)) == nil, "RTK alone: nothing")
+                let point = DJIFlightLog.read(Data(block.utf8))?.first?.point
+                try expect(point.map { [$0.latitude, $0.longitude] }, [-34.237922, -58.851745], "RTK as GPS")
+                let both = "1\n00:00:00,000 --> 00:00:01,000\nGPS (-58.85, -34.23, 15), RTK (-58.90, -34.30, 15)\n"
+                try expect(DJIFlightLog.read(Data(both.utf8))?.first?.point?.latitude, -34.23, "GPS(…) before RTK(…)")
             } else {
-                let block = "1\n2017.08.05 14:11:51,393,525\n[latitude : -0.3534] [longtitude : 2.6] [iso : 100]\n"
-                try expect(DJIFlightLog.read(Data(block.utf8))?.first?.point?.latitude, -0.3534, "taken as degrees")
+                // deduceRadians: every [latitude] [longtitude] within ±π/2, ±π and 0.001 of each other
+                let radians = "1\n2017.08.05 14:11:51,393,525\n[latitude : 0.8401] [longtitude : 0.2020] [iso : 100]\n\n"
+                    + "2\n2017.08.05 14:11:52,393,525\n[latitude : 0.8402] [longtitude : 0.2021] [iso : 100]\n"
+                let point = try XCTUnwrap(DJIFlightLog.read(Data(radians.utf8))?.first?.point)
+                try expect(Make.near(point.latitude, 0.8401 * 180 / .pi) && Make.near(point.longitude, 0.2020 * 180 / .pi), "radians to degrees")
+                let wide = "1\n2017.08.05 14:11:51,393,525\n[latitude : -0.3534] [longtitude : 2.6] [iso : 100]\n\n"
+                    + "2\n2017.08.05 14:11:52,393,525\n[latitude : -0.3600] [longtitude : 2.6] [iso : 100]\n"
+                try expect(DJIFlightLog.read(Data(wide.utf8))?.first?.point?.latitude, -0.3534, "spread over 0.001: degrees")
+                let spelt = "1\n2022-05-01 15:01:58,531,716\n[latitude: 0.8401] [longitude: 0.2020] [altitude: 27.3]\n"
+                try expect(DJIFlightLog.read(Data(spelt.utf8))?.first?.point?.latitude, 0.8401, "[longitude:] is not the parser's key for it")
             }
         })
         rows.append(Contract("B6-57", variants: ["phantom", "oldfirmware", "mini", "m300"]) { variant in
-            // Kept: GPS(…)'s third value, BAROMETER, Hb and H are no altitude
-            try expect(try djiLog(variant).first?.altitude == nil, "no altitude")
+            // Satellites and the M300's precision are no altitude; BAROMETER, Hb and H (no datum stated) not taken
+            try expect(try djiLog(variant).first?.altitude == nil, "no altitude from the third value's satellites or precision")
+            guard variant != "m300" else { return }
+            // interpretItem: a third value ending in "m" is an altitude in metres
+            let block = (djiBlocks[variant] ?? "").replacingOccurrences(of: ", 17)", with: ", 120.5m)")
+                .replacingOccurrences(of: ",16)", with: ",120.5m)")
+            let record = DJIFlightLog.read(Data(block.utf8))?.first
+            try expect(record?.altitude, 120.5, "GPS(…, 120.5m)")
         })
         rows.append(Contract("B6-58") { _ in
             // Unverified (no source): zeros are no fix
@@ -720,8 +756,16 @@ private extension B6Contracts {
         })
         rows.append(Contract("B6-69", variants: ["appleUnified"]) { _ in
             try expect(point("https://maps.apple.com/place?coordinate=48.137,11.575"), [48.137, 11.575], "place?coordinate=")
-            try expect(point("https://maps.apple.com/directions?source=48.137,11.575") == nil, "kept: source not read")
-            try expect(point("https://maps.apple.com/search?query=pizza&center=48.137,11.575"), [48.137, 11.575], "kept: a search's centre taken")
+            try expect(point("https://maps.apple.com/frame?center=40.753035,-73.981846"), [40.753035, -73.981846], "frame?center=")
+            try expect(point("https://maps.apple.com/directions?source=37.795442,-122.393624&destination=1%20Dr.%20Carlton%20B.%20Goodlatte%20Place"),
+                       [37.795442, -122.393624], "source=")
+            let stops = "https://maps.apple.com/directions?source=328%20Riverside%20Drive&destination=200%20Central%20Park%20W"
+                + "&waypoint=476%20Fifth%20Ave&waypoint=40.779092,-73.962932&waypoint=40.1,-73.1&mode=driving"
+            try expect(point(stops), [40.779092, -73.962932], "the first waypoint given as coordinates")
+            try expect(point("https://maps.apple.com/directions?source=40.1,-73.1&destination=40.596896,-73.514907"),
+                       [40.596896, -73.514907], "the destination before the source")
+            try expect(point("https://maps.apple.com/search?query=pizza&center=51.507984,-0.128015") == nil,
+                       "a search's centre is where it starts, no place")
         })
         rows.append(Contract("B6-70", variants: ["osm"]) { _ in
             try expect(point("https://www.openstreetmap.org/?mlat=60.39&mlon=5.32#map=15/60.40/5.33"), [60.39, 5.32], "the marker before #map=")
@@ -730,15 +774,37 @@ private extension B6Contracts {
         })
         rows.append(Contract("B6-71", variants: ["google"]) { _ in
             try expect(point("https://www.google.com/maps/search/?api=1&query=47.5951518%2C-122.3316393"), [47.5951518, -122.3316393], "query")
-            try expect(point("https://www.google.com/maps/dir/?api=1&origin=47.5,-122.3") == nil, "kept: origin not read")
+            try expect(point("https://www.google.com/maps/dir/?api=1&origin=47.5,-122.3"), [47.5, -122.3], "origin")
+            try expect(point("https://www.google.com/maps/dir/?api=1&origin=Paris%2CFrance&destination=Cherbourg%2CFrance"
+                             + "&waypoints=Versailles%2CFrance%7C48.4469%2C1.4889"), [48.4469, 1.4889], "waypoints, split at |")
+            try expect(point("https://www.google.com/maps/dir/?api=1&origin=47.5,-122.3&destination=47.6,-122.2"), [47.6, -122.2],
+                       "the destination before the origin")
+            try expect(point("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=48.857832%2C2.295226&heading=-45"),
+                       [48.857832, 2.295226], "viewpoint")
         })
         rows.append(Contract("B6-72", variants: ["google"]) { _ in
             // Unverified (undocumented): the pin's !3d!4d before the view's @
             try expect(point("https://www.google.com/maps/place/X/@48.1,11.5,15z/data=!3m1!4b1!4m5!3m4!8m2!3d48.137!4d11.575"), [48.137, 11.575], "!3d!4d")
         })
-        rows.append(Contract("B6-73", variants: ["google"]) { _ in
-            try expect(GeoPoint.isShortMapLink("https://maps.app.goo.gl/abc") && point("https://maps.app.goo.gl/abc") == nil, "a short link isn't resolved")
-            try expect(!GeoPoint.isShortMapLink("https://osm.org/go/0EEQjE--"), "kept: OSM short links not recognised")
+        rows.append(Contract("B6-73", variants: ["google", "osm"]) { variant in
+            if variant == "google" {
+                try expect(GeoPoint.isShortMapLink("https://maps.app.goo.gl/abc") && point("https://maps.app.goo.gl/abc") == nil,
+                           "a short link isn't resolved")
+                return
+            }
+            // OSM wiki Shortlink: osm.org/go/0EEQjE-- is the view of #map=9/51.5110/0.0550
+            let london = try XCTUnwrap(GeoPoint.parse("https://osm.org/go/0EEQjE--?m"))
+            try expect(Make.near(london.latitude, 51.5110, 0.001) && Make.near(london.longitude, 0.0550, 0.001), "osm.org/go/0EEQjE--")
+            try expect(GeoPoint.parse("https://osm.org/go/0EEQj~--"), GeoPoint.parse("https://osm.org/go/0EEQj@--"), "'@' read as '~'")
+            // Codes from short_link.rb's encode: back within its test's bound, 360 / 2^(zoom + 8) · ½ · √5
+            let munich = try XCTUnwrap(GeoPoint.parse("https://www.openstreetmap.org/go/0JAfngyZ--"))
+            let root5: Double = 5.0.squareRoot()
+            let bound: Double = 360.0 / 8_388_608.0 * 0.5 * root5
+            try expect(Make.near(munich.latitude, 48.137, bound) && Make.near(munich.longitude, 11.575, bound), "zoom 15")
+            let seattle = try XCTUnwrap(GeoPoint.parse("https://openstreetmap.org/go/WIdFCFtxb-"))
+            try expect(Make.near(seattle.latitude, 47.5951518, bound / 4) && Make.near(seattle.longitude, -122.3316393, bound / 4), "zoom 17")
+            try expect(!GeoPoint.isShortMapLink("https://osm.org/go/0EEQjE--"), "read offline, not a server's short link")
+            try expect(GeoPoint.parse("https://osm.org/go/0E-EQ") == nil, "not a code the route takes")
         })
         rows.append(Contract("B6-74") { _ in
             // Unverified (no standard): the forms CLAUDE.md lists

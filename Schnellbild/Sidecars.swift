@@ -433,7 +433,15 @@ private final class ClipCollector: NSObject, XMLParserDelegate {
 ///   `[latitude: 41.42] [longitude: 2.23]` (Mavic 2: `[longtitude : …]`) with
 ///   `[altitude: 117.0]` or `[rel_alt: 2.4 abs_alt: 120.4]` (an FPV's
 ///   `[altitude:]` is a tenth of its altitude: `isFPV`).
-/// The clock is the drone's local time, with no offset. Zeros mean no fix.
+/// Forms DJI_SRT_Parser's code reads that none of its sample files shows:
+/// `GPS(…)`'s third value ending in "m", an altitude in metres (digits alone
+/// are satellites, the Matrice 300's "M" a precision: neither is an
+/// altitude); `RTK(…)` in a block without `GPS(…)`, read as `GPS(…)`; a log
+/// whose `[latitude …] [longtitude …]` are radians (`seemsRadians`); an ISO
+/// date line `2022-06-21T16:06:17.000Z`, UTC. `BAROMETER`, `Hb` and `H` are
+/// heights whose datum the parser doesn't state: not read as the altitude.
+/// The clock is the drone's local time, with no offset, except the ISO form.
+/// Zeros mean no fix.
 enum DJIFlightLog {
     static let largest = 128 << 20
     /// Blocks read for the track; the first fix is searched from the start.
@@ -460,7 +468,8 @@ enum DJIFlightLog {
             .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         guard !blocks.isEmpty else { return nil }
         let fpv = isFPV(String(text.prefix(65_536)))
-        func parse(_ block: String) -> Record { Self.parse(block, fpv: fpv) }
+        let radians = seemsRadians(blocks)
+        func parse(_ block: String) -> Record { Self.parse(block, fpv: fpv, radians: radians) }
         var log = Log(first: nil, start: nil, track: [])
         // The first fix and clock, from the start
         for block in blocks.prefix(2_000) {
@@ -497,15 +506,59 @@ enum DJIFlightLog {
         let n = number
         let sources = [
             "date": #"(\d{4})[-.](\d{1,2})[-.](\d{1,2}) (\d{1,2}):(\d\d):(\d\d)(?:[.,](\d{1,3}))?"#,
+            "isoDate": #"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?Z"#,
             "gps": #"GPS\s*\(\s*"# + n + #"\s*,\s*"# + n + #"\s*(?:,\s*(-?[\d.]+)\s*([Mm])?\s*)?\)"#,
-            "latitude": #"\[\s*latitude\s*:\s*"# + n,
-            "longitude": #"\[\s*longt?itude\s*:\s*"# + n,
+            "gpsName": #"GPS\s*\("#,
+            "rtk": #"RTK\s*\(\s*"# + n + #"\s*,\s*"# + n + #"\s*(?:,\s*(-?[\d.]+)\s*([Mm])?\s*)?\)"#,
+            "latitude": #"\[\s*(latitude)\s*:\s*"# + n,
+            "longitude": #"\[\s*(longt?itude)\s*:\s*"# + n,
             "altitude": #"\[\s*altitude\s*:\s*"# + n,
             "absolute": #"abs_alt\s*:\s*"# + n,
         ]
-        // "GPS(…,0.0M)" (Matrice 300) and "GPS(…,17m)" differ only in case
-        return sources.compactMapValues { try? NSRegularExpression(pattern: $0, options: $0.hasPrefix("GPS") ? [] : [.caseInsensitive]) }
+        // "GPS(…,0.0M)" (Matrice 300) and "GPS(…,17m)" differ only in case;
+        // DJI_SRT_Parser's keys GPS and RTK are compared with their case
+        let caseSensitive: Set<String> = ["gps", "gpsName", "rtk", "isoDate"]
+        var compiled: [String: NSRegularExpression] = [:]
+        for (name, source) in sources {
+            let options: NSRegularExpression.Options = caseSensitive.contains(name) ? [] : [.caseInsensitive]
+            compiled[name] = try? NSRegularExpression(pattern: source, options: options)
+        }
+        return compiled
     }()
+
+    /// DJI_SRT_Parser's `deduceRadians` ("Mavic Air 2 has a bug where coords
+    /// are in radians", index.js): over the whole log, the blocks with a
+    /// nonzero `[latitude …]` and `[longtitude …]` (the parser's key for them
+    /// is the misspelt one) give latitudes whose largest lies within ±π/2,
+    /// longitudes whose largest lies within ±π, and each spans at most 0.001.
+    /// None such: degrees.
+    static func seemsRadians(_ blocks: [String]) -> Bool {
+        var latitudes = (low: Double.infinity, high: -Double.infinity)
+        var longitudes = (low: Double.infinity, high: -Double.infinity)
+        for block in blocks where block.contains("longtitude") {
+            let text = String(block.prefix(8_192))
+            guard let pair = bracketPair(text), pair.misspelt, pair.latitudeKey, let lat = pair.latitude, let lon = pair.longitude,
+                  lat != 0, lon != 0 else { continue }
+            latitudes = (min(latitudes.low, lat), max(latitudes.high, lat))
+            longitudes = (min(longitudes.low, lon), max(longitudes.high, lon))
+            // These only grow: no later block makes it radians again
+            if latitudes.high > .pi / 2 || longitudes.high > .pi { return false }
+            if latitudes.high - latitudes.low > 0.001 || longitudes.high - longitudes.low > 0.001 { return false }
+        }
+        return latitudes.high >= -.pi / 2 && longitudes.high >= -.pi
+    }
+
+    /// `[latitude : …] [longtitude : …]` / `[longitude: …]` with whether the
+    /// keys are DJI_SRT_Parser's `latitude` and `longtitude` as written.
+    private static func bracketPair(_ text: String) -> (latitude: Double?, longitude: Double?, misspelt: Bool, latitudeKey: Bool)? {
+        let range = NSRange(text.startIndex..., in: text)
+        func groups(_ name: String) -> [String?]? {
+            guard let regex = patterns[name], let match = regex.firstMatch(in: text, range: range) else { return nil }
+            return (1..<match.numberOfRanges).map { Range(match.range(at: $0), in: text).map { String(text[$0]) } }
+        }
+        guard let lat = groups("latitude"), let lon = groups("longitude") else { return nil }
+        return (lat[1].flatMap(Double.init), lon[1].flatMap(Double.init), lon[0] == "longtitude", lat[0] == "latitude")
+    }
 
     /// DJI_SRT_Parser's test for a DJI FPV's log, whose `[altitude:]` is a
     /// tenth of the altitude ("Correct altitude divided by 10 problem in DJI
@@ -517,7 +570,7 @@ enum DJIFlightLog {
             && text.range(of: #"\[altitude: -?\d.*\]"#, options: .regularExpression) != nil
     }
 
-    static func parse(_ block: String, fpv: Bool = false) -> Record {
+    static func parse(_ block: String, fpv: Bool = false, radians: Bool = false) -> Record {
         var record = Record()
         let text = String(block.prefix(8_192))
         let range = NSRange(text.startIndex..., in: text)
@@ -525,7 +578,14 @@ enum DJIFlightLog {
             guard let regex = patterns[name], let match = regex.firstMatch(in: text, range: range) else { return nil }
             return (1..<match.numberOfRanges).map { Range(match.range(at: $0), in: text).map { String(text[$0]) } }
         }
-        if let g = groups("date"), let y = g[0].flatMap(Int.init), let mo = g[1].flatMap(Int.init), let d = g[2].flatMap(Int.init),
+        if let g = groups("isoDate"), let y = g[0].flatMap(Int.init), let mo = g[1].flatMap(Int.init), let d = g[2].flatMap(Int.init),
+           let h = g[3].flatMap(Int.init), let mi = g[4].flatMap(Int.init), let s = g[5].flatMap(Int.init),
+           (1990...2200).contains(y), (1...12).contains(mo), (1...31).contains(d), h < 24, mi < 60, s < 61,
+           let floating = ClockReading.floatingDate(y, mo, d, h, mi, s) {
+            // DJI_SRT_Parser's isoDateRegex, its line taken as is: "Z", UTC
+            let fraction = g[6].flatMap { Double("0" + $0) } ?? 0
+            record.clock = ClockReading(floating: floating.addingTimeInterval(fraction), offset: 0)
+        } else if let g = groups("date"), let y = g[0].flatMap(Int.init), let mo = g[1].flatMap(Int.init), let d = g[2].flatMap(Int.init),
            let h = g[3].flatMap(Int.init), let mi = g[4].flatMap(Int.init), let s = g[5].flatMap(Int.init),
            (1990...2200).contains(y), (1...12).contains(mo), (1...31).contains(d), h < 24, mi < 60, s < 61,
            let floating = ClockReading.floatingDate(y, mo, d, h, mi, s) {
@@ -533,17 +593,28 @@ enum DJIFlightLog {
             record.clock = ClockReading(floating: floating.addingTimeInterval(milliseconds), offset: nil)
         }
         var lat: Double?, lon: Double?
-        if let g = groups("latitude"), let g2 = groups("longitude") {
-            lat = g[0].flatMap(Double.init)
-            lon = g2[0].flatMap(Double.init)
+        if let pair = bracketPair(text) {
+            lat = pair.latitude
+            lon = pair.longitude
+            // A log in radians (`seemsRadians`): DJI_SRT_Parser converts its
+            // `latitude` and `longtitude` keys
+            if radians {
+                if pair.latitudeKey { lat = lat.map { $0 * 180 / .pi } }
+                if pair.misspelt { lon = lon.map { $0 * 180 / .pi } }
+            }
             if let absolute = groups("absolute")?[0].flatMap(Double.init) {
                 record.altitude = absolute
             } else {
                 record.altitude = groups("altitude")?[0].flatMap(Double.init).map { fpv ? $0 * 10 : $0 }
             }
-        } else if let g = groups("gps"), let a = g[0].flatMap(Double.init), let b = g[1].flatMap(Double.init) {
+        } else if let g = groups("gps") ?? (groups("gpsName") == nil ? groups("rtk") : nil),
+                  let a = g[0].flatMap(Double.init), let b = g[1].flatMap(Double.init) {
+            // `RTK(…)` in a block without `GPS(…)` stands for it (DJI_SRT_Parser's `fixRTK`).
             // Longitude first, except the Matrice 300's form; a "latitude" beyond 90° says it was the other way
             if g[3] == "M" || abs(b) > 90 { (lat, lon) = (a, b) } else { (lat, lon) = (b, a) }
+            // The third value: satellites, the Matrice 300's precision ("0.0M"),
+            // or an altitude in metres ending in "m" (`interpretItem`: /\dm$/)
+            if g[3] == "m" { record.altitude = g[2].flatMap(Double.init) }
         }
         if let lat, let lon, !(lat == 0 && lon == 0), let point = GeoPoint(latitude: lat, longitude: lon) {
             record.point = point
