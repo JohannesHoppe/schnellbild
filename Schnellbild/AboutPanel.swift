@@ -531,12 +531,18 @@ private struct LicenseTextView: NSViewRepresentable {
         /// Where the last jump left the view, so its own scrolling doesn't
         /// choose another section
         private var jumpedTo: CGFloat?
+        /// Until when the window counts as opening: AppKit may still move
+        /// the text then (on macOS 26 its first line to the view's top, the
+        /// selection shown as the text view takes the focus), which the
+        /// view undoes; a scroll or key of the user's ends it at once
+        private var openingUntil: Date?
 
         init(document: LicenseDocument) { self.document = document }
 
         func attach(scroll: NSScrollView, text: NSTextView) {
             self.scroll = scroll
             self.text = text
+            openingUntil = Date().addingTimeInterval(3)
             scroll.contentView.postsBoundsChangedNotifications = true
             NotificationCenter.default.addObserver(self, selector: #selector(scrolled),
                                                    name: NSView.boundsDidChangeNotification, object: scroll.contentView)
@@ -581,9 +587,21 @@ private struct LicenseTextView: NSViewRepresentable {
         }
 
         @objc private func scrolled() {
-            report()
             guard let scroll, let text, let layout = text.layoutManager, let container = text.textContainer else { return }
             let y = scroll.contentView.bounds.origin.y
+            if let until = openingUntil {
+                let user: Set<NSEvent.EventType> = [.scrollWheel, .keyDown, .leftMouseDragged, .swipe, .gesture]
+                if Date() > until || NSApp.currentEvent.map({ user.contains($0.type) }) == true {
+                    openingUntil = nil
+                } else if let jumpedTo, abs(jumpedTo - y) >= 1 {
+                    // Not the user's: back where the window opened or the list jumped
+                    scroll.contentView.scroll(to: NSPoint(x: 0, y: jumpedTo))
+                    scroll.reflectScrolledClipView(scroll.contentView)
+                    report()
+                    return
+                }
+            }
+            report()
             if let jumpedTo, abs(jumpedTo - y) < 1 { return }
             jumpedTo = nil
             let probe = NSPoint(x: 30, y: y + 40 - text.textContainerOrigin.y)
