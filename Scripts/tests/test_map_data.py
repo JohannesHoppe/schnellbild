@@ -18,9 +18,9 @@ spec.loader.exec_module(b)
 
 class GzipTests(unittest.TestCase):
     def test_the_header_is_the_same_on_every_python(self):
-        # No time, deflate at level 9 (XFL 2), operating system 0x13 as in the published map
-        self.assertEqual(b.gzip_bytes(b"tile")[:10], bytes.fromhex("1f8b0800000000000213"))
-        self.assertEqual(b.gzip_bytes(b"")[:10], bytes.fromhex("1f8b0800000000000213"))
+        # No time, deflate at level 9 (XFL 2), operating system 255 "unknown" (RFC 1952 2.3.1)
+        self.assertEqual(b.gzip_bytes(b"tile")[:10], bytes.fromhex("1f8b08000000000002ff"))
+        self.assertEqual(b.gzip_bytes(b"")[:10], bytes.fromhex("1f8b08000000000002ff"))
 
     def test_it_still_unpacks(self):
         import gzip
@@ -52,6 +52,61 @@ class ExtentTests(unittest.TestCase):
             b._added_borders[:] = saved[2]
         self.assertEqual(seen, [8192])
         self.assertTrue(out.endswith(b.varint_bytes((5 << 3) | 0) + b.varint_bytes(8192)))
+
+
+def area_layer(name, features, extent=4096):
+    """A layer of polygons over the whole tile, each with the attributes given as (key, value)."""
+    keys, values, out = [], [], b""
+    square = b.encode_lines([[(0, 0), (extent, 0), (extent, extent), (0, extent)]])
+    for attrs in features:
+        tags = []
+        for key, value in attrs:
+            if key not in keys:
+                keys.append(key)
+            if value not in values:
+                values.append(value)
+            tags += [keys.index(key), values.index(value)]
+        feature = (b.field_bytes(2, b"".join(b.varint_bytes(t) for t in tags))
+                   + b.varint_bytes((3 << 3) | 0) + b.varint_bytes(3) + b.field_bytes(4, square))
+        out += b.field_bytes(2, feature)
+    body = b.varint_bytes((15 << 3) | 0) + b.varint_bytes(2) + b.field_bytes(1, name.encode()) + out
+    body += b"".join(b.field_bytes(3, k.encode()) for k in keys) + b"".join(b.field_bytes(4, v) for v in values)
+    return body + b.varint_bytes((5 << 3) | 0) + b.varint_bytes(extent)
+
+
+def layers_of(tile):
+    """{layer name: [the features' attributes as {key: value}]} of a thinned tile."""
+    out = {}
+    for _, _, layer, _ in b.fields(tile):
+        parts = list(b.fields(layer))
+        name = next(bytes(v).decode() for f, _, v, _ in parts if f == 1)
+        keys = [bytes(v).decode() for f, _, v, _ in parts if f == 3]
+        values = [b.value_of(bytes(v)) for f, _, v, _ in parts if f == 4]
+        features = []
+        for f, _, v, _ in parts:
+            if f == 2:
+                tags = next((b.packed(x) for ff, _, x, _ in b.fields(v) if ff == 2), [])
+                features.append({keys[tags[i]]: values[tags[i + 1]] for i in range(0, len(tags), 2)})
+        out[name] = features
+    return out
+
+
+class GlacierTests(unittest.TestCase):
+    def tile(self):
+        glacier, sort_rank = ("kind", b.string_value("glacier")), ("sort_rank", b.varint_bytes((4 << 3) | 0) + b.varint_bytes(5))
+        return (b.field_bytes(3, area_layer("landcover", [[glacier], [("kind", b.string_value("forest"))], [("kind", b.string_value("barren"))]]))
+                + b.field_bytes(3, area_layer("landuse", [[glacier, sort_rank], [("kind", b.string_value("park")), sort_rank]])))
+
+    def test_both_layers_keep_their_glaciers_and_nothing_else(self):
+        self.assertEqual(layers_of(b.thin_tile(self.tile(), (0, 0, 0))),
+                         {"landcover": [{"kind": "glacier"}], "landuse": [{"kind": "glacier"}]})
+
+    def test_a_layer_without_glaciers_is_left_out(self):
+        tile = b.field_bytes(3, area_layer("landcover", [[("kind", b.string_value("forest"))]]))
+        self.assertEqual(b.thin_tile(tile, (1, 0, 0)), b"")
+
+    def test_landcover_comes_after_water_and_before_landuse(self):
+        self.assertEqual(b.LAYER_ORDER, ["earth", "water", "landcover", "landuse", "boundaries", "roads"])
 
 
 def boundary_layer(kind, kind_detail, parts, extent=4096):

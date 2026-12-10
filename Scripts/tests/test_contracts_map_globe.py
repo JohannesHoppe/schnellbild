@@ -6,7 +6,6 @@ their `writer` variant.
 
     python3 -I -m unittest discover -s Scripts/tests
 """
-import gzip
 import importlib.util
 import os
 import random
@@ -66,13 +65,6 @@ def check_root_within_16_kib(_):
     expect(struct.unpack("<Q", small[48:56])[0], 0, "a small archive needs no leaves")
 
 
-def check_os_byte(_):
-    # RFC 1952: OS 0-13 and 255 (unknown). kept: the builder writes 0x13 (19) for bytes the
-    # same on every Python; changing it changes the pinned map's bytes (for the next map build)
-    expect(b.gzip_bytes(b"tile")[9], 0x13, "OS byte")
-    expect(gzip.decompress(b.gzip_bytes(b"tile")), b"tile", "Python's gzip reads it")
-
-
 def check_places(_):
     # Protomaps' places: kinds country, region, locality; attributes kind_detail, min_zoom,
     # population_rank, capital, wikidata
@@ -114,7 +106,6 @@ def check_places(_):
 CONTRACTS = {
     "B8-04": (["writer"], check_bounds),
     "B8-11": (["writer"], check_root_within_16_kib),
-    "B8-28": (["writer"], check_os_byte),
     "B8-46": (["writer"], check_places),
 }
 
