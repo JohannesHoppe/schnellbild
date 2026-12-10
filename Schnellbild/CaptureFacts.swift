@@ -159,7 +159,7 @@ struct CaptureFacts: Equatable, Sendable {
 /// The files next to a photo or video that say more about it: XMP sidecars
 /// (`name.xmp`, the XMP Specification's form, Part 3: "the same name as the
 /// main document but with an .xmp extension", first; then `name.ext.xmp`,
-/// darktable's and others'),
+/// darktable's and others'; then a video's XDCAM `nameM01.XMP`),
 /// a DJI drone's `name.SRT`, a Sony camera's `nameM01.XML`, and the GPX tracks
 /// of the folder. Names compare without case. Inside archives: none.
 struct Companions: Equatable, Sendable {
@@ -203,6 +203,9 @@ struct Companions: Equatable, Sendable {
         if BrowserModel.mediaKind(of: url) == .video {
             companions.flightLog = file(base + ".srt")
             companions.clipXML = file(base + "M01.xml")
+            // XDCAM (XMP Specification Part 3, 1.3.4): "The .XMP file with the same
+            // base file name as the XML file contains the XMP for the clip"
+            if let clipXMP = file(base + "M01.xmp") { companions.xmp.append(clipXMP) }
         }
         // Their dates from the listing: a folder of thousands of photos
         // doesn't ask the disk for every track again per photo

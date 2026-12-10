@@ -8,7 +8,14 @@ import Foundation
 /// structure). GPS: `GPS5` (latitude, longitude, altitude, 2D and 3D speed)
 /// with `GPSU` (UTC time, "yymmddhhmmss.sss"), `GPSF` (fix: 0 none, 2 or 3)
 /// and `GPSP` (dilution of precision × 100); `GPS9` (HERO11 on) carries per
-/// sample also days since 2000, seconds since midnight, DOP and fix.
+/// sample also days since 2000, seconds since midnight, DOP and fix. The
+/// Karma drone writes its GPS as `GPRI` in a stream named "GPS RAW", which
+/// the README doesn't describe; the stream states its form itself (gpmf-parser's
+/// sample `karma.raw`: `TYPE` "JlllSSSSBB", `UNIT` "s", "deg", "deg", "m", …,
+/// `SCAL` 1e6, 1e7, 1e7, 1000, …): a time in seconds from a moment not stated,
+/// then latitude, longitude and altitude. The place and altitude are read;
+/// the time and the values after the altitude are not (what they count from
+/// or mean is not stated), nor is the altitude's datum.
 /// Huffman-compressed payloads (`#`) are skipped. A `SCAL` with more than one
 /// value and not one per element is an error in gpmf-parser
 /// (`GPMF_ScaledData`: `GPMF_ERROR_SCALE_COUNT`): the item gives no samples.
@@ -31,7 +38,8 @@ enum GPMF {
         /// `GPSU` (sticky data, which GoPro's maintainer says is timed wrong
         /// in the first payloads of HERO10 and earlier, gpmf-parser issue
         /// #160) and whose altitude is the height above the WGS 84 ellipsoid
-        /// (issue #4); or `GPS9`, which times each sample itself.
+        /// (issue #4); `GPS9`, which times each sample itself; or the Karma
+        /// drone's `GPRI`, untimed here.
         var stream = "GPS5"
 
         /// The time is the payload's `GPSU`, not the sample's own.
@@ -55,6 +63,8 @@ enum GPMF {
     }
 
     static let deepest = 8
+    /// The keys of GPS samples.
+    static let gpsKeys: Set<String> = ["GPS5", "GPS9", "GPRI"]
     static let largestItems = 200_000
 
     /// The KLV items between `range`'s bounds, one level.
@@ -83,7 +93,7 @@ enum GPMF {
     private static func collect(_ bytes: [UInt8], _ range: Range<Int>, depth: Int, into result: inout [Fix]) {
         guard depth < deepest else { return }
         let level = items(bytes, range)
-        if level.contains(where: { $0.key == "GPS5" || $0.key == "GPS9" }) {
+        if level.contains(where: { gpsKeys.contains($0.key) }) {
             result += stream(bytes, level)
         }
         for item in level where item.type == 0 {
@@ -111,7 +121,7 @@ enum GPMF {
                 dilution = numbers(bytes, item)?.first.flatMap { $0.isFinite ? $0 / 100 : nil }
             case "GPSU":
                 utc = gpsTime(Array(bytes[item.data]))
-            case "GPS5", "GPS9":
+            case "GPS5", "GPS9", "GPRI":
                 let types: [UInt8]
                 if item.type == UInt8(ascii: "?") {
                     guard let structure else { continue }
@@ -120,7 +130,9 @@ enum GPMF {
                     guard let size = typeSize(item.type), size > 0 else { continue }
                     types = Array(repeating: item.type, count: item.structSize / size)
                 }
-                guard types.count >= 3, types.reduce(0, { $0 + (typeSize($1) ?? 1_000) }) == item.structSize else { continue }
+                // GPRI: its time first, then latitude, longitude and altitude
+                let first = item.key == "GPRI" ? 1 : 0
+                guard types.count >= first + 3, types.reduce(0, { $0 + (typeSize($1) ?? 1_000) }) == item.structSize else { continue }
                 // One divisor for all, or one per element (gpmf-parser: else GPMF_ERROR_SCALE_COUNT)
                 guard scale.count <= 1 || scale.count == types.count else { continue }
                 for sample in 0..<item.repeatCount {
@@ -132,10 +144,12 @@ enum GPMF {
                         guard divisor != 0, divisor.isFinite else { usable = false; break }
                         values[i] /= divisor
                     }
-                    guard usable, let point = GeoPoint(latitude: values[0], longitude: values[1]),
-                          !(values[0] == 0 && values[1] == 0) else { continue }
-                    var fix = Fix(point: point, altitude: values[2].isFinite ? values[2] : nil,
-                                  time: sample == 0 ? utc : nil, fix: fixState, dilution: dilution,
+                    let latitude = values[first], longitude = values[first + 1], altitude = values[first + 2]
+                    guard usable, let point = GeoPoint(latitude: latitude, longitude: longitude),
+                          !(latitude == 0 && longitude == 0) else { continue }
+                    let streamTime: Date? = sample == 0 && item.key != "GPRI" ? utc : nil
+                    var fix = Fix(point: point, altitude: altitude.isFinite ? altitude : nil,
+                                  time: streamTime, fix: fixState, dilution: dilution,
                                   sample: sample, samples: item.repeatCount, stream: item.key)
                     if item.key == "GPS9", values.count >= 9 {
                         let days = values[5], seconds = values[6]

@@ -56,8 +56,9 @@ extension GeoPoint {
     /// Coordinates from what a user pastes: "48.137, 11.575", "48.137 N
     /// 11.575 E", "N 48° 8' 14\" E 11° 34' 27\"", "48°8.23'N 11°34.45'E",
     /// "48,137 11,575", a `geo:` URI, or an Apple Maps, Google Maps or
-    /// OpenStreetMap link. Nil when it is none of these (or a short link,
-    /// which only its server can resolve: `isShortMapLink`).
+    /// OpenStreetMap link (also OpenStreetMap's short links, which carry
+    /// their place: `osmShortLink`). Nil when it is none of these (or a short
+    /// link only its server can resolve: `isShortMapLink`).
     static func parse(_ input: String) -> GeoPoint? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count < 4_000 else { return nil }
@@ -104,8 +105,13 @@ extension GeoPoint {
         guard lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("maps://") || lower.hasPrefix("comgooglemaps://"),
               let components = URLComponents(string: text) else { return nil }
         let host = components.host?.lowercased() ?? ""
-        let items = queryItems(components.percentEncodedQuery ?? "")
+        let query = components.percentEncodedQuery ?? ""
+        let items = queryItems(query)
         let path = components.percentEncodedPath.removingPercentEncoding ?? components.percentEncodedPath
+        // OpenStreetMap's short link: the place in the code itself
+        if osmHosts.contains(host), path.hasPrefix("/go/") {
+            return osmShortLink(String(path.dropFirst(4)))
+        }
         // OpenStreetMap: a marker (mlat / mlon), else the map's middle (#map=zoom/lat/lon)
         if let lat = items["mlat"].flatMap(Double.init), let lon = items["mlon"].flatMap(Double.init),
            let point = GeoPoint(latitude: lat, longitude: lon) { return point }
@@ -116,13 +122,28 @@ extension GeoPoint {
         }
         // Google Maps: a place's pin (!3d lat !4d lon) before the view's middle (@lat,lon,zoom)
         if let point = googlePin(path + "?" + (components.percentEncodedQuery ?? "")) { return point }
-        // Apple Maps (ll, q, sll, coordinate), Google (q, query, ll, center, destination), Bing (cp: lat~lon)
-        for key in ["ll", "q", "query", "coordinate", "sll", "center", "daddr", "destination", "saddr", "cp", "lat"] {
+        // Apple Maps (ll, q, sll, coordinate, center; a route's destination, waypoints,
+        // source), Google (q, query, ll, center, viewpoint; a route's destination,
+        // waypoints, origin), Bing (cp: lat~lon). A route stands for its destination,
+        // else its first stop given as coordinates, else its start.
+        let apple = host.contains("apple") || lower.hasPrefix("maps://")
+        let google = host.contains("google") || lower.hasPrefix("comgooglemaps://")
+        for key in linkKeys(apple: apple, google: google, path: path) {
             if key == "lat", let lat = items["lat"].flatMap(Double.init),
                let lon = (items["lon"] ?? items["lng"]).flatMap(Double.init) {
                 return GeoPoint(latitude: lat, longitude: lon)
             }
-            if let value = items[key], let point = pair(value.replacingOccurrences(of: "~", with: ",")) { return point }
+            let values: [String]
+            switch key {
+            // Apple: "You can specify multiple waypoints by repeating the waypoint parameter"
+            case "waypoint": values = allValues(query, named: key)
+            // Google: "Multiple waypoints can be specified by using the pipe character (|)"
+            case "waypoints": values = items[key].map { $0.split(separator: "|").map(String.init) } ?? []
+            default: values = items[key].map { [$0] } ?? []
+            }
+            for value in values {
+                if let point = pair(value.replacingOccurrences(of: "~", with: ",")) { return point }
+            }
         }
         // Google's /maps/place/48°08'14"N 11°34'27"E/… or /maps/search/48.137,+11.575: the
         // place, before the view's middle after "@"
@@ -147,6 +168,76 @@ extension GeoPoint {
         }
         guard let la = number(from: lat.upperBound), let lo = number(from: lon.upperBound) else { return nil }
         return GeoPoint(latitude: la, longitude: lo)
+    }
+
+    /// The query parameters that may hold a link's place, in the order asked.
+    /// Apple's unified search (`/search?query=…&center=…`) "searches the map
+    /// starting at a specific center point": a view, not a place, so its
+    /// `center` isn't one; the map's `frame?center=` is the middle shown.
+    private static func linkKeys(apple: Bool, google: Bool, path: String) -> [String] {
+        var keys = ["ll", "q", "query", "coordinate", "sll"]
+        if !(apple && path.lowercased() == "/search") { keys.append("center") }
+        if google { keys.append("viewpoint") }
+        keys += ["daddr", "destination"]
+        if apple { keys.append("waypoint") }
+        if google { keys.append("waypoints") }
+        keys.append("saddr")
+        if apple { keys.append("source") }
+        if google { keys.append("origin") }
+        return keys + ["cp", "lat"]
+    }
+
+    /// Every value of a repeated query parameter, in order.
+    private static func allValues(_ query: String, named wanted: String) -> [String] {
+        var values: [String] = []
+        for part in query.split(separator: "&") {
+            let pieces = part.split(separator: "=", maxSplits: 1)
+            guard pieces.count == 2, pieces[0].lowercased() == wanted else { continue }
+            let raw = String(pieces[1])
+            values.append(raw.replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? raw)
+        }
+        return values
+    }
+
+    /// The hosts OpenStreetMap's short links (`/go/<code>`) use.
+    static let osmHosts: Set<String> = ["osm.org", "www.osm.org", "openstreetmap.org", "www.openstreetmap.org"]
+
+    /// The alphabet of OpenStreetMap's short links, 6 bits a character
+    /// (openstreetmap-website `lib/short_link.rb`, `ARRAY`).
+    private static let shortLinkAlphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_~")
+
+    /// OpenStreetMap's short link code (`osm.org/go/0EEQjE--`) decoded as
+    /// openstreetmap-website's `ShortLink.decode` does: "@" read as "~"; each
+    /// character of the alphabet gives 3 bits of x and 3 of y (alternately,
+    /// from its highest bit, x first), any other character lowers the zoom;
+    /// x and y packed out to 32 bits, longitude x · 360 / 2³² − 180,
+    /// latitude y · 180 / 2³² − 90. Only codes its route takes
+    /// (`[a-zA-Z0-9_@~]+[=-]*`); more than 21 characters (beyond 64 bits) nil.
+    static func osmShortLink(_ code: String) -> GeoPoint? {
+        guard code.range(of: #"^[a-zA-Z0-9_@~]+[=-]*$"#, options: .regularExpression) != nil else { return nil }
+        var x: UInt64 = 0, y: UInt64 = 0, z = 0
+        for character in code.replacingOccurrences(of: "@", with: "~") {
+            guard var t = shortLinkAlphabet.firstIndex(of: character) else { continue }
+            guard z + 3 <= 63 else { return nil }
+            for _ in 0..<3 {
+                x = (x << 1) | (t & 32 != 0 ? 1 : 0)
+                t <<= 1
+                y = (y << 1) | (t & 32 != 0 ? 1 : 0)
+                t <<= 1
+            }
+            z += 3
+        }
+        guard z > 0 else { return nil }
+        // Ruby's `x <<= (32 - z)` shifts right for a longer code
+        if z <= 32 {
+            x <<= UInt64(32 - z)
+            y <<= UInt64(32 - z)
+        } else {
+            x >>= UInt64(z - 32)
+            y >>= UInt64(z - 32)
+        }
+        let full = 4_294_967_296.0
+        return GeoPoint(latitude: Double(y) * 180 / full - 90, longitude: Double(x) * 360 / full - 180)
     }
 
     private static func queryItems(_ query: String) -> [String: String] {
