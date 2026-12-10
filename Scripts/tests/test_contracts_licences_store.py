@@ -237,21 +237,25 @@ def check_third_party_file(_):
 
 
 def check_eula_cddl(_):
-    # Owner: CDDL §3.5 "offered by You alone"; pinned: the EULA's §3 as it is
+    # CDDL §3.5: terms that differ from the licence are the distributor's alone
     eula = read("AppStore/EULA.md")
     expect("take precedence over this agreement where they give you more rights" in eula, True, "§3's precedence")
-    expect("alone" in eula, False, "no statement that the differing terms are the developer's alone")
+    expect("Any terms of this agreement that differ from such a license are offered by the developer alone" in eula,
+           True, "the differing terms are the developer's alone")
 
 
 def check_content_rights(_):
     app = json.loads(read("AppStore/metadata/app.json"))
-    expect(app["contentRights"], "DOES_NOT_USE_THIRD_PARTY_CONTENT", "the content rights answer (owner)")
+    # The app carries OpenStreetMap's data and NOAA's and NASA's globe data
+    expect(app["contentRights"], "USES_THIRD_PARTY_CONTENT", "the content rights answer")
 
 
 def check_eula_scope(_):
     third = re.search(r"^## 3\..*?(?=^## 4\.)", read("AppStore/EULA.md"), re.MULTILINE | re.DOTALL).group(0)
-    named = [n for n in ("VLCKit", "UnRAR", "LibRaw", "OpenStreetMap", "ODbL", "NASA") if n in third]
-    expect(named, ["VLCKit", "UnRAR", "LibRaw"], "the EULA's §3 (owner)")
+    named = [n for n in ("VLCKit", "UnRAR", "LibRaw", "DNG SDK", "OpenStreetMap", "Open Database License", "NOAA",
+                         "NASA", "Natural Earth") if n in third]
+    expect(named, ["VLCKit", "UnRAR", "LibRaw", "DNG SDK", "OpenStreetMap", "Open Database License", "NOAA", "NASA",
+                   "Natural Earth"], "the EULA's §3 names every component and data licence")
 
 
 def check_notices_name_both(_):
@@ -314,15 +318,18 @@ def check_preview_format(_):
 
 
 def check_preview_bitrate(_):
-    # Owner: the file comes out at about 5 Mbps; pinned: what the encoder asks
-    expect('"-b:v", "10M", "-maxrate", "12M"' in demo_store_command(), True, "10 to 12 Mbps asked")
+    # Constant 10 Mbps (x264's filler data), so a calm picture reaches it too
+    store = demo_store_command()
+    expect('"-b:v", "10M", "-minrate", "10M", "-maxrate", "10M"' in store and '"nal-hrd=cbr"' in store, True,
+           "a constant 10 Mbps asked")
 
 
 def check_preview_audio(_):
-    # Owner: a silent track encodes to about 2 kbps; pinned: what is asked
+    # AudioToolbox's AAC in CBR mode holds 256 kbps also for the silent track
     store = demo_store_command()
-    expect("anullsrc=channel_layout=stereo:sample_rate=48000" in store and '"-b:a", "256k"' in store, True,
-           "silent stereo 48 kHz AAC at 256 kbps asked")
+    expect("anullsrc=channel_layout=stereo:sample_rate=48000" in store
+           and '"-c:a", "aac_at", "-aac_at_mode", "cbr", "-b:a", "256k"' in store, True,
+           "silent stereo 48 kHz AAC at a constant 256 kbps asked")
 
 
 def check_preview_landscape(_):

@@ -12,9 +12,13 @@ You receive a non-transferable license to use Schnellbild on any Apple-branded p
 
 Schnellbild's own source code is also free software under the MIT License: <https://github.com/JohannesHoppe/schnellbild/blob/main/LICENSE>. Nothing in this agreement limits the rights the MIT License gives you for that source code.
 
-## 3. Components under their own licenses
+## 3. Components and data under their own licenses
 
-Schnellbild contains VLCKit (libVLC) by VideoLAN and the VLC authors, under the GNU Lesser General Public License 2.1 or later, which includes FFmpeg and other libraries, each under its own license, UnRAR by Alexander Roshal, under the UnRAR license, and LibRaw by LibRaw LLC, under the Common Development and Distribution License 1.0 (its source code: <https://www.libraw.org/download>). Their terms apply to those components and take precedence over this agreement where they give you more rights. The app shows their full license texts in its About window (Schnellbild > About Schnellbild); they are also listed at <https://github.com/JohannesHoppe/schnellbild/blob/main/THIRD-PARTY-NOTICES.md>.
+Schnellbild contains VLCKit (libVLC) by VideoLAN and the VLC authors, under the GNU Lesser General Public License 2.1 or later, which includes FFmpeg and other libraries, each under its own license, UnRAR by Alexander Roshal, under the UnRAR license, and LibRaw by LibRaw LLC, under the Common Development and Distribution License 1.0 (its source code: <https://www.libraw.org/download>), with code from Adobe's DNG SDK under the MIT License.
+
+Schnellbild also contains map data from OpenStreetMap, © OpenStreetMap contributors, under the Open Database License 1.0 (<https://www.openstreetmap.org/copyright>), and the globe's data and pictures: ETOPO 2022 relief by NOAA under CC0 1.0, and pictures by NASA (Deep Star Maps 2020, Black Marble, Blue Marble: Next Generation, The Blue Marble), used under NASA's media usage guidelines, without endorsement by NASA. Natural Earth's public domain country borders give the places their countries.
+
+The terms of these licenses apply to those components and data and take precedence over this agreement where they give you more rights. Any terms of this agreement that differ from such a license are offered by the developer alone, not by the authors or licensors of the component or data. The app shows the full license texts and notices in its About window (Schnellbild > About Schnellbild); they are also listed at <https://github.com/JohannesHoppe/schnellbild/blob/main/THIRD-PARTY-NOTICES.md>.
 
 ## 4. Modifying VLCKit
 

@@ -13,15 +13,16 @@ Writes into <out folder>
     demo-poster-<w>.webp  their first picture, shown before they play (and .jpg)
     appstore-preview.mp4  the short cut as the App Store's app preview:
                           1920 x 1080, 30 fps, H.264 High at level 4.0, about
-                          10 Mbps, a silent stereo AAC track at 48 kHz, 15 to 30 s
+                          10 Mbps constant, a silent stereo AAC track at 48 kHz and
+                          256 kbps constant, 15 to 30 s
 
 for each width w in WIDTHS. Each video is made of parts of the recording
 between two marks, joined by a short dissolve: a mark is a scene the test
 printed ("DEMO-MARK <time> <scene>") with an offset in seconds, "grid-0.3"
 or "tour+9". Each ends with a short fade to white (a loop starts again
 from there). It warns about a frame in a part that shows the full view
-black or the map empty (`glitches`). Needs ffmpeg (libx264, libsvtav1) and
-cwebp (libwebp).
+black or the map empty (`glitches`). Needs ffmpeg (libx264, libsvtav1, AudioToolbox's
+aac_at, so macOS) and cwebp (libwebp).
 """
 import functools
 import re
@@ -172,8 +173,15 @@ def main():
             "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000", "-shortest",
             "-map", "0:v", "-map", "1:a", "-vf", "format=yuv420p",
             "-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-level:v", "4.0",
-            "-b:v", "10M", "-maxrate", "12M", "-bufsize", "20M", "-r", str(FPS),
-            "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart",
+            # Apple's preview specification: H.264 at a target of 10 to 12 Mbps and
+            # stereo AAC at 256 kbps. x264 with constant bit rate (filler data) and
+            # AudioToolbox's AAC in CBR mode hold those rates also for a calm
+            # picture and the silent track, which a variable rate encodes at a
+            # fraction of them.
+            "-b:v", "10M", "-minrate", "10M", "-maxrate", "10M", "-bufsize", "20M",
+            "-x264-params", "nal-hrd=cbr", "-r", str(FPS),
+            "-c:a", "aac_at", "-aac_at_mode", "cbr", "-b:a", "256k", "-ar", "48000", "-ac", "2",
+            "-movflags", "+faststart",
             out / "appstore-preview.mp4")
     for f in sorted(out.iterdir()):
         print(f"{f.name}: {f.stat().st_size / 1e6:.2f} MB")

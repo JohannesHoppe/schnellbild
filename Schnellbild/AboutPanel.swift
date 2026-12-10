@@ -125,10 +125,11 @@ enum AboutPanel {
             LicenseSection(
                 id: "libraw", name: "LibRaw 0.22.3", listName: "LibRaw: CDDL 1.0",
                 use: String(localized: "reads camera RAW files macOS doesn't read"),
-                holder: "© LibRaw LLC; dcraw © Dave Coffin; DCB and FBDD © Jacek Gozdz",
+                holder: "© LibRaw LLC; dcraw © Dave Coffin; DCB and FBDD © Jacek Gozdz; DNG SDK code © 2005 Adobe Systems Incorporated",
                 license: "Common Development and Distribution License (CDDL) 1.0",
                 link: "https://www.libraw.org",
-                files: [.init(file: "LibRaw-CDDL-1.0.txt")]),
+                files: [.init(heading: "Common Development and Distribution License (CDDL) 1.0", file: "LibRaw-CDDL-1.0.txt"),
+                        .init(heading: "MIT License (Adobe DNG SDK)", file: "Adobe-DNG-SDK-MIT.txt")]),
             LicenseSection(
                 id: "openstreetmap", name: "OpenStreetMap", listName: "OpenStreetMap: ODbL 1.0",
                 use: String(localized: "map data for the offline map"),

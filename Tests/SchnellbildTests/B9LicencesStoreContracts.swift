@@ -65,28 +65,37 @@ enum B9Contracts {
             try expect(vlckit.notes.contains { $0.contains(release) }, "the source offer names the build's release")
         })
         // UnRAR's licence §2: the paragraph in the licence and in source comments
-        // of the resulting package (owner: whether it applies). Pinned: the licence
-        // file has it, the app's own UnRAR code (rar_shim.cpp) doesn't.
+        // of the resulting package: the licence file, rar_shim.cpp and the
+        // changed UnRAR file (fetch_unrar.sh writes it into global.hpp)
         rows.append(Contract("B9-21") { _ in
             let unrar = try await section("unrar")
             try expect(unrar.files.map(\.file), ["UnRAR-license.txt"], "UnRAR's licence file")
             try expect(try text("Resources/Licenses/UnRAR-license.txt").contains(unrarParagraph), "§2 in the licence file")
-            try expect(!(try text("Native/CArchives/rar_shim.cpp")).contains("UnRAR source code"),
-                       "today no source comment carries §2")
+            let words = { (s: String) in s.split { $0.isWhitespace || $0 == "*" || $0 == "/" || $0 == "#" }.joined(separator: " ") }
+            let paragraph = words(unrarParagraph)
+            try expect(words(try text("Native/CArchives/rar_shim.cpp")).contains(paragraph), "§2 in rar_shim.cpp's comment")
+            let fetch = try text("Scripts/fetch_unrar.sh")
+            try expect(words(fetch).contains(paragraph), "§2 in fetch_unrar.sh")
+            try expect(fetch.contains("printf '%s\\n' \"$UNRAR_PARAGRAPH_COMMENT\"; cat \"$TMP/unrar/global.hpp\""),
+                       "fetch_unrar.sh puts §2 at the top of the file it changes")
         })
-        // LibRaw's COPYRIGHT names MIT-licensed code of Adobe's DNG SDK (owner:
-        // whether its MIT text is to ship). Pinned: the line is there, no MIT text.
+        // LibRaw's COPYRIGHT names MIT-licensed code of Adobe's DNG SDK: its
+        // MIT text with Adobe's copyright ships beside LibRaw's CDDL
         rows.append(Contract("B9-22") { _ in
             let libraw = try await section("libraw")
             try expect(libraw.license ?? "", "Common Development and Distribution License (CDDL) 1.0", "LibRaw's licence")
-            let file = try text("Resources/Licenses/LibRaw-CDDL-1.0.txt")
-            try expect(file.contains("Adobe DNG SDK"), "the COPYRIGHT's line on Adobe's DNG SDK")
-            try expect(!file.contains("Permission is hereby granted"), "today no MIT text ships for it")
+            try expect(try text("Resources/Licenses/LibRaw-CDDL-1.0.txt").contains("Adobe DNG SDK"),
+                       "the COPYRIGHT's line on Adobe's DNG SDK")
+            try expect(libraw.files.map(\.file).contains("Adobe-DNG-SDK-MIT.txt"), "the MIT text in LibRaw's section")
+            let mit = try text("Resources/Licenses/Adobe-DNG-SDK-MIT.txt")
+            try expect(mit.contains("Copyright (c) 2005 Adobe Systems Incorporated"), "Adobe's copyright notice")
+            try expect(mit.contains("Permission is hereby granted, free of charge"), "the MIT permission notice")
+            try expect(libraw.holder?.contains("Adobe") ?? false, "Adobe among LibRaw's holders")
         })
         // CDDL §3.1: recipients told how to get the source
         rows.append(Contract("B9-23") { _ in
             let libraw = try await section("libraw")
-            try expect(libraw.files.map(\.file), ["LibRaw-CDDL-1.0.txt"], "LibRaw's licence file")
+            try expect(libraw.files.first?.file ?? "", "LibRaw-CDDL-1.0.txt", "LibRaw's licence file")
             let file = try text("Resources/Licenses/LibRaw-CDDL-1.0.txt")
             try expect(file.contains("releases/download/build-deps/LibRaw-0.22.3.tar.gz"), "where its source is")
             try expect(file.contains("COMMON DEVELOPMENT AND DISTRIBUTION LICENSE"), "the CDDL's text")

@@ -16,14 +16,39 @@ source "$ROOT/Scripts/fetch_verified.sh"
 # A release, not a beta (version.hpp: RARVER_BETA 0); 7.2.7 is RAR 7.23
 VERSION="7.2.7"
 # Bumped when the patch below changes, so a vendored copy is made again
-PATCHLEVEL="tls1"
+PATCHLEVEL="tls2"
 URL="$RELEASES/build-deps/unrarsrc-$VERSION.tar.gz"
 UPSTREAM_URL="https://www.rarlab.com/rar/unrarsrc-$VERSION.tar.gz"
 SHA256="01d903a7dcf413cb2925696d7796e48e38d471f79bfe7ef3ad2aebf6c12dbefd"
 # tree_sha256 (fetch_verified.sh) of Vendor/unrar, unpacked and patched; a
 # vendored copy is used only while it matches (a changed CI cache or local
 # copy is fetched again)
-TREE_SHA256="38fa45dcbd7959f8fe7ea637b0238b6d32d1817a20c1a8260cd1b58e6e31c814"
+TREE_SHA256="230b500823b93d3a7521b8287f18c9334cb63fcccb6174256bd3d3ce3be9c1cc"
+
+# §2 of UnRAR's license (license.txt), word for word:
+#   UnRAR source code may be used in any software to handle
+#   RAR archives without limitations free of charge, but cannot be
+#   used to develop RAR (WinRAR) compatible archiver and to
+#   re-create RAR compression algorithm, which is proprietary.
+#   Distribution of modified UnRAR source code in separate form
+#   or as a part of other software is permitted, provided that
+#   full text of this paragraph, starting from "UnRAR source code"
+#   words, is included in license, or in documentation if license
+#   is not available, and in source code comments of resulting package.
+UNRAR_PARAGRAPH_COMMENT='/*
+ * UnRAR source code may be used in any software to handle
+ * RAR archives without limitations free of charge, but cannot be
+ * used to develop RAR (WinRAR) compatible archiver and to
+ * re-create RAR compression algorithm, which is proprietary.
+ * Distribution of modified UnRAR source code in separate form
+ * or as a part of other software is permitted, provided that
+ * full text of this paragraph, starting from "UnRAR source code"
+ * words, is included in license, or in documentation if license
+ * is not available, and in source code comments of resulting package.
+ *
+ * (Paragraph 2 of the UnRAR license, license.txt. Schnellbild makes ErrHandler thread_local
+ * below: Scripts/fetch_unrar.sh.)
+ */'
 
 DEST="$ROOT/Vendor/unrar"
 if [ -f "$DEST/.version" ] && [ "$(cat "$DEST/.version")" = "$VERSION+$PATCHLEVEL" ] \
@@ -58,6 +83,11 @@ EXPECTED_DATASET='struct DataSet
     || { echo "!! UnRAR's DataSet in dll.cpp changed: update rar_shim.cpp's copy" >&2; exit 1; }
 sed -i.orig 's/^EXTVAR ErrorHandler ErrHandler;$/EXTVAR thread_local ErrorHandler ErrHandler;/' "$TMP/unrar/global.hpp"
 rm "$TMP/unrar/global.hpp.orig"
+# The changed file carries §2 of UnRAR's license (license.txt) in a comment, as
+# §2 asks of modified UnRAR source code: this script, rar_shim.cpp and the
+# license file shown in the app carry it too.
+{ printf '%s\n' "$UNRAR_PARAGRAPH_COMMENT"; cat "$TMP/unrar/global.hpp"; } > "$TMP/global.hpp"
+cat "$TMP/global.hpp" > "$TMP/unrar/global.hpp"
 check_tree "UnRAR $VERSION+$PATCHLEVEL" "$TMP/unrar" "$TREE_SHA256"
 rm -rf "$DEST"
 mkdir -p "$ROOT/Vendor"
