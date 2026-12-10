@@ -491,7 +491,9 @@ final class FolderPreviewCache {
             }
             running[key] = (task, 1)
         }
-        let found = await withTaskCancellationHandler { await task.value } onCancel: { Task { @MainActor in self.leave(key, task) } }
+        // The path crosses to the cancel handler as a String (Sendable), an equal key again
+        let path = key as String
+        let found = await withTaskCancellationHandler { await task.value } onCancel: { Task { @MainActor in self.leave(path as NSString, task) } }
         let current = generation == started
         if running[key]?.task == task, !task.isCancelled { running[key] = nil }
         if current, !task.isCancelled {

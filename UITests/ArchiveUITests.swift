@@ -27,7 +27,7 @@ final class ArchiveUITests: SchnellbildUITestCase {
     }
 
     func testAZipBrowsesLikeAFolderWithItsPictures() throws {
-        try makeHoliday()
+        _ = try makeHoliday()
         launchOnTempDir()
         let archive = tile("Holiday.zip")
         XCTAssertTrue(archive.waitForExistence(timeout: 10))
