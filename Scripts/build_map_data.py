@@ -4,9 +4,9 @@
 From the Protomaps daily build pinned in Scripts/map_data.env it makes:
 
   <MAP_FILE>     PMTiles v3 with Mapbox Vector Tiles, zoom 0 to MAP_MAX_ZOOM: the layers
-                 earth, water, boundaries and roads, and glaciers from landuse; only the
-                 attributes the app draws with, names only on water labels, in the app's
-                 20 languages
+                 earth, water, boundaries and roads, and glaciers from landcover and landuse;
+                 only the attributes the app draws with, names only on water labels, in the
+                 app's 20 languages
   <PLACES_FILE>  the place index: every country, region and locality of the tiles up to
                  PLACES_ZOOM (places up to min_zoom PLACES_ZOOM + 1), with names in the app's
                  languages and each place's country code (from Natural Earth), in a grid
@@ -206,11 +206,11 @@ def serialize_directory(entries):
 
 
 def gzip_bytes(data):
-    """gzip with a fixed header: no time, and the operating system byte 0x13 (what zlib writes
-    on macOS), which Python sets differently by version (zlib's on 3.11 and 3.12, 0xff on
-    others), so every Python gives the same bytes."""
+    """gzip with a fixed header: no time, and the operating system byte 255, "unknown" (RFC 1952
+    2.3.1), which Python sets differently by version (zlib's code of the platform on 3.11 and
+    3.12, 255 on others), so every Python on every platform gives the same bytes."""
     out = bytearray(gzip.compress(data, compresslevel=9, mtime=0))
-    out[9] = 0x13
+    out[9] = 0xFF
     return bytes(out)
 
 
@@ -583,6 +583,7 @@ KEEP_KEYS = {
     "water": {"kind", "min_zoom"},
     "boundaries": {"kind", "kind_detail", "disputed"},
     "roads": {"kind", "min_zoom"},
+    "landcover": {"kind"},
     "landuse": {"kind"},
 }
 
@@ -801,7 +802,7 @@ def thin_layer(name, body, tile=(0, 0, 0)):
             continue
         attrs = [(keys[tags[i]], values[tags[i + 1]]) for i in range(0, len(tags) - 1, 2)]
         kind = next((value_of(val) for k, val in attrs if k == "kind"), None)
-        if name == "landuse" and kind != "glacier":
+        if name in ("landcover", "landuse") and kind != "glacier":
             continue
         if name == "earth" and gtype != 3:
             continue
@@ -839,7 +840,10 @@ def thin_layer(name, body, tile=(0, 0, 0)):
     return bytes(out)
 
 
-LAYER_ORDER = ["earth", "water", "landuse", "boundaries", "roads"]
+# Glaciers come from both landcover (zoom 0 to 7) and landuse (from zoom 2): in the pinned
+# build each holds ice the other lacks at every zoom from 2 on (landcover most of Antarctica's
+# inland ice, landuse its ice shelves and OpenStreetMap's outlines), so the app draws both
+LAYER_ORDER = ["earth", "water", "landcover", "landuse", "boundaries", "roads"]
 
 
 def thin_tile(raw, tile=(0, 0, 0)):
@@ -1485,11 +1489,21 @@ https://protomaps.com), thanks to Protomaps. The files are not a Protomaps produ
 That build's earth and water polygons come from osmdata.openstreetmap.de (made by
 osmcoastline, also ODbL); its lowest zooms hold Natural Earth data (public domain).
 
+The map's glaciers come from that build's landuse layer (OpenStreetMap) and its
+landcover layer: Daylight landcover, derived from the ESA WorldCover dataset, and in
+Antarctica Natural Earth's glaciated areas (public domain).
+© ESA WorldCover project 2020 / Contains modified Copernicus Sentinel data (2020)
+processed by ESA WorldCover consortium. ESA WorldCover is available under the
+Creative Commons Attribution 4.0 International licence (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/); here it is modified (only its glacier
+class kept).
+
 What was filtered (the rest of the build is left out):
 - {env['MAP_FILE']}: zoom 0 to {env['MAP_MAX_ZOOM']} ({map_stats['addressed']} tiles). The layers earth,
-  water, boundaries and roads, and from landuse only glaciers. Attributes kept: kind,
-  kind_detail and disputed for boundaries; kind and min_zoom for water and roads; names
-  (name and the app's 20 languages) only on water label points. Geometry as in the build.
+  water, boundaries and roads, and from landcover and landuse only glaciers. Attributes
+  kept: kind, kind_detail and disputed for boundaries; kind and min_zoom for water and
+  roads; kind for glaciers; names (name and the app's 20 languages) only on water label
+  points. Geometry as in the build.
 - {env['PLACES_FILE']}: {places_count} countries, regions and localities from the places
   layer of the tiles up to zoom {env['PLACES_ZOOM']} (places up to min_zoom {int(env['PLACES_ZOOM']) + 1}), with their
   kind, min_zoom, population rank, capital status and names in the app's 20 languages.

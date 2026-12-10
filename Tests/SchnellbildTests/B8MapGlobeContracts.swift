@@ -376,7 +376,7 @@ enum B8Contracts {
                 // The builder's output: the pinned map
                 let metadata = try B8.bundled().archive.metadata
                 let layers = (metadata["vector_layers"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? []
-                try expect(Set(layers), ["earth", "water", "landuse", "boundaries", "roads"], "vector_layers")
+                try expect(Set(layers), ["earth", "water", "landcover", "landuse", "boundaries", "roads"], "vector_layers")
                 try expect(metadata["attribution"] as? String, "© OpenStreetMap contributors", "attribution")
                 try expect(metadata["type"] as? String, "baselayer", "type")
             }
@@ -449,6 +449,26 @@ enum B8Contracts {
             } else {
                 try expect(B8.read(two, variant), "helloworld!", "both members")
                 try expect(Gzip.unpack(two)?.integrity, .intact, "intact")
+            }
+        })
+        rows.append(Contract("B8-28", variants: ["writer"]) { _ in
+            // OS 0 to 13 and 255 (unknown): the builder writes 255 on every Python and platform
+            let out = try B8.python(#"print(b.gzip_bytes(b"tile")[9], b.gzip_bytes(b"")[9])"#)
+            try expect(out, "255 255", "the builder's OS byte")
+            // The pinned map: its root directory and its first tile (at the start of the tile data)
+            let files = try FileManager.default.contentsOfDirectory(at: OfflineMapTests.mapFolder, includingPropertiesForKeys: nil)
+            let url = try XCTUnwrap(files.first { $0.pathExtension == "pmtiles" }, "Scripts/fetch_map.sh puts the map into Vendor/Map")
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let header = [UInt8](try handle.read(upToCount: 127) ?? Data())
+            try expect(header.count, 127, "the header")
+            for (name, at) in [("root directory", 8), ("tile data", 56)] {
+                var offset: UInt64 = 0
+                for i in 0..<8 { offset |= UInt64(header[at + i]) << UInt64(8 * i) }
+                try handle.seek(toOffset: offset)
+                let member = [UInt8](try handle.read(upToCount: 10) ?? Data())
+                try expect(Array(member.prefix(3)), [0x1F, 0x8B, 8], "\(name): a gzip member")
+                try expect(member.count == 10 ? member[9] : 0, 255, "\(name): OS byte")
             }
         })
         rows.append(Contract("B8-29", variants: ["decompress", "unpack"]) { variant in
@@ -703,22 +723,49 @@ enum B8Contracts {
             }
         })
         rows.append(Contract("B8-44", variants: ["reader", "writer"]) { variant in
-            // Glaciers: landuse from zoom 2, landcover from zoom 0 (owner: the map's landcover needs a new map build)
+            // Glaciers: landuse from zoom 2, landcover from zoom 0; both drawn as one fill
             if variant == "reader" {
+                let glacier = B8.rgb(MapPalette.light.glacier)
                 let landuse = B8.tile([("earth", [B8.feature(3, B8.square)]), ("landuse", [B8.feature(3, B8.square, tags: [0, 0])])], keys: ["kind"], values: ["glacier"])
-                try expect(B8.pixel(try B8.render(landuse, TileKey(z: 2, x: 0, y: 0)), 128, 128), B8.rgb(MapPalette.light.glacier), "landuse glacier drawn")
+                try expect(B8.pixel(try B8.render(landuse, TileKey(z: 2, x: 0, y: 0)), 128, 128), glacier, "landuse glacier drawn")
                 let landcover = B8.tile([("earth", [B8.feature(3, B8.square)]), ("landcover", [B8.feature(3, B8.square, tags: [0, 0])])], keys: ["kind"], values: ["glacier"])
-                try expect(B8.pixel(try B8.render(landcover, TileKey(z: 0, x: 0, y: 0)), 128, 128), B8.rgb(MapPalette.light.land), "landcover not read")
+                try expect(B8.pixel(try B8.render(landcover, TileKey(z: 0, x: 0, y: 0)), 128, 128), glacier, "landcover glacier drawn at zoom 0")
+                let forest = B8.tile([("earth", [B8.feature(3, B8.square)]), ("landcover", [B8.feature(3, B8.square, tags: [0, 0])])], keys: ["kind"], values: ["forest"])
+                try expect(B8.pixel(try B8.render(forest, TileKey(z: 0, x: 0, y: 0)), 128, 128), B8.rgb(MapPalette.light.land), "other landcover not drawn")
+                // Both layers overlapping (landcover's left half, landuse's whole tile) at zoom 5, where
+                // the light map outlines glaciers: no edge inside the ice, the outline outside it
+                let half: [UInt64] = [9, 0, 0, 26, 4096, 0, 0, 8192, 4095, 0, 15]
+                let both = B8.tile([("earth", [B8.feature(3, B8.square)]),
+                                    ("landcover", [B8.feature(3, half, tags: [0, 0])]),
+                                    ("landuse", [B8.feature(3, half, tags: [0, 0]), B8.feature(3, B8.square, tags: [0, 0])])],
+                                   keys: ["kind"], values: ["glacier"])
+                let image = try B8.render(both, TileKey(z: 5, x: 0, y: 0))
+                try expect((0..<256).allSatisfy { B8.pixel(image, $0, 128) == glacier }, "one fill, no edge where the layers overlap")
+                let island: [UInt64] = [9, 2048, 2048, 26, 4096, 0, 0, 4096, 4095, 0, 15]
+                let lone = B8.tile([("earth", [B8.feature(3, B8.square)]), ("landcover", [B8.feature(3, island, tags: [0, 0])])], keys: ["kind"], values: ["glacier"])
+                let outlined = try B8.render(lone, TileKey(z: 5, x: 0, y: 0))
+                try expect(B8.pixel(outlined, 128, 128), glacier, "inside the ice")
+                try expect(B8.pixel(outlined, 63, 128) != B8.rgb(MapPalette.light.land), true, "the outline at the ice's edge")
+                try expect(B8.pixel(outlined, 32, 128), B8.rgb(MapPalette.light.land), "land beyond it")
             } else {
                 let out = try B8.python("""
-                t = (b.field_bytes(3, layer("landcover", [feature(3, SQUARE, [0, 0])], ["kind"], [b.string_value("glacier")]))
+                t = (b.field_bytes(3, layer("landcover", [feature(3, SQUARE, [0, 0]), feature(3, SQUARE, [0, 1])], ["kind"], [b.string_value("glacier"), b.string_value("forest")]))
                      + b.field_bytes(3, layer("landuse", [feature(3, SQUARE, [0, 0]), feature(3, SQUARE, [0, 1])], ["kind"], [b.string_value("glacier"), b.string_value("park")])))
                 o = b.thin_tile(t)
                 names = [next(bytes(x).decode() for n, _, x, _ in b.fields(v) if n == 1) for _, _, v, _ in b.fields(o)]
-                landuse = next(v for _, _, v, _ in b.fields(o))
-                print(json.dumps([names, sum(1 for n, _, _, _ in b.fields(landuse) if n == 2)]))
+                counts = [sum(1 for n, _, _, _ in b.fields(v) if n == 2) for _, _, v, _ in b.fields(o)]
+                print(json.dumps([names, counts]))
                 """)
-                try expect(out, #"[["landuse"], 1]"#, "landcover left out, landuse's glacier kept")
+                try expect(out, #"[["landcover", "landuse"], [1, 1]]"#, "each layer's glacier kept, nothing else")
+                // The pinned map: landcover glaciers at zoom 0 and 1 (Greenland, Antarctica), none of another kind
+                let renderer = try B8.bundled()
+                for key in [TileKey(z: 0, x: 0, y: 0), TileKey(z: 1, x: 0, y: 1), TileKey(z: 1, x: 1, y: 1), TileKey(z: 1, x: 0, y: 0)] {
+                    let features = renderer.sourceTile(key)?.layers["landcover"]?.features ?? []
+                    try expect(features.isEmpty, false, "landcover glaciers in tile \(key.z)/\(key.x)/\(key.y)")
+                    try expect(features.allSatisfy { $0["kind"]?.string == "glacier" }, true, "only glaciers in tile \(key.z)/\(key.x)/\(key.y)")
+                }
+                let pixels = try B8.renderBundled(TileKey(z: 0, x: 0, y: 0))
+                try expect(B8.pixel(pixels, 128, 245), B8.rgb(MapPalette.light.glacier), "Antarctica's inland ice at zoom 0")
             }
         })
         rows.append(Contract("B8-45", variants: ["reader", "writer"]) { variant in
@@ -1089,6 +1136,11 @@ enum B8 {
         let renderer = MapRenderer(archive: try PMTilesArchive(url: map), places: nil)
         bundledRenderer = renderer
         return renderer
+    }
+
+    /// Tile `key` of the pinned map drawn in the light palette, 256 × 256.
+    static func renderBundled(_ key: TileKey) throws -> CGImage {
+        try XCTUnwrap(try bundled().renderTile(key, scale: 1, palette: .light))
     }
 
     // MARK: Vector tiles

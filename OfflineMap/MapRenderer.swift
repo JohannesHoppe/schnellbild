@@ -146,20 +146,29 @@ public final class MapRenderer: @unchecked Sendable {
         ctx.addPath(land)
         ctx.fillPath(using: .winding)
 
+        // Glaciers from both layers: landcover (zoom 0 to 7; Antarctica's
+        // inland ice, which landuse mostly lacks) and landuse (from zoom 2;
+        // OpenStreetMap's outlines, ice shelves). One path filled once with
+        // the nonzero rule, so ice both layers hold is drawn once. The
+        // outline lies under the fill at twice its width: only its outer half
+        // shows, along the outer edge of all the ice, none inside where the
+        // layers' glaciers overlap.
         let ice = CGMutablePath()
-        each("landuse") { feature, t in
-            if feature.type == .polygon, feature["kind"]?.string == "glacier" { t.add(feature, to: ice, close: true, within: visible) }
+        for layerName in ["landcover", "landuse"] {
+            each(layerName) { feature, t in
+                if feature.type == .polygon, feature["kind"]?.string == "glacier" { t.add(feature, to: ice, close: true, within: visible) }
+            }
         }
         if !ice.isEmpty {
-            ctx.setFillColor(palette.glacier.cgColor)
-            ctx.addPath(ice)
-            ctx.fillPath(using: .winding)
             if palette.glacierOutline != palette.glacier, zoom >= 5 {
                 ctx.setStrokeColor(palette.glacierOutline.cgColor)
-                ctx.setLineWidth(0.6)
+                ctx.setLineWidth(1.2)
                 ctx.addPath(ice)
                 ctx.strokePath()
             }
+            ctx.setFillColor(palette.glacier.cgColor)
+            ctx.addPath(ice)
+            ctx.fillPath(using: .winding)
         }
 
         // Water as areas: seas, lakes and wide rivers. Protomaps draws
