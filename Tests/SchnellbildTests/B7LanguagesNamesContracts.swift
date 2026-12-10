@@ -82,8 +82,8 @@ enum B7Contracts {
         return try Data(contentsOf: url)
     }
 
-    static func windows(_ page: UInt32) -> String.Encoding {
-        String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringConvertWindowsCodepageToEncoding(page)))
+    static func windows(_ page: UInt32) -> LegacyEncoding {
+        LegacyEncoding(windowsCodePage: page)!
     }
 
     static func plist(_ name: String) throws -> [String: Any] {
@@ -275,10 +275,40 @@ enum B7Contracts {
             // Serbian as macOS names it ("sr" is Cyrillic there; Windows' "sr" is Latin)
             if tag == "sr-Cyrl" { try expect(LibArchiveReader.oemCodePage(for: "sr"), 855, "sr") }
         })
-        rows.append(Contract("B7-44", variants: ["ar", "fa"]) { tag in
-            // Windows: CP720, which CoreFoundation has no encoding for
+        rows.append(Contract("B7-44", variants: ["ar", "fa", "prs", "ur", "ug", "sd", "ckb", "ku-Arab", "pa-Arab", "tzm-Arab"]) { tag in
+            // Windows: CP720, which CoreFoundation has no encoding for: the app's own table
             try expect(CFStringConvertWindowsCodepageToEncoding(720), kCFStringEncodingInvalidId, "CP720 in CoreFoundation")
-            try expect(LibArchiveReader.legacyEncodings(for: tag), [windows(437)], "\(tag): read as CP437")
+            let encodings = LibArchiveReader.legacyEncodings(for: tag)
+            try expect(encodings, [windows(720), windows(437)], "\(tag): CP720, then CP437")
+            // A ZIP from an Arabic Windows: "صورة.jpg" in CP720 (CP437 reads "¡φ⌐í.jpg"), read by the app's reader
+            let name = Data([0xAD, 0xED, 0xA9, 0xA1, 0x2E, 0x6A, 0x70, 0x67])
+            let zip = CraftedArchiveTests.zip([(name, Data("picture".utf8))])
+            let paths: [String] = try withFolder([]) { folder in
+                let url = folder.appendingPathComponent("arabic.zip")
+                try zip.write(to: url)
+                var paths: [String] = []
+                let reader = LibArchiveReader(volumes: [url], format: .zip, encodings: encodings)
+                _ = try reader.walk(password: nil, listOnly: true) { item in
+                    paths.append(item.path)
+                    return .skip
+                }
+                return paths
+            }
+            try expect(paths, ["صورة.jpg"], "\(tag): the entry's name")
+            // Microsoft's CodpageFiles/720.txt MBTABLE: every byte its own character
+            let high = Data((0x80...0xFF).map { UInt8($0) })
+            let decoded = Array(LibArchiveReader.legacyName(high, encodings: encodings).unicodeScalars)
+            try expect(decoded.count, 128, "128 characters")
+            try expect(Set(decoded).count, 128, "distinct names stay distinct")
+            let samples: [(Int, UInt32)] = [(0x80, 0x0080), (0x82, 0x00E9), (0x91, 0x0651), (0x95, 0x0640), (0x9C, 0x00A3),
+                                            (0xAE, 0x00AB), (0xB0, 0x2591), (0xE6, 0x00B5), (0xF0, 0x2261), (0xFF, 0x00A0)]
+            for (byte, scalar) in samples {
+                try expect(decoded[byte - 0x80].value, scalar, String(format: "0x%02X", byte))
+            }
+            // The same languages in other scripts keep their own code page
+            if tag == "ckb" { try expect(LibArchiveReader.legacyEncodings(for: "ku"), [windows(437)], "ku (Kurmanji, Latin)") }
+            if tag == "sd" { try expect(LibArchiveReader.legacyEncodings(for: "sd-Deva"), [windows(437)], "sd-Deva") }
+            if tag == "pa-Arab" { try expect(LibArchiveReader.oemCodePage(for: "pa-PK"), 720, "pa-PK (Aran)") }
         })
         rows.append(Contract("B7-16") { _ in
             // CP437 last for every language, alone where Windows gives none or 437
@@ -288,7 +318,7 @@ enum B7Contracts {
             try expect(LibArchiveReader.legacyEncodings(for: "hi"), [windows(437)], "hi: no OEM code page")
             // CP437 reads every byte, so distinct names stay distinct
             let all = Data((0x20...0xFF).map { UInt8($0) })
-            try expect(String(data: all, encoding: windows(437)) != nil, "CP437 reads every byte")
+            try expect(windows(437).decode(all) != nil, "CP437 reads every byte")
         })
         rows.append(Contract("B7-17") { _ in
             try expect(LibArchiveReader.legacyEncodings, LibArchiveReader.legacyEncodings(for: Locale.preferredLanguages.first ?? "en"),

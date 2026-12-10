@@ -502,6 +502,8 @@ struct RarReader: ArchiveReader {
 struct LibArchiveReader: ArchiveReader {
     let volumes: [URL]
     let format: ArchiveFormat
+    /// The code pages names without the UTF-8 flag are read in.
+    var encodings: [LegacyEncoding] = LibArchiveReader.legacyEncodings
 
     /// libarchive converts entry names (7z's UTF-16, ZIP's UTF-8 flag) into
     /// the locale's character set; the app's is plain ASCII unless set, and
@@ -560,7 +562,7 @@ struct LibArchiveReader: ArchiveReader {
                 if sb_archive_read_data_skip(archive) < SB_ARCHIVE_WARN { return false }
                 continue
             }
-            let name = Self.name(of: entry)
+            let name = Self.name(of: entry, encodings: encodings)
             let isDirectory = (sb_archive_entry_filetype(entry) & mode_t(SB_AE_IFMT)) == mode_t(SB_AE_IFDIR) || name.hasSuffix("/")
             let item = ArchiveItem(path: RarReader.clean(name), isDirectory: isDirectory,
                                    // Not stored in the header (a ZIP written with data descriptors, read as a stream)
@@ -597,16 +599,16 @@ struct LibArchiveReader: ArchiveReader {
     /// Windows' Explorer and 7-Zip write the system's OEM code page),
     /// read in the OEM code page of the user's language, else CP437, so
     /// distinct names stay distinct.
-    static func name(of entry: OpaquePointer) -> String {
+    static func name(of entry: OpaquePointer, encodings: [LegacyEncoding] = legacyEncodings) -> String {
         if let utf8 = sb_archive_entry_pathname_utf8(entry), let name = String(validatingCString: utf8) { return name }
         guard let raw = sb_archive_entry_pathname(entry) else { return "" }
-        return legacyName(Data(bytes: raw, count: strlen(raw)))
+        return legacyName(Data(bytes: raw, count: strlen(raw)), encodings: encodings)
     }
 
-    static func legacyName(_ bytes: Data, encodings: [String.Encoding] = legacyEncodings) -> String {
+    static func legacyName(_ bytes: Data, encodings: [LegacyEncoding] = legacyEncodings) -> String {
         if let name = String(data: bytes, encoding: .utf8) { return name }
         for encoding in encodings {
-            if let name = String(data: bytes, encoding: encoding) { return name }
+            if let name = encoding.decode(bytes) { return name }
         }
         return String(decoding: bytes, as: UTF8.self)
     }
@@ -617,14 +619,12 @@ struct LibArchiveReader: ArchiveReader {
     /// The Windows code pages tried for names in a language (a BCP 47
     /// tag): the OEM code page Windows has for it (`oemCodePage`), then
     /// CP437, the ZIP format's own (APPNOTE 6.3.10, D.1 and D.2), which
-    /// reads any byte.
-    static func legacyEncodings(for tag: String) -> [String.Encoding] {
+    /// reads any byte. CP720 is the app's own table (`CP720`).
+    static func legacyEncodings(for tag: String) -> [LegacyEncoding] {
         let oem = oemCodePage(for: tag)
         return (oem == 437 ? [437] : [oem, 437]).compactMap { page in
             // GB 18030 for 936: it holds every name CP936 can write
-            let encoding = CFStringConvertWindowsCodepageToEncoding(page == 936 ? 54936 : page)
-            guard encoding != kCFStringEncodingInvalidId else { return nil }
-            return String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(encoding))
+            LegacyEncoding(windowsCodePage: page == 936 ? 54936 : page)
         }
     }
 
@@ -632,9 +632,7 @@ struct LibArchiveReader: ArchiveReader {
     /// Microsoft's locale data as .NET ships it (`IcuLocaleData.cs`,
     /// `NameIndexToNumericData`), by language, its script where that
     /// changes it, and for English its region; 437 for a language Windows
-    /// gives none or gives 437. Arabic, Persian, Urdu, Uyghur, Kurdish and
-    /// Sindhi have CP720 there, which CoreFoundation doesn't decode: they
-    /// read as CP437.
+    /// gives none or gives 437.
     static func oemCodePage(for tag: String) -> UInt32 {
         let language = Locale(identifier: tag).language
         guard let code = language.languageCode?.identifier else { return 437 }
@@ -653,8 +651,12 @@ struct LibArchiveReader: ArchiveReader {
         var pages: [String: UInt32] = [
             "el": 737, "he": 862, "th": 874, "ja": 932, "zh": 936, "zh-Hant": 950, "ko": 949, "vi": 1258,
             "sr-Cyrl": 855, "bs-Cyrl": 855, "az-Cyrl": 866, "uz-Cyrl": 866, "mn-Mong": 437,
+            // Windows' "ku" is Central Kurdish in Arabic script (macOS: "ckb";
+            // its "ku" is Kurmanji in Latin script); Sindhi in Devanagari has none
+            "ku-Arab": 720, "pa-Arab": 720, "pa-Aran": 720, "tzm-Arab": 720, "sd-Deva": 437,
         ]
         let groups: [UInt32: [String]] = [
+            720: ["ar", "ckb", "fa", "prs", "sd", "ug", "ur"],
             775: ["et", "lt", "lv"],
             850: ["af", "arn", "bin", "br", "ca", "co", "cy", "da", "de", "dsb", "es", "eu", "ff", "fi", "fo", "fr", "fy",
                   "ga", "gd", "gl", "gn", "gsw", "hsb", "ibb", "id", "is", "it", "jv", "kl", "kr", "lb", "moh", "ms", "nb",
