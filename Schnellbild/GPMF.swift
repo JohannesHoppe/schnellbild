@@ -12,10 +12,15 @@ import Foundation
 /// Karma drone writes its GPS as `GPRI` in a stream named "GPS RAW", which
 /// the README doesn't describe; the stream states its form itself (gpmf-parser's
 /// sample `karma.raw`: `TYPE` "JlllSSSSBB", `UNIT` "s", "deg", "deg", "m", …,
-/// `SCAL` 1e6, 1e7, 1e7, 1000, …): a time in seconds from a moment not stated,
-/// then latitude, longitude and altitude. The place and altitude are read;
-/// the time and the values after the altitude are not (what they count from
-/// or mean is not stated), nor is the altitude's datum.
+/// `SCAL` 1e6, 1e7, 1e7, 1000, …). Name, fields, order and scales are those
+/// of MAVLink's `GPS_RAW_INT` (common.xml, its fields in wire order: time_usec,
+/// lat, lon, alt in mm "Altitude (MSL)", eph, epv, vel, cog, fix_type,
+/// satellites_visible), and the sample's altitude fits sea level (15.3 to
+/// 16.6 m along a bluff whose top lies 16 to 18 m above it): the place, the
+/// altitude above sea level and the fix (`GPS_FIX_TYPE`: 0 no GPS, 1 no fix,
+/// 2 2D, 3 3D, higher better) are read. The time (since the drone started)
+/// and eph / epv (HDOP and VDOP in MAVLink, metres in the stream's `UNIT`)
+/// are not.
 /// Huffman-compressed payloads (`#`) are skipped. A `SCAL` with more than one
 /// value and not one per element is an error in gpmf-parser
 /// (`GPMF_ScaledData`: `GPMF_ERROR_SCALE_COUNT`): the item gives no samples.
@@ -26,7 +31,8 @@ enum GPMF {
         var altitude: Double?
         /// UTC, when the sample or its payload says.
         var time: Date?
-        /// 0 none, 2 two-dimensional, 3 three-dimensional; nil unknown.
+        /// 0 none, 2 two-dimensional, 3 three-dimensional (GPRI: also 1
+        /// no fix, 4 and up better than 3D); nil unknown.
         var fix: Int?
         /// Dilution of precision (GPSP / 100, or GPS9's own).
         var dilution: Double?
@@ -39,7 +45,7 @@ enum GPMF {
         /// in the first payloads of HERO10 and earlier, gpmf-parser issue
         /// #160) and whose altitude is the height above the WGS 84 ellipsoid
         /// (issue #4); `GPS9`, which times each sample itself; or the Karma
-        /// drone's `GPRI`, untimed here.
+        /// drone's `GPRI`, untimed here, its altitude above sea level.
         var stream = "GPS5"
 
         /// The time is the payload's `GPSU`, not the sample's own.
@@ -158,6 +164,10 @@ enum GPMF {
                                 .addingTimeInterval(-31_622_400 + days * 86_400 + seconds)   // 2000-01-01 UTC
                         }
                         fix.dilution = values[7].isFinite ? values[7] : nil
+                        fix.fix = whole(values[8])
+                    }
+                    if item.key == "GPRI", values.count >= 10 {
+                        // GPS_RAW_INT's fix_type, after eph, epv, vel and cog
                         fix.fix = whole(values[8])
                     }
                     result.append(fix)

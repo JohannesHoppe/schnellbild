@@ -233,7 +233,15 @@ private extension B6Contracts {
                        "latitude and longitude after the time")
             try expect(Make.near(fix?.altitude, 15.445), "the altitude, m")
             try expect(fix?.stream, "GPRI", "the stream")
-            try expect(fix?.time == nil && fix?.fix == nil && fix?.dilution == nil, "time, fix and DOP not stated: none")
+            try expect(fix?.time == nil && fix?.dilution == nil, "time since start and eph / epv: none")
+            try expect(fix?.fix, 3, "GPS_RAW_INT's fix_type: 3D")
+            // The sample file itself (Metadata/sample-gopro-karma.raw, gpmf-parser's karma.raw)
+            let bytes = [UInt8](try Data(contentsOf: try Make.fixture("sample-gopro-karma.raw")))
+            let fixes = GPMF.fixes(in: bytes)
+            try expect(fixes.count, 4, "its four GPRI samples")
+            let altitudes = fixes.compactMap(\.altitude)
+            try expect(altitudes.count == 4 && altitudes.allSatisfy { $0 > 15.3 && $0 < 15.5 }, "15.331 to 15.445 m above sea level")
+            try expect(fixes.allSatisfy { $0.stream == "GPRI" && $0.fix == 3 }, "all GPRI, 3D")
         })
         rows.append(Contract("B6-16") { _ in
             let movie = MP4Boxes.read(try XCTUnwrap(FileBytes(try Make.fixture("gopro-gps5.mp4"))))
@@ -652,8 +660,18 @@ private extension B6Contracts {
             }
         })
         rows.append(Contract("B6-57", variants: ["phantom", "oldfirmware", "mini", "m300"]) { variant in
-            // Satellites and the M300's precision are no altitude; BAROMETER, Hb and H (no datum stated) not taken
+            // Satellites and the M300's precision are no altitude; BAROMETER, Hb and H (over the take-off point) not taken
             try expect(try djiLog(variant).first?.altitude == nil, "no altitude from the third value's satellites or precision")
+            // DJI_SRT_Parser's sample files (Metadata/sample-dji-*): heights over the take-off point, no altitude
+            let files: [String: [String]] = ["phantom": ["sample-dji-mavicpro.SRT"], "oldfirmware": ["sample-dji-oldformat.SRT"],
+                                             "mini": ["sample-dji-p4p.SRT", "sample-dji-mavicmini.SRT"], "m300": ["sample-dji-m300.srt"]]
+            for name in files[variant] ?? [] {
+                let data = try Data(contentsOf: try Make.fixture(name))
+                guard let log = DJIFlightLog.read(data) else { throw ContractViolation(description: "\(name): no log") }
+                try expect(log.first?.point != nil, "\(name): a place")
+                try expect(log.first?.altitude == nil, "\(name): no altitude")
+                try expect(log.track.allSatisfy { $0.altitude == nil }, "\(name): none along the track")
+            }
             guard variant != "m300" else { return }
             // interpretItem: a third value ending in "m" is an altitude in metres
             let block = (djiBlocks[variant] ?? "").replacingOccurrences(of: ", 17)", with: ", 120.5m)")

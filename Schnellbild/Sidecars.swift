@@ -439,7 +439,9 @@ private final class ClipCollector: NSObject, XMLParserDelegate {
 /// altitude); `RTK(…)` in a block without `GPS(…)`, read as `GPS(…)`; a log
 /// whose `[latitude …] [longtitude …]` are radians (`seemsRadians`); an ISO
 /// date line `2022-06-21T16:06:17.000Z`, UTC. `BAROMETER`, `Hb` and `H` are
-/// heights whose datum the parser doesn't state: not read as the altitude.
+/// heights over the take-off point (the parser's samples: 0.3 m at the start
+/// and 0.0 m after landing at HOME, −1.7 m, 45.6 m where the ground lies
+/// 370 m above sea level): not the altitude above sea level, not read.
 /// The clock is the drone's local time, with no offset, except the ISO form.
 /// Zeros mean no fix.
 enum DJIFlightLog {
