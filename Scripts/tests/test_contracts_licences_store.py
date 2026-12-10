@@ -252,10 +252,10 @@ def check_content_rights(_):
 
 def check_eula_scope(_):
     third = re.search(r"^## 3\..*?(?=^## 4\.)", read("AppStore/EULA.md"), re.MULTILINE | re.DOTALL).group(0)
-    named = [n for n in ("VLCKit", "UnRAR", "LibRaw", "DNG SDK", "OpenStreetMap", "Open Database License", "NOAA",
-                         "NASA", "Natural Earth") if n in third]
-    expect(named, ["VLCKit", "UnRAR", "LibRaw", "DNG SDK", "OpenStreetMap", "Open Database License", "NOAA", "NASA",
-                   "Natural Earth"], "the EULA's §3 names every component and data licence")
+    named = [n for n in ("VLCKit", "UnRAR", "LibRaw", "DNG SDK", "OpenStreetMap", "Open Database License",
+                         "ESA WorldCover", "CC BY 4.0", "NOAA", "NASA", "Natural Earth") if n in third]
+    expect(named, ["VLCKit", "UnRAR", "LibRaw", "DNG SDK", "OpenStreetMap", "Open Database License", "ESA WorldCover",
+                   "CC BY 4.0", "NOAA", "NASA", "Natural Earth"], "the EULA's §3 names every component and data licence")
 
 
 def check_notices_name_both(_):
