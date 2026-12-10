@@ -351,8 +351,7 @@ final class ArchiveResourceLoader: NSObject, AVAssetResourceLoaderDelegate, @unc
 
     func resourceLoader(_ resourceLoader: AVAssetResourceLoader,
                         shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool {
-        nonisolated(unsafe) let request = loadingRequest
-        work.addOperation { self.serve(request) }
+        work.addOperation { self.serve(loadingRequest) }
         return true
     }
 

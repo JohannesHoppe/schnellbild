@@ -127,7 +127,7 @@ struct MapAttribution: View {
     @Binding var collapsed: Bool
     @State private var showing = false
 
-    static let copyrightPage = URL(string: "https://www.openstreetmap.org/copyright")!
+    nonisolated static let copyrightPage = URL(string: "https://www.openstreetmap.org/copyright")!
 
     var body: some View {
         Button { showing.toggle() } label: {

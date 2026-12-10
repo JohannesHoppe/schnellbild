@@ -79,7 +79,7 @@ enum ArchiveName {
         if oldStyleRarPart(ext) != nil { return ["\(stem).rar"] }
         // 7-Zip's volumes: the number padded with zeros to three digits,
         // wider past ".999" (`MultiOutStream.cpp`), so never "0" before four
-        if ext.count >= 3, ext.allSatisfy { ("0"..."9").contains($0) }, ext.count == 3 || !ext.hasPrefix("0"),
+        if ext.count >= 3, ext.allSatisfy({ ("0"..."9").contains($0) }), ext.count == 3 || !ext.hasPrefix("0"),
            let n = Int(ext), n > 1 { return ["\(stem).001"] }
         return []
     }
@@ -94,7 +94,7 @@ enum ArchiveName {
     /// 99, "s00" 100, "z05" 805), lower case; nil for any other extension.
     static func oldStyleRarPart(_ ext: String) -> Int? {
         guard ext.count == 3, let letter = oldStyleLetters.firstIndex(of: ext.first!),
-              ext.dropFirst().allSatisfy { ("0"..."9").contains($0) }, let number = Int(ext.dropFirst()) else { return nil }
+              ext.dropFirst().allSatisfy({ ("0"..."9").contains($0) }), let number = Int(ext.dropFirst()) else { return nil }
         return letter * 100 + number
     }
 
@@ -838,8 +838,9 @@ final class ArchiveStore: @unchecked Sendable {
         set { lock.lock(); _passwords = newValue; lock.unlock() }
     }
 
-    /// One archive's entries.
-    final class Index {
+    /// One archive's entries. Its `var`s are set once, before the index is
+    /// published under the store's lock; after that it is only read.
+    final class Index: @unchecked Sendable {
         /// Read to the end (false: a partial download, or a missing volume).
         let complete: Bool
         /// Read in part: the last file read, whose data may run past what
@@ -905,7 +906,9 @@ final class ArchiveStore: @unchecked Sendable {
         }
     }
 
-    private final class Archive {
+    /// One archive's state: read and changed under the store's lock, its
+    /// files read on its own queue.
+    private final class Archive: @unchecked Sendable {
         let queue: DispatchQueue
         var version: FileVersion?
         /// The containing folder's date when the index was read.
@@ -1589,14 +1592,14 @@ enum MediaData {
     }
 
     /// How a file's bytes are read from disk (tests stand in a disk that stalls).
-    nonisolated(unsafe) static var fileReader: @Sendable (URL) throws -> Data = readFile
+    nonisolated(unsafe) static var fileReader: @Sendable (URL) throws -> Data = { try readFile($0) }
 
     /// A regular file's bytes, at most `ArchiveStore.largestRead` of them
     /// (the same limit as inside archives: a multi-gigabyte "picture.svg"
     /// isn't read into memory). Opened without waiting and checked on the
     /// opened file (`RegularFile`): a FIFO (a read would wait for a writer),
     /// a device or a folder named like a picture is refused.
-    static func readFile(_ url: URL) throws -> Data {
+    nonisolated static func readFile(_ url: URL) throws -> Data {
         let file = try RegularFile.open(url)
         let limit = Int(ArchiveStore.largestRead)
         guard file.size <= limit else { throw ArchiveError.tooLarge }

@@ -1150,7 +1150,7 @@ enum MatroskaSubtitles {
     /// See `SubtitleReader.defaultSubtitleIndex`: the segment's top level
     /// up to its first cluster, for the Tracks.
     static func defaultSubtitleIndex(_ source: ByteSource) -> Int? {
-        var reader = EBMLFile(source: WindowedBytes(source))
+        let reader = EBMLFile(source: WindowedBytes(source))
         guard let ebml = reader.header(at: 0), ebml.id == 0x1A45DFA3, let ebmlSize = ebml.size,
               let segment = reader.header(at: ebml.dataStart + ebmlSize), segment.id == 0x18538067 else { return nil }
         let segmentEnd = segment.size.map { min(segment.dataStart + $0, source.size) } ?? source.size

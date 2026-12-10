@@ -175,7 +175,7 @@ private let readers: [Contract] = [
     },
     Contract("B2-04") { _ in
         var names: Set<String> = []
-        for ext in BrowserModel.videoExtensions { VLCSafety.reader(for: URL(fileURLWithPath: "/x/a.\(ext)")).map { names.insert($0.demux) } }
+        for ext in BrowserModel.videoExtensions { if let reader = VLCSafety.reader(for: URL(fileURLWithPath: "/x/a.\(ext)")) { names.insert(reader.demux) } }
         for name in names { try expect(Make.shortcuts.contains(name), "\(name) is a demux module's shortcut") }
     },
     Contract("B2-05", variants: ["content", "extension"]) { variant in

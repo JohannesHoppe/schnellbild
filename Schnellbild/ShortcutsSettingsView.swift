@@ -286,7 +286,7 @@ struct ShortcutsSettingsView: View {
         stopRecording()
         refusal = nil
         recording = new
-        weak var settings = host.window ?? NSApp.currentEvent?.window ?? NSApp.keyWindow
+        weak let settings = host.window ?? NSApp.currentEvent?.window ?? NSApp.keyWindow
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let taken = MainActor.assumeIsolated { () -> Bool in
                 guard Self.records(event, in: settings) else { return false }

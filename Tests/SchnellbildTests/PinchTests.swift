@@ -25,15 +25,15 @@ final class PinchTests: XCTestCase {
         XCTAssertTrue(m.pinch(0.125, began: true), "the grid takes the pinch")
         XCTAssertTrue(m.pinch(0.0625, began: false))
         XCTAssertEqual(m.thumbnailSide, 150, "not yet a quarter")
-        m.pinch(0.125, began: false)
+        _ = m.pinch(0.125, began: false)
         XCTAssertEqual(m.thumbnailSide, 180, "a quarter: one step")
         XCTAssertEqual(m.tilePinch, 0.0625, "the rest counts toward the next step")
-        m.pinch(0.1875, began: false)
+        _ = m.pinch(0.1875, began: false)
         XCTAssertEqual(m.thumbnailSide, 210)
         // Pinching in, in the same gesture: back step by step
-        m.pinch(-0.125, began: false)
+        _ = m.pinch(-0.125, began: false)
         XCTAssertEqual(m.thumbnailSide, 210, "not yet a quarter in")
-        m.pinch(-0.125, began: false)
+        _ = m.pinch(-0.125, began: false)
         XCTAssertEqual(m.thumbnailSide, 180)
     }
 
@@ -41,30 +41,30 @@ final class PinchTests: XCTestCase {
     /// keys would; the tiles stay within 80 … 320 pt, as with ⌘+ / ⌘−.
     func testTheGridPinchKeepsTheKeysLimits() async throws {
         let m = try await grid()
-        m.pinch(0.5, began: true)
+        _ = m.pinch(0.5, began: true)
         XCTAssertEqual(m.thumbnailSide, 210, "two quarters: two steps")
-        for _ in 0..<40 { m.pinch(0.1, began: false) }
+        for _ in 0..<40 { _ = m.pinch(0.1, began: false) }
         XCTAssertEqual(m.thumbnailSide, 320, "no larger than ⌘+ makes them")
-        for _ in 0..<80 { m.pinch(-0.1, began: false) }
+        for _ in 0..<80 { _ = m.pinch(-0.1, began: false) }
         XCTAssertEqual(m.thumbnailSide, 80, "no smaller than ⌘− makes them")
         // The same steps as the keys
         m.growThumbnails()
         let afterKey = m.thumbnailSide
         m.shrinkThumbnails()
-        m.pinch(0.25, began: true)
+        _ = m.pinch(0.25, began: true)
         XCTAssertEqual(m.thumbnailSide, afterKey)
     }
 
     /// A bogus magnification (infinite, not a number, huge) ends at once.
     func testABogusPinchEnds() async throws {
         let m = try await grid()
-        m.pinch(.infinity, began: true)
-        m.pinch(.nan, began: false)
+        _ = m.pinch(.infinity, began: true)
+        _ = m.pinch(.nan, began: false)
         XCTAssertEqual(m.thumbnailSide, 150)
-        m.pinch(1e300, began: true)
+        _ = m.pinch(1e300, began: true)
         XCTAssertEqual(m.thumbnailSide, 320)
         XCTAssertEqual(m.tilePinch, 0)
-        m.pinch(-1e300, began: true)
+        _ = m.pinch(-1e300, began: true)
         XCTAssertEqual(m.thumbnailSide, 80)
     }
 
@@ -72,12 +72,12 @@ final class PinchTests: XCTestCase {
     /// step doesn't carry over.
     func testANewPinchStartsAfresh() async throws {
         let m = try await grid()
-        m.pinch(0.2, began: true)
+        _ = m.pinch(0.2, began: true)
         XCTAssertEqual(m.thumbnailSide, 150)
-        m.pinch(0.1, began: true)
+        _ = m.pinch(0.1, began: true)
         XCTAssertEqual(m.thumbnailSide, 150, "0.2 of the last pinch is forgotten")
-        m.pinch(-0.2, began: true)
-        m.pinch(-0.1, began: true)
+        _ = m.pinch(-0.2, began: true)
+        _ = m.pinch(-0.1, began: true)
         XCTAssertEqual(m.thumbnailSide, 150)
     }
 
@@ -105,9 +105,9 @@ final class PinchTests: XCTestCase {
         XCTAssertEqual(m.zoom, 1.5, accuracy: 0.0001)
         XCTAssertTrue(m.pinch(1, began: false))
         XCTAssertEqual(m.zoom, 3, accuracy: 0.0001, "each event multiplies")
-        for _ in 0..<20 { m.pinch(0.5, began: false) }
+        for _ in 0..<20 { _ = m.pinch(0.5, began: false) }
         XCTAssertEqual(m.zoom, 8, accuracy: 0.0001, "no more than 800 %")
-        for _ in 0..<40 { m.pinch(-0.5, began: false) }
+        for _ in 0..<40 { _ = m.pinch(-0.5, began: false) }
         XCTAssertEqual(m.zoom, 1, accuracy: 0.0001, "no less than fit")
         XCTAssertEqual(m.thumbnailSide, 150, "the tiles stay")
 

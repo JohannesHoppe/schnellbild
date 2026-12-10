@@ -570,7 +570,7 @@ final class GlobeSurfaceTests: XCTestCase {
         window.contentView = first
         other.contentView = second
         wait(30) { first.renderer != nil && second.renderer != nil }
-        weak var made = first.renderer
+        weak let made = first.renderer
         XCTAssertNotNil(made)
         XCTAssertTrue(first.renderer === second.renderer, "one renderer per map")
 

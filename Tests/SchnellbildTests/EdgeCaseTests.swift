@@ -369,7 +369,7 @@ final class DropZoneTests: XCTestCase {
 final class MediaDataTests: XCTestCase {
     func testFIFOsNamedLikePicturesNeitherWaitNorStarveOtherWork() throws {
         let tree = try TempTree(self)
-        let fifos = try ["a.svg", "b.qoi", "c.bay", "d.eps", "e.png"].map { name -> URL in
+        let fifos = ["a.svg", "b.qoi", "c.bay", "d.eps", "e.png"].map { name -> URL in
             let url = tree.root.appendingPathComponent(name)
             XCTAssertEqual(mkfifo(url.path, 0o600), 0)
             return url
@@ -412,7 +412,7 @@ final class MediaDataTests: XCTestCase {
     /// first bytes, VLC's thumbnail, the archive index, the box reader.
     func testFIFOsNamedLikeVideosAndArchivesAreRefusedAtOnce() throws {
         let tree = try TempTree(self)
-        let fifos = try ["clip.mp4", "clip.mkv", "Photos.zip", "Comic.rar", "figure.eps", "plain"].map { name -> URL in
+        let fifos = ["clip.mp4", "clip.mkv", "Photos.zip", "Comic.rar", "figure.eps", "plain"].map { name -> URL in
             let url = tree.root.appendingPathComponent(name)
             XCTAssertEqual(mkfifo(url.path, 0o600), 0)
             return url
