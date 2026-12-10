@@ -462,6 +462,7 @@
 "Coordinates" = "좌표";
 "Altitude" = "고도";
 "Height above ellipsoid" = "타원체고";
+"Height above take-off point" = "이륙 지점 기준 높이";
 "Direction" = "촬영 방향";
 "Colour Space" = "색 공간";
 "Frames" = "프레임";

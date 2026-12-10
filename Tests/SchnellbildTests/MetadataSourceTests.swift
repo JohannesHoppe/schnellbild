@@ -243,6 +243,8 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertEqual(place.source, .djiLog("dji_0001.srt"))
         assertPlace(place.location.point, 52.5200, 13.4050)
         XCTAssertEqual(place.source.placeText, String(localized: "From DJI flight log dji_0001.srt"))
+        XCTAssertNil(place.location.altitude, "BAROMETER is no altitude")
+        XCTAssertEqual(place.location.heightOverTakeOff, 30, "BAROMETER: the height over the take-off point")
         let time = try XCTUnwrap(facts.time)
         XCTAssertEqual(time.source, .djiLog("dji_0001.srt"), "the log's clock before the movie header's")
         XCTAssertTrue(time.isCameraClock)
@@ -552,6 +554,9 @@ final class MetadataSourceTests: XCTestCase {
         // GoPro's GPS5: the height above the WGS 84 ellipsoid, named so
         let ellipsoidal = InspectorView.locationRows(MediaLocation(point: point, altitude: 12, altitudeReference: .ellipsoid))
         XCTAssertEqual(ellipsoidal.map(\.label), [String(localized: "Coordinates"), String(localized: "Height above ellipsoid")])
+        // A DJI flight log's height over the take-off point: a row of its own after the altitude
+        let drone = InspectorView.locationRows(MediaLocation(point: point, altitude: 120, heightOverTakeOff: 45.6))
+        XCTAssertEqual(drone.map(\.label), [String(localized: "Coordinates"), String(localized: "Altitude"), String(localized: "Height above take-off point")])
         XCTAssertNil(MetadataSource.file.timeText, "the file's own date needs no note")
     }
 

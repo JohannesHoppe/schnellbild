@@ -571,7 +571,10 @@ enum CaptureReader {
                              accuracy: fix.dilution.map(PlaceAccuracy.dilution))
             },
             rest.dji?.first.flatMap { record in
-                record.point.map { CapturePlace(location: MediaLocation(point: $0, altitude: record.altitude), source: .djiLog(djiName)) }
+                record.point.map {
+                    CapturePlace(location: MediaLocation(point: $0, altitude: record.altitude, heightOverTakeOff: record.height),
+                                 source: .djiLog(djiName))
+                }
             },
             rest.clip?.location.map { CapturePlace(location: $0, source: .sidecar(clipName)) },
             rest.xmp?.location.map { CapturePlace(location: $0, source: .embeddedXMP, accuracy: rest.xmp?.accuracy.map(PlaceAccuracy.metres)) },

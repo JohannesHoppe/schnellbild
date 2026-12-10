@@ -438,10 +438,11 @@ private final class ClipCollector: NSObject, XMLParserDelegate {
 /// are satellites, the Matrice 300's "M" a precision: neither is an
 /// altitude); `RTK(…)` in a block without `GPS(…)`, read as `GPS(…)`; a log
 /// whose `[latitude …] [longtitude …]` are radians (`seemsRadians`); an ISO
-/// date line `2022-06-21T16:06:17.000Z`, UTC. `BAROMETER`, `Hb` and `H` are
-/// heights over the take-off point (the parser's samples: 0.3 m at the start
-/// and 0.0 m after landing at HOME, −1.7 m, 45.6 m where the ground lies
-/// 370 m above sea level): not the altitude above sea level, not read.
+/// date line `2022-06-21T16:06:17.000Z`, UTC. `BAROMETER`, `Hb`, `H` and
+/// `rel_alt` are heights over the take-off point (the parser's samples: 0.3 m
+/// at the start and 0.0 m after landing at HOME, −1.7 m, 45.6 m where the
+/// ground lies 370 m above sea level; a Mavic 3's `rel_alt` 2.801 m below its
+/// `abs_alt` in each of its 12 318 blocks): `height`, not the altitude.
 /// The clock is the drone's local time, with no offset, except the ISO form.
 /// Zeros mean no fix.
 enum DJIFlightLog {
@@ -452,6 +453,8 @@ enum DJIFlightLog {
     struct Record: Equatable, Sendable {
         var point: GeoPoint?
         var altitude: Double?
+        /// Metres over the take-off point.
+        var height: Double?
         var clock: ClockReading?
     }
 
@@ -516,10 +519,12 @@ enum DJIFlightLog {
             "longitude": #"\[\s*(longt?itude)\s*:\s*"# + n,
             "altitude": #"\[\s*altitude\s*:\s*"# + n,
             "absolute": #"abs_alt\s*:\s*"# + n,
+            // `BAROMETER:1.9`, `BAROMETER:0.3M`, `Hb:1.9`, `H 45.60m` (not `H.S`), `rel_alt: 2.4`
+            "height": #"(?:\bBAROMETER\s*:\s*|\bHb\s*:\s*|\bH\s+|\brel_alt\s*:\s*)"# + #"(-?\d+(?:\.\d+)?)(?![\deE.])"#,
         ]
         // "GPS(…,0.0M)" (Matrice 300) and "GPS(…,17m)" differ only in case;
         // DJI_SRT_Parser's keys GPS and RTK are compared with their case
-        let caseSensitive: Set<String> = ["gps", "gpsName", "rtk", "isoDate"]
+        let caseSensitive: Set<String> = ["gps", "gpsName", "rtk", "isoDate", "height"]
         var compiled: [String: NSRegularExpression] = [:]
         for (name, source) in sources {
             let options: NSRegularExpression.Options = caseSensitive.contains(name) ? [] : [.caseInsensitive]
@@ -620,10 +625,12 @@ enum DJIFlightLog {
         }
         if let lat, let lon, !(lat == 0 && lon == 0), let point = GeoPoint(latitude: lat, longitude: lon) {
             record.point = point
+            record.height = groups("height")?[0].flatMap(Double.init)
         } else {
             record.altitude = nil
         }
         if let altitude = record.altitude, !(altitude.isFinite && abs(altitude) < 100_000) { record.altitude = nil }
+        if let height = record.height, !(height.isFinite && abs(height) < 100_000) { record.height = nil }
         return record
     }
 }

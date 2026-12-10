@@ -462,6 +462,7 @@
 "Coordinates" = "座標";
 "Altitude" = "高度";
 "Height above ellipsoid" = "楕円体高";
+"Height above take-off point" = "離陸地点からの高さ";
 "Direction" = "方角";
 "Colour Space" = "色空間";
 "Frames" = "フレーム";

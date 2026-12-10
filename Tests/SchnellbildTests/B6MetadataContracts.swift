@@ -660,17 +660,27 @@ private extension B6Contracts {
             }
         })
         rows.append(Contract("B6-57", variants: ["phantom", "oldfirmware", "mini", "m300"]) { variant in
-            // Satellites and the M300's precision are no altitude; BAROMETER, Hb and H (over the take-off point) not taken
+            // Satellites and the M300's precision are no altitude; BAROMETER, Hb and H are heights over the take-off point
             try expect(try djiLog(variant).first?.altitude == nil, "no altitude from the third value's satellites or precision")
             // DJI_SRT_Parser's sample files (Metadata/sample-dji-*): heights over the take-off point, no altitude
-            let files: [String: [String]] = ["phantom": ["sample-dji-mavicpro.SRT"], "oldfirmware": ["sample-dji-oldformat.SRT"],
-                                             "mini": ["sample-dji-p4p.SRT", "sample-dji-mavicmini.SRT"], "m300": ["sample-dji-m300.srt"]]
-            for name in files[variant] ?? [] {
+            let files: [String: [(String, Double)]] = ["phantom": [("sample-dji-mavicpro.SRT", 1.9)], "oldfirmware": [("sample-dji-oldformat.SRT", 1.9)],
+                                                       "mini": [("sample-dji-p4p.SRT", 45.6), ("sample-dji-mavicmini.SRT", 200.7)],
+                                                       "m300": [("sample-dji-m300.srt", 0.3)]]
+            for (name, height) in files[variant] ?? [] {
                 let data = try Data(contentsOf: try Make.fixture(name))
                 guard let log = DJIFlightLog.read(data) else { throw ContractViolation(description: "\(name): no log") }
                 try expect(log.first?.point != nil, "\(name): a place")
                 try expect(log.first?.altitude == nil, "\(name): no altitude")
                 try expect(log.track.allSatisfy { $0.altitude == nil }, "\(name): none along the track")
+                try expect(log.first?.height, height, "\(name): the first fix's height over the take-off point")
+                try expect(log.track.allSatisfy { $0.height != nil }, "\(name): a height along the whole track")
+            }
+            if variant == "mini" {
+                // A Mavic 3's rel_alt beside its abs_alt: the height and the altitude
+                let block = "1\n2022-08-07 13:40:40,774,808\n[latitude: 41.42] [longitude: 2.23] [rel_alt: 2.400 abs_alt: 120.401]\n"
+                let record = DJIFlightLog.read(Data(block.utf8))?.first
+                try expect(record?.height, 2.4, "rel_alt")
+                try expect(record?.altitude, 120.401, "abs_alt")
             }
             guard variant != "m300" else { return }
             // interpretItem: a third value ending in "m" is an altitude in metres

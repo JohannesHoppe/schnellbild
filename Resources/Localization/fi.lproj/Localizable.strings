@@ -462,6 +462,7 @@
 "Coordinates" = "Koordinaatit";
 "Altitude" = "Korkeus";
 "Height above ellipsoid" = "Korkeus ellipsoidista";
+"Height above take-off point" = "Korkeus lähtöpaikasta";
 "Direction" = "Kuvaussuunta";
 "Colour Space" = "Väriavaruus";
 "Frames" = "Ruudut";

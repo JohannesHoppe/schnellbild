@@ -436,6 +436,9 @@ struct MediaLocation: Equatable, Sendable {
     var direction: Double?
     var trueNorth = true
     var altitudeReference = AltitudeReference.seaLevel
+    /// Metres above the point the drone took off from (DJI's flight log):
+    /// a height of its own, beside an altitude.
+    var heightOverTakeOff: Double?
 
     /// What an altitude is measured from.
     enum AltitudeReference: Sendable {

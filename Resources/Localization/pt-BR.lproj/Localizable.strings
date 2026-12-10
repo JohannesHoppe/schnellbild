@@ -462,6 +462,7 @@
 "Coordinates" = "Coordenadas";
 "Altitude" = "Altitude";
 "Height above ellipsoid" = "Altura elipsoidal";
+"Height above take-off point" = "Altura acima do ponto de decolagem";
 "Direction" = "Direção";
 "Colour Space" = "Espaço de cor";
 "Frames" = "Quadros";

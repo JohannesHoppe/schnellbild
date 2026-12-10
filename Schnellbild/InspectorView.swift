@@ -194,10 +194,15 @@ struct InspectorView: View {
         if let accuracy = report?.placeAccuracy {
             rows.append(InfoRow(label: String(localized: "Accuracy"), value: accuracy.text))
         }
-        if let altitude = location.altitude {
-            let metres = Measurement(value: altitude, unit: UnitLength.meters)
+        func metres(_ value: Double) -> String {
+            Measurement(value: value, unit: UnitLength.meters)
                 .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
-            rows.append(InfoRow(label: location.altitudeLabel, value: metres))
+        }
+        if let altitude = location.altitude {
+            rows.append(InfoRow(label: location.altitudeLabel, value: metres(altitude)))
+        }
+        if let height = location.heightOverTakeOff {
+            rows.append(InfoRow(label: String(localized: "Height above take-off point"), value: metres(height)))
         }
         if let direction = location.direction {
             let degrees = Int(direction.rounded()) % 360

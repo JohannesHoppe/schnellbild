@@ -462,6 +462,7 @@
 "Coordinates" = "Koordinater";
 "Altitude" = "Høyde";
 "Height above ellipsoid" = "Høyde over ellipsoiden";
+"Height above take-off point" = "Høyde over startstedet";
 "Direction" = "Kompassretning";
 "Colour Space" = "Fargerom";
 "Frames" = "Bilder";

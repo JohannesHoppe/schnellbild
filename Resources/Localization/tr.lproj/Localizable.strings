@@ -462,6 +462,7 @@
 "Coordinates" = "Koordinatlar";
 "Altitude" = "Yükseklik";
 "Height above ellipsoid" = "Elipsoit yüksekliği";
+"Height above take-off point" = "Kalkış noktasına göre yükseklik";
 "Direction" = "Bakış yönü";
 "Colour Space" = "Renk alanı";
 "Frames" = "Kareler";
