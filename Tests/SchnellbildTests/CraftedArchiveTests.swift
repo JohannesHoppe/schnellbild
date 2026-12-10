@@ -410,7 +410,7 @@ final class CraftedArchiveTests: XCTestCase {
     }
 
     /// A stored ZIP with names given as raw bytes, without the UTF-8 flag.
-    private static func zip(_ entries: [(name: Data, data: Data)]) -> Data {
+    static func zip(_ entries: [(name: Data, data: Data)]) -> Data {
         func le16(_ v: Int) -> Data { withUnsafeBytes(of: UInt16(v).littleEndian) { Data($0) } }
         var out = Data(), central = Data()
         for (name, data) in entries {
