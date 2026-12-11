@@ -91,14 +91,14 @@
   "featuresMore": "Und noch viel mehr Funktionen: alle Details auf GitHub",
   "features": [
     {
+      "title": "Viele Fotos und Videos schnell sichten",
+      "text": "<p><kbd>S</kbd> startet die Diashow des Ordners mit allen Unterordnern und Archiven, Fotos und Videos in einem Durchgang. Sie spielt auch Suchergebnisse oder einen Ordner, den du aufs Fenster ziehst. <kbd>◀</kbd> / <kbd>▶</kbd> blättern vor und zurück, die Leertaste hält an.</p><ul><li>In einem Video springt <kbd>▶</kbd> ein Zehntel weiter. Der letzte Schritt hält bei 99 %, damit du siehst, wie es endet; ein weiteres <kbd>▶</kbd> geht zum nächsten Bild oder Video</li><li>Ein Foto oder Video, das weg soll? <kbd>⌘</kbd> + <kbd>⌫</kbd> oder <kbd>F8</kbd> legt es nach einer Rückfrage in den Papierkorb, und die Diashow läuft weiter. <kbd>⌘</kbd> + <kbd>Z</kbd> holt es zurück</li><li>Was die Diashow spielt, ist die Playlist: <kbd>P</kbd> öffnet sie zum Umsortieren und Aussortieren</li></ul>",
+      "alt": "Die Diashow mit offener Playlist"
+    },
+    {
       "title": "Groß ansehen, mit den Tasten blättern",
       "text": "<p>Die Leertaste öffnet ein Bild so groß, wie das Fenster erlaubt, <kbd>◀</kbd> / <kbd>▶</kbd> blättern durch den Ordner. Zoomen mit dem Trackpad oder <kbd>+</kbd> / <kbd>−</kbd>, drehen mit <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, Vollbild mit <kbd>F</kbd>. Dazu {fmt:gif} mit seinen Animationen, {fmt:svg} und {fmt:pdf} Seite für Seite (<a href=\"{formats}\">alle Formate</a>).</p>",
       "alt": "Ein Foto in der Vollansicht"
-    },
-    {
-      "title": "Viele Fotos und Videos schnell sichten",
-      "text": "<p><kbd>S</kbd> startet die Diashow des Ordners mit allen Unterordnern und Archiven, Fotos und Videos in einem Durchgang. Sie spielt auch Suchergebnisse oder einen Ordner, den du aufs Fenster ziehst. <kbd>◀</kbd> / <kbd>▶</kbd> blättern vor und zurück, die Leertaste hält an.</p><ul><li>In einem Video springt <kbd>▶</kbd> ein Zehntel weiter. Der letzte Schritt hält bei 99 %, damit du siehst, wie es endet; ein weiteres <kbd>▶</kbd> geht zum nächsten Bild oder Video</li><li>Ein Foto oder Video, das weg soll? <kbd>⌘</kbd> + <kbd>⌫</kbd> legt es nach einer Rückfrage in den Papierkorb, und die Diashow läuft weiter. <kbd>⌘</kbd> + <kbd>Z</kbd> holt es zurück</li><li>Was die Diashow spielt, ist die Playlist: <kbd>P</kbd> öffnet sie zum Umsortieren und Aussortieren</li></ul>",
-      "alt": "Die Diashow mit offener Playlist"
     },
     {
       "title": "Deine Fotos auf der Karte und dem Globus",

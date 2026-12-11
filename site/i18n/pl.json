@@ -91,14 +91,14 @@
   "featuresMore": "I wiele innych funkcji: wszystkie szczegóły na GitHubie",
   "features": [
     {
+      "title": "Szybka selekcja wielu zdjęć i filmów",
+      "text": "<p><kbd>S</kbd> uruchamia pokaz slajdów folderu ze wszystkimi podfolderami i archiwami, zdjęcia i filmy za jednym razem. Odtwarza też wyniki wyszukiwania albo folder przeciągnięty na okno. <kbd>◀</kbd> / <kbd>▶</kbd> przechodzą do przodu i wstecz, spacja wstrzymuje.</p><ul><li>W filmie <kbd>▶</kbd> przeskakuje o jedną dziesiątą. Ostatni krok zatrzymuje się na 99 %, żeby było widać koniec; następne <kbd>▶</kbd> przechodzi do kolejnej pozycji</li><li>Zdjęcie albo film do wyrzucenia? <kbd>⌘</kbd> + <kbd>⌫</kbd> lub <kbd>F8</kbd> przenosi je do kosza po pytaniu, a pokaz trwa dalej. <kbd>⌘</kbd> + <kbd>Z</kbd> je przywraca</li><li>To, co odtwarza pokaz slajdów, jest playlistą: <kbd>P</kbd> otwiera ją, by zmienić kolejność i odsiać zbędne pozycje</li></ul>",
+      "alt": "Pokaz slajdów z otwartą playlistą"
+    },
+    {
       "title": "Duży podgląd, przewijanie klawiszami",
       "text": "<p>Spacja otwiera obraz tak duży, jak pozwala okno, a <kbd>◀</kbd> / <kbd>▶</kbd> przewijają folder. Powiększaj gładzikiem lub klawiszami <kbd>+</kbd> / <kbd>−</kbd>, obracaj <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, pełny ekran włączysz klawiszem <kbd>F</kbd>. Także {fmt:gif} z animacjami, {fmt:svg} i {fmt:pdf} strona po stronie (<a href=\"{formats}\">wszystkie formaty</a>).</p>",
       "alt": "Zdjęcie w pełnym widoku"
-    },
-    {
-      "title": "Szybka selekcja wielu zdjęć i filmów",
-      "text": "<p><kbd>S</kbd> uruchamia pokaz slajdów folderu ze wszystkimi podfolderami i archiwami, zdjęcia i filmy za jednym razem. Odtwarza też wyniki wyszukiwania albo folder przeciągnięty na okno. <kbd>◀</kbd> / <kbd>▶</kbd> przechodzą do przodu i wstecz, spacja wstrzymuje.</p><ul><li>W filmie <kbd>▶</kbd> przeskakuje o jedną dziesiątą. Ostatni krok zatrzymuje się na 99 %, żeby było widać koniec; następne <kbd>▶</kbd> przechodzi do kolejnej pozycji</li><li>Zdjęcie albo film do wyrzucenia? <kbd>⌘</kbd> + <kbd>⌫</kbd> przenosi je do kosza po pytaniu, a pokaz trwa dalej. <kbd>⌘</kbd> + <kbd>Z</kbd> je przywraca</li><li>To, co odtwarza pokaz slajdów, jest playlistą: <kbd>P</kbd> otwiera ją, by zmienić kolejność i odsiać zbędne pozycje</li></ul>",
-      "alt": "Pokaz slajdów z otwartą playlistą"
     },
     {
       "title": "Twoje zdjęcia na mapie i na globusie",

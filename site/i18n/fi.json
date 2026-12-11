@@ -91,14 +91,14 @@
   "featuresMore": "Ja paljon muita ominaisuuksia: kaikki yksityiskohdat GitHubissa",
   "features": [
     {
+      "title": "Käy nopeasti läpi paljon kuvia ja videoita",
+      "text": "<p><kbd>S</kbd> käynnistää kansion diaesityksen kaikkine alikansioineen ja arkistoineen, kuvat ja videot samalla kertaa. Se toistaa myös hakutulokset tai kansion, jonka vedät ikkunaan. <kbd>◀</kbd> / <kbd>▶</kbd> siirtyvät eteen ja taakse, välilyönti pysäyttää.</p><ul><li>Videossa <kbd>▶</kbd> hyppää kymmenesosan eteenpäin. Viimeinen hyppy pysähtyy 99 prosenttiin, jotta näet lopun; seuraava <kbd>▶</kbd> siirtyy seuraavaan kohteeseen</li><li>Kuva tai video, jota et halua? <kbd>⌘</kbd> + <kbd>⌫</kbd> tai <kbd>F8</kbd> siirtää sen kysymyksen jälkeen roskakoriin, ja diaesitys jatkuu. <kbd>⌘</kbd> + <kbd>Z</kbd> tuo sen takaisin</li><li>Mitä diaesitys toistaa, se on soittolista: <kbd>P</kbd> avaa sen, ja voit järjestää kohteita uudelleen ja karsia niitä listalta</li></ul>",
+      "alt": "Diaesitys, soittolista auki"
+    },
+    {
       "title": "Katso isona, selaa näppäimillä",
       "text": "<p>Välilyönti avaa kuvan niin isona kuin ikkuna sallii, <kbd>◀</kbd> / <kbd>▶</kbd> selaavat kansiota. Lähennä ohjauslevyllä tai näppäimillä <kbd>+</kbd> / <kbd>−</kbd>, käännä <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, koko näyttö näppäimellä <kbd>F</kbd>. Myös {fmt:gif} animaatioineen, {fmt:svg} ja {fmt:pdf} sivu kerrallaan (<a href=\"{formats}\">kaikki formaatit</a>).</p>",
       "alt": "Kuva koko näkymässä"
-    },
-    {
-      "title": "Käy nopeasti läpi paljon kuvia ja videoita",
-      "text": "<p><kbd>S</kbd> käynnistää kansion diaesityksen kaikkine alikansioineen ja arkistoineen, kuvat ja videot samalla kertaa. Se toistaa myös hakutulokset tai kansion, jonka vedät ikkunaan. <kbd>◀</kbd> / <kbd>▶</kbd> siirtyvät eteen ja taakse, välilyönti pysäyttää.</p><ul><li>Videossa <kbd>▶</kbd> hyppää kymmenesosan eteenpäin. Viimeinen hyppy pysähtyy 99 prosenttiin, jotta näet lopun; seuraava <kbd>▶</kbd> siirtyy seuraavaan kohteeseen</li><li>Kuva tai video, jota et halua? <kbd>⌘</kbd> + <kbd>⌫</kbd> siirtää sen kysymyksen jälkeen roskakoriin, ja diaesitys jatkuu. <kbd>⌘</kbd> + <kbd>Z</kbd> tuo sen takaisin</li><li>Mitä diaesitys toistaa, se on soittolista: <kbd>P</kbd> avaa sen, ja voit järjestää kohteita uudelleen ja karsia niitä listalta</li></ul>",
-      "alt": "Diaesitys, soittolista auki"
     },
     {
       "title": "Kuvasi kartalla ja maapallolla",

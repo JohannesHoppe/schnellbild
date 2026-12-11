@@ -91,14 +91,14 @@
   "featuresMore": "E muitos outros recursos: todos os detalhes no GitHub",
   "features": [
     {
+      "title": "Revise muitas fotos e vídeos em pouco tempo",
+      "text": "<p><kbd>S</kbd> inicia a apresentação da pasta com todas as subpastas e arquivos compactados, fotos e vídeos de uma vez. Ela também mostra os resultados de uma busca ou uma pasta que você arrasta para a janela. <kbd>◀</kbd> / <kbd>▶</kbd> avançam e voltam, a barra de espaço pausa.</p><ul><li>Num vídeo, <kbd>▶</kbd> pula um décimo. O último pulo para em 99 % para você ver o final; o próximo <kbd>▶</kbd> passa para o item seguinte</li><li>Uma foto ou um vídeo que não presta? <kbd>⌘</kbd> + <kbd>⌫</kbd> ou <kbd>F8</kbd> manda para o Lixo depois de perguntar, e a apresentação continua. <kbd>⌘</kbd> + <kbd>Z</kbd> traz de volta</li><li>O que a apresentação mostra é a playlist: <kbd>P</kbd> abre a lista para mudar a ordem e tirar o que sobra</li></ul>",
+      "alt": "A apresentação com a playlist aberta"
+    },
+    {
       "title": "Veja em tamanho grande, navegue pelas teclas",
       "text": "<p>A barra de espaço abre uma imagem tão grande quanto a janela permite, e <kbd>◀</kbd> / <kbd>▶</kbd> percorrem a pasta. Amplie com o trackpad ou com <kbd>+</kbd> / <kbd>−</kbd>, gire com <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, tela cheia com <kbd>F</kbd>. Também {fmt:gif} com as animações, {fmt:svg} e {fmt:pdf} página por página (<a href=\"{formats}\">todos os formatos</a>).</p>",
       "alt": "Uma foto na visualização completa"
-    },
-    {
-      "title": "Revise muitas fotos e vídeos em pouco tempo",
-      "text": "<p><kbd>S</kbd> inicia a apresentação da pasta com todas as subpastas e arquivos compactados, fotos e vídeos de uma vez. Ela também mostra os resultados de uma busca ou uma pasta que você arrasta para a janela. <kbd>◀</kbd> / <kbd>▶</kbd> avançam e voltam, a barra de espaço pausa.</p><ul><li>Num vídeo, <kbd>▶</kbd> pula um décimo. O último pulo para em 99 % para você ver o final; o próximo <kbd>▶</kbd> passa para o item seguinte</li><li>Uma foto ou um vídeo que não presta? <kbd>⌘</kbd> + <kbd>⌫</kbd> manda para o Lixo depois de perguntar, e a apresentação continua. <kbd>⌘</kbd> + <kbd>Z</kbd> traz de volta</li><li>O que a apresentação mostra é a playlist: <kbd>P</kbd> abre a lista para mudar a ordem e tirar o que sobra</li></ul>",
-      "alt": "A apresentação com a playlist aberta"
     },
     {
       "title": "Suas fotos no mapa e no globo",

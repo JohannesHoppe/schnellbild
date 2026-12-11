@@ -91,14 +91,14 @@
   "featuresMore": "Og mange flere funksjoner: alle detaljer på GitHub",
   "features": [
     {
+      "title": "Gå raskt gjennom mange bilder og videoer",
+      "text": "<p><kbd>S</kbd> starter lysbildefremvisningen av mappen med alle undermapper og arkiver, bilder og videoer i én runde. Den spiller også av søkeresultater eller en mappe du drar inn i vinduet. <kbd>◀</kbd> / <kbd>▶</kbd> går frem og tilbake, mellomrom setter på pause.</p><ul><li>I en video hopper <kbd>▶</kbd> en tidel fremover. Det siste hoppet stopper på 99 %, så du ser slutten; neste <kbd>▶</kbd> går videre til neste element</li><li>Et bilde eller en video som skal bort? <kbd>⌘</kbd> + <kbd>⌫</kbd> eller <kbd>F8</kbd> flytter det til papirkurven etter et spørsmål, og fremvisningen fortsetter. <kbd>⌘</kbd> + <kbd>Z</kbd> henter det tilbake</li><li>Det lysbildefremvisningen spiller av, er spillelisten: <kbd>P</kbd> åpner den, så du kan endre rekkefølgen og sortere ut</li></ul>",
+      "alt": "Lysbildefremvisningen med spillelisten åpen"
+    },
+    {
       "title": "Se bildet stort, bla med tastene",
       "text": "<p>Mellomrom åpner et bilde så stort som vinduet tillater, <kbd>◀</kbd> / <kbd>▶</kbd> blar gjennom mappen. Zoom med styreflaten eller <kbd>+</kbd> / <kbd>−</kbd>, roter med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, fullskjerm med <kbd>F</kbd>. Også {fmt:gif} med animasjoner, {fmt:svg} og {fmt:pdf} side for side (<a href=\"{formats}\">alle formater</a>).</p>",
       "alt": "Et bilde i full visning"
-    },
-    {
-      "title": "Gå raskt gjennom mange bilder og videoer",
-      "text": "<p><kbd>S</kbd> starter lysbildefremvisningen av mappen med alle undermapper og arkiver, bilder og videoer i én runde. Den spiller også av søkeresultater eller en mappe du drar inn i vinduet. <kbd>◀</kbd> / <kbd>▶</kbd> går frem og tilbake, mellomrom setter på pause.</p><ul><li>I en video hopper <kbd>▶</kbd> en tidel fremover. Det siste hoppet stopper på 99 %, så du ser slutten; neste <kbd>▶</kbd> går videre til neste element</li><li>Et bilde eller en video som skal bort? <kbd>⌘</kbd> + <kbd>⌫</kbd> flytter det til papirkurven etter et spørsmål, og fremvisningen fortsetter. <kbd>⌘</kbd> + <kbd>Z</kbd> henter det tilbake</li><li>Det lysbildefremvisningen spiller av, er spillelisten: <kbd>P</kbd> åpner den, så du kan endre rekkefølgen og sortere ut</li></ul>",
-      "alt": "Lysbildefremvisningen med spillelisten åpen"
     },
     {
       "title": "Bildene dine på kartet og globusen",

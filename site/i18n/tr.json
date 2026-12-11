@@ -91,14 +91,14 @@
   "featuresMore": "Ve çok daha fazla özellik: tüm ayrıntılar GitHub'da",
   "features": [
     {
+      "title": "Çok sayıda fotoğraf ve videoyu hızla ayıklayın",
+      "text": "<p><kbd>S</kbd> klasörün slayt gösterisini başlatır: tüm alt klasörler ve arşivlerle, fotoğraf ve videolar tek seferde. Arama sonuçlarını ya da pencereye sürüklediğiniz bir klasörü de oynatır. <kbd>◀</kbd> / <kbd>▶</kbd> ileri ve geri gider, boşluk tuşu duraklatır.</p><ul><li>Bir videoda <kbd>▶</kbd> onda bir ileri atlar. Son adım %99’da durur, böylece sonunu görürsünüz; bir sonraki <kbd>▶</kbd> sıradaki öğeye geçer</li><li>Silinecek bir fotoğraf ya da video mu var? <kbd>⌘</kbd> + <kbd>⌫</kbd> veya <kbd>F8</kbd> sorduktan sonra onu Çöp Sepeti’ne taşır ve gösteri devam eder. <kbd>⌘</kbd> + <kbd>Z</kbd> geri getirir</li><li>Slayt gösterisinin oynattığı her şey oynatma listesidir: <kbd>P</kbd> ile açıp sırasını değiştirebilir, istemediğiniz öğeleri listeden çıkarabilirsiniz</li></ul>",
+      "alt": "Oynatma listesi açık slayt gösterisi"
+    },
+    {
       "title": "Büyük görüntüleyin, tuşlarla gezinin",
       "text": "<p>Boşluk tuşu bir resmi pencerenin izin verdiği kadar büyük açar, <kbd>◀</kbd> / <kbd>▶</kbd> klasörde gezinir. İzleme dörtgeniyle veya <kbd>+</kbd> / <kbd>−</kbd> ile yakınlaştırın, <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd> ile döndürün, <kbd>F</kbd> ile tam ekran. Animasyonlarıyla {fmt:gif}, {fmt:svg} ve sayfa sayfa {fmt:pdf} de dahil (<a href=\"{formats}\">tüm formatlar</a>).</p>",
       "alt": "Büyük görünümde bir fotoğraf"
-    },
-    {
-      "title": "Çok sayıda fotoğraf ve videoyu hızla ayıklayın",
-      "text": "<p><kbd>S</kbd> klasörün slayt gösterisini başlatır: tüm alt klasörler ve arşivlerle, fotoğraf ve videolar tek seferde. Arama sonuçlarını ya da pencereye sürüklediğiniz bir klasörü de oynatır. <kbd>◀</kbd> / <kbd>▶</kbd> ileri ve geri gider, boşluk tuşu duraklatır.</p><ul><li>Bir videoda <kbd>▶</kbd> onda bir ileri atlar. Son adım %99’da durur, böylece sonunu görürsünüz; bir sonraki <kbd>▶</kbd> sıradaki öğeye geçer</li><li>Silinecek bir fotoğraf ya da video mu var? <kbd>⌘</kbd> + <kbd>⌫</kbd> sorduktan sonra onu Çöp Sepeti’ne taşır ve gösteri devam eder. <kbd>⌘</kbd> + <kbd>Z</kbd> geri getirir</li><li>Slayt gösterisinin oynattığı her şey oynatma listesidir: <kbd>P</kbd> ile açıp sırasını değiştirebilir, istemediğiniz öğeleri listeden çıkarabilirsiniz</li></ul>",
-      "alt": "Oynatma listesi açık slayt gösterisi"
     },
     {
       "title": "Fotoğraflarınız haritada ve küre üzerinde",

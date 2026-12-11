@@ -91,14 +91,14 @@
   "featuresMore": "And many more features: every last detail is on GitHub",
   "features": [
     {
+      "title": "Sift through lots of photos and videos",
+      "text": "<p><kbd>S</kbd> starts the slideshow of the folder with all its subfolders and archives, photos and videos in one go. It plays search results too, or a folder you drag onto the window. <kbd>◀</kbd> / <kbd>▶</kbd> step back and forth, Space pauses.</p><ul><li>In a video, <kbd>▶</kbd> jumps a tenth ahead. The last step stops at 99 %, so you see how it ends; one more <kbd>▶</kbd> goes on to the next item</li><li>A photo or video you don't want? <kbd>⌘</kbd> + <kbd>⌫</kbd> or <kbd>F8</kbd> moves it to the Trash after asking, and the show goes on. <kbd>⌘</kbd> + <kbd>Z</kbd> brings it back</li><li>Whatever the slideshow plays is the playlist: <kbd>P</kbd> opens it to reorder and weed out</li></ul>",
+      "alt": "The slideshow with its playlist open"
+    },
+    {
       "title": "Look at it large, page with the keys",
       "text": "<p>Space opens a picture as large as the window allows, <kbd>◀</kbd> / <kbd>▶</kbd> page through the folder. Zoom in with the trackpad or <kbd>+</kbd> / <kbd>−</kbd>, turn with <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, full screen with <kbd>F</kbd>. Also {fmt:gif} with its animations, {fmt:svg} and {fmt:pdf} page by page (<a href=\"{formats}\">all formats</a>).</p>",
       "alt": "A photo in the full view"
-    },
-    {
-      "title": "Sift through lots of photos and videos",
-      "text": "<p><kbd>S</kbd> starts the slideshow of the folder with all its subfolders and archives, photos and videos in one go. It plays search results too, or a folder you drag onto the window. <kbd>◀</kbd> / <kbd>▶</kbd> step back and forth, Space pauses.</p><ul><li>In a video, <kbd>▶</kbd> jumps a tenth ahead. The last step stops at 99 %, so you see how it ends; one more <kbd>▶</kbd> goes on to the next item</li><li>A photo or video you don't want? <kbd>⌘</kbd> + <kbd>⌫</kbd> moves it to the Trash after asking, and the show goes on. <kbd>⌘</kbd> + <kbd>Z</kbd> brings it back</li><li>Whatever the slideshow plays is the playlist: <kbd>P</kbd> opens it to reorder and weed out</li></ul>",
-      "alt": "The slideshow with its playlist open"
     },
     {
       "title": "Your photos on the map and the globe",

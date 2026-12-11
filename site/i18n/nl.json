@@ -91,14 +91,14 @@
   "featuresMore": "En nog veel meer functies: alle details op GitHub",
   "features": [
     {
+      "title": "Snel door veel foto’s en video’s gaan",
+      "text": "<p><kbd>S</kbd> start de diavoorstelling van de map met alle submappen en archieven, foto’s en video’s in één keer. Hij speelt ook zoekresultaten af, of een map die je op het venster sleept. <kbd>◀</kbd> / <kbd>▶</kbd> gaan vooruit en terug, de spatiebalk pauzeert.</p><ul><li>In een video springt <kbd>▶</kbd> een tiende vooruit. De laatste stap stopt op 99 %, zodat je het einde ziet; de volgende <kbd>▶</kbd> gaat naar het volgende item</li><li>Een foto of video die weg moet? <kbd>⌘</kbd> + <kbd>⌫</kbd> of <kbd>F8</kbd> zet hem na een vraag in de prullenmand, en de diavoorstelling gaat door. <kbd>⌘</kbd> + <kbd>Z</kbd> haalt hem terug</li><li>Wat de diavoorstelling afspeelt, is de afspeellijst: <kbd>P</kbd> opent hem om de volgorde te veranderen en uit te dunnen</li></ul>",
+      "alt": "De diavoorstelling met de afspeellijst open"
+    },
+    {
       "title": "Groot bekijken, bladeren met de toetsen",
       "text": "<p>De spatiebalk opent een afbeelding zo groot als het venster toelaat, met <kbd>◀</kbd> / <kbd>▶</kbd> blader je door de map. Zoom in met het trackpad of met <kbd>+</kbd> / <kbd>−</kbd>, draai met <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, schermvullend met <kbd>F</kbd>. Ook {fmt:gif} met animaties, {fmt:svg} en {fmt:pdf} pagina voor pagina (<a href=\"{formats}\">alle formaten</a>).</p>",
       "alt": "Een foto in de volledige weergave"
-    },
-    {
-      "title": "Snel door veel foto’s en video’s gaan",
-      "text": "<p><kbd>S</kbd> start de diavoorstelling van de map met alle submappen en archieven, foto’s en video’s in één keer. Hij speelt ook zoekresultaten af, of een map die je op het venster sleept. <kbd>◀</kbd> / <kbd>▶</kbd> gaan vooruit en terug, de spatiebalk pauzeert.</p><ul><li>In een video springt <kbd>▶</kbd> een tiende vooruit. De laatste stap stopt op 99 %, zodat je het einde ziet; de volgende <kbd>▶</kbd> gaat naar het volgende item</li><li>Een foto of video die weg moet? <kbd>⌘</kbd> + <kbd>⌫</kbd> zet hem na een vraag in de prullenmand, en de diavoorstelling gaat door. <kbd>⌘</kbd> + <kbd>Z</kbd> haalt hem terug</li><li>Wat de diavoorstelling afspeelt, is de afspeellijst: <kbd>P</kbd> opent hem om de volgorde te veranderen en uit te dunnen</li></ul>",
-      "alt": "De diavoorstelling met de afspeellijst open"
     },
     {
       "title": "Je foto’s op de kaart en de wereldbol",

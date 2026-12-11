@@ -91,14 +91,14 @@
   "featuresMore": "Och många fler funktioner: alla detaljer på GitHub",
   "features": [
     {
+      "title": "Gallra snabbt bland många bilder och videor",
+      "text": "<p><kbd>S</kbd> startar bildspelet för mappen med alla undermappar och arkiv, bilder och videor i ett svep. Det spelar också sökresultat eller en mapp som du drar till fönstret. <kbd>◀</kbd> / <kbd>▶</kbd> går fram och tillbaka, mellanslag pausar.</p><ul><li>I en video hoppar <kbd>▶</kbd> en tiondel framåt. Det sista hoppet stannar vid 99 %, så att du ser slutet; nästa <kbd>▶</kbd> går vidare till nästa objekt</li><li>En bild eller video som ska bort? <kbd>⌘</kbd> + <kbd>⌫</kbd> eller <kbd>F8</kbd> flyttar den till papperskorgen efter en fråga, och bildspelet fortsätter. <kbd>⌘</kbd> + <kbd>Z</kbd> tar tillbaka den</li><li>Det bildspelet spelar är spellistan: <kbd>P</kbd> öppnar den, så att du kan ändra ordningen och ta bort det som inte ska vara med</li></ul>",
+      "alt": "Bildspelet med spellistan öppen"
+    },
+    {
       "title": "Se bilden stort, bläddra med tangenterna",
       "text": "<p>Mellanslag öppnar en bild så stor som fönstret tillåter, <kbd>◀</kbd> / <kbd>▶</kbd> bläddrar genom mappen. Zooma med styrplattan eller <kbd>+</kbd> / <kbd>−</kbd>, rotera med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, helskärm med <kbd>F</kbd>. Även {fmt:gif} med animationer, {fmt:svg} och {fmt:pdf} sida för sida (<a href=\"{formats}\">alla format</a>).</p>",
       "alt": "Ett foto i helvyn"
-    },
-    {
-      "title": "Gallra snabbt bland många bilder och videor",
-      "text": "<p><kbd>S</kbd> startar bildspelet för mappen med alla undermappar och arkiv, bilder och videor i ett svep. Det spelar också sökresultat eller en mapp som du drar till fönstret. <kbd>◀</kbd> / <kbd>▶</kbd> går fram och tillbaka, mellanslag pausar.</p><ul><li>I en video hoppar <kbd>▶</kbd> en tiondel framåt. Det sista hoppet stannar vid 99 %, så att du ser slutet; nästa <kbd>▶</kbd> går vidare till nästa objekt</li><li>En bild eller video som ska bort? <kbd>⌘</kbd> + <kbd>⌫</kbd> flyttar den till papperskorgen efter en fråga, och bildspelet fortsätter. <kbd>⌘</kbd> + <kbd>Z</kbd> tar tillbaka den</li><li>Det bildspelet spelar är spellistan: <kbd>P</kbd> öppnar den, så att du kan ändra ordningen och ta bort det som inte ska vara med</li></ul>",
-      "alt": "Bildspelet med spellistan öppen"
     },
     {
       "title": "Dina foton på kartan och jordgloben",

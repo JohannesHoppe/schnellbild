@@ -91,14 +91,14 @@
   "featuresMore": "Og mange flere funktioner: alle detaljer på GitHub",
   "features": [
     {
+      "title": "Gå hurtigt mange fotos og videoer igennem",
+      "text": "<p><kbd>S</kbd> starter diasshowet af mappen med alle undermapper og arkiver, fotos og videoer i én omgang. Det afspiller også søgeresultater eller en mappe, du trækker hen på vinduet. <kbd>◀</kbd> / <kbd>▶</kbd> går frem og tilbage, mellemrum sætter på pause.</p><ul><li>I en video springer <kbd>▶</kbd> en tiendedel frem. Det sidste spring stopper ved 99 %, så du ser slutningen; næste <kbd>▶</kbd> går videre til næste element</li><li>Et foto eller en video, der skal væk? <kbd>⌘</kbd> + <kbd>⌫</kbd> eller <kbd>F8</kbd> flytter det til papirkurven efter et spørgsmål, og diasshowet fortsætter. <kbd>⌘</kbd> + <kbd>Z</kbd> henter det tilbage</li><li>Det, diasshowet afspiller, er afspilningslisten: <kbd>P</kbd> åbner den, så du kan ændre rækkefølgen og sortere fra</li></ul>",
+      "alt": "Diasshowet med afspilningslisten åben"
+    },
+    {
       "title": "Se billedet stort, bladr med tasterne",
       "text": "<p>Mellemrum åbner et billede så stort, som vinduet tillader, <kbd>◀</kbd> / <kbd>▶</kbd> blader gennem mappen. Zoom med pegefeltet eller <kbd>+</kbd> / <kbd>−</kbd>, drej med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, fuld skærm med <kbd>F</kbd>. Også {fmt:gif} med animationer, {fmt:svg} og {fmt:pdf} side for side (<a href=\"{formats}\">alle formater</a>).</p>",
       "alt": "Et foto i fuld visning"
-    },
-    {
-      "title": "Gå hurtigt mange fotos og videoer igennem",
-      "text": "<p><kbd>S</kbd> starter diasshowet af mappen med alle undermapper og arkiver, fotos og videoer i én omgang. Det afspiller også søgeresultater eller en mappe, du trækker hen på vinduet. <kbd>◀</kbd> / <kbd>▶</kbd> går frem og tilbage, mellemrum sætter på pause.</p><ul><li>I en video springer <kbd>▶</kbd> en tiendedel frem. Det sidste spring stopper ved 99 %, så du ser slutningen; næste <kbd>▶</kbd> går videre til næste element</li><li>Et foto eller en video, der skal væk? <kbd>⌘</kbd> + <kbd>⌫</kbd> flytter det til papirkurven efter et spørgsmål, og diasshowet fortsætter. <kbd>⌘</kbd> + <kbd>Z</kbd> henter det tilbage</li><li>Det, diasshowet afspiller, er afspilningslisten: <kbd>P</kbd> åbner den, så du kan ændre rækkefølgen og sortere fra</li></ul>",
-      "alt": "Diasshowet med afspilningslisten åben"
     },
     {
       "title": "Dine fotos på kortet og globussen",

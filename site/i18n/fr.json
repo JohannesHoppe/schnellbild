@@ -91,14 +91,14 @@
   "featuresMore": "Et bien d’autres fonctions : tous les détails sur GitHub",
   "features": [
     {
+      "title": "Faire vite le tri dans vos photos et vidéos",
+      "text": "<p><kbd>S</kbd> lance le diaporama du dossier avec tous ses sous-dossiers et archives, photos et vidéos d’un seul coup. Il lit aussi les résultats d’une recherche, ou un dossier que vous glissez sur la fenêtre. <kbd>◀</kbd> / <kbd>▶</kbd> avancent et reculent, la barre d’espace met en pause.</p><ul><li>Dans une vidéo, <kbd>▶</kbd> saute d’un dixième. Le dernier saut s’arrête à 99 % pour que vous voyiez la fin ; le <kbd>▶</kbd> suivant passe à l’élément suivant</li><li>Une photo ou une vidéo à jeter ? <kbd>⌘</kbd> + <kbd>⌫</kbd> ou <kbd>F8</kbd> la met à la corbeille après confirmation, et le diaporama continue. <kbd>⌘</kbd> + <kbd>Z</kbd> la récupère</li><li>Ce que lit le diaporama, c’est la liste de lecture : <kbd>P</kbd> l’ouvre pour changer l’ordre et retirer des éléments</li></ul>",
+      "alt": "Le diaporama avec sa liste de lecture ouverte"
+    },
+    {
       "title": "En grand, au clavier",
       "text": "<p>La barre d’espace ouvre une image aussi grande que la fenêtre le permet, <kbd>◀</kbd> / <kbd>▶</kbd> feuillettent le dossier. Zoomez au trackpad ou avec <kbd>+</kbd> / <kbd>−</kbd>, faites pivoter avec <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, passez en plein écran avec <kbd>F</kbd>. Également {fmt:gif} avec ses animations, {fmt:svg} et {fmt:pdf} page par page (<a href=\"{formats}\">tous les formats</a>).</p>",
       "alt": "Une photo en affichage complet"
-    },
-    {
-      "title": "Faire vite le tri dans vos photos et vidéos",
-      "text": "<p><kbd>S</kbd> lance le diaporama du dossier avec tous ses sous-dossiers et archives, photos et vidéos d’un seul coup. Il lit aussi les résultats d’une recherche, ou un dossier que vous glissez sur la fenêtre. <kbd>◀</kbd> / <kbd>▶</kbd> avancent et reculent, la barre d’espace met en pause.</p><ul><li>Dans une vidéo, <kbd>▶</kbd> saute d’un dixième. Le dernier saut s’arrête à 99 % pour que vous voyiez la fin ; le <kbd>▶</kbd> suivant passe à l’élément suivant</li><li>Une photo ou une vidéo à jeter ? <kbd>⌘</kbd> + <kbd>⌫</kbd> la met à la corbeille après confirmation, et le diaporama continue. <kbd>⌘</kbd> + <kbd>Z</kbd> la récupère</li><li>Ce que lit le diaporama, c’est la liste de lecture : <kbd>P</kbd> l’ouvre pour changer l’ordre et retirer des éléments</li></ul>",
-      "alt": "Le diaporama avec sa liste de lecture ouverte"
     },
     {
       "title": "Vos photos sur la carte et le globe",

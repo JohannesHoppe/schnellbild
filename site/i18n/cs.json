@@ -91,14 +91,14 @@
   "featuresMore": "A mnoho dalších funkcí: všechny podrobnosti na GitHubu",
   "features": [
     {
+      "title": "Rychle probrat spoustu fotek a videí",
+      "text": "<p><kbd>S</kbd> spustí prezentaci složky se všemi podsložkami a archivy, fotky i videa v jednom průchodu. Přehraje i výsledky hledání nebo složku, kterou přetáhnete do okna. <kbd>◀</kbd> / <kbd>▶</kbd> jdou dopředu a zpět, mezerník pozastaví.</p><ul><li>Ve videu skočí <kbd>▶</kbd> o desetinu dál. Poslední krok se zastaví na 99 %, abyste viděli konec; další <kbd>▶</kbd> přejde na další položku</li><li>Fotka nebo video, které nechcete? <kbd>⌘</kbd> + <kbd>⌫</kbd> nebo <kbd>F8</kbd> je po dotazu přesune do koše a prezentace pokračuje. <kbd>⌘</kbd> + <kbd>Z</kbd> je vrátí zpět</li><li>Co prezentace přehrává, to je playlist: <kbd>P</kbd> ho otevře, abyste změnili pořadí a vyřadili, co tam být nemá</li></ul>",
+      "alt": "Prezentace s otevřeným playlistem"
+    },
+    {
       "title": "Prohlížet ve velkém, listovat klávesami",
       "text": "<p>Mezerník otevře obrázek tak velký, jak okno dovolí, <kbd>◀</kbd> / <kbd>▶</kbd> listují složkou. Zvětšujte trackpadem nebo <kbd>+</kbd> / <kbd>−</kbd>, otáčejte <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, celá obrazovka klávesou <kbd>F</kbd>. Také {fmt:gif} s animacemi, {fmt:svg} a {fmt:pdf} stránku po stránce (<a href=\"{formats}\">všechny formáty</a>).</p>",
       "alt": "Fotka v plném zobrazení"
-    },
-    {
-      "title": "Rychle probrat spoustu fotek a videí",
-      "text": "<p><kbd>S</kbd> spustí prezentaci složky se všemi podsložkami a archivy, fotky i videa v jednom průchodu. Přehraje i výsledky hledání nebo složku, kterou přetáhnete do okna. <kbd>◀</kbd> / <kbd>▶</kbd> jdou dopředu a zpět, mezerník pozastaví.</p><ul><li>Ve videu skočí <kbd>▶</kbd> o desetinu dál. Poslední krok se zastaví na 99 %, abyste viděli konec; další <kbd>▶</kbd> přejde na další položku</li><li>Fotka nebo video, které nechcete? <kbd>⌘</kbd> + <kbd>⌫</kbd> je po dotazu přesune do koše a prezentace pokračuje. <kbd>⌘</kbd> + <kbd>Z</kbd> je vrátí zpět</li><li>Co prezentace přehrává, to je playlist: <kbd>P</kbd> ho otevře, abyste změnili pořadí a vyřadili, co tam být nemá</li></ul>",
-      "alt": "Prezentace s otevřeným playlistem"
     },
     {
       "title": "Vaše fotky na mapě a na glóbu",

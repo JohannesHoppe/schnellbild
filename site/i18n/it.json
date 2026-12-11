@@ -91,14 +91,14 @@
   "featuresMore": "E molte altre funzioni: tutti i dettagli su GitHub",
   "features": [
     {
+      "title": "Passa in rassegna tante foto e video, in fretta",
+      "text": "<p><kbd>S</kbd> avvia la presentazione della cartella con tutte le sottocartelle e gli archivi, foto e video in un colpo solo. Riproduce anche i risultati di una ricerca o una cartella che trascini sulla finestra. <kbd>◀</kbd> / <kbd>▶</kbd> vanno avanti e indietro, la barra spaziatrice mette in pausa.</p><ul><li>In un video, <kbd>▶</kbd> salta di un decimo. L’ultimo salto si ferma al 99 % perché tu veda la fine; il <kbd>▶</kbd> successivo passa all’elemento seguente</li><li>Una foto o un video da buttare? <kbd>⌘</kbd> + <kbd>⌫</kbd> o <kbd>F8</kbd> lo sposta nel Cestino dopo una domanda, e la presentazione continua. <kbd>⌘</kbd> + <kbd>Z</kbd> lo riporta indietro</li><li>Ciò che la presentazione riproduce è la playlist: <kbd>P</kbd> la apre per cambiare l’ordine e togliere ciò che non serve</li></ul>",
+      "alt": "La presentazione con la playlist aperta"
+    },
+    {
       "title": "Guarda in grande, sfoglia con i tasti",
       "text": "<p>La barra spaziatrice apre un’immagine grande quanto la finestra permette, <kbd>◀</kbd> / <kbd>▶</kbd> sfogliano la cartella. Ingrandisci con il trackpad o con <kbd>+</kbd> / <kbd>−</kbd>, ruota con <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, schermo intero con <kbd>F</kbd>. Anche {fmt:gif} con le sue animazioni, {fmt:svg} e {fmt:pdf} pagina per pagina (<a href=\"{formats}\">tutti i formati</a>).</p>",
       "alt": "Una foto nella vista completa"
-    },
-    {
-      "title": "Passa in rassegna tante foto e video, in fretta",
-      "text": "<p><kbd>S</kbd> avvia la presentazione della cartella con tutte le sottocartelle e gli archivi, foto e video in un colpo solo. Riproduce anche i risultati di una ricerca o una cartella che trascini sulla finestra. <kbd>◀</kbd> / <kbd>▶</kbd> vanno avanti e indietro, la barra spaziatrice mette in pausa.</p><ul><li>In un video, <kbd>▶</kbd> salta di un decimo. L’ultimo salto si ferma al 99 % perché tu veda la fine; il <kbd>▶</kbd> successivo passa all’elemento seguente</li><li>Una foto o un video da buttare? <kbd>⌘</kbd> + <kbd>⌫</kbd> lo sposta nel Cestino dopo una domanda, e la presentazione continua. <kbd>⌘</kbd> + <kbd>Z</kbd> lo riporta indietro</li><li>Ciò che la presentazione riproduce è la playlist: <kbd>P</kbd> la apre per cambiare l’ordine e togliere ciò che non serve</li></ul>",
-      "alt": "La presentazione con la playlist aperta"
     },
     {
       "title": "Le tue foto sulla mappa e sul globo",
