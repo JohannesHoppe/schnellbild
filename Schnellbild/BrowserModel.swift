@@ -4865,14 +4865,19 @@ final class BrowserModel: ObservableObject {
         entries = allEntries
         if let index = index(of: selected) {
             keepSelection(index)
-        } else if let selected {
-            let path = Self.canonicalPath(selected)
-            let holder = allEntries.firstIndex { entry in
-                (entry.kind == .folder || entry.isArchive) && path.hasPrefix(Self.canonicalPath(entry.browseURL) + "/")
-            }
-            if let holder { keepSelection(holder) } else { selectDefault(in: entries) }
+        } else if let selected, let holder = holderIndex(of: selected) {
+            keepSelection(holder)
         } else {
             selectDefault(in: entries)
+        }
+    }
+
+    /// The folder (or archive) of the list on screen that `url` lies in,
+    /// at any depth below it.
+    private func holderIndex(of url: URL) -> Int? {
+        let path = Self.canonicalPath(url)
+        return entries.firstIndex { entry in
+            (entry.kind == .folder || entry.isArchive) && path.hasPrefix(Self.canonicalPath(entry.browseURL) + "/")
         }
     }
 
@@ -7318,6 +7323,24 @@ final class BrowserModel: ObservableObject {
         showSlideshowItem()
     }
 
+    /// Esc, ↩, ⌫, S: the show ends, and the selection goes where it stood
+    /// (as the tour's end does): the item shown last where the pane lists
+    /// it (a full view the show started from shows it), else the folder
+    /// or archive of the pane's list it lies in (in the grid). Nothing on
+    /// screen, or neither in the list (the pane shows another folder): the
+    /// selection stays.
+    func endSlideshow() {
+        let last = slideshow?.current?.url
+        stopSlideshow()
+        guard let last else { return }
+        if let index = index(of: last) {
+            selection = index
+        } else if let holder = holderIndex(of: last) {
+            if mode == .detail { closeDetail() }
+            selection = holder
+        }
+    }
+
     func stopSlideshow() {
         slideshowTimer?.cancel()
         slideshowWalk?.cancel()
@@ -7503,7 +7526,7 @@ final class BrowserModel: ObservableObject {
             moveSelectionToTrash(); return true
         case .escape, .backspace, .enter:
             // The playlist closes first, then the show ends
-            if showPlaylist { closePlaylist() } else { stopSlideshow() }
+            if showPlaylist { closePlaylist() } else { endSlideshow() }
             return true
         case .space:
             toggleSlideshowPause(); return true
@@ -7517,7 +7540,7 @@ final class BrowserModel: ObservableObject {
         case .char(let raw):
             let c = Character(raw.lowercased())   // also with Shift or Caps Lock
             switch c {
-            case "s" where !command: stopSlideshow(); return true
+            case "s" where !command: endSlideshow(); return true
             case "p" where !command: togglePlaylist(); return true
             // No search, history or file actions while the hidden grid's
             // selection isn't what's on screen
