@@ -17,6 +17,15 @@ One app, two ways out: free as the DMG on GitHub Releases, and for 0,99 € in t
 - [x] Privacy policy: on the website, per language (https://schnellbild.haushoppe-its.de/privacy/, https://schnellbild.haushoppe-its.de/de/datenschutz/).
 - [x] Screenshots, 2880 × 1800, in every language: made at upload by `Scripts/appstore_connect.swift` from the light originals (`Scripts/fetch_screenshots.sh`, `build/screenshots`; `Scripts/make_store_screenshots.swift`; motifs and languages in `app.json`).
 
+## Next submission: by hand in App Store Connect first
+
+Version 0.12.2 waits for review without the Atlas (no map, no globe). The next version brings them, so before it goes to review Johannes sets in App Store Connect (`appstore_connect.swift` can't set either):
+
+- [ ] **Content rights:** App Information → Content Rights → "Yes, it contains, shows, or accesses third-party content" (OpenStreetMap, ESA WorldCover, NOAA, NASA; details in item 12 below).
+- [ ] **License agreement:** App Information → License Agreement → custom, the current text of `AppStore/EULA.md` (its §3 names the map and globe data).
+
+What's New for that version is ready in every language (`AppStore/metadata/*/release_notes.txt`) and goes up with `appstore.yml -f metadata=true`. Tick both boxes and remove this section once the version is submitted.
+
 ## For Johannes (Apple Developer account, App Store Connect)
 
 How to make the certificates, profiles and secrets again when they run out: `docs/SIGNING.md`.
