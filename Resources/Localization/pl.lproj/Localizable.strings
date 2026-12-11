@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Nazwa musi kończyć się rozszerzeniem obrazu, np. „.%@”.";
 "The name must end in a video extension, such as “.%@”." = "Nazwa musi kończyć się rozszerzeniem wideo, np. „.%@”.";
 "Grid and full view" = "Siatka i pełny widok";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Obrazy: poprzedni / następny; wideo: 10 % długości wstecz / naprzód; PDF: poprzednia / następna strona (na początku / końcu: poprzedni / następny element)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Poprzedni / następny; wideo: 10 % długości wstecz / naprzód";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Obrazy: poprzedni / następny; wideo: 10 % długości wstecz / naprzód, ostatni krok zatrzymuje się tuż przed końcem; PDF: poprzednia / następna strona (na początku / końcu: poprzedni / następny element)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Poprzedni / następny; wideo: 10 % długości wstecz / naprzód, ostatni krok zatrzymuje się tuż przed końcem";
 "Wrong password for this archive." = "Nieprawidłowe hasło do tego archiwum.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Archiwum jest niekompletne: wciąż się pobiera, brakuje części lub jest uszkodzone.";
 "A file listed in this archive is missing." = "Brakuje pliku wymienionego w tym archiwum.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS przerwał pobieranie.";
 "Upscaled" = "Przeskalowano";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "Skaler macOS tu nie działa, więc obrazy są pokazywane bez zmian.";
+"Start Slideshow (with Subfolders)" = "Rozpocznij pokaz slajdów (z podfolderami)";
+"Move to Trash (asks first, then the show goes on)" = "Przenieś do kosza (najpierw pyta, potem pokaz trwa dalej)";

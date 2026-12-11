@@ -322,7 +322,7 @@ enum ShortcutAction: String, CaseIterable {
         case .smallerThumbnails: return Spec(group: .grid, scope: .grid, standard: ["-", "@-"], performer: "-")
         case .gridRename:        return Spec(group: .grid, scope: .grid, standard: ["return", "f2", "$f6"], phiewer: ["@r"], performer: "f2")
         case .newFolder:         return Spec(group: .grid, scope: Self.gridAndFull, standard: ["@$n", "f7"], performer: "f7")
-        case .trash:             return Spec(group: .grid, scope: Self.gridAndFull, standard: ["@delete", "f8"], phiewer: ["delete"], performer: nil)
+        case .trash:             return Spec(group: .grid, scope: Self.everywhere, standard: ["@delete", "f8"], phiewer: ["delete"], performer: nil)
         case .gridClear:         return Spec(group: .grid, scope: .grid, standard: ["escape"], performer: "escape")
 
         case .fullPrevious:      return Spec(group: .fullView, scope: Self.viewing, standard: ["left"], phiewer: ["@left"], performer: "left")
@@ -430,8 +430,8 @@ enum ShortcutAction: String, CaseIterable {
 
     /// The preset "As in Phiewer": Phiewer's keys of each action first, then
     /// Schnellbild's own keys that Phiewer gives no other action where both
-    /// work (⌫ is Phiewer's Delete, so neither Back in the grid nor closing
-    /// the full view keeps it; L, the next view, stays beside ⌥⌘L).
+    /// work (⌫ is Phiewer's Delete, so neither Back in the grid, closing
+    /// the full view nor ending the slideshow keeps it; L, the next view, stays beside ⌥⌘L).
     private static let asInPhiewer: [ShortcutAction: [KeyChord]] = Dictionary(uniqueKeysWithValues: allCases.map { action in
         let own = action.phiewerKeys
         let taken = allCases.filter { $0 != action && $0.scope.overlaps(action.scope) }.flatMap(\.phiewerKeys)
@@ -515,7 +515,7 @@ enum ShortcutAction: String, CaseIterable {
         case .slower:            return String(localized: "Slower")
         case .faster:            return String(localized: "Faster")
         case .normalSpeed:       return String(localized: "Normal Speed")
-        case .startSlideshow:    return String(localized: "Start Slideshow")
+        case .startSlideshow:    return String(localized: "Start Slideshow (with Subfolders)")
         case .showPause:         return String(localized: "Pause / resume")
         case .playlist:          return String(localized: "Playlist")
         case .listDown:          return String(localized: "Playlist: row down")

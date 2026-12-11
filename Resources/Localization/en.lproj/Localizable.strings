@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "The name must end in a picture extension, such as “.%@”.";
 "The name must end in a video extension, such as “.%@”." = "The name must end in a video extension, such as “.%@”.";
 "Grid and full view" = "Grid and full view";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Previous / next; videos: 10 % of the length back / ahead";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end";
 "Wrong password for this archive." = "Wrong password for this archive.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "The archive is incomplete: still downloading, a part missing, or damaged.";
 "A file listed in this archive is missing." = "A file listed in this archive is missing.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS stopped the download.";
 "Upscaled" = "Upscaled";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS's scaler isn't working here, so pictures are shown as they are.";
+"Start Slideshow (with Subfolders)" = "Start Slideshow (with Subfolders)";
+"Move to Trash (asks first, then the show goes on)" = "Move to Trash (asks first, then the show goes on)";

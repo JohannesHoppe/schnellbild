@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Namnet måste sluta med en bildfiländelse, till exempel ”.%@”.";
 "The name must end in a video extension, such as “.%@”." = "Namnet måste sluta med en videofiländelse, till exempel ”.%@”.";
 "Grid and full view" = "Rutnät och helvy";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Bilder: föregående / nästa; videor: 10 % av längden bakåt / framåt; PDF:er: föregående / nästa sida (i början / slutet: föregående / nästa objekt)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Föregående / nästa; videor: 10 % av längden bakåt / framåt";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Bilder: föregående / nästa; videor: 10 % av längden bakåt / framåt, sista steget stannar strax före slutet; PDF:er: föregående / nästa sida (i början / slutet: föregående / nästa objekt)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Föregående / nästa; videor: 10 % av längden bakåt / framåt, sista steget stannar strax före slutet";
 "Wrong password for this archive." = "Fel lösenord för det här arkivet.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Arkivet är ofullständigt: det laddas fortfarande ner, en del saknas eller så är det skadat.";
 "A file listed in this archive is missing." = "En fil som finns listad i det här arkivet saknas.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS avbröt hämtningen.";
 "Upscaled" = "Uppskalad";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS uppskalning fungerar inte här, så bilderna visas som de är.";
+"Start Slideshow (with Subfolders)" = "Starta bildspel (med undermappar)";
+"Move to Trash (asks first, then the show goes on)" = "Flytta till papperskorgen (frågar först, sedan fortsätter bildspelet)";

@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "名前は“.%@”などの画像の拡張子で終わる必要があります。";
 "The name must end in a video extension, such as “.%@”." = "名前は“.%@”などのビデオの拡張子で終わる必要があります。";
 "Grid and full view" = "グリッドと全体表示";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "画像：前 / 次、ビデオ：長さの 10 % 戻る / 進む、PDF：前 / 次のページ（先頭 / 末尾では前 / 次の項目へ）";
-"Previous / next; videos: 10 % of the length back / ahead" = "前 / 次、ビデオ：長さの 10 % 戻る / 進む";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "画像：前 / 次、ビデオ：長さの 10 % 戻る / 進む（最後の一歩は終わりの少し手前で止まる）、PDF：前 / 次のページ（先頭 / 末尾では前 / 次の項目へ）";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "前 / 次、ビデオ：長さの 10 % 戻る / 進む（最後の一歩は終わりの少し手前で止まる）";
 "Wrong password for this archive." = "このアーカイブのパスワードが違います。";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "アーカイブが不完全です。ダウンロード中か、一部が欠けているか、破損しています。";
 "A file listed in this archive is missing." = "このアーカイブに記載されているファイルが見つかりません。";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS がダウンロードを中止しました。";
 "Upscaled" = "アップスケール済み";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "この Mac では macOS のスケーラーが動作しないため、画像はそのまま表示されます。";
+"Start Slideshow (with Subfolders)" = "スライドショーを開始（サブフォルダも含む）";
+"Move to Trash (asks first, then the show goes on)" = "ゴミ箱に入れる（先に確認し、スライドショーはそのまま続く）";

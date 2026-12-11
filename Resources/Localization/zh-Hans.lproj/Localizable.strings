@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "名称必须以图像扩展名结尾，例如“.%@”。";
 "The name must end in a video extension, such as “.%@”." = "名称必须以视频扩展名结尾，例如“.%@”。";
 "Grid and full view" = "网格和完整视图";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "图像：上一张 / 下一张；视频：后退 / 前进时长的 10 %；PDF：上一页 / 下一页（在开头 / 结尾：上一个 / 下一个项目）";
-"Previous / next; videos: 10 % of the length back / ahead" = "上一个 / 下一个；视频：后退 / 前进时长的 10 %";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "图像：上一张 / 下一张；视频：后退 / 前进时长的 10 %（最后一步停在结尾之前）；PDF：上一页 / 下一页（在开头 / 结尾：上一个 / 下一个项目）";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "上一个 / 下一个；视频：后退 / 前进时长的 10 %（最后一步停在结尾之前）";
 "Wrong password for this archive." = "此归档的密码错误。";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "归档不完整：仍在下载中、缺少某一部分或已损坏。";
 "A file listed in this archive is missing." = "此归档中列出的一个文件缺失。";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS 已停止下载。";
 "Upscaled" = "已超分辨率放大";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS 的超分辨率功能在这里无法使用，因此图片按原样显示。";
+"Start Slideshow (with Subfolders)" = "开始幻灯片放映（包括子文件夹）";
+"Move to Trash (asks first, then the show goes on)" = "移到废纸篓（先询问，然后放映继续）";

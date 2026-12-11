@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Имя должно заканчиваться расширением изображения, например «.%@».";
 "The name must end in a video extension, such as “.%@”." = "Имя должно заканчиваться расширением видео, например «.%@».";
 "Grid and full view" = "Сетка и полный вид";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Изображения: предыдущее / следующее; видео: 10 % длительности назад / вперед; PDF: предыдущая / следующая страница (в начале / конце: предыдущий / следующий объект)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Предыдущий / следующий; видео: 10 % длительности назад / вперед";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Изображения: предыдущее / следующее; видео: 10 % длительности назад / вперед, последний шаг останавливается незадолго до конца; PDF: предыдущая / следующая страница (в начале / конце: предыдущий / следующий объект)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Предыдущий / следующий; видео: 10 % длительности назад / вперед, последний шаг останавливается незадолго до конца";
 "Wrong password for this archive." = "Неверный пароль для этого архива.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Архив неполный: он ещё загружается, не хватает части, или он повреждён.";
 "A file listed in this archive is missing." = "Отсутствует файл, указанный в этом архиве.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS остановила загрузку.";
 "Upscaled" = "Разрешение повышено";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "Масштабатор macOS здесь не работает, поэтому изображения показываются как есть.";
+"Start Slideshow (with Subfolders)" = "Начать слайд-шоу (с подпапками)";
+"Move to Trash (asks first, then the show goes on)" = "Переместить в Корзину (сначала спросит, потом слайд-шоу продолжится)";

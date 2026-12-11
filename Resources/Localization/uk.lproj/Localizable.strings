@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Назва має закінчуватися розширенням зображення, наприклад «.%@».";
 "The name must end in a video extension, such as “.%@”." = "Назва має закінчуватися розширенням відео, наприклад «.%@».";
 "Grid and full view" = "Сітка й повний вигляд";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Зображення: попереднє / наступне; відео: 10 % тривалості назад / вперед; PDF: попередня / наступна сторінка (на початку / в кінці: попередній / наступний об’єкт)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Попередній / наступний; відео: 10 % тривалості назад / вперед";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Зображення: попереднє / наступне; відео: 10 % тривалості назад / вперед, останній крок зупиняється незадовго до кінця; PDF: попередня / наступна сторінка (на початку / в кінці: попередній / наступний об’єкт)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Попередній / наступний; відео: 10 % тривалості назад / вперед, останній крок зупиняється незадовго до кінця";
 "Wrong password for this archive." = "Неправильний пароль для цього архіву.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Архів неповний: він ще завантажується, бракує частини або його пошкоджено.";
 "A file listed in this archive is missing." = "Бракує файлу, зазначеного в цьому архіві.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS зупинила завантаження.";
 "Upscaled" = "Роздільність підвищено";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "Масштабувальник macOS тут не працює, тому зображення показано як є.";
+"Start Slideshow (with Subfolders)" = "Почати слайд-шоу (з підпапками)";
+"Move to Trash (asks first, then the show goes on)" = "Перемістити в Смітник (спершу запитає, потім слайд-шоу триває)";

@@ -241,7 +241,7 @@ The switch is there on macOS 26 and later, where macOS offers the scaler, and st
   <img src="docs/screenshots/sized/slideshow-light-2048.433605409a.webp" width="760" alt="The slideshow">
 </picture></p>
 
-Schnellbild has two ways of looking at a folder: **browse** it in the grid, or sit back and watch a **slideshow** of everything in it. The slideshow plays every photo and video in the folder **and all its subfolders** (archives included), in full screen, folder by folder in the sort order you chose. The sort order applies within each folder and to the order of the subfolders: sorted by name, folders like `Day 1`, `Day 2` … play one after the other; sorted by date taken, the pictures in each folder play in the order they were shot. Pictures stay three seconds (Settings, <kbd>⌘</kbd> + <kbd>,</kbd> sets 1 to 60), videos play to their end, then it moves on. It starts at once, while the subfolders are still being read; until then the count at the top says "so far" ("3 / 57 so far").
+Schnellbild has two ways of looking at a folder: **browse** it in the grid, or sit back and watch a **slideshow** of everything in it. The slideshow plays every photo and video in the folder **and all its subfolders** (archives included), in full screen, folder by folder in the sort order you chose. The sort order applies within each folder and to the order of the subfolders: sorted by name, folders like `Day 1`, `Day 2` … play one after the other; sorted by date taken, the pictures in each folder play in the order they were shot. Pictures stay three seconds (Settings, <kbd>⌘</kbd> + <kbd>,</kbd> sets 1 to 60), videos play to their end, then it moves on. It starts at once, while the subfolders are still being read; until then the count at the top says "so far" ("3 / 57 so far"). A bad shot on screen? <kbd>⌘</kbd> + <kbd>⌫</kbd> moves it to the Trash after the usual question, and the show goes on with the next one.
 
 Three ways to start it:
 
@@ -260,11 +260,12 @@ It starts where you are: from the full view at the picture you're looking at; in
 
 | Key | Action |
 |---|---|
-| <kbd>S</kbd> | start the slideshow (again: end it) |
+| <kbd>S</kbd> | start the slideshow of this folder with all its subfolders (again: end it) |
+| <kbd>⌘</kbd> + <kbd>⌫</kbd> / <kbd>F8</kbd> | move the picture or video on screen to the Trash (asks first, then the show goes on; <kbd>⌘</kbd> + <kbd>Z</kbd> brings it back) |
 | <kbd>P</kbd> | show / hide the playlist |
 | <kbd>▲</kbd> / <kbd>▼</kbd>, <kbd>↩</kbd>, <kbd>⌫</kbd> | in the playlist, after a click in it: choose an item, show it, take it out of the playlist (the file stays) |
 | <kbd>Space</kbd> | pause / resume |
-| <kbd>◀</kbd> / <kbd>▶</kbd> | previous / next picture; in a video 10 % of its length back / ahead |
+| <kbd>◀</kbd> / <kbd>▶</kbd> | previous / next picture; in a video 10 % of its length back / ahead, the last step stops shortly before the end |
 | <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> | in a video 1 % of its length back / ahead |
 | <kbd>⌘</kbd> + <kbd>◀</kbd> / <kbd>⌘</kbd> + <kbd>▶</kbd> | previous / next item |
 | <kbd>▲</kbd> / <kbd>▼</kbd> | pictures zoomed in: look further up / down; videos: volume up / down |
@@ -281,7 +282,7 @@ It starts where you are: from the full view at the picture you're looking at; in
 
 - **Everything plays:** MP4 and MOV, and what macOS can't play itself (AVI, MKV, WebM, DVD's VOB …). Media Extensions you turned on in System Settings are used too.
 - **HDR** videos (PQ and HLG) show in their full brightness on a display that can show it.
-- **The arrow keys skim:** each press jumps a tenth of the video, <kbd>⇧</kbd> a hundredth, past the end on to the next item. So one key pages through photos and skims through videos; <kbd>⌘</kbd> + <kbd>◀</kbd> / <kbd>⌘</kbd> + <kbd>▶</kbd> skip a video at once.
+- **The arrow keys skim:** each press jumps a tenth of the video, <kbd>⇧</kbd> a hundredth. The last step stops shortly before the end, so you see how it ends; the next one goes on to the next item. So one key pages through photos and skims through videos; <kbd>⌘</kbd> + <kbd>◀</kbd> / <kbd>⌘</kbd> + <kbd>▶</kbd> skip a video at once.
 - **Back where you left it:** halfway through a video, <kbd>⌘</kbd> + <kbd>▶</kbd> shows what the next one brings, and <kbd>⌘</kbd> + <kbd>◀</kbd> takes you back to the place you left, playing or paused as you left it. The same when you open it again from the grid. A video watched to its end starts from the beginning. The places last as long as you stay in the folder: open another one, and back here every video starts from the beginning again.
 - **A thin bar** under the badge at the top shows how far the video has played and the time left.
 - **One control bar for every video**, whichever engine plays it: play and pause, the position to drag, the time played and left, volume, speed, subtitles and the audio track (where the video has more than one), full screen. It shows while the mouse moves over the video and goes after a few seconds of rest, never dimming the picture; with VoiceOver on it stays. Drag it by its grip wherever it suits you: it stays there for every video, also after a restart, and a double click on the grip (or Video → Reset Control Bar Position) puts it back at the bottom. On a zoomed or turned video it stays upright.
@@ -295,7 +296,7 @@ It starts where you are: from the full view at the picture you're looking at; in
 | Key | Action |
 |---|---|
 | <kbd>Space</kbd> | play / pause |
-| <kbd>◀</kbd> / <kbd>▶</kbd> | 10 % of the length back / ahead; at the end on to the next item, at the start back to the previous one |
+| <kbd>◀</kbd> / <kbd>▶</kbd> | 10 % of the length back / ahead; the last step stops shortly before the end, the next one goes on to the next item, at the start back to the previous one |
 | <kbd>⌘</kbd> + <kbd>◀</kbd> / <kbd>⌘</kbd> + <kbd>▶</kbd> | previous / next item straight away; a video you come back to goes on where you left it (in the same folder) |
 | <kbd>▲</kbd> / <kbd>▼</kbd> | volume up / down in tenths, for every video, remembered (shown while it changes) |
 | <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> | 1 % of the length back / ahead, to find a place exactly |

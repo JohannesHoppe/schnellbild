@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "De naam moet eindigen op een afbeeldingsextensie, zoals ‘.%@’.";
 "The name must end in a video extension, such as “.%@”." = "De naam moet eindigen op een video-extensie, zoals ‘.%@’.";
 "Grid and full view" = "Raster en volledige weergave";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Afbeeldingen: vorige / volgende; video’s: 10 % van de lengte terug / vooruit; PDF’s: vorige / volgende pagina (aan het begin / einde: vorige / volgende onderdeel)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Vorige / volgende; video’s: 10 % van de lengte terug / vooruit";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Afbeeldingen: vorige / volgende; video’s: 10 % van de lengte terug / vooruit, de laatste stap stopt vlak voor het einde; PDF’s: vorige / volgende pagina (aan het begin / einde: vorige / volgende onderdeel)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Vorige / volgende; video’s: 10 % van de lengte terug / vooruit, de laatste stap stopt vlak voor het einde";
 "Wrong password for this archive." = "Onjuist wachtwoord voor dit archief.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Het archief is onvolledig: het wordt nog gedownload, er ontbreekt een deel, of het is beschadigd.";
 "A file listed in this archive is missing." = "Een bestand dat in dit archief staat vermeld, ontbreekt.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS heeft de download gestopt.";
 "Upscaled" = "Opgeschaald";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "De schaler van macOS werkt hier niet, dus de afbeeldingen worden getoond zoals ze zijn.";
+"Start Slideshow (with Subfolders)" = "Start diavoorstelling (met submappen)";
+"Move to Trash (asks first, then the show goes on)" = "Verplaats naar prullenmand (vraagt eerst, daarna gaat de voorstelling door)";

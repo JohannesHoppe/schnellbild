@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Der Name muss auf eine Bild-Endung enden, etwa „.%@“.";
 "The name must end in a video extension, such as “.%@”." = "Der Name muss auf eine Video-Endung enden, etwa „.%@“.";
 "Grid and full view" = "Raster und Vollansicht";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Bilder: vorheriges / nächstes; Videos: 10 % der Länge zurück / vor; PDFs: vorherige / nächste Seite (am Anfang / Ende: vorheriges / nächstes Objekt)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Vorheriges / nächstes; Videos: 10 % der Länge zurück / vor";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Bilder: vorheriges / nächstes; Videos: 10 % der Länge zurück / vor, der letzte Schritt hält kurz vor dem Ende; PDFs: vorherige / nächste Seite (am Anfang / Ende: vorheriges / nächstes Objekt)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Vorheriges / nächstes; Videos: 10 % der Länge zurück / vor, der letzte Schritt hält kurz vor dem Ende";
 "Wrong password for this archive." = "Falsches Passwort für dieses Archiv.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Das Archiv ist unvollständig: Es wird noch heruntergeladen, ein Teil fehlt, oder es ist beschädigt.";
 "A file listed in this archive is missing." = "Eine Datei, die in diesem Archiv aufgeführt ist, fehlt.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS hat den Download abgebrochen.";
 "Upscaled" = "Hochskaliert";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "Der Skalierer von macOS funktioniert hier nicht, daher werden die Bilder gezeigt, wie sie sind.";
+"Start Slideshow (with Subfolders)" = "Diashow starten (mit Unterordnern)";
+"Move to Trash (asks first, then the show goes on)" = "In den Papierkorb legen (fragt vorher, dann läuft die Diashow weiter)";

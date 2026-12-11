@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Nimen on päätyttävä kuvan päätteeseen, kuten ”.%@”.";
 "The name must end in a video extension, such as “.%@”." = "Nimen on päätyttävä videon päätteeseen, kuten ”.%@”.";
 "Grid and full view" = "Ruudukko ja koko näkymä";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Kuvat: edellinen / seuraava; videot: 10 % pituudesta taakse / eteen; PDF:t: edellinen / seuraava sivu (alussa / lopussa: edellinen / seuraava kohde)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Edellinen / seuraava; videot: 10 % pituudesta taakse / eteen";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Kuvat: edellinen / seuraava; videot: 10 % pituudesta taakse / eteen, viimeinen askel pysähtyy juuri ennen loppua; PDF:t: edellinen / seuraava sivu (alussa / lopussa: edellinen / seuraava kohde)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Edellinen / seuraava; videot: 10 % pituudesta taakse / eteen, viimeinen askel pysähtyy juuri ennen loppua";
 "Wrong password for this archive." = "Väärä salasana tähän arkistoon.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Arkisto on keskeneräinen: sitä ladataan vielä, osa puuttuu tai se on vahingoittunut.";
 "A file listed in this archive is missing." = "Tässä arkistossa lueteltu tiedosto puuttuu.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS keskeytti latauksen.";
 "Upscaled" = "Skaalattu";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS:n skaalain ei toimi täällä, joten kuvat näytetään sellaisinaan.";
+"Start Slideshow (with Subfolders)" = "Aloita diaesitys (alikansiot mukaan lukien)";
+"Move to Trash (asks first, then the show goes on)" = "Siirrä roskakoriin (kysyy ensin, sitten esitys jatkuu)";

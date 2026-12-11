@@ -107,8 +107,8 @@ final class ShortcutsTests: XCTestCase {
         XCTAssertEqual(s.keys(.reload), [], "⌘R is Rename there")
         XCTAssertEqual(s.keys(.toggleList), [chord("~@l"), chord("l")], "⌥⌘L: folder / thumbnail view; L, which Phiewer gives nothing, stays")
         XCTAssertEqual(s.keys(.startSlideshow), [chord("~@s"), chord("s")], "⌥⌘S starts and stops the slideshow")
-        XCTAssertEqual(s.keys(.endSlideshow), [chord("~@s"), chord("escape"), chord("s"), chord("return"), chord("delete")],
-                       "Phiewer's Delete doesn't work in the slideshow: ⌫ stays")
+        XCTAssertEqual(s.keys(.endSlideshow), [chord("~@s"), chord("escape"), chord("s"), chord("return")],
+                       "⌫ is Phiewer's Delete in the slideshow too")
         XCTAssertEqual(s.keys(.info), [chord("^@2"), chord("i"), chord("@i")], "⌃⌘2: Phiewer's Get Info sidebar")
         XCTAssertEqual(s.keys(.trash), [chord("delete"), chord("@delete"), chord("f8")])
         XCTAssertEqual(s.keys(.gridRename), [chord("@r"), chord("return"), chord("f2"), chord("$f6")])

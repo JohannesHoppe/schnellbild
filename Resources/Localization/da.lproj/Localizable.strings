@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Navnet skal slutte med en billedendelse, f.eks. “.%@”.";
 "The name must end in a video extension, such as “.%@”." = "Navnet skal slutte med en videoendelse, f.eks. “.%@”.";
 "Grid and full view" = "Gitter og fuld visning";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Billeder: forrige / næste; videoer: 10 % af længden tilbage / frem; PDF'er: forrige / næste side (i starten / slutningen: forrige / næste emne)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Forrige / næste; videoer: 10 % af længden tilbage / frem";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Billeder: forrige / næste; videoer: 10 % af længden tilbage / frem, sidste trin stopper lige før slutningen; PDF'er: forrige / næste side (i starten / slutningen: forrige / næste emne)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Forrige / næste; videoer: 10 % af længden tilbage / frem, sidste trin stopper lige før slutningen";
 "Wrong password for this archive." = "Forkert adgangskode til dette arkiv.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Arkivet er ufuldstændigt: det hentes stadig, en del mangler, eller det er beskadiget.";
 "A file listed in this archive is missing." = "En fil, der er angivet i dette arkiv, mangler.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS stoppede overførslen.";
 "Upscaled" = "Opskaleret";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS' skalering virker ikke her, så billederne vises, som de er.";
+"Start Slideshow (with Subfolders)" = "Start lysbilledshow (med undermapper)";
+"Move to Trash (asks first, then the show goes on)" = "Flyt til papirkurven (spørger først, så fortsætter showet)";

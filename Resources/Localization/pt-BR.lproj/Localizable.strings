@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "O nome deve terminar com uma extensão de imagem, como “.%@”.";
 "The name must end in a video extension, such as “.%@”." = "O nome deve terminar com uma extensão de vídeo, como “.%@”.";
 "Grid and full view" = "Grade e visualização completa";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Imagens: anterior / seguinte; vídeos: 10 % da duração para trás / frente; PDFs: página anterior / seguinte (no início / fim: item anterior / seguinte)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Anterior / seguinte; vídeos: 10 % da duração para trás / frente";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Imagens: anterior / seguinte; vídeos: 10 % da duração para trás / frente, o último passo para pouco antes do fim; PDFs: página anterior / seguinte (no início / fim: item anterior / seguinte)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Anterior / seguinte; vídeos: 10 % da duração para trás / frente, o último passo para pouco antes do fim";
 "Wrong password for this archive." = "Senha incorreta para este arquivo compactado.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "O arquivo compactado está incompleto: ainda sendo baixado, faltando uma parte ou danificado.";
 "A file listed in this archive is missing." = "Um arquivo listado neste arquivo compactado está faltando.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "O macOS interrompeu o download.";
 "Upscaled" = "Resolução aumentada";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "O escalador do macOS não funciona aqui, então as imagens são mostradas como são.";
+"Start Slideshow (with Subfolders)" = "Iniciar Apresentação (com Subpastas)";
+"Move to Trash (asks first, then the show goes on)" = "Mover para o Lixo (pergunta antes, depois a apresentação continua)";

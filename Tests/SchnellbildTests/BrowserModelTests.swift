@@ -55,6 +55,8 @@ final class FileActionsSpy {
     /// A failed Undo: kept to try again (true) or forgotten.
     var keepFailedUndo = true
     var confirm = true
+    /// Runs while the Trash question is up (before its answer).
+    var whileAsking: (() -> Void)?
     var confirmDetails: [String] = []
     var confirmNames: [[String]] = []
     var moveError: Error?
@@ -80,6 +82,7 @@ final class FileActionsSpy {
             confirmTrash: { names, detail in
                 self.confirmNames.append(names)
                 self.confirmDetails.append(detail)
+                self.whileAsking?()
                 return self.confirm
             },
             trash: { url, _ in
@@ -2043,8 +2046,11 @@ final class PlaybackTests: XCTestCase {
         await waitUntil { m.slideshow?.loading == false }
         XCTAssertTrue(m.handleKey(.char("f"), command: true), "⌘F is swallowed")
         XCTAssertFalse(m.searchFocused)
+        XCTAssertEqual(m.shownMediaEntry?.name, "a.jpg")
+        m.selectEntry(named: "b.jpg")
         m.moveSelectionToTrash()
-        XCTAssertTrue(spy.trashed.isEmpty, "the hidden grid's selection isn't trashed")
+        XCTAssertEqual(spy.trashed.map(\.lastPathComponent), ["a.jpg"],
+                       "the item on screen goes, not the hidden grid's selection")
         XCTAssertFalse(m.beginRename())
         XCTAssertTrue(m.handleKey(.char("S"), command: false), "S with Shift or Caps Lock")
         XCTAssertNil(m.slideshow, "ends it, doesn't restart it")
@@ -2403,8 +2409,24 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(player.calls, (1...9).map { "seek \($0 * 10) %" })
         XCTAssertEqual(m.selectedEntry?.name, "clip.mp4", "nine tenths: still the video")
         m.handleKey(.right, command: false)
-        XCTAssertEqual(m.selectedEntry?.name, "z.jpg", "past the end: the next item")
+        XCTAssertEqual(player.calls.last, "seek 99 %", "the step to the end stops shortly before it")
+        XCTAssertEqual(m.selectedEntry?.name, "clip.mp4", "so the last moments can be seen")
+        m.handleKey(.right, command: false)
+        XCTAssertEqual(m.selectedEntry?.name, "z.jpg", "from there: the next item")
         XCTAssertEqual(m.mode, .detail)
+    }
+
+    /// → from 95 % stops at 99 % too; a seek landing a little short of 99 %
+    /// counts as standing there.
+    func testTheLastStepStopsShortlyBeforeTheEnd() async throws {
+        let (m, player) = try await openOnVideo()
+        player.progress = 0.95
+        m.handleKey(.right, command: false)
+        XCTAssertEqual(player.calls.last, "seek 99 %")
+        XCTAssertEqual(player.progress ?? 0, BrowserModel.videoEndCheck, accuracy: 1e-9)
+        player.progress = 0.987   // where the seek landed
+        m.handleKey(.right, command: false)
+        XCTAssertEqual(m.selectedEntry?.name, "z.jpg")
     }
 
     /// A download played to where its data ends, short of its length: →
@@ -2445,6 +2467,8 @@ final class PlaybackTests: XCTestCase {
         m.handleKey(.right, command: false, repeating: true)
         XCTAssertEqual(player.calls.last, "seek 95 %")
         player.progress = 0.95
+        m.handleKey(.right, command: false, repeating: true)
+        XCTAssertEqual(player.calls.last, "seek 99 %")
         m.handleKey(.right, command: false, repeating: true)
         XCTAssertEqual(m.selectedEntry?.name, "clip.mp4", "held down: stays at the end")
         m.handleKey(.right, command: false)

@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Ad, “.%@” gibi bir resim uzantısıyla bitmelidir.";
 "The name must end in a video extension, such as “.%@”." = "Ad, “.%@” gibi bir video uzantısıyla bitmelidir.";
 "Grid and full view" = "Izgara ve tam görünüm";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Resimler: önceki / sonraki; videolar: uzunluğun %10’u geri / ileri; PDF’ler: önceki / sonraki sayfa (başta / sonda: önceki / sonraki öğe)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Önceki / sonraki; videolar: uzunluğun %10’u geri / ileri";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Resimler: önceki / sonraki; videolar: uzunluğun %10’u geri / ileri, son adım sonun hemen önünde durur; PDF’ler: önceki / sonraki sayfa (başta / sonda: önceki / sonraki öğe)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Önceki / sonraki; videolar: uzunluğun %10’u geri / ileri, son adım sonun hemen önünde durur";
 "Wrong password for this archive." = "Bu arşiv için yanlış parola.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Arşiv eksik: hâlâ indiriliyor, bir parçası eksik ya da hasarlı.";
 "A file listed in this archive is missing." = "Bu arşivde listelenen bir dosya eksik.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS indirmeyi durdurdu.";
 "Upscaled" = "Çözünürlük yükseltildi";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS ölçekleyicisi burada çalışmıyor, bu yüzden resimler olduğu gibi gösteriliyor.";
+"Start Slideshow (with Subfolders)" = "Slayt Gösterisini Başlat (Alt Klasörlerle)";
+"Move to Trash (asks first, then the show goes on)" = "Çöp Sepetine Taşı (önce sorar, sonra gösteri sürer)";

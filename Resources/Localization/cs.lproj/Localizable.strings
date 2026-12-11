@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Název musí končit příponou obrázku, například „.%@“.";
 "The name must end in a video extension, such as “.%@”." = "Název musí končit příponou videa, například „.%@“.";
 "Grid and full view" = "Mřížka a celé zobrazení";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Obrázky: předchozí / další; videa: 10 % délky zpět / vpřed; PDF: předchozí / další stránka (na začátku / konci: předchozí / další položka)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Předchozí / další; videa: 10 % délky zpět / vpřed";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Obrázky: předchozí / další; videa: 10 % délky zpět / vpřed, poslední krok se zastaví těsně před koncem; PDF: předchozí / další stránka (na začátku / konci: předchozí / další položka)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Předchozí / další; videa: 10 % délky zpět / vpřed, poslední krok se zastaví těsně před koncem";
 "Wrong password for this archive." = "Nesprávné heslo pro tento archiv.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Archiv je neúplný: stále se stahuje, chybí jeho část, nebo je poškozený.";
 "A file listed in this archive is missing." = "Chybí soubor uvedený v tomto archivu.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS stahování zastavil.";
 "Upscaled" = "Ve vyšším rozlišení";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "Nástroj macOS pro zvýšení rozlišení tady nefunguje, obrázky se proto zobrazují tak, jak jsou.";
+"Start Slideshow (with Subfolders)" = "Spustit prezentaci (i s podsložkami)";
+"Move to Trash (asks first, then the show goes on)" = "Přesunout do koše (nejdřív se zeptá, pak prezentace pokračuje)";

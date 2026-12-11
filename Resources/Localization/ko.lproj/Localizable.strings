@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "이름은 ‘.%@’ 같은 이미지 확장자로 끝나야 합니다.";
 "The name must end in a video extension, such as “.%@”." = "이름은 ‘.%@’ 같은 비디오 확장자로 끝나야 합니다.";
 "Grid and full view" = "격자 및 전체 보기";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "이미지: 이전 / 다음, 비디오: 길이의 10 % 뒤로 / 앞으로, PDF: 이전 / 다음 페이지(처음 / 끝에서는 이전 / 다음 항목)";
-"Previous / next; videos: 10 % of the length back / ahead" = "이전 / 다음, 비디오: 길이의 10 % 뒤로 / 앞으로";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "이미지: 이전 / 다음, 비디오: 길이의 10 % 뒤로 / 앞으로(마지막 단계는 끝나기 직전에 멈춤), PDF: 이전 / 다음 페이지(처음 / 끝에서는 이전 / 다음 항목)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "이전 / 다음, 비디오: 길이의 10 % 뒤로 / 앞으로(마지막 단계는 끝나기 직전에 멈춤)";
 "Wrong password for this archive." = "이 아카이브의 암호가 올바르지 않습니다.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "아카이브가 불완전합니다. 아직 다운로드 중이거나, 일부가 없거나, 손상되었습니다.";
 "A file listed in this archive is missing." = "이 아카이브에 나열된 파일이 없습니다.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS가 다운로드를 중단했습니다.";
 "Upscaled" = "업스케일됨";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "여기서는 macOS 스케일러가 작동하지 않아 이미지를 그대로 표시합니다.";
+"Start Slideshow (with Subfolders)" = "슬라이드 쇼 시작(하위 폴더 포함)";
+"Move to Trash (asks first, then the show goes on)" = "휴지통으로 이동(먼저 묻고, 슬라이드 쇼는 계속됨)";

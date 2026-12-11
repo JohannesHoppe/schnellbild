@@ -5229,10 +5229,14 @@ final class BrowserModel: ObservableObject {
         entry.kind != .parent && !Self.isDrive(entry.url) && canChangeItems(in: entry.url.deletingLastPathComponent())
     }
 
-    /// What the Trash takes: the marked items (grid), else the selected one;
-    /// not what is on its way there already.
+    /// What the Trash takes: the item on screen in a slideshow, else the
+    /// marked items (grid), else the selected one; not what is on its way
+    /// there already.
     private var trashEntries: [GridEntry] { trashCandidates.filter(isTrashable) }
-    private var trashCandidates: [GridEntry] { mode == .grid ? actionEntries : selectedMediaEntry.map { [$0] } ?? [] }
+    private var trashCandidates: [GridEntry] {
+        if let slideshow { return slideshow.current.map { [$0] } ?? [] }
+        return mode == .grid ? actionEntries : selectedMediaEntry.map { [$0] } ?? []
+    }
     private func isTrashable(_ entry: GridEntry) -> Bool { canChange(entry) && !trashing.contains(entry.canonicalPath) }
 
     /// Items on their way to the Trash (canonical paths): a second ⌘⌫ while
@@ -5243,14 +5247,16 @@ final class BrowserModel: ObservableObject {
 
     /// The Trash has something to take (the menu item and ⌘⌫).
     /// (asked on every publish by the menus: stops at the first item that can go)
-    var canTrash: Bool { !presenting && !trashLookupPending && trashCandidates.contains(where: isTrashable) }
+    /// Not in the tour: the hidden grid's selection isn't what's on screen.
+    var canTrash: Bool { !touring && !trashLookupPending && trashCandidates.contains(where: isTrashable) }
 
     /// The parts of an archive are being looked up before its Trash prompt:
     /// a second ⌘⌫ meanwhile would ask twice for the same item.
     @Published private(set) var trashLookupPending = false
 
     func moveSelectionToTrash() {
-        guard !presenting, !trashLookupPending else { return }   // the selection is in the hidden grid
+        guard !touring, !trashLookupPending else { return }   // the selection is in the hidden grid
+        if slideshow != nil { trashShownSlideshowItem(); return }
         let items = trashEntries
         // Several (marked): all of them, after one confirmation
         if items.count > 1 { trashMarked(items); return }
@@ -5280,6 +5286,42 @@ final class BrowserModel: ObservableObject {
                 // The next item comes up as paging shows it: at fit, upright.
                 if inFullView { resetTransforms() }
             }
+        }
+    }
+
+    /// The slideshow's item on screen to the Trash, after the same question
+    /// as everywhere. The show holds while it asks (no picture's time runs
+    /// out, a video pauses) and goes on as it was after a no; after a yes the
+    /// item leaves the show (`applyToSlideshow`) and the next one plays.
+    private func trashShownSlideshowItem() {
+        guard let entry = slideshow?.current, !isBeingTrashed(entry.url) else { return }
+        guard canChange(entry) else { NSSound.beep(); return }   // archives are only read
+        let resume = holdSlideshow()
+        guard let consent = fileActions.askTrash([entry.name], String(localized: "The file will be moved to the Trash.")) else {
+            resume(); return
+        }
+        trashItems([entry], consent) { [self] trashed in
+            guard !trashed.isEmpty else { resume(); return }
+            apply(.removed(entry.url))
+        }
+    }
+
+    /// Stops the slideshow's clock and pauses a video on screen; the closure
+    /// returned lets the show go on as it was, while the same item is on screen.
+    private func holdSlideshow() -> () -> Void {
+        guard let item = slideshow?.current else { return {} }
+        slideshowTimer?.cancel()
+        slideshowTimer = nil
+        let player = item.kind == .video ? activePlayer : nil
+        let wasPlaying = player?.isPlaying == true
+        if let player, wasPlaying {
+            pausedByKey = true   // a pause, not the video's end
+            player.pause()
+        }
+        return { [weak self] in
+            guard let self, self.slideshow?.current == item else { return }
+            if let player, wasPlaying, player === self.activePlayer { player.play() }
+            self.showSlideshowItem()
         }
     }
 
@@ -6854,6 +6896,11 @@ final class BrowserModel: ObservableObject {
         show.seen = Set(items.map { $0.canonicalPath }).union(show.dismissed)
         // (waiting for the item to start at, nothing is on screen: -1)
         show.index = items.isEmpty ? (show.waitingForStart ? -1 : 0) : min(max(index, show.index < 0 ? -1 : 0), items.count - 1)
+        // The last one on screen went: round to the first, or on to what the
+        // walk brings (as the playlist's ⌫)
+        if !items.isEmpty, index >= items.count, shown == nil, show.current != nil {
+            if show.loading { show.waitingForMore = true } else { show.index = 0 }
+        }
         slideshow = show
         // Nothing left and nothing more to come (another pane trashed it
         // all): the show ends, no black screen left behind
@@ -6919,6 +6966,11 @@ final class BrowserModel: ObservableObject {
 
     /// One ←/→ step in a video: a tenth of its length.
     static let videoJump = 0.1
+    /// Where → stops before a video's end (a share of its length): the step
+    /// after it goes on to the next item.
+    static let videoEndCheck = 0.99
+    /// How far before `videoEndCheck` a video counts as standing there.
+    static let videoEndTolerance = 0.005
 
     /// The key being handled repeats (held down).
     private var keyRepeating = false
@@ -6928,8 +6980,10 @@ final class BrowserModel: ObservableObject {
     /// as unplayable and page on.
     var lengthGrace: TimeInterval = 1.5
 
-    /// ←/→ in the full view. Images: previous/next item. Videos: jump a tenth
-    /// of the length; past the end → next item, at the start → previous one.
+    /// ←/→ in the full view and the slideshow. Images: previous/next item.
+    /// Videos: jump a tenth of the length; a step that would reach the end
+    /// stops at `videoEndCheck` first, the next one goes to the next item; at
+    /// the start → previous one.
     /// So one key pages through images and skims through videos. A PDF in
     /// the full view: its previous / next page; before its first and after
     /// its last page the previous / next item, as at a video's start and end.
@@ -6954,10 +7008,16 @@ final class BrowserModel: ObservableObject {
             return
         }
         if direction > 0 {
-            let target = progress + Self.videoJump
-            // At the end (also where a download's data ends): on to the
-            // next item, but not with a key held down
-            if target >= 0.999 || player.hasEnded { if !keyRepeating { page(+1) } } else { player.seek(toProgress: target) }
+            // At the end, or at the last stop before it (also where a
+            // download's data ends): on to the next item, but not with a key
+            // held down. (A seek lands a little off its target: the tolerance.)
+            if player.hasEnded || progress >= Self.videoEndCheck - Self.videoEndTolerance {
+                if !keyRepeating { page(+1) }
+                return
+            }
+            // A step that would reach the end stops shortly before it first,
+            // so the last moments can be seen
+            player.seek(toProgress: min(progress + Self.videoJump, Self.videoEndCheck))
         } else {
             // Close to the start counts as the start, so a playing video
             // doesn't keep catching the key.
@@ -7436,6 +7496,11 @@ final class BrowserModel: ObservableObject {
     private func handleSlideshowKey(_ key: KeyInput, command: Bool, shift: Bool) -> Bool {
         if !command, !shift, !playlistKeysOff, playlistKey(key) { return true }
         switch key {
+        case .backspace where command:
+            return false   // Move to Trash: the menu item's key
+        case .f8:
+            guard canTrash else { return false }
+            moveSelectionToTrash(); return true
         case .escape, .backspace, .enter:
             // The playlist closes first, then the show ends
             if showPlaylist { closePlaylist() } else { stopSlideshow() }

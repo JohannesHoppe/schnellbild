@@ -125,9 +125,11 @@ enum B1Contracts {
         },
         row("B1-38", variants: presets) { v in
             try keys(.endSlideshow, v, schnellbild: ["escape", "s", "return", "delete"],
-                     phiewer: ["~@s", "escape", "s", "return", "delete"])
+                     phiewer: ["~@s", "escape", "s", "return"])
             let resolved = resolve("delete", in: .show, v)
-            try expect(resolved, .standard, "⌫ in the slideshow ends it")
+            try expect(resolved, v == "phiewer" ? .custom(.trash) : .standard,
+                       v == "phiewer" ? "⌫ in the slideshow is Delete" : "⌫ in the slideshow ends it")
+            try expect(resolve("@delete", in: .show, v), .standard, "⌘⌫ in the slideshow is Move to Trash")
         },
         row("B1-39", variants: presets) { v in
             try keys(.gridRename, v, schnellbild: ["return", "f2", "$f6"], phiewer: ["@r", "return", "f2", "$f6"])
@@ -146,7 +148,7 @@ enum B1Contracts {
         },
         row("B1-44", variants: presets) { v in
             try keys(.endSlideshow, v, schnellbild: ["escape", "s", "return", "delete"],
-                     phiewer: ["~@s", "escape", "s", "return", "delete"])
+                     phiewer: ["~@s", "escape", "s", "return"])
         },
         row("B1-45", variants: presets) { v in
             try keys(.newFolder, v, schnellbild: ["$@n", "f7"], phiewer: ["$@n", "f7"])

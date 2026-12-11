@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "名稱必須以影像副檔名結尾，例如「.%@」。";
 "The name must end in a video extension, such as “.%@”." = "名稱必須以影片副檔名結尾，例如「.%@」。";
 "Grid and full view" = "格狀和完整顯示";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "影像：上一張 / 下一張；影片：倒退 / 快轉長度的 10 %；PDF：上一頁 / 下一頁（在開頭 / 結尾：上一個 / 下一個項目）";
-"Previous / next; videos: 10 % of the length back / ahead" = "上一個 / 下一個；影片：倒退 / 快轉長度的 10 %";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "影像：上一張 / 下一張；影片：倒退 / 快轉長度的 10 %（最後一步停在結尾之前）；PDF：上一頁 / 下一頁（在開頭 / 結尾：上一個 / 下一個項目）";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "上一個 / 下一個；影片：倒退 / 快轉長度的 10 %（最後一步停在結尾之前）";
 "Wrong password for this archive." = "此封存檔的密碼錯誤。";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "封存檔不完整：仍在下載中、缺少某一部分或已損毀。";
 "A file listed in this archive is missing." = "此封存檔中列出的一個檔案遺失。";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS 已停止下載。";
 "Upscaled" = "已超解析度放大";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS 的超解析度功能在這裡無法使用，因此圖片按原樣顯示。";
+"Start Slideshow (with Subfolders)" = "開始幻燈片秀（包括子檔案夾）";
+"Move to Trash (asks first, then the show goes on)" = "丟到垃圾桶（先詢問，然後幻燈片秀繼續）";

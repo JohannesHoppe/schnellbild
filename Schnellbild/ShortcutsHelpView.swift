@@ -123,7 +123,7 @@ struct ShortcutsHelpView: View {
                 Row(.action(.gridClear), action: "Clear search"),
             ]),
             ("Full view", [
-                Row(.pair(.fullPrevious, .fullNext), action: "Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)"),
+                Row(.pair(.fullPrevious, .fullNext), action: "Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)"),
                 Row(.pair(.fullPreviousItem, .fullNextItem), action: "Previous / next item, also from a video or PDF"),
                 Row(.pair(.fullUp, .fullDown), action: "Pictures zoomed in: look further up / down; videos: volume up / down (remembered)"),
                 Row(.pair(.fullFineBack, .fullFineAhead), action: "Video: 1 % of the length back / ahead"),
@@ -150,7 +150,7 @@ struct ShortcutsHelpView: View {
             ("Slideshow", [
                 Row(.action(.startSlideshow), action: "Start: all pictures and videos in this folder and its subfolders (while searching: the results)"),
                 Row(.action(.showPause), action: "Pause / resume"),
-                Row(.pair(.fullPrevious, .fullNext), action: "Previous / next; videos: 10 % of the length back / ahead"),
+                Row(.pair(.fullPrevious, .fullNext), action: "Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end"),
                 Row(.pair(.fullFineBack, .fullFineAhead), action: "Video: 1 % of the length back / ahead"),
                 Row(.pair(.fullPreviousItem, .fullNextItem), action: "Previous / next item"),
                 Row(.pair(.fullUp, .fullDown), action: "Pictures zoomed in: look further up / down; videos: volume up / down (remembered)"),
@@ -159,6 +159,7 @@ struct ShortcutsHelpView: View {
                 Row(.action(.enhance), action: "Auto enhance on / off (exposure, contrast, saturation, sharpness; files are not changed)"),
                 Row(.action(.adjust), action: "Sliders: adjust by hand (switches auto enhance off)"),
                 Row(.action(.histogram), action: "Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue"),
+                Row(.action(.trash), action: "Move to Trash (asks first, then the show goes on)"),
                 Row(.action(.playlist), action: "Playlist: the show's order; drag to reorder, click to show an item"),
                 Row(.pair(.listUp, .listDown), .action(.listShow), .action(.listTakeOut),
                     action: "In the playlist, after a click in it: choose / show / take out of the playlist (the file stays)"),

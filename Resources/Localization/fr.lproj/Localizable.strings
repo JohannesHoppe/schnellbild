@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Le nom doit se terminer par une extension d’image, comme « .%@ ».";
 "The name must end in a video extension, such as “.%@”." = "Le nom doit se terminer par une extension de vidéo, comme « .%@ ».";
 "Grid and full view" = "Grille et plein affichage";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Images : précédente / suivante ; vidéos : 10 % de la durée en arrière / en avant ; PDF : page précédente / suivante (au début / à la fin : élément précédent / suivant)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Précédent / suivant ; vidéos : 10 % de la durée en arrière / en avant";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Images : précédente / suivante ; vidéos : 10 % de la durée en arrière / en avant, le dernier pas s’arrête juste avant la fin ; PDF : page précédente / suivante (au début / à la fin : élément précédent / suivant)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Précédent / suivant ; vidéos : 10 % de la durée en arrière / en avant, le dernier pas s’arrête juste avant la fin";
 "Wrong password for this archive." = "Mot de passe incorrect pour cette archive.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "L’archive est incomplète : téléchargement en cours, partie manquante ou archive endommagée.";
 "A file listed in this archive is missing." = "Un fichier répertorié dans cette archive est manquant.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS a arrêté le téléchargement.";
 "Upscaled" = "Mis à l'échelle";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "L'outil de mise à l'échelle de macOS ne fonctionne pas ici : les images sont affichées telles quelles.";
+"Start Slideshow (with Subfolders)" = "Lancer le diaporama (avec les sous-dossiers)";
+"Move to Trash (asks first, then the show goes on)" = "Placer dans la corbeille (demande d’abord, puis le diaporama continue)";

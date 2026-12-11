@@ -105,8 +105,8 @@
 "The name must end in a picture extension, such as “.%@”." = "Navnet må slutte med en bildefiltype, for eksempel «.%@».";
 "The name must end in a video extension, such as “.%@”." = "Navnet må slutte med en videofiltype, for eksempel «.%@».";
 "Grid and full view" = "Rutenett og full visning";
-"Pictures: previous / next; videos: 10 % of the length back / ahead; PDFs: previous / next page (at the start / end: previous / next item)" = "Bilder: forrige / neste; videoer: 10 % av lengden bakover / fremover; PDF-er: forrige / neste side (ved starten / slutten: forrige / neste objekt)";
-"Previous / next; videos: 10 % of the length back / ahead" = "Forrige / neste; videoer: 10 % av lengden bakover / fremover";
+"Pictures: previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end; PDFs: previous / next page (at the start / end: previous / next item)" = "Bilder: forrige / neste; videoer: 10 % av lengden bakover / fremover, siste steg stopper like før slutten; PDF-er: forrige / neste side (ved starten / slutten: forrige / neste objekt)";
+"Previous / next; videos: 10 % of the length back / ahead, the last step stops shortly before the end" = "Forrige / neste; videoer: 10 % av lengden bakover / fremover, siste steg stopper like før slutten";
 "Wrong password for this archive." = "Feil passord for dette arkivet.";
 "The archive is incomplete: still downloading, a part missing, or damaged." = "Arkivet er ufullstendig: det lastes fortsatt ned, en del mangler, eller det er skadet.";
 "A file listed in this archive is missing." = "En fil som er oppført i dette arkivet, mangler.";
@@ -749,3 +749,5 @@
 "macOS stopped the download." = "macOS stoppet nedlastingen.";
 "Upscaled" = "Oppskalert";
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS sin skalering virker ikke her, så bildene vises som de er.";
+"Start Slideshow (with Subfolders)" = "Start lysbildefremvisning (med undermapper)";
+"Move to Trash (asks first, then the show goes on)" = "Flytt til papirkurven (spør først, så fortsetter fremvisningen)";
