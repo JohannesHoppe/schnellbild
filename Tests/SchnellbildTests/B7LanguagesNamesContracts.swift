@@ -213,7 +213,7 @@ enum B7Contracts {
             }
         })
         rows.append(Contract("B7-12") { _ in
-            // Foundation's part on the Mac the tests run on (observed on macOS 27.2)
+            // Foundation's part on the Mac the tests run on (macOS 15, 26 and 27 alike)
             for (code, alpha2) in [("eng", "en"), ("deu", "de"), ("jpn", "ja"), ("nob", "nb"), ("heb", "he")] {
                 try expect(MediaTrack.languageCode(code), alpha2, code)
             }
