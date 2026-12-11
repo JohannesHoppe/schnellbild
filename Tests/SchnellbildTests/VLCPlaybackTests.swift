@@ -381,21 +381,37 @@ final class VLCPlaybackTests: XCTestCase {
     }
 
     /// Paused while the hardware media plays on until its first picture
-    /// before opening again in software (`SlowStream`): VLC reporting the
-    /// stopping media playing doesn't undo the pause, which holds the
-    /// hardware media too, and the media opened again stays paused.
+    /// before opening again in software: VLC reporting the stopping media
+    /// playing doesn't undo the pause, which holds the hardware media too,
+    /// and the media opened again stays paused. The pause comes as the
+    /// control starts waiting (the model hears the tracks right after the
+    /// choice that opens it again, `onTracksChanged`), since the wait lasts
+    /// only until the hardware media's first picture, tens of milliseconds.
+    /// Until the pause the stream holds back what follows its first bytes
+    /// once VLC plays from the first cluster (`StreamGate`), so that picture
+    /// can't come first.
     func testAPauseWhileWaitingForTheFirstPictureHolds() async throws {
         let url = fixture("tracks.mkv")
         let data = try Data(contentsOf: url)
+        let firstCluster = try XCTUnwrap(data.range(of: Data([0x1F, 0x43, 0xB6, 0x75]))).lowerBound
+        let gate = StreamGate()
+        defer { gate.open() }
         var openings = 0
         let control = VLCPlaybackControl(source: .stream(url, {
             openings += 1
-            return SlowStream(data, fast: openings == 1 ? 4096 : data.count)
+            return openings == 1 ? SlowStream(data, fast: 4096, heldAt: firstCluster, by: gate) : SlowStream(data, fast: data.count)
         }), subtitles: true, onStateChange: { _, _ in })
         defer { control.stop() }
+        var picturesWhenPaused: Int?
+        control.onTracksChanged = { playback in
+            guard let playback = playback as? VLCPlaybackControl, playback.reopening, picturesWhenPaused == nil else { return }
+            picturesWhenPaused = playback.output.pictures.ofMedia
+            playback.pause()
+            gate.open()
+        }
         control.attach(to: NSView())
-        await waitUntil("waiting to open again in software", timeout: 20) { control.reopening }
-        control.pause()
+        await waitUntil("paused while waiting to open again in software", timeout: 20) { picturesWhenPaused != nil }
+        XCTAssertEqual(picturesWhenPaused, 0, "the hardware media had no picture yet")
         XCTAssertFalse(control.isPlaying)
         await waitUntil("opened again in software, paused", timeout: 20) {
             control.output.pictures.media >= 2 && state(of: control) == Self.paused
@@ -425,16 +441,22 @@ final class VLCPlaybackTests: XCTestCase {
 /// A file's bytes as a stream for VLC (`VLCPlaybackControl.Source.stream`):
 /// its first `fast` bytes at once, then 512 bytes every 50 ms, as from a
 /// slow share, so VLC's video decoder has no picture yet while its
-/// subtitle decoder has the line at the start.
+/// subtitle decoder has the line at the start. With a `StreamGate`: once
+/// VLC has gone back to `heldAt` (the first cluster, where it starts
+/// playing after looking through the file), the bytes after the first
+/// `fast` wait until the gate is open (VLC's reading thread waits there).
 private final class SlowStream: InputStream {
     private let bytes: Data
     private let fast: Int
+    private let held: (at: Int, gate: StreamGate)?
+    private var holding = false
     private var offset = 0
     private var status: Stream.Status = .notOpen
 
-    init(_ bytes: Data, fast: Int) {
+    init(_ bytes: Data, fast: Int, heldAt: Int? = nil, by gate: StreamGate? = nil) {
         self.bytes = bytes
         self.fast = fast
+        held = heldAt.flatMap { at in gate.map { (at, $0) } }
         super.init(data: Data())
     }
 
@@ -446,6 +468,9 @@ private final class SlowStream: InputStream {
 
     override func read(_ buffer: UnsafeMutablePointer<UInt8>, maxLength len: Int) -> Int {
         var count = min(len, bytes.count - offset)
+        if holding, let held, offset + count > fast, !held.gate.isOpen {
+            if offset < fast { count = fast - offset } else { held.gate.wait() }
+        }
         if offset + count > fast {
             usleep(50_000)
             count = min(count, max(fast - offset, 512))
@@ -465,10 +490,36 @@ private final class SlowStream: InputStream {
     override func setProperty(_ property: Any?, forKey key: Stream.PropertyKey) -> Bool {
         guard key == .fileCurrentOffsetKey, let value = property as? NSNumber else { return false }
         offset = min(max(value.intValue, 0), bytes.count)
+        if offset == held?.at { holding = true }
         if status == .atEnd, offset < bytes.count { status = .open }
         return true
     }
 
     override func schedule(in aRunLoop: RunLoop, forMode mode: RunLoop.Mode) {}
     override func remove(from aRunLoop: RunLoop, forMode mode: RunLoop.Mode) {}
+}
+
+/// Holds back a `SlowStream`'s bytes until the test opens it.
+private final class StreamGate: @unchecked Sendable {
+    private let condition = NSCondition()
+    private var opened = false
+
+    var isOpen: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return opened
+    }
+
+    func open() {
+        condition.lock()
+        opened = true
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    func wait() {
+        condition.lock()
+        while !opened { condition.wait() }
+        condition.unlock()
+    }
 }
