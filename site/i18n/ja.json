@@ -5,14 +5,14 @@
   "formatsSlug": "formats",
   "title": "Schnellbild：イライラしない、Mac用の画像・動画ビューア",
   "seoTitle": "Schnellbild | Mac用の画像ビューア。動画再生、漫画、スライドショーも",
-  "seoDescription": "Mac用の高速で無料の画像ビューア。AVI・MKVの動画再生、ZIP・RARの漫画（CBZ・CBR）、スライドショーに対応し、キーボードでめくれます。Honeyview、MassiGra、Leeyesの代わりにMacで。",
-  "keywords": "画像ビューア Mac, Mac 画像ビュアー, 写真ビューア Mac, フォトビューアー Mac, 動画再生 Mac, Mac 動画プレイヤー, AVI 再生 Mac, MKV 再生 Mac, FLV 再生 Mac, 漫画ビューア Mac, ZIP RAR 漫画, CBZ CBR, スライドショー Mac, 写真 スライドショー Mac, Honeyview Mac 代わり, MassiGra Mac 代わり, Leeyes Mac 代わり, BandiView 代わり, XnView 代替, Phiewer 代替, Schnellbild",
+  "seoDescription": "Mac用の高速で無料の画像ビューア。AVI・MKVの動画再生、ZIP・RARの漫画（CBZ・CBR）、写真を選別できるスライドショーに対応し、キーボードでめくれます。Honeyview、MassiGra、Leeyesの代わりにMacで。",
+  "keywords": "画像ビューア Mac, Mac 画像ビュアー, 写真ビューア Mac, フォトビューアー Mac, 動画再生 Mac, Mac 動画プレイヤー, AVI 再生 Mac, MKV 再生 Mac, FLV 再生 Mac, 漫画ビューア Mac, ZIP RAR 漫画, CBZ CBR, スライドショー Mac, 写真 スライドショー Mac, Honeyview Mac 代わり, MassiGra Mac 代わり, Leeyes Mac 代わり, BandiView 代わり, XnView 代替, Phiewer 代替, 写真 選別, 写真 整理, Schnellbild",
   "navFeatures": "機能",
   "navSafety": "安全性",
   "language": "言語",
   "iconAlt": "Schnellbildのアプリアイコン",
   "tagline": "イライラしない、Mac用の画像・動画ビューア。",
-  "lead": "フォルダの中の写真も動画も、ひとつの無料アプリで。フォルダを開けば、サムネールが並びます。1枚を大きく表示して、キーボードで次々にめくれます。動画もその場で再生。MKV、AVI、WebMも。読み込むライブラリも、待ち時間もありません。",
+  "lead": "フォルダの中の写真も動画も、ひとつの無料アプリで。フォルダを開けば、サムネールが並びます。1枚を大きく表示して、キーボードで次々にめくれます。旅行1回分の写真も、スライドショーですばやく選別できます。動画もその場で再生。MKV、AVI、WebMも。読み込むライブラリも、待ち時間もありません。",
   "download": "無料でダウンロード",
   "store": "Mac App Store",
   "storeSoon": "近日公開。開発を応援できます",
@@ -91,9 +91,14 @@
   "featuresMore": "ほかにも多くの機能があります。詳しくはGitHubで",
   "features": [
     {
-      "title": "大きく表示してキーでめくる、スライドショーも",
-      "text": "<p>スペースキーで画像をウインドウいっぱいに表示し、<kbd>◀</kbd> / <kbd>▶</kbd>でフォルダ内をめくります。トラックパッドか<kbd>+</kbd> / <kbd>−</kbd>で拡大、<kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>で回転、<kbd>F</kbd>でフルスクリーン。アニメーション付きの{fmt:gif}、{fmt:svg}にも対応し、{fmt:pdf}は1ページずつ表示します（<a href=\"{formats}\">すべてのフォーマット</a>）。</p><p>スライドショー（<kbd>S</kbd>）は、フォルダとそのすべてのサブフォルダを写真も動画もまとめて再生します。スライドショーで再生されるものが、そのままプレイリストです。<kbd>P</kbd>で開いて、並べ替えたり、不要な項目を外したりできます。</p>",
+      "title": "大きく表示して、キーでめくる",
+      "text": "<p>スペースキーで画像をウインドウいっぱいに表示し、<kbd>◀</kbd> / <kbd>▶</kbd>でフォルダ内をめくります。トラックパッドか<kbd>+</kbd> / <kbd>−</kbd>で拡大、<kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>で回転、<kbd>F</kbd>でフルスクリーン。アニメーション付きの{fmt:gif}、{fmt:svg}にも対応し、{fmt:pdf}は1ページずつ表示します（<a href=\"{formats}\">すべてのフォーマット</a>）。</p>",
       "alt": "全体表示した写真"
+    },
+    {
+      "title": "大量の写真と動画を、すばやく選別",
+      "text": "<p><kbd>S</kbd>でフォルダのスライドショーを開始。すべてのサブフォルダとアーカイブを含め、写真も動画もまとめて再生します。検索結果や、ウインドウにドラッグしたフォルダも再生できます。<kbd>◀</kbd> / <kbd>▶</kbd>で前後に移動、スペースキーで一時停止。</p><ul><li>動画では<kbd>▶</kbd>で10分の1先へジャンプ。最後の一歩は99%で止まるので、終わりまで確認できます。もう一度<kbd>▶</kbd>を押すと次の項目へ</li><li>いらない写真や動画は<kbd>⌘</kbd> + <kbd>⌫</kbd>で確認のうえゴミ箱へ。スライドショーはそのまま続きます。<kbd>⌘</kbd> + <kbd>Z</kbd>で元に戻せます</li><li>スライドショーで再生されるものが、そのままプレイリストです。<kbd>P</kbd>で開いて、並べ替えたり、不要な項目を外したりできます</li></ul>",
+      "alt": "プレイリストを開いたスライドショー"
     },
     {
       "title": "写真を地図と地球儀の上に",

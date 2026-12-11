@@ -5,14 +5,14 @@
   "formatsSlug": "formats",
   "title": "Schnellbild : une visionneuse photo et vidéo pour Mac qui ne prend pas la tête",
   "seoTitle": "Schnellbild | visionneuse photo, lecteur vidéo MKV pour Mac",
-  "seoDescription": "Visionneuse photo et lecteur vidéo gratuits pour Mac : diaporama, clavier, lit MKV et AVI, ZIP, RAR et BD CBZ comme dossiers. Alternative à XnView.",
-  "keywords": "visionneuse photo Mac, visionneuse d’images macOS, lecteur vidéo Mac, lecteur vidéo gratuit Mac, lire MKV sur Mac, lecteur MKV Mac, lire fichier AVI sur Mac, lecteur WebM, diaporama Mac, diaporama photo Mac, alternative à XnView, équivalent FastStone pour Mac, alternative à IrfanView, alternative à ACDSee, alternative à Phiewer, alternative à IINA pour parcourir des vidéos, ouvrir images RAR, lecteur BD CBZ CBR, double panneau, Schnellbild",
+  "seoDescription": "Visionneuse photo et lecteur vidéo gratuits pour Mac : trier ses photos en diaporama, lit MKV et AVI, ZIP, RAR et BD CBZ comme dossiers. Alternative à XnView.",
+  "keywords": "visionneuse photo Mac, visionneuse d’images macOS, lecteur vidéo Mac, lecteur vidéo gratuit Mac, lire MKV sur Mac, lecteur MKV Mac, lire fichier AVI sur Mac, lecteur WebM, diaporama Mac, diaporama photo Mac, alternative à XnView, équivalent FastStone pour Mac, alternative à IrfanView, alternative à ACDSee, alternative à Phiewer, alternative à IINA pour parcourir des vidéos, ouvrir images RAR, lecteur BD CBZ CBR, double panneau, trier ses photos, faire le tri dans ses photos, Schnellbild",
   "navFeatures": "Fonctionnalités",
   "navSafety": "Sécurité",
   "language": "Langue",
   "iconAlt": "Icône de l’app Schnellbild",
   "tagline": "Une visionneuse photo et vidéo pour Mac qui ne prend pas la tête.",
-  "lead": "Une seule app gratuite pour les images et les vidéos de vos dossiers. Ouvrez un dossier, parcourez les vignettes, affichez une image en grand, feuilletez au clavier ou en diaporama. Les vidéos se lisent sur place, même en MKV, AVI et WebM. Pas de bibliothèque où tout importer, pas d’attente.",
+  "lead": "Une seule app gratuite pour les images et les vidéos de vos dossiers. Ouvrez un dossier, parcourez les vignettes, affichez une image en grand, feuilletez au clavier, faites le tri de tout un voyage en diaporama. Les vidéos se lisent sur place, même en MKV, AVI et WebM. Pas de bibliothèque où tout importer, pas d’attente.",
   "download": "Télécharger gratuitement",
   "store": "Mac App Store",
   "storeSoon": "bientôt, 0,99 € pour soutenir le projet",
@@ -91,9 +91,14 @@
   "featuresMore": "Et bien d’autres fonctions : tous les détails sur GitHub",
   "features": [
     {
-      "title": "En grand, au clavier, en diaporama",
-      "text": "<p>La barre d’espace ouvre une image aussi grande que la fenêtre le permet, <kbd>◀</kbd> / <kbd>▶</kbd> feuillettent le dossier. Zoomez au trackpad ou avec <kbd>+</kbd> / <kbd>−</kbd>, faites pivoter avec <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, passez en plein écran avec <kbd>F</kbd>. Également {fmt:gif} avec ses animations, {fmt:svg} et {fmt:pdf} page par page (<a href=\"{formats}\">tous les formats</a>).</p><p>Un diaporama (<kbd>S</kbd>) parcourt le dossier et tous ses sous-dossiers, photos comme vidéos. Ce que lit le diaporama, c’est la liste de lecture : <kbd>P</kbd> l’ouvre pour changer l’ordre et faire le tri.</p>",
+      "title": "En grand, au clavier",
+      "text": "<p>La barre d’espace ouvre une image aussi grande que la fenêtre le permet, <kbd>◀</kbd> / <kbd>▶</kbd> feuillettent le dossier. Zoomez au trackpad ou avec <kbd>+</kbd> / <kbd>−</kbd>, faites pivoter avec <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, passez en plein écran avec <kbd>F</kbd>. Également {fmt:gif} avec ses animations, {fmt:svg} et {fmt:pdf} page par page (<a href=\"{formats}\">tous les formats</a>).</p>",
       "alt": "Une photo en affichage complet"
+    },
+    {
+      "title": "Faire vite le tri dans vos photos et vidéos",
+      "text": "<p><kbd>S</kbd> lance le diaporama du dossier avec tous ses sous-dossiers et archives, photos et vidéos d’un seul coup. Il lit aussi les résultats d’une recherche, ou un dossier que vous glissez sur la fenêtre. <kbd>◀</kbd> / <kbd>▶</kbd> avancent et reculent, la barre d’espace met en pause.</p><ul><li>Dans une vidéo, <kbd>▶</kbd> saute d’un dixième. Le dernier saut s’arrête à 99 % pour que vous voyiez la fin ; le <kbd>▶</kbd> suivant passe à l’élément suivant</li><li>Une photo ou une vidéo à jeter ? <kbd>⌘</kbd> + <kbd>⌫</kbd> la met à la corbeille après confirmation, et le diaporama continue. <kbd>⌘</kbd> + <kbd>Z</kbd> la récupère</li><li>Ce que lit le diaporama, c’est la liste de lecture : <kbd>P</kbd> l’ouvre pour changer l’ordre et retirer des éléments</li></ul>",
+      "alt": "Le diaporama avec sa liste de lecture ouverte"
     },
     {
       "title": "Vos photos sur la carte et le globe",

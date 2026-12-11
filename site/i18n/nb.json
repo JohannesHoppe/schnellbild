@@ -5,14 +5,14 @@
   "formatsSlug": "formater",
   "title": "Schnellbild: en bildefremviser og videospiller for macOS som rett og slett ikke suger",
   "seoTitle": "Schnellbild | gratis bildefremviser og MKV-spiller for Mac",
-  "seoDescription": "Rask, gratis bildefremviser for Mac som også spiller av MKV, AVI og WebM: miniatyrer, lysbildefremvisning, ZIP og RAR som mapper. Alternativ til IrfanView.",
-  "keywords": "bildefremvisning Mac, bildefremviser Mac, bildeviser Mac, fotoviser macOS, lysbildefremvisning Mac, gratis bildeviser, MKV player Mac, MKV-spiller Mac, videospiller Mac, spill av AVI WebM, IrfanView-alternativ, XnView-alternativ, Phiewer-alternativ, IINA-alternativ, åpne bilder i RAR, tegneserier CBZ CBR, Schnellbild",
+  "seoDescription": "Gratis bildefremviser for Mac som også spiller av MKV, AVI og WebM: sortere bilder i lysbildefremvisning, ZIP og RAR som mapper. Alternativ til IrfanView.",
+  "keywords": "bildefremvisning Mac, bildefremviser Mac, bildeviser Mac, fotoviser macOS, lysbildefremvisning Mac, gratis bildeviser, MKV player Mac, MKV-spiller Mac, videospiller Mac, spill av AVI WebM, IrfanView-alternativ, XnView-alternativ, Phiewer-alternativ, IINA-alternativ, åpne bilder i RAR, tegneserier CBZ CBR, sortere bilder, rydde i bilder, Schnellbild",
   "navFeatures": "Funksjoner",
   "navSafety": "Sikkerhet",
   "language": "Språk",
   "iconAlt": "Schnellbild-appsymbol",
   "tagline": "En bildefremviser og videospiller for macOS som rett og slett ikke suger.",
-  "lead": "Én gratis app for bildene og videoene i mappene dine. Åpne en mappe, se miniatyrene, se ett bilde i stort format og bla med tastaturet. Videoer spilles av rett der, også MKV, AVI og WebM. Ikke noe bibliotek å importere til, ingen venting.",
+  "lead": "Én gratis app for bildene og videoene i mappene dine. Åpne en mappe, se miniatyrene, se ett bilde i stort format, bla med tastaturet, eller gå gjennom en hel ferie i lysbildefremvisningen. Videoer spilles av rett der, også MKV, AVI og WebM. Ikke noe bibliotek å importere til, ingen venting.",
   "download": "Last ned gratis",
   "store": "Mac App Store",
   "storeSoon": "snart, for å støtte utviklingen",
@@ -92,8 +92,13 @@
   "features": [
     {
       "title": "Se bildet stort, bla med tastene",
-      "text": "<p>Mellomrom åpner et bilde så stort som vinduet tillater, <kbd>◀</kbd> / <kbd>▶</kbd> blar gjennom mappen. Zoom med styreflaten eller <kbd>+</kbd> / <kbd>−</kbd>, roter med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, fullskjerm med <kbd>F</kbd>. Også {fmt:gif} med animasjoner, {fmt:svg} og {fmt:pdf} side for side (<a href=\"{formats}\">alle formater</a>).</p><p>En lysbildefremvisning (<kbd>S</kbd>) går gjennom mappen og alle undermappene, både bilder og videoer. Det lysbildefremvisningen spiller av, er spillelisten: <kbd>P</kbd> åpner den, så du kan endre rekkefølgen og sortere ut.</p>",
+      "text": "<p>Mellomrom åpner et bilde så stort som vinduet tillater, <kbd>◀</kbd> / <kbd>▶</kbd> blar gjennom mappen. Zoom med styreflaten eller <kbd>+</kbd> / <kbd>−</kbd>, roter med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, fullskjerm med <kbd>F</kbd>. Også {fmt:gif} med animasjoner, {fmt:svg} og {fmt:pdf} side for side (<a href=\"{formats}\">alle formater</a>).</p>",
       "alt": "Et bilde i full visning"
+    },
+    {
+      "title": "Gå raskt gjennom mange bilder og videoer",
+      "text": "<p><kbd>S</kbd> starter lysbildefremvisningen av mappen med alle undermapper og arkiver, bilder og videoer i én runde. Den spiller også av søkeresultater eller en mappe du drar inn i vinduet. <kbd>◀</kbd> / <kbd>▶</kbd> går frem og tilbake, mellomrom setter på pause.</p><ul><li>I en video hopper <kbd>▶</kbd> en tidel fremover. Det siste hoppet stopper på 99 %, så du ser slutten; neste <kbd>▶</kbd> går videre til neste element</li><li>Et bilde eller en video som skal bort? <kbd>⌘</kbd> + <kbd>⌫</kbd> flytter det til papirkurven etter et spørsmål, og fremvisningen fortsetter. <kbd>⌘</kbd> + <kbd>Z</kbd> henter det tilbake</li><li>Det lysbildefremvisningen spiller av, er spillelisten: <kbd>P</kbd> åpner den, så du kan endre rekkefølgen og sortere ut</li></ul>",
+      "alt": "Lysbildefremvisningen med spillelisten åpen"
     },
     {
       "title": "Bildene dine på kartet og globusen",

@@ -5,14 +5,14 @@
   "formatsSlug": "formater",
   "title": "Schnellbild: en billedfremviser og videoafspiller til macOS, der bare ikke er noget bras",
   "seoTitle": "Schnellbild | gratis billedfremviser og MKV-afspiller til Mac",
-  "seoDescription": "Hurtig, gratis billedfremviser til Mac, der også afspiller MKV, AVI og WebM: miniaturer, diasshow, ZIP og RAR som mapper. Alternativ til IrfanView og XnView.",
-  "keywords": "billedfremviser Mac, billedviser Mac, fotofremviser macOS, gratis billedfremviser, MKV player Mac, MKV-afspiller Mac, videoafspiller Mac, afspil AVI WebM, diasshow Mac, IrfanView-alternativ, XnView-alternativ, Phiewer-alternativ, IINA-alternativ, åbn billeder i RAR, tegneserier CBZ CBR, Schnellbild",
+  "seoDescription": "Gratis billedfremviser til Mac, der også afspiller MKV, AVI og WebM: sorter billeder i diasshowet, ZIP og RAR som mapper. Alternativ til IrfanView og XnView.",
+  "keywords": "billedfremviser Mac, billedviser Mac, fotofremviser macOS, gratis billedfremviser, MKV player Mac, MKV-afspiller Mac, videoafspiller Mac, afspil AVI WebM, diasshow Mac, IrfanView-alternativ, XnView-alternativ, Phiewer-alternativ, IINA-alternativ, åbn billeder i RAR, tegneserier CBZ CBR, sortere billeder, gennemgå billeder, Schnellbild",
   "navFeatures": "Funktioner",
   "navSafety": "Sikkerhed",
   "language": "Sprog",
   "iconAlt": "Schnellbilds appsymbol",
   "tagline": "En billedfremviser og videoafspiller til macOS, der bare ikke er noget bras.",
-  "lead": "Én gratis app til billederne og videoerne i dine mapper. Åbn en mappe, se miniaturerne, se ét billede i stort format, og bladr med tastaturet. Videoer afspilles lige der, også MKV, AVI og WebM. Intet bibliotek at importere til, ingen ventetid.",
+  "lead": "Én gratis app til billederne og videoerne i dine mapper. Åbn en mappe, se miniaturerne, se ét billede i stort format, bladr med tastaturet, eller gå en hel ferie igennem i diasshowet. Videoer afspilles lige der, også MKV, AVI og WebM. Intet bibliotek at importere til, ingen ventetid.",
   "download": "Hent gratis",
   "store": "Mac App Store",
   "storeSoon": "snart, for at støtte udviklingen",
@@ -92,8 +92,13 @@
   "features": [
     {
       "title": "Se billedet stort, bladr med tasterne",
-      "text": "<p>Mellemrum åbner et billede så stort, som vinduet tillader, <kbd>◀</kbd> / <kbd>▶</kbd> blader gennem mappen. Zoom med pegefeltet eller <kbd>+</kbd> / <kbd>−</kbd>, drej med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, fuld skærm med <kbd>F</kbd>. Også {fmt:gif} med animationer, {fmt:svg} og {fmt:pdf} side for side (<a href=\"{formats}\">alle formater</a>).</p><p>Et diasshow (<kbd>S</kbd>) kører gennem mappen og alle dens undermapper, fotos og videoer på lige fod. Det, diasshowet afspiller, er afspilningslisten: <kbd>P</kbd> åbner den, så du kan ændre rækkefølgen og sortere fra.</p>",
+      "text": "<p>Mellemrum åbner et billede så stort, som vinduet tillader, <kbd>◀</kbd> / <kbd>▶</kbd> blader gennem mappen. Zoom med pegefeltet eller <kbd>+</kbd> / <kbd>−</kbd>, drej med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, fuld skærm med <kbd>F</kbd>. Også {fmt:gif} med animationer, {fmt:svg} og {fmt:pdf} side for side (<a href=\"{formats}\">alle formater</a>).</p>",
       "alt": "Et foto i fuld visning"
+    },
+    {
+      "title": "Gå hurtigt mange fotos og videoer igennem",
+      "text": "<p><kbd>S</kbd> starter diasshowet af mappen med alle undermapper og arkiver, fotos og videoer i én omgang. Det afspiller også søgeresultater eller en mappe, du trækker hen på vinduet. <kbd>◀</kbd> / <kbd>▶</kbd> går frem og tilbage, mellemrum sætter på pause.</p><ul><li>I en video springer <kbd>▶</kbd> en tiendedel frem. Det sidste spring stopper ved 99 %, så du ser slutningen; næste <kbd>▶</kbd> går videre til næste element</li><li>Et foto eller en video, der skal væk? <kbd>⌘</kbd> + <kbd>⌫</kbd> flytter det til papirkurven efter et spørgsmål, og diasshowet fortsætter. <kbd>⌘</kbd> + <kbd>Z</kbd> henter det tilbage</li><li>Det, diasshowet afspiller, er afspilningslisten: <kbd>P</kbd> åbner den, så du kan ændre rækkefølgen og sortere fra</li></ul>",
+      "alt": "Diasshowet med afspilningslisten åben"
     },
     {
       "title": "Dine fotos på kortet og globussen",

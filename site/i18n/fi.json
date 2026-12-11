@@ -5,14 +5,14 @@
   "formatsSlug": "formaatit",
   "title": "Schnellbild: kuvankatselin ja videosoitin macOS:lle, eikä yhtään syvältä",
   "seoTitle": "Schnellbild | ilmainen kuvankatselin ja MKV-soitin Macille",
-  "seoDescription": "Nopea, ilmainen kuvankatselin Macille, joka toistaa myös MKV-, AVI- ja WebM-videot: pienoiskuvat, diaesitys, ZIP ja RAR kansioina. Vaihtoehto IrfanViewille.",
-  "keywords": "kuvankatselin Mac, kuvankatseluohjelma Mac, valokuvien katselu Mac, image viewer Mac, ilmainen kuvankatselin, MKV-soitin Mac, MKV player Mac, videosoitin Mac, AVI WebM toisto, diaesitys, IrfanView-vaihtoehto, XnView-vaihtoehto, Phiewer-vaihtoehto, IINA-vaihtoehto, RAR-kuvien avaaminen, sarjakuvalukija CBZ CBR, Schnellbild",
+  "seoDescription": "Ilmainen kuvankatselin Macille, joka toistaa myös MKV-, AVI- ja WebM-videot: kuvien karsinta diaesityksessä, ZIP ja RAR kansioina. Vaihtoehto IrfanViewille.",
+  "keywords": "kuvankatselin Mac, kuvankatseluohjelma Mac, valokuvien katselu Mac, image viewer Mac, ilmainen kuvankatselin, MKV-soitin Mac, MKV player Mac, videosoitin Mac, AVI WebM toisto, diaesitys, IrfanView-vaihtoehto, XnView-vaihtoehto, Phiewer-vaihtoehto, IINA-vaihtoehto, RAR-kuvien avaaminen, sarjakuvalukija CBZ CBR, kuvien karsinta, valokuvien läpikäynti, Schnellbild",
   "navFeatures": "Ominaisuudet",
   "navSafety": "Turvallisuus",
   "language": "Kieli",
   "iconAlt": "Schnellbildin ohjelmasymboli",
   "tagline": "Kuvankatselin ja videosoitin macOS:lle, eikä yhtään syvältä.",
-  "lead": "Yksi ilmainen sovellus kansioidesi kuville ja videoille. Avaa kansio, katso miniatyyrit, tarkastele yhtä kuvaa isona ja selaa näppäimistöllä. Myös videot toistuvat suoraan siinä, jopa MKV, AVI ja WebM. Ei kirjastoa, johon kuvat pitäisi tuoda, ei odottelua.",
+  "lead": "Yksi ilmainen sovellus kansioidesi kuville ja videoille. Avaa kansio, katso miniatyyrit, tarkastele yhtä kuvaa isona, selaa näppäimistöllä tai käy koko lomamatkan kuvat läpi diaesityksenä. Myös videot toistuvat suoraan siinä, jopa MKV, AVI ja WebM. Ei kirjastoa, johon kuvat pitäisi tuoda, ei odottelua.",
   "download": "Lataa ilmaiseksi",
   "store": "Mac App Store",
   "storeSoon": "pian, 0,99 € kehityksen tukemiseksi",
@@ -92,8 +92,13 @@
   "features": [
     {
       "title": "Katso isona, selaa näppäimillä",
-      "text": "<p>Välilyönti avaa kuvan niin isona kuin ikkuna sallii, <kbd>◀</kbd> / <kbd>▶</kbd> selaavat kansiota. Lähennä ohjauslevyllä tai näppäimillä <kbd>+</kbd> / <kbd>−</kbd>, käännä <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, koko näyttö näppäimellä <kbd>F</kbd>. Myös {fmt:gif} animaatioineen, {fmt:svg} ja {fmt:pdf} sivu kerrallaan (<a href=\"{formats}\">kaikki formaatit</a>).</p><p>Diaesitys (<kbd>S</kbd>) käy läpi kansion ja kaikki sen alikansiot, kuvat ja videot yhtä lailla. Mitä diaesitys toistaa, se on soittolista: <kbd>P</kbd> avaa sen, ja voit järjestää kohteita uudelleen ja karsia niitä listalta.</p>",
+      "text": "<p>Välilyönti avaa kuvan niin isona kuin ikkuna sallii, <kbd>◀</kbd> / <kbd>▶</kbd> selaavat kansiota. Lähennä ohjauslevyllä tai näppäimillä <kbd>+</kbd> / <kbd>−</kbd>, käännä <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, koko näyttö näppäimellä <kbd>F</kbd>. Myös {fmt:gif} animaatioineen, {fmt:svg} ja {fmt:pdf} sivu kerrallaan (<a href=\"{formats}\">kaikki formaatit</a>).</p>",
       "alt": "Kuva koko näkymässä"
+    },
+    {
+      "title": "Käy nopeasti läpi paljon kuvia ja videoita",
+      "text": "<p><kbd>S</kbd> käynnistää kansion diaesityksen kaikkine alikansioineen ja arkistoineen, kuvat ja videot samalla kertaa. Se toistaa myös hakutulokset tai kansion, jonka vedät ikkunaan. <kbd>◀</kbd> / <kbd>▶</kbd> siirtyvät eteen ja taakse, välilyönti pysäyttää.</p><ul><li>Videossa <kbd>▶</kbd> hyppää kymmenesosan eteenpäin. Viimeinen hyppy pysähtyy 99 prosenttiin, jotta näet lopun; seuraava <kbd>▶</kbd> siirtyy seuraavaan kohteeseen</li><li>Kuva tai video, jota et halua? <kbd>⌘</kbd> + <kbd>⌫</kbd> siirtää sen kysymyksen jälkeen roskakoriin, ja diaesitys jatkuu. <kbd>⌘</kbd> + <kbd>Z</kbd> tuo sen takaisin</li><li>Mitä diaesitys toistaa, se on soittolista: <kbd>P</kbd> avaa sen, ja voit järjestää kohteita uudelleen ja karsia niitä listalta</li></ul>",
+      "alt": "Diaesitys, soittolista auki"
     },
     {
       "title": "Kuvasi kartalla ja maapallolla",

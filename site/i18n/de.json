@@ -5,14 +5,14 @@
   "formatsSlug": "formate",
   "title": "Schnellbild: ein Bild- und Videobetrachter für den Mac, der einfach nicht nervt",
   "seoTitle": "Schnellbild | kostenloser Bildbetrachter & MKV-Player für Mac",
-  "seoDescription": "Kostenloser Bildbetrachter für Mac, der auch MKV, AVI und WebM abspielt: Vorschaubilder, Diashow, ZIP und RAR als Ordner. Alternative zu IrfanView und XnView.",
-  "keywords": "Bildbetrachter Mac, Fotobetrachter macOS, Foto-Viewer Mac, Bildbetrachter kostenlos, MKV abspielen Mac, MKV-Player Mac, Videoplayer Mac, AVI WebM abspielen, IrfanView Mac Alternative, XnView Alternative, Phiewer Alternative, IINA Alternative, RAR Bilder öffnen, ZIP Comics, CBZ CBR, Comic-Reader, Diashow Mac, Zwei-Fenster-Ansicht, Schnellbild",
+  "seoDescription": "Kostenloser Bildbetrachter für Mac, spielt MKV, AVI und WebM: Fotos in der Diashow sichten und aussortieren, ZIP und RAR als Ordner. Alternative zu IrfanView.",
+  "keywords": "Bildbetrachter Mac, Fotobetrachter macOS, Foto-Viewer Mac, Bildbetrachter kostenlos, MKV abspielen Mac, MKV-Player Mac, Videoplayer Mac, AVI WebM abspielen, IrfanView Mac Alternative, XnView Alternative, Phiewer Alternative, IINA Alternative, RAR Bilder öffnen, ZIP Comics, CBZ CBR, Comic-Reader, Diashow Mac, Zwei-Fenster-Ansicht, Fotos sichten, Fotos aussortieren, Schnellbild",
   "navFeatures": "Funktionen",
   "navSafety": "Sicherheit",
   "language": "Sprache",
   "iconAlt": "Das App-Symbol von Schnellbild",
   "tagline": "Ein Bild- und Videobetrachter für den Mac, der einfach nicht nervt.",
-  "lead": "Eine kostenlose App für die Bilder und Videos in deinen Ordnern. Ordner öffnen, Vorschaubilder sehen, ein Bild groß ansehen, mit der Tastatur weiterblättern. Videos spielen gleich mit, auch MKV, AVI und WebM. Kein Import, kein Warten.",
+  "lead": "Eine kostenlose App für die Bilder und Videos in deinen Ordnern. Ordner öffnen, Vorschaubilder sehen, ein Bild groß ansehen, mit der Tastatur weiterblättern, in der Diashow einen ganzen Urlaub schnell sichten. Videos spielen gleich mit, auch MKV, AVI und WebM. Kein Import, kein Warten.",
   "download": "Kostenlos laden",
   "store": "Mac App Store",
   "storeSoon": "bald, 0,99 € zur Unterstützung",
@@ -92,8 +92,13 @@
   "features": [
     {
       "title": "Groß ansehen, mit den Tasten blättern",
-      "text": "<p>Die Leertaste öffnet ein Bild so groß, wie das Fenster erlaubt, <kbd>◀</kbd> / <kbd>▶</kbd> blättern durch den Ordner. Zoomen mit dem Trackpad oder <kbd>+</kbd> / <kbd>−</kbd>, drehen mit <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, Vollbild mit <kbd>F</kbd>. Dazu {fmt:gif} mit seinen Animationen, {fmt:svg} und {fmt:pdf} Seite für Seite (<a href=\"{formats}\">alle Formate</a>).</p><p>Eine Diashow (<kbd>S</kbd>) läuft durch den Ordner und alle Unterordner, Fotos und Videos gemischt. Was die Diashow spielt, ist die Playlist: <kbd>P</kbd> öffnet sie zum Umsortieren und Aussortieren.</p>",
+      "text": "<p>Die Leertaste öffnet ein Bild so groß, wie das Fenster erlaubt, <kbd>◀</kbd> / <kbd>▶</kbd> blättern durch den Ordner. Zoomen mit dem Trackpad oder <kbd>+</kbd> / <kbd>−</kbd>, drehen mit <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, Vollbild mit <kbd>F</kbd>. Dazu {fmt:gif} mit seinen Animationen, {fmt:svg} und {fmt:pdf} Seite für Seite (<a href=\"{formats}\">alle Formate</a>).</p>",
       "alt": "Ein Foto in der Vollansicht"
+    },
+    {
+      "title": "Viele Fotos und Videos schnell sichten",
+      "text": "<p><kbd>S</kbd> startet die Diashow des Ordners mit allen Unterordnern und Archiven, Fotos und Videos in einem Durchgang. Sie spielt auch Suchergebnisse oder einen Ordner, den du aufs Fenster ziehst. <kbd>◀</kbd> / <kbd>▶</kbd> blättern vor und zurück, die Leertaste hält an.</p><ul><li>In einem Video springt <kbd>▶</kbd> ein Zehntel weiter. Der letzte Schritt hält bei 99 %, damit du siehst, wie es endet; ein weiteres <kbd>▶</kbd> geht zum nächsten Bild oder Video</li><li>Ein Foto oder Video, das weg soll? <kbd>⌘</kbd> + <kbd>⌫</kbd> legt es nach einer Rückfrage in den Papierkorb, und die Diashow läuft weiter. <kbd>⌘</kbd> + <kbd>Z</kbd> holt es zurück</li><li>Was die Diashow spielt, ist die Playlist: <kbd>P</kbd> öffnet sie zum Umsortieren und Aussortieren</li></ul>",
+      "alt": "Die Diashow mit offener Playlist"
     },
     {
       "title": "Deine Fotos auf der Karte und dem Globus",

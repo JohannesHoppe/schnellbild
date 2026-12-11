@@ -5,14 +5,14 @@
   "formatsSlug": "formatos",
   "title": "Schnellbild: un visor de fotos y vídeos para Mac que no da la lata",
   "seoTitle": "Schnellbild | visor de fotos y reproductor MKV para Mac",
-  "seoDescription": "Visor de fotos y reproductor de vídeo gratis para Mac: MKV y AVI con el motor de VLC integrado, ZIP, RAR y cómics CBZ como carpetas. Alternativa a XnView.",
-  "keywords": "visor de fotos Mac, visualizador de fotos Mac, visor de imágenes Mac, reproductor de video Mac, reproductor de vídeo para Mac, reproducir MKV en Mac, abrir MKV en Mac, reproducir AVI en Mac, reproductor WebM, motor de VLC integrado, pase de diapositivas, alternativa a XnView, alternativa a IrfanView, alternativa a Phiewer, alternativa a IINA para ver vídeos, abrir imágenes RAR, lector de cómics CBZ CBR, doble panel, Schnellbild",
+  "seoDescription": "Visor de fotos y reproductor de vídeo gratis para Mac: revisa fotos en diapositivas, MKV y AVI con el motor de VLC integrado, ZIP y RAR como carpetas.",
+  "keywords": "visor de fotos Mac, visualizador de fotos Mac, visor de imágenes Mac, reproductor de video Mac, reproductor de vídeo para Mac, reproducir MKV en Mac, abrir MKV en Mac, reproducir AVI en Mac, reproductor WebM, motor de VLC integrado, pase de diapositivas, alternativa a XnView, alternativa a IrfanView, alternativa a Phiewer, alternativa a IINA para ver vídeos, abrir imágenes RAR, lector de cómics CBZ CBR, doble panel, revisar fotos, descartar fotos, Schnellbild",
   "navFeatures": "Funciones",
   "navSafety": "Seguridad",
   "language": "Idioma",
   "iconAlt": "Icono de la app Schnellbild",
   "tagline": "Un visor de fotos y vídeos para Mac que no da la lata.",
-  "lead": "Una sola app gratuita para las fotos y los vídeos de tus carpetas. Abre una carpeta, mira las miniaturas, ve una imagen en grande y pasa a la siguiente con el teclado. Los vídeos se reproducen ahí mismo, incluso en MKV, AVI y WebM. Sin biblioteca a la que importar, sin esperas.",
+  "lead": "Una sola app gratuita para las fotos y los vídeos de tus carpetas. Abre una carpeta, mira las miniaturas, ve una imagen en grande, pasa a la siguiente con el teclado o revisa un viaje entero en el pase de diapositivas. Los vídeos se reproducen ahí mismo, incluso en MKV, AVI y WebM. Sin biblioteca a la que importar, sin esperas.",
   "download": "Descargar gratis",
   "store": "Mac App Store",
   "storeSoon": "pronto, por 0,99 € para apoyarlo",
@@ -92,8 +92,13 @@
   "features": [
     {
       "title": "Míralo en grande, pasa con las teclas",
-      "text": "<p>La barra espaciadora abre una imagen tan grande como permite la ventana; <kbd>◀</kbd> / <kbd>▶</kbd> recorren la carpeta. Amplía con el trackpad o con <kbd>+</kbd> / <kbd>−</kbd>, gira con <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd> y pasa a pantalla completa con <kbd>F</kbd>. También {fmt:gif} con sus animaciones, {fmt:svg} y {fmt:pdf} página a página (<a href=\"{formats}\">todos los formatos</a>).</p><p>Un pase de diapositivas (<kbd>S</kbd>) recorre la carpeta y todas sus subcarpetas, fotos y vídeos por igual. Lo que muestra el pase de diapositivas es la lista de reproducción: <kbd>P</kbd> la abre para cambiar el orden y quitar lo que sobra.</p>",
+      "text": "<p>La barra espaciadora abre una imagen tan grande como permite la ventana; <kbd>◀</kbd> / <kbd>▶</kbd> recorren la carpeta. Amplía con el trackpad o con <kbd>+</kbd> / <kbd>−</kbd>, gira con <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd> y pasa a pantalla completa con <kbd>F</kbd>. También {fmt:gif} con sus animaciones, {fmt:svg} y {fmt:pdf} página a página (<a href=\"{formats}\">todos los formatos</a>).</p>",
       "alt": "Una foto en la vista completa"
+    },
+    {
+      "title": "Revisa muchas fotos y vídeos en poco tiempo",
+      "text": "<p><kbd>S</kbd> inicia el pase de diapositivas de la carpeta con todas sus subcarpetas y archivos comprimidos, fotos y vídeos de una vez. También reproduce los resultados de una búsqueda o una carpeta que arrastres a la ventana. <kbd>◀</kbd> / <kbd>▶</kbd> avanzan y retroceden, la barra espaciadora pausa.</p><ul><li>En un vídeo, <kbd>▶</kbd> salta una décima parte. El último salto se detiene en el 99 % para que veas el final; el siguiente <kbd>▶</kbd> pasa al siguiente elemento</li><li>¿Una foto o un vídeo que no quieres? <kbd>⌘</kbd> + <kbd>⌫</kbd> lo manda a la papelera tras preguntar, y el pase sigue. <kbd>⌘</kbd> + <kbd>Z</kbd> lo recupera</li><li>Lo que muestra el pase de diapositivas es la lista de reproducción: <kbd>P</kbd> la abre para cambiar el orden y quitar lo que sobra</li></ul>",
+      "alt": "El pase de diapositivas con la lista de reproducción abierta"
     },
     {
       "title": "Tus fotos en el mapa y en el globo",

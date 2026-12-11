@@ -5,14 +5,14 @@
   "formatsSlug": "formatos",
   "title": "Schnellbild: um visualizador de fotos e vídeos para Mac que não dá dor de cabeça",
   "seoTitle": "Schnellbild | visualizador de fotos e player MKV para Mac",
-  "seoDescription": "Visualizador de fotos e player de vídeo grátis para Mac: MKV e AVI pelo VLC integrado, ZIP, RAR e quadrinhos CBZ como pastas. Alternativa ao XnView.",
-  "keywords": "visualizador de fotos Mac, visualizador de imagens Mac, player MKV Mac, abrir MKV no Mac, reproduzir MKV no Mac, player de vídeo Mac, reproduzir AVI WebM, apresentação de slides, alternativa ao XnView, alternativa ao IrfanView, alternativa ao ACDSee, alternativa ao Phiewer, alternativa ao IINA para assistir a vídeos, abrir imagens RAR, leitor de quadrinhos CBZ CBR, mangá, painel duplo, Schnellbild",
+  "seoDescription": "Visualizador de fotos e player de vídeo grátis para Mac: selecionar fotos em apresentação, MKV e AVI pelo VLC integrado, ZIP e RAR como pastas.",
+  "keywords": "visualizador de fotos Mac, visualizador de imagens Mac, player MKV Mac, abrir MKV no Mac, reproduzir MKV no Mac, player de vídeo Mac, reproduzir AVI WebM, apresentação de slides, alternativa ao XnView, alternativa ao IrfanView, alternativa ao ACDSee, alternativa ao Phiewer, alternativa ao IINA para assistir a vídeos, abrir imagens RAR, leitor de quadrinhos CBZ CBR, mangá, painel duplo, selecionar fotos, revisar fotos, Schnellbild",
   "navFeatures": "Recursos",
   "navSafety": "Segurança",
   "language": "Idioma",
   "iconAlt": "Ícone do app Schnellbild",
   "tagline": "Um visualizador de fotos e vídeos para Mac que não dá dor de cabeça.",
-  "lead": "Um só app gratuito para as fotos e os vídeos das suas pastas. Abra uma pasta, veja as miniaturas, olhe uma imagem em tamanho grande e navegue pelo teclado. Os vídeos também tocam ali mesmo, até MKV, AVI e WebM. Sem biblioteca para importar, sem espera.",
+  "lead": "Um só app gratuito para as fotos e os vídeos das suas pastas. Abra uma pasta, veja as miniaturas, olhe uma imagem em tamanho grande, navegue pelo teclado ou revise uma viagem inteira na apresentação. Os vídeos também tocam ali mesmo, até MKV, AVI e WebM. Sem biblioteca para importar, sem espera.",
   "download": "Baixar grátis",
   "store": "Mac App Store",
   "storeSoon": "em breve, para apoiar o projeto",
@@ -92,8 +92,13 @@
   "features": [
     {
       "title": "Veja em tamanho grande, navegue pelas teclas",
-      "text": "<p>A barra de espaço abre uma imagem tão grande quanto a janela permite, e <kbd>◀</kbd> / <kbd>▶</kbd> percorrem a pasta. Amplie com o trackpad ou com <kbd>+</kbd> / <kbd>−</kbd>, gire com <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, tela cheia com <kbd>F</kbd>. Também {fmt:gif} com as animações, {fmt:svg} e {fmt:pdf} página por página (<a href=\"{formats}\">todos os formatos</a>).</p><p>Uma apresentação (<kbd>S</kbd>) percorre a pasta e todas as subpastas, com fotos e vídeos. O que a apresentação mostra é a playlist: <kbd>P</kbd> abre a lista para mudar a ordem e tirar o que sobra.</p>",
+      "text": "<p>A barra de espaço abre uma imagem tão grande quanto a janela permite, e <kbd>◀</kbd> / <kbd>▶</kbd> percorrem a pasta. Amplie com o trackpad ou com <kbd>+</kbd> / <kbd>−</kbd>, gire com <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, tela cheia com <kbd>F</kbd>. Também {fmt:gif} com as animações, {fmt:svg} e {fmt:pdf} página por página (<a href=\"{formats}\">todos os formatos</a>).</p>",
       "alt": "Uma foto na visualização completa"
+    },
+    {
+      "title": "Revise muitas fotos e vídeos em pouco tempo",
+      "text": "<p><kbd>S</kbd> inicia a apresentação da pasta com todas as subpastas e arquivos compactados, fotos e vídeos de uma vez. Ela também mostra os resultados de uma busca ou uma pasta que você arrasta para a janela. <kbd>◀</kbd> / <kbd>▶</kbd> avançam e voltam, a barra de espaço pausa.</p><ul><li>Num vídeo, <kbd>▶</kbd> pula um décimo. O último pulo para em 99 % para você ver o final; o próximo <kbd>▶</kbd> passa para o item seguinte</li><li>Uma foto ou um vídeo que não presta? <kbd>⌘</kbd> + <kbd>⌫</kbd> manda para o Lixo depois de perguntar, e a apresentação continua. <kbd>⌘</kbd> + <kbd>Z</kbd> traz de volta</li><li>O que a apresentação mostra é a playlist: <kbd>P</kbd> abre a lista para mudar a ordem e tirar o que sobra</li></ul>",
+      "alt": "A apresentação com a playlist aberta"
     },
     {
       "title": "Suas fotos no mapa e no globo",

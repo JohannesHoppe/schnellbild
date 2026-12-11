@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Schnellbild | gratis bildvisare och MKV-spelare för Mac</title>
-<meta name="description" content="Snabb, gratis bildvisare för Mac som även spelar MKV, AVI och WebM: miniatyrer, bildspel, ZIP och RAR som mappar. Alternativ till IrfanView och XnView.">
-<meta name="keywords" content="bildvisare Mac, bildspel Mac, bildspel på Mac, fotovisare macOS, gratis bildvisare, MKV player Mac, MKV-spelare Mac, videospelare Mac, spela AVI WebM, IrfanView-alternativ, XnView-alternativ, Phiewer-alternativ, IINA-alternativ, öppna bilder i RAR, serier CBZ CBR, Schnellbild">
+<meta name="description" content="Snabb, gratis bildvisare för Mac som även spelar MKV, AVI och WebM: gallra bilder i bildspelet, ZIP och RAR som mappar. Alternativ till IrfanView och XnView.">
+<meta name="keywords" content="bildvisare Mac, bildspel Mac, bildspel på Mac, fotovisare macOS, gratis bildvisare, MKV player Mac, MKV-spelare Mac, videospelare Mac, spela AVI WebM, IrfanView-alternativ, XnView-alternativ, Phiewer-alternativ, IINA-alternativ, öppna bilder i RAR, serier CBZ CBR, gallra bilder, sortera bilder, Schnellbild">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://schnellbild.haushoppe-its.de/sv/">
 <link rel="alternate" hreflang="en" href="https://schnellbild.haushoppe-its.de/">
@@ -41,7 +41,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Schnellbild">
 <meta property="og:title" content="Schnellbild: en bildvisare och videospelare för macOS som helt enkelt inte suger">
-<meta property="og:description" content="Snabb, gratis bildvisare för Mac som även spelar MKV, AVI och WebM: miniatyrer, bildspel, ZIP och RAR som mappar. Alternativ till IrfanView och XnView.">
+<meta property="og:description" content="Snabb, gratis bildvisare för Mac som även spelar MKV, AVI och WebM: gallra bilder i bildspelet, ZIP och RAR som mappar. Alternativ till IrfanView och XnView.">
 <meta property="og:url" content="https://schnellbild.haushoppe-its.de/sv/">
 <meta property="og:locale" content="sv_SE">
 <meta property="og:locale:alternate" content="en_US">
@@ -70,7 +70,7 @@
 <meta property="og:image:alt" content="Schnellbild: En bildvisare och videospelare för macOS som helt enkelt inte suger.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Schnellbild: en bildvisare och videospelare för macOS som helt enkelt inte suger">
-<meta name="twitter:description" content="Snabb, gratis bildvisare för Mac som även spelar MKV, AVI och WebM: miniatyrer, bildspel, ZIP och RAR som mappar. Alternativ till IrfanView och XnView.">
+<meta name="twitter:description" content="Snabb, gratis bildvisare för Mac som även spelar MKV, AVI och WebM: gallra bilder i bildspelet, ZIP och RAR som mappar. Alternativ till IrfanView och XnView.">
 <meta name="twitter:image" content="https://schnellbild.haushoppe-its.de/og/sv.jpg">
 <meta name="twitter:image:alt" content="Schnellbild: En bildvisare och videospelare för macOS som helt enkelt inte suger.">
 <script type="application/ld+json">
@@ -81,7 +81,7 @@
    "@type": "SoftwareApplication",
    "@id": "https://schnellbild.haushoppe-its.de/sv/#app",
    "name": "Schnellbild",
-   "description": "Snabb, gratis bildvisare för Mac som även spelar MKV, AVI och WebM: miniatyrer, bildspel, ZIP och RAR som mappar. Alternativ till IrfanView och XnView.",
+   "description": "Snabb, gratis bildvisare för Mac som även spelar MKV, AVI och WebM: gallra bilder i bildspelet, ZIP och RAR som mappar. Alternativ till IrfanView och XnView.",
    "inLanguage": "sv",
    "url": "https://schnellbild.haushoppe-its.de/sv/",
    "operatingSystem": "macOS 15 or later",
@@ -94,6 +94,7 @@
    "screenshot": "https://schnellbild.haushoppe-its.de/screenshots/sized/grid-light-sv-2144.7dee7acc94.webp",
    "featureList": [
     "Se bilden stort, bläddra med tangenterna",
+    "Gallra snabbt bland många bilder och videor",
     "Dina foton på kartan och jordgloben",
     "Videor, även MKV och andra som macOS inte kan spela",
     "Arkiv öppnas som mappar",
@@ -185,7 +186,7 @@
     <picture><source type="image/webp" srcset="/icon.webp"><img src="/icon.png" alt="Schnellbilds appsymbol" width="128" height="128" class="icon" fetchpriority="high"></picture>
     <h1>Schnellbild</h1>
     <p class="tagline">En bildvisare och videospelare för macOS som helt enkelt inte suger.</p>
-    <p class="lead">En gratis app för bilderna och videorna i dina mappar. Öppna en mapp, se miniatyrerna, titta på en bild i stort format och bläddra med tangentbordet eller visa ett bildspel. Videor spelas direkt där, även MKV, AVI och WebM. Inget bibliotek att importera till, ingen väntan.</p>
+    <p class="lead">En gratis app för bilderna och videorna i dina mappar. Öppna en mapp, se miniatyrerna, titta på en bild i stort format, bläddra med tangentbordet eller gallra en hel semester i bildspelet. Videor spelas direkt där, även MKV, AVI och WebM. Inget bibliotek att importera till, ingen väntan.</p>
     <div class="actions">
     <a class="button primary" href="https://github.com/JohannesHoppe/schnellbild/releases/latest/download/Schnellbild.dmg">Ladda ner gratis<small>Schnellbild.dmg</small></a>
     <span class="button soon">Mac App Store<small>snart, för att stödja utvecklingen</small></span>
@@ -217,8 +218,12 @@
   <div class="wrap">
     <h2 data-reveal>Vad den gör</h2>
     <div class="feature">
-      <div class="text" data-reveal><h3>Se bilden stort, bläddra med tangenterna</h3><p>Mellanslag öppnar en bild så stor som fönstret tillåter, <kbd>◀</kbd> / <kbd>▶</kbd> bläddrar genom mappen. Zooma med styrplattan eller <kbd>+</kbd> / <kbd>−</kbd>, rotera med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, helskärm med <kbd>F</kbd>. Även <a href="/sv/format/#gif">Graphics Interchange Format (.gif)</a> med animationer, <a href="/sv/format/#svg">Scalable Vector Graphics (.svg)</a> och <a href="/sv/format/#pdf">Portable Document Format (.pdf)</a> sida för sida (<a href="/sv/format/">alla format</a>).</p><p>Ett bildspel (<kbd>S</kbd>) går igenom mappen och alla dess undermappar, både bilder och videor. Det bildspelet spelar är spellistan: <kbd>P</kbd> öppnar den, så att du kan ändra ordningen och gallra.</p></div>
+      <div class="text" data-reveal><h3>Se bilden stort, bläddra med tangenterna</h3><p>Mellanslag öppnar en bild så stor som fönstret tillåter, <kbd>◀</kbd> / <kbd>▶</kbd> bläddrar genom mappen. Zooma med styrplattan eller <kbd>+</kbd> / <kbd>−</kbd>, rotera med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, helskärm med <kbd>F</kbd>. Även <a href="/sv/format/#gif">Graphics Interchange Format (.gif)</a> med animationer, <a href="/sv/format/#svg">Scalable Vector Graphics (.svg)</a> och <a href="/sv/format/#pdf">Portable Document Format (.pdf)</a> sida för sida (<a href="/sv/format/">alla format</a>).</p></div>
       <div class="media" data-reveal><div data-parallax><picture><source type="image/webp" media="(prefers-color-scheme: dark)" srcset="/screenshots/sized/full-dark-sv-400.8e76e6499a.webp 400w, /screenshots/sized/full-dark-sv-640.8e76e6499a.webp 640w, /screenshots/sized/full-dark-sv-860.8e76e6499a.webp 860w, /screenshots/sized/full-dark-sv-1200.8e76e6499a.webp 1200w, /screenshots/sized/full-dark-sv-2144.8e76e6499a.webp 2144w" sizes="(max-width: 820px) min(calc(100vw - 40px), 770px), (max-width: 1080px) calc(58.4vw - 56px), 574px"><source type="image/webp" srcset="/screenshots/sized/full-light-sv-400.547b8f3783.webp 400w, /screenshots/sized/full-light-sv-640.547b8f3783.webp 640w, /screenshots/sized/full-light-sv-860.547b8f3783.webp 860w, /screenshots/sized/full-light-sv-1200.547b8f3783.webp 1200w, /screenshots/sized/full-light-sv-2144.547b8f3783.webp 2144w" sizes="(max-width: 820px) min(calc(100vw - 40px), 770px), (max-width: 1080px) calc(58.4vw - 56px), 574px"><img src="/screenshots/sized/full-light-sv-2144.547b8f3783.webp" width="1072" height="752" loading="lazy" decoding="async" alt="Ett foto i helvyn"></picture></div></div>
+    </div>
+    <div class="feature">
+      <div class="text" data-reveal><h3>Gallra snabbt bland många bilder och videor</h3><p><kbd>S</kbd> startar bildspelet för mappen med alla undermappar och arkiv, bilder och videor i ett svep. Det spelar också sökresultat eller en mapp som du drar till fönstret. <kbd>◀</kbd> / <kbd>▶</kbd> går fram och tillbaka, mellanslag pausar.</p><ul><li>I en video hoppar <kbd>▶</kbd> en tiondel framåt. Det sista hoppet stannar vid 99 %, så att du ser slutet; nästa <kbd>▶</kbd> går vidare till nästa objekt</li><li>En bild eller video som ska bort? <kbd>⌘</kbd> + <kbd>⌫</kbd> flyttar den till papperskorgen efter en fråga, och bildspelet fortsätter. <kbd>⌘</kbd> + <kbd>Z</kbd> tar tillbaka den</li><li>Det bildspelet spelar är spellistan: <kbd>P</kbd> öppnar den, så att du kan ändra ordningen och ta bort det som inte ska vara med</li></ul></div>
+      <div class="media" data-reveal><div data-parallax><picture><source type="image/webp" media="(prefers-color-scheme: dark)" srcset="/screenshots/sized/playlist-dark-sv-400.30f95af1c8.webp 400w, /screenshots/sized/playlist-dark-sv-640.30f95af1c8.webp 640w, /screenshots/sized/playlist-dark-sv-860.30f95af1c8.webp 860w, /screenshots/sized/playlist-dark-sv-1200.30f95af1c8.webp 1200w, /screenshots/sized/playlist-dark-sv-2048.30f95af1c8.webp 2048w" sizes="(max-width: 820px) min(calc(100vw - 40px), 770px), (max-width: 1080px) calc(58.4vw - 56px), 574px"><source type="image/webp" srcset="/screenshots/sized/playlist-light-sv-400.99cc5b7135.webp 400w, /screenshots/sized/playlist-light-sv-640.99cc5b7135.webp 640w, /screenshots/sized/playlist-light-sv-860.99cc5b7135.webp 860w, /screenshots/sized/playlist-light-sv-1200.99cc5b7135.webp 1200w, /screenshots/sized/playlist-light-sv-2048.99cc5b7135.webp 2048w" sizes="(max-width: 820px) min(calc(100vw - 40px), 770px), (max-width: 1080px) calc(58.4vw - 56px), 574px"><img src="/screenshots/sized/playlist-light-sv-2048.99cc5b7135.webp" width="1024" height="768" loading="lazy" decoding="async" alt="Bildspelet med spellistan öppen"></picture></div></div>
     </div>
     <div class="feature">
       <div class="text" data-reveal><h3>Dina foton på kartan och jordgloben</h3><p><kbd>L</kbd> växlar från rutnätet till listan och vidare till atlasen. Den visar foton och videor i en mapp och dess undermappar där de togs. Långt utzoomad är kartan en jordglob framför stjärnhimlen, om du vill med dag och natt och städernas ljus på nattsidan; zoomar du in planas den ut till kartan.</p><ul><li>Tidslinjen ordnar resan efter tid: dra över en del, så visar kartan bara den</li><li>Jordgloben lutas mot horisonten, med förstärkt relief om du vill, så att fjordar och berg framträder</li><li><kbd>T</kbd> spelar upp resan: kartan glider från plats till plats, foton visas stort, videor spelas några sekunder</li><li>Kartan finns i appen: inget går ut på nätet, ingen plats lämnar din Mac</li></ul></div>

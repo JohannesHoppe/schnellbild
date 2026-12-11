@@ -5,14 +5,14 @@
   "formatsSlug": "formaten",
   "title": "Schnellbild: een fotoviewer en videospeler voor macOS waar je niet gek van wordt",
   "seoTitle": "Schnellbild | gratis fotoviewer en MKV-player voor de Mac",
-  "seoDescription": "Snelle, gratis fotoviewer voor de Mac, speelt ook MKV, AVI en WebM: miniaturen, diavoorstelling, ZIP en RAR als mappen. Alternatief voor IrfanView en XnView.",
-  "keywords": "fotoviewer Mac, image viewer Mac, photo viewer Mac, afbeeldingsviewer macOS, gratis fotoviewer, MKV player Mac, MKV afspelen Mac, videospeler Mac, AVI WebM afspelen, diavoorstelling Mac, IrfanView Mac alternatief, XnView alternatief, Phiewer alternatief, IINA alternatief, RAR afbeeldingen openen, CBZ reader, strips CBZ CBR, Schnellbild",
+  "seoDescription": "Snelle, gratis fotoviewer voor de Mac, speelt ook MKV, AVI en WebM: foto’s uitzoeken in de diavoorstelling, ZIP en RAR als mappen. Alternatief voor IrfanView.",
+  "keywords": "fotoviewer Mac, image viewer Mac, photo viewer Mac, afbeeldingsviewer macOS, gratis fotoviewer, MKV player Mac, MKV afspelen Mac, videospeler Mac, AVI WebM afspelen, diavoorstelling Mac, IrfanView Mac alternatief, XnView alternatief, Phiewer alternatief, IINA alternatief, RAR afbeeldingen openen, CBZ reader, strips CBZ CBR, foto’s uitzoeken, foto’s selecteren, Schnellbild",
   "navFeatures": "Functies",
   "navSafety": "Veiligheid",
   "language": "Taal",
   "iconAlt": "Appsymbool van Schnellbild",
   "tagline": "Een fotoviewer en videospeler voor macOS waar je niet gek van wordt.",
-  "lead": "Eén gratis app voor de foto’s en video’s in je mappen. Open een map, bekijk de miniaturen, zie één afbeelding groot en blader met het toetsenbord. Ook video’s spelen daar af, zelfs MKV, AVI en WebM. Geen bibliotheek om in te importeren, geen wachten.",
+  "lead": "Eén gratis app voor de foto’s en video’s in je mappen. Open een map, bekijk de miniaturen, zie één afbeelding groot, blader met het toetsenbord of zoek een hele vakantie snel uit in de diavoorstelling. Ook video’s spelen daar af, zelfs MKV, AVI en WebM. Geen bibliotheek om in te importeren, geen wachten.",
   "download": "Gratis downloaden",
   "store": "Mac App Store",
   "storeSoon": "binnenkort, € 0,99 om het te steunen",
@@ -92,8 +92,13 @@
   "features": [
     {
       "title": "Groot bekijken, bladeren met de toetsen",
-      "text": "<p>De spatiebalk opent een afbeelding zo groot als het venster toelaat, met <kbd>◀</kbd> / <kbd>▶</kbd> blader je door de map. Zoom in met het trackpad of met <kbd>+</kbd> / <kbd>−</kbd>, draai met <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, schermvullend met <kbd>F</kbd>. Ook {fmt:gif} met animaties, {fmt:svg} en {fmt:pdf} pagina voor pagina (<a href=\"{formats}\">alle formaten</a>).</p><p>Een diavoorstelling (<kbd>S</kbd>) loopt door de map en alle submappen, foto’s en video’s door elkaar. Wat de diavoorstelling afspeelt, is de afspeellijst: <kbd>P</kbd> opent hem om de volgorde te veranderen en uit te dunnen.</p>",
+      "text": "<p>De spatiebalk opent een afbeelding zo groot als het venster toelaat, met <kbd>◀</kbd> / <kbd>▶</kbd> blader je door de map. Zoom in met het trackpad of met <kbd>+</kbd> / <kbd>−</kbd>, draai met <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, schermvullend met <kbd>F</kbd>. Ook {fmt:gif} met animaties, {fmt:svg} en {fmt:pdf} pagina voor pagina (<a href=\"{formats}\">alle formaten</a>).</p>",
       "alt": "Een foto in de volledige weergave"
+    },
+    {
+      "title": "Snel door veel foto’s en video’s gaan",
+      "text": "<p><kbd>S</kbd> start de diavoorstelling van de map met alle submappen en archieven, foto’s en video’s in één keer. Hij speelt ook zoekresultaten af, of een map die je op het venster sleept. <kbd>◀</kbd> / <kbd>▶</kbd> gaan vooruit en terug, de spatiebalk pauzeert.</p><ul><li>In een video springt <kbd>▶</kbd> een tiende vooruit. De laatste stap stopt op 99 %, zodat je het einde ziet; de volgende <kbd>▶</kbd> gaat naar het volgende item</li><li>Een foto of video die weg moet? <kbd>⌘</kbd> + <kbd>⌫</kbd> zet hem na een vraag in de prullenmand, en de diavoorstelling gaat door. <kbd>⌘</kbd> + <kbd>Z</kbd> haalt hem terug</li><li>Wat de diavoorstelling afspeelt, is de afspeellijst: <kbd>P</kbd> opent hem om de volgorde te veranderen en uit te dunnen</li></ul>",
+      "alt": "De diavoorstelling met de afspeellijst open"
     },
     {
       "title": "Je foto’s op de kaart en de wereldbol",

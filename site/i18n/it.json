@@ -5,14 +5,14 @@
   "formatsSlug": "formati",
   "title": "Schnellbild: un visualizzatore di foto e video per Mac che non ti complica la vita",
   "seoTitle": "Schnellbild | visualizzatore foto e lettore MKV per Mac",
-  "seoDescription": "Visualizzatore foto e lettore video gratis per Mac: MKV e AVI col motore VLC integrato, ZIP, RAR e fumetti CBZ come cartelle. Alternativa a XnView.",
-  "keywords": "visualizzatore foto Mac, visualizzatore immagini Mac, visualizzatore di immagini per Mac, lettore video Mac, lettore MKV Mac, MKV player Mac, lettore AVI Mac, riprodurre WebM, motore VLC integrato, presentazione foto Mac, alternativa a XnView, alternativa a IrfanView, alternativa ad ACDSee, alternativa a Phiewer, alternativa a IINA per guardare video, aprire immagini RAR, lettore fumetti CBZ CBR, doppio pannello, Schnellbild",
+  "seoDescription": "Visualizzatore foto e lettore video gratis per Mac: selezionare foto in presentazione, MKV e AVI col motore VLC integrato, ZIP, RAR e CBZ come cartelle.",
+  "keywords": "visualizzatore foto Mac, visualizzatore immagini Mac, visualizzatore di immagini per Mac, lettore video Mac, lettore MKV Mac, MKV player Mac, lettore AVI Mac, riprodurre WebM, motore VLC integrato, presentazione foto Mac, alternativa a XnView, alternativa a IrfanView, alternativa ad ACDSee, alternativa a Phiewer, alternativa a IINA per guardare video, aprire immagini RAR, lettore fumetti CBZ CBR, doppio pannello, selezionare foto, scartare foto, Schnellbild",
   "navFeatures": "Funzioni",
   "navSafety": "Sicurezza",
   "language": "Lingua",
   "iconAlt": "Icona dell’app Schnellbild",
   "tagline": "Un visualizzatore di foto e video per Mac che non ti complica la vita.",
-  "lead": "Un’unica app gratuita per le immagini e i video delle tue cartelle. Apri una cartella, guarda le miniature, visualizza un’immagine in grande, sfoglia con la tastiera. Anche i video si riproducono lì, persino MKV, AVI e WebM. Nessuna libreria in cui importare, nessuna attesa.",
+  "lead": "Un’unica app gratuita per le immagini e i video delle tue cartelle. Apri una cartella, guarda le miniature, visualizza un’immagine in grande, sfoglia con la tastiera o passa in rassegna un intero viaggio in presentazione. Anche i video si riproducono lì, persino MKV, AVI e WebM. Nessuna libreria in cui importare, nessuna attesa.",
   "download": "Scarica gratis",
   "store": "Mac App Store",
   "storeSoon": "presto, a 0,99 € per sostenerlo",
@@ -91,9 +91,14 @@
   "featuresMore": "E molte altre funzioni: tutti i dettagli su GitHub",
   "features": [
     {
-      "title": "Guarda in grande, sfoglia con i tasti o in presentazione",
-      "text": "<p>La barra spaziatrice apre un’immagine grande quanto la finestra permette, <kbd>◀</kbd> / <kbd>▶</kbd> sfogliano la cartella. Ingrandisci con il trackpad o con <kbd>+</kbd> / <kbd>−</kbd>, ruota con <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, schermo intero con <kbd>F</kbd>. Anche {fmt:gif} con le sue animazioni, {fmt:svg} e {fmt:pdf} pagina per pagina (<a href=\"{formats}\">tutti i formati</a>).</p><p>Una presentazione (<kbd>S</kbd>) scorre la cartella e tutte le sue sottocartelle, foto e video insieme. Ciò che la presentazione riproduce è la playlist: <kbd>P</kbd> la apre per cambiare l’ordine e togliere ciò che non serve.</p>",
+      "title": "Guarda in grande, sfoglia con i tasti",
+      "text": "<p>La barra spaziatrice apre un’immagine grande quanto la finestra permette, <kbd>◀</kbd> / <kbd>▶</kbd> sfogliano la cartella. Ingrandisci con il trackpad o con <kbd>+</kbd> / <kbd>−</kbd>, ruota con <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, schermo intero con <kbd>F</kbd>. Anche {fmt:gif} con le sue animazioni, {fmt:svg} e {fmt:pdf} pagina per pagina (<a href=\"{formats}\">tutti i formati</a>).</p>",
       "alt": "Una foto nella vista completa"
+    },
+    {
+      "title": "Passa in rassegna tante foto e video, in fretta",
+      "text": "<p><kbd>S</kbd> avvia la presentazione della cartella con tutte le sottocartelle e gli archivi, foto e video in un colpo solo. Riproduce anche i risultati di una ricerca o una cartella che trascini sulla finestra. <kbd>◀</kbd> / <kbd>▶</kbd> vanno avanti e indietro, la barra spaziatrice mette in pausa.</p><ul><li>In un video, <kbd>▶</kbd> salta di un decimo. L’ultimo salto si ferma al 99 % perché tu veda la fine; il <kbd>▶</kbd> successivo passa all’elemento seguente</li><li>Una foto o un video da buttare? <kbd>⌘</kbd> + <kbd>⌫</kbd> lo sposta nel Cestino dopo una domanda, e la presentazione continua. <kbd>⌘</kbd> + <kbd>Z</kbd> lo riporta indietro</li><li>Ciò che la presentazione riproduce è la playlist: <kbd>P</kbd> la apre per cambiare l’ordine e togliere ciò che non serve</li></ul>",
+      "alt": "La presentazione con la playlist aperta"
     },
     {
       "title": "Le tue foto sulla mappa e sul globo",

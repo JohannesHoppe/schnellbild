@@ -5,14 +5,14 @@
   "formatsSlug": "formats",
   "title": "Schnellbild: an image & video viewer for macOS that just doesn't suck",
   "seoTitle": "Schnellbild | Free Image Viewer & MKV Player for Mac",
-  "seoDescription": "Fast, free image viewer and video player for Mac: thumbnails, slideshow, MKV, AVI, WebM, ZIP and RAR as folders. A Phiewer, XnView and IrfanView alternative.",
-  "keywords": "mac image viewer, photo viewer Mac, picture viewer macOS, free image viewer, MKV player Mac, play MKV on Mac, video player Mac, MP4 player Mac, AVI WebM player, Phiewer alternative, XnView alternative, IrfanView for Mac alternative, IINA alternative, open RAR images, ZIP comic viewer, CBZ CBR reader, comic reader Mac, photo slideshow Mac, dual pane, Schnellbild",
+  "seoDescription": "Free image viewer and video player for Mac: slideshow to sift through photos, MKV, AVI, WebM, ZIP and RAR as folders. Phiewer, XnView, IrfanView alternative.",
+  "keywords": "mac image viewer, photo viewer Mac, picture viewer macOS, free image viewer, MKV player Mac, play MKV on Mac, video player Mac, MP4 player Mac, AVI WebM player, Phiewer alternative, XnView alternative, IrfanView for Mac alternative, IINA alternative, open RAR images, ZIP comic viewer, CBZ CBR reader, comic reader Mac, photo slideshow Mac, dual pane, sift through photos, photo and video slideshow, Schnellbild",
   "navFeatures": "Features",
   "navSafety": "Safety",
   "language": "Language",
   "iconAlt": "Schnellbild app icon",
   "tagline": "An image & video viewer for macOS that just doesn't suck.",
-  "lead": "One free app for the pictures and videos in your folders. Open a folder, see thumbnails, look at one picture large, page through with the keyboard. Videos play right there, too, even MKV, AVI and WebM. No library to import into, no waiting.",
+  "lead": "One free app for the pictures and videos in your folders. Open a folder, see thumbnails, look at one picture large, page through with the keyboard, or sift through a whole trip in the slideshow. Videos play right there, too, even MKV, AVI and WebM. No library to import into, no waiting.",
   "download": "Download for free",
   "store": "Mac App Store",
   "storeSoon": "soon, €0.99 to support it",
@@ -92,8 +92,13 @@
   "features": [
     {
       "title": "Look at it large, page with the keys",
-      "text": "<p>Space opens a picture as large as the window allows, <kbd>◀</kbd> / <kbd>▶</kbd> page through the folder. Zoom in with the trackpad or <kbd>+</kbd> / <kbd>−</kbd>, turn with <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, full screen with <kbd>F</kbd>. Also {fmt:gif} with its animations, {fmt:svg} and {fmt:pdf} page by page (<a href=\"{formats}\">all formats</a>).</p><p>A slideshow (<kbd>S</kbd>) runs through the folder and all its subfolders, photos and videos alike. Whatever the slideshow plays is the playlist: <kbd>P</kbd> opens it to reorder and weed out.</p>",
+      "text": "<p>Space opens a picture as large as the window allows, <kbd>◀</kbd> / <kbd>▶</kbd> page through the folder. Zoom in with the trackpad or <kbd>+</kbd> / <kbd>−</kbd>, turn with <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, full screen with <kbd>F</kbd>. Also {fmt:gif} with its animations, {fmt:svg} and {fmt:pdf} page by page (<a href=\"{formats}\">all formats</a>).</p>",
       "alt": "A photo in the full view"
+    },
+    {
+      "title": "Sift through lots of photos and videos",
+      "text": "<p><kbd>S</kbd> starts the slideshow of the folder with all its subfolders and archives, photos and videos in one go. It plays search results too, or a folder you drag onto the window. <kbd>◀</kbd> / <kbd>▶</kbd> step back and forth, Space pauses.</p><ul><li>In a video, <kbd>▶</kbd> jumps a tenth ahead. The last step stops at 99 %, so you see how it ends; one more <kbd>▶</kbd> goes on to the next item</li><li>A photo or video you don't want? <kbd>⌘</kbd> + <kbd>⌫</kbd> moves it to the Trash after asking, and the show goes on. <kbd>⌘</kbd> + <kbd>Z</kbd> brings it back</li><li>Whatever the slideshow plays is the playlist: <kbd>P</kbd> opens it to reorder and weed out</li></ul>",
+      "alt": "The slideshow with its playlist open"
     },
     {
       "title": "Your photos on the map and the globe",

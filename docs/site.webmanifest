@@ -1,7 +1,7 @@
 {
   "name": "Schnellbild",
   "short_name": "Schnellbild",
-  "description": "Fast, free image viewer and video player for Mac: thumbnails, slideshow, MKV, AVI, WebM, ZIP and RAR as folders. A Phiewer, XnView and IrfanView alternative.",
+  "description": "Free image viewer and video player for Mac: slideshow to sift through photos, MKV, AVI, WebM, ZIP and RAR as folders. Phiewer, XnView, IrfanView alternative.",
   "lang": "en",
   "start_url": "/",
   "display": "browser",

@@ -5,14 +5,14 @@
   "formatsSlug": "format",
   "title": "Schnellbild: en bildvisare och videospelare för macOS som helt enkelt inte suger",
   "seoTitle": "Schnellbild | gratis bildvisare och MKV-spelare för Mac",
-  "seoDescription": "Snabb, gratis bildvisare för Mac som även spelar MKV, AVI och WebM: miniatyrer, bildspel, ZIP och RAR som mappar. Alternativ till IrfanView och XnView.",
-  "keywords": "bildvisare Mac, bildspel Mac, bildspel på Mac, fotovisare macOS, gratis bildvisare, MKV player Mac, MKV-spelare Mac, videospelare Mac, spela AVI WebM, IrfanView-alternativ, XnView-alternativ, Phiewer-alternativ, IINA-alternativ, öppna bilder i RAR, serier CBZ CBR, Schnellbild",
+  "seoDescription": "Snabb, gratis bildvisare för Mac som även spelar MKV, AVI och WebM: gallra bilder i bildspelet, ZIP och RAR som mappar. Alternativ till IrfanView och XnView.",
+  "keywords": "bildvisare Mac, bildspel Mac, bildspel på Mac, fotovisare macOS, gratis bildvisare, MKV player Mac, MKV-spelare Mac, videospelare Mac, spela AVI WebM, IrfanView-alternativ, XnView-alternativ, Phiewer-alternativ, IINA-alternativ, öppna bilder i RAR, serier CBZ CBR, gallra bilder, sortera bilder, Schnellbild",
   "navFeatures": "Funktioner",
   "navSafety": "Säkerhet",
   "language": "Språk",
   "iconAlt": "Schnellbilds appsymbol",
   "tagline": "En bildvisare och videospelare för macOS som helt enkelt inte suger.",
-  "lead": "En gratis app för bilderna och videorna i dina mappar. Öppna en mapp, se miniatyrerna, titta på en bild i stort format och bläddra med tangentbordet eller visa ett bildspel. Videor spelas direkt där, även MKV, AVI och WebM. Inget bibliotek att importera till, ingen väntan.",
+  "lead": "En gratis app för bilderna och videorna i dina mappar. Öppna en mapp, se miniatyrerna, titta på en bild i stort format, bläddra med tangentbordet eller gallra en hel semester i bildspelet. Videor spelas direkt där, även MKV, AVI och WebM. Inget bibliotek att importera till, ingen väntan.",
   "download": "Ladda ner gratis",
   "store": "Mac App Store",
   "storeSoon": "snart, för att stödja utvecklingen",
@@ -92,8 +92,13 @@
   "features": [
     {
       "title": "Se bilden stort, bläddra med tangenterna",
-      "text": "<p>Mellanslag öppnar en bild så stor som fönstret tillåter, <kbd>◀</kbd> / <kbd>▶</kbd> bläddrar genom mappen. Zooma med styrplattan eller <kbd>+</kbd> / <kbd>−</kbd>, rotera med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, helskärm med <kbd>F</kbd>. Även {fmt:gif} med animationer, {fmt:svg} och {fmt:pdf} sida för sida (<a href=\"{formats}\">alla format</a>).</p><p>Ett bildspel (<kbd>S</kbd>) går igenom mappen och alla dess undermappar, både bilder och videor. Det bildspelet spelar är spellistan: <kbd>P</kbd> öppnar den, så att du kan ändra ordningen och gallra.</p>",
+      "text": "<p>Mellanslag öppnar en bild så stor som fönstret tillåter, <kbd>◀</kbd> / <kbd>▶</kbd> bläddrar genom mappen. Zooma med styrplattan eller <kbd>+</kbd> / <kbd>−</kbd>, rotera med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, helskärm med <kbd>F</kbd>. Även {fmt:gif} med animationer, {fmt:svg} och {fmt:pdf} sida för sida (<a href=\"{formats}\">alla format</a>).</p>",
       "alt": "Ett foto i helvyn"
+    },
+    {
+      "title": "Gallra snabbt bland många bilder och videor",
+      "text": "<p><kbd>S</kbd> startar bildspelet för mappen med alla undermappar och arkiv, bilder och videor i ett svep. Det spelar också sökresultat eller en mapp som du drar till fönstret. <kbd>◀</kbd> / <kbd>▶</kbd> går fram och tillbaka, mellanslag pausar.</p><ul><li>I en video hoppar <kbd>▶</kbd> en tiondel framåt. Det sista hoppet stannar vid 99 %, så att du ser slutet; nästa <kbd>▶</kbd> går vidare till nästa objekt</li><li>En bild eller video som ska bort? <kbd>⌘</kbd> + <kbd>⌫</kbd> flyttar den till papperskorgen efter en fråga, och bildspelet fortsätter. <kbd>⌘</kbd> + <kbd>Z</kbd> tar tillbaka den</li><li>Det bildspelet spelar är spellistan: <kbd>P</kbd> öppnar den, så att du kan ändra ordningen och ta bort det som inte ska vara med</li></ul>",
+      "alt": "Bildspelet med spellistan öppen"
     },
     {
       "title": "Dina foton på kartan och jordgloben",

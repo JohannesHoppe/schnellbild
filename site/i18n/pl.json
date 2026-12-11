@@ -5,14 +5,14 @@
   "formatsSlug": "formaty",
   "title": "Schnellbild: przeglądarka zdjęć i wideo dla macOS, która nie działa na nerwy",
   "seoTitle": "Schnellbild | przeglądarka zdjęć i odtwarzacz MKV na Maca",
-  "seoDescription": "Szybka, darmowa przeglądarka zdjęć na Maca, odtwarza też MKV, AVI i WebM: miniatury, pokaz slajdów, ZIP i RAR jak foldery. Alternatywa dla IrfanView i XnView.",
-  "keywords": "przeglądarka zdjęć Mac, przegladarka zdjec mac, przeglądarka obrazów macOS, darmowa przeglądarka zdjęć, program do przeglądania zdjęć Mac, odtwarzacz MKV Mac, MKV player Mac, MKV Mac OS, odtwarzacz wideo Mac, odtwarzanie AVI na Macu, pokaz slajdów Mac, alternatywa dla IrfanView, alternatywa dla XnView, alternatywa dla FastStone, alternatywa dla Phiewer, alternatywa dla IINA, otwieranie obrazów RAR, czytnik komiksów CBZ CBR, Schnellbild",
+  "seoDescription": "Szybka, darmowa przeglądarka zdjęć na Maca, odtwarza też MKV, AVI i WebM: selekcja zdjęć w pokazie slajdów, ZIP i RAR jak foldery. Alternatywa dla IrfanView.",
+  "keywords": "przeglądarka zdjęć Mac, przegladarka zdjec mac, przeglądarka obrazów macOS, darmowa przeglądarka zdjęć, program do przeglądania zdjęć Mac, odtwarzacz MKV Mac, MKV player Mac, MKV Mac OS, odtwarzacz wideo Mac, odtwarzanie AVI na Macu, pokaz slajdów Mac, alternatywa dla IrfanView, alternatywa dla XnView, alternatywa dla FastStone, alternatywa dla Phiewer, alternatywa dla IINA, otwieranie obrazów RAR, czytnik komiksów CBZ CBR, selekcja zdjęć, przeglądanie zdjęć, Schnellbild",
   "navFeatures": "Funkcje",
   "navSafety": "Bezpieczeństwo",
   "language": "Język",
   "iconAlt": "Ikona aplikacji Schnellbild",
   "tagline": "Przeglądarka zdjęć i wideo dla macOS, która nie działa na nerwy.",
-  "lead": "Jedna darmowa aplikacja do zdjęć i filmów prosto z folderów. Otwórz folder, zobacz miniatury, obejrzyj jedno zdjęcie w dużym rozmiarze, przewijaj klawiaturą. Filmy odtwarzają się od razu na miejscu, nawet MKV, AVI i WebM. Bez biblioteki, do której trzeba importować, bez czekania.",
+  "lead": "Jedna darmowa aplikacja do zdjęć i filmów prosto z folderów. Otwórz folder, zobacz miniatury, obejrzyj jedno zdjęcie w dużym rozmiarze, przewijaj klawiaturą albo szybko przejrzyj w pokazie slajdów zdjęcia z całego urlopu. Filmy odtwarzają się od razu na miejscu, nawet MKV, AVI i WebM. Bez biblioteki, do której trzeba importować, bez czekania.",
   "download": "Pobierz za darmo",
   "store": "Mac App Store",
   "storeSoon": "wkrótce, na wsparcie projektu",
@@ -92,8 +92,13 @@
   "features": [
     {
       "title": "Duży podgląd, przewijanie klawiszami",
-      "text": "<p>Spacja otwiera obraz tak duży, jak pozwala okno, a <kbd>◀</kbd> / <kbd>▶</kbd> przewijają folder. Powiększaj gładzikiem lub klawiszami <kbd>+</kbd> / <kbd>−</kbd>, obracaj <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, pełny ekran włączysz klawiszem <kbd>F</kbd>. Także {fmt:gif} z animacjami, {fmt:svg} i {fmt:pdf} strona po stronie (<a href=\"{formats}\">wszystkie formaty</a>).</p><p>Pokaz slajdów (<kbd>S</kbd>) przechodzi przez folder i wszystkie jego podfoldery, zdjęcia i filmy razem. To, co odtwarza pokaz slajdów, jest playlistą: <kbd>P</kbd> otwiera ją, by zmienić kolejność i odsiać zbędne pozycje.</p>",
+      "text": "<p>Spacja otwiera obraz tak duży, jak pozwala okno, a <kbd>◀</kbd> / <kbd>▶</kbd> przewijają folder. Powiększaj gładzikiem lub klawiszami <kbd>+</kbd> / <kbd>−</kbd>, obracaj <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, pełny ekran włączysz klawiszem <kbd>F</kbd>. Także {fmt:gif} z animacjami, {fmt:svg} i {fmt:pdf} strona po stronie (<a href=\"{formats}\">wszystkie formaty</a>).</p>",
       "alt": "Zdjęcie w pełnym widoku"
+    },
+    {
+      "title": "Szybka selekcja wielu zdjęć i filmów",
+      "text": "<p><kbd>S</kbd> uruchamia pokaz slajdów folderu ze wszystkimi podfolderami i archiwami, zdjęcia i filmy za jednym razem. Odtwarza też wyniki wyszukiwania albo folder przeciągnięty na okno. <kbd>◀</kbd> / <kbd>▶</kbd> przechodzą do przodu i wstecz, spacja wstrzymuje.</p><ul><li>W filmie <kbd>▶</kbd> przeskakuje o jedną dziesiątą. Ostatni krok zatrzymuje się na 99 %, żeby było widać koniec; następne <kbd>▶</kbd> przechodzi do kolejnej pozycji</li><li>Zdjęcie albo film do wyrzucenia? <kbd>⌘</kbd> + <kbd>⌫</kbd> przenosi je do kosza po pytaniu, a pokaz trwa dalej. <kbd>⌘</kbd> + <kbd>Z</kbd> je przywraca</li><li>To, co odtwarza pokaz slajdów, jest playlistą: <kbd>P</kbd> otwiera ją, by zmienić kolejność i odsiać zbędne pozycje</li></ul>",
+      "alt": "Pokaz slajdów z otwartą playlistą"
     },
     {
       "title": "Twoje zdjęcia na mapie i na globusie",
