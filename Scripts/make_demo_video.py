@@ -2,7 +2,7 @@
 """Cuts and encodes the demo video from the recording of
 .github/workflows/demo-video.yml (its artifact: raw.mov and marks.txt):
 
-    python3 -I Scripts/make_demo_video.py <artifact folder> <out folder>
+    python3 -I Scripts/make_demo_video.py <artifact folder> <out folder> [--dark]
 
 Writes into <out folder>
 
@@ -16,11 +16,14 @@ Writes into <out folder>
                           10 Mbps constant, a silent stereo AAC track at 48 kHz and
                           256 kbps constant, 15 to 30 s
 
-for each width w in WIDTHS. Each video is made of parts of the recording
-between two marks, joined by a short dissolve: a mark is a scene the test
+for each width w in WIDTHS; with --dark (a recording in dark mode) each name
+gets "-dark" after its first part (demo-short-dark-<w>.mp4,
+appstore-preview-dark.mp4 …). Each video is made of parts of the recording
+between two marks, less what shows the screen black (`without_black`),
+joined by a short dissolve: a mark is a scene the test
 printed ("DEMO-MARK <time> <scene>") with an offset in seconds, "grid-0.3"
-or "tour+9". Each ends with a short fade to white (a loop starts again
-from there). It warns about a frame in a part that shows the full view
+or "tour+9". Each ends with a short fade to white, a dark recording's to
+black (a loop starts again from there). It warns about a frame in a part that shows the full view
 black or the map empty (`glitches`). Needs ffmpeg (libx264, libsvtav1, AudioToolbox's
 aac_at, so macOS) and cwebp (libwebp).
 """
@@ -42,6 +45,7 @@ SHORT_PARTS = [("grid-0.3", "full view+3.4"), ("atlas+2", "tour+10")]
 DISSOLVE = 0.5
 DARK = 60          # mean luma of the full view black around its badge (with its photo about 130)
 BLANK = 220        # mean luma of the Atlas with an empty map (with its tiles about 210)
+BLACK = 25         # mean luma of the screen black but for a badge (the dark grid about 79, the dark map about 50)
 FADE = 0.6
 FPS = 30
 
@@ -102,15 +106,39 @@ def glitches(raw, marks, spans):
     return found
 
 
-def joined(raw, steady, parts, marks, out, size, fade_out=False):
+def without_black(raw, spans):
+    """`spans` less the stretches that show the screen black: the full view
+    before its photo is decoded. The recorder takes no picture for about
+    1.8 s after the full view opens (light and dark recordings alike), so
+    that first picture would stand that long; the pieces left join with the
+    dissolve. A piece shorter than the dissolve is left out too."""
+    frames = brightness(raw)
+    kept = []
+    for a, b in spans:
+        start = a
+        for i, (t, luma) in enumerate(frames):
+            if t < start or t >= b or luma >= BLACK:
+                continue
+            end = next((u for u, l in frames[i + 1:] if l >= BLACK), b)
+            print(f"left out: the screen black from {t:.2f} to {end:.2f} s of the recording")
+            if t - start > DISSOLVE:
+                kept.append((start, t))
+            start = min(end, b)
+        if b - start > DISSOLVE:
+            kept.append((start, b))
+    return kept
+
+
+def joined(raw, steady, parts, marks, out, size, fade_out=None):
     """The parts of `steady` (the recording at a steady frame rate) at `size`
-    (w, h; scaled to fit, black around), dissolving into each other,
-    losslessly into `out`; returns its length. The marks' frames are looked
-    up in `raw`."""
+    (w, h; scaled to fit, black around), dissolving into each other and
+    fading out to the colour `fade_out` when one is given, losslessly into
+    `out`; returns its length. The marks' frames are looked up in `raw`."""
     w, h = size
     spans = [(at(a, marks), at(b, marks)) for a, b in parts]
     for t, what in glitches(raw, marks, spans):
         print(f"warning: {what} at {t:.2f} s of the recording")
+    spans = without_black(raw, spans)
     inputs, chains = [], []
     for i, (a, b) in enumerate(spans):
         inputs += ["-i", steady]
@@ -122,7 +150,7 @@ def joined(raw, steady, parts, marks, out, size, fade_out=False):
         chains.append(f"[{label}][p{i}]xfade=transition=fade:duration={DISSOLVE}:offset={offset:.3f}[x{i}]")
         label, length = f"x{i}", offset + spans[i][1] - spans[i][0]
     if fade_out:
-        chains.append(f"[{label}]fade=t=out:st={length - FADE:.3f}:d={FADE}:color=white[out]")
+        chains.append(f"[{label}]fade=t=out:st={length - FADE:.3f}:d={FADE}:color={fade_out}[out]")
         label = "out"
     run("ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(chains), "-map", f"[{label}]",
         "-c:v", "libx264", "-preset", "veryfast", "-qp", "0", out)
@@ -130,9 +158,13 @@ def joined(raw, steady, parts, marks, out, size, fade_out=False):
 
 
 def main():
-    if len(sys.argv) != 3:
-        sys.exit("usage: make_demo_video.py <artifact folder> <out folder>")
-    folder, out = Path(sys.argv[1]), Path(sys.argv[2])
+    args = sys.argv[1:]
+    dark = "--dark" in args
+    args = [a for a in args if a != "--dark"]
+    if len(args) != 2:
+        sys.exit("usage: make_demo_video.py <artifact folder> <out folder> [--dark]")
+    folder, out = Path(args[0]), Path(args[1])
+    theme, fade = ("-dark", "black") if dark else ("", "white")
     raw, marks = folder / "raw.mov", read_marks(folder / "marks.txt")
     out.mkdir(parents=True, exist_ok=True)
     probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
@@ -149,23 +181,23 @@ def main():
             "-qp", "0", steady)
         for name, parts in [("demo", WEB_PARTS), ("demo-short", SHORT_PARTS)]:
             cut = tmp / f"{name}.mkv"
-            length = joined(raw, steady, parts, marks, cut, (rw, rh), fade_out=True)
+            length = joined(raw, steady, parts, marks, cut, (rw, rh), fade_out=fade)
             print(f"{name}: {length:.1f} s")
             for w in WIDTHS:
                 scale = f"scale={w}:-2:flags=lanczos,format=yuv420p"
                 run("ffmpeg", "-v", "error", "-y", "-i", cut, "-vf", scale, "-c:v", "libx264", "-preset", "slow",
-                    "-crf", "24", "-profile:v", "high", "-movflags", "+faststart", "-an", out / f"{name}-{w}.mp4")
+                    "-crf", "24", "-profile:v", "high", "-movflags", "+faststart", "-an", out / f"{name}{theme}-{w}.mp4")
                 run("ffmpeg", "-v", "error", "-y", "-i", cut, "-vf", scale, "-c:v", "libsvtav1", "-preset", "4",
-                    "-crf", "38", "-g", "240", "-an", out / f"{name}-{w}.webm")
+                    "-crf", "38", "-g", "240", "-an", out / f"{name}{theme}-{w}.webm")
                 if name == "demo":
                     poster = tmp / f"poster-{w}.png"
                     run("ffmpeg", "-v", "error", "-y", "-i", cut, "-frames:v", "1", "-vf",
                         f"scale={w}:-2:flags=lanczos", poster)
-                    run("cwebp", "-quiet", "-q", "88", poster, "-o", out / f"demo-poster-{w}.webp")
-                    run("ffmpeg", "-v", "error", "-y", "-i", poster, "-q:v", "3", out / f"demo-poster-{w}.jpg")
+                    run("cwebp", "-quiet", "-q", "88", poster, "-o", out / f"demo-poster{theme}-{w}.webp")
+                    run("ffmpeg", "-v", "error", "-y", "-i", poster, "-q:v", "3", out / f"demo-poster{theme}-{w}.jpg")
 
         store = tmp / "store.mkv"
-        length = joined(raw, steady, SHORT_PARTS, marks, store, (1920, 1080), fade_out=True)
+        length = joined(raw, steady, SHORT_PARTS, marks, store, (1920, 1080), fade_out=fade)
         print(f"App Store: {length:.1f} s")
         if not 15 <= length <= 30:
             sys.exit(f"the App Store preview lasts {length:.1f} s: 15 to 30 s")
@@ -182,7 +214,7 @@ def main():
             "-x264-params", "nal-hrd=cbr", "-r", str(FPS),
             "-c:a", "aac_at", "-aac_at_mode", "cbr", "-b:a", "256k", "-ar", "48000", "-ac", "2",
             "-movflags", "+faststart",
-            out / "appstore-preview.mp4")
+            out / f"appstore-preview{theme}.mp4")
     for f in sorted(out.iterdir()):
         print(f"{f.name}: {f.stat().st_size / 1e6:.2f} MB")
 

@@ -60,7 +60,7 @@ The README pictures come from the workflow **Screenshots** (`gh workflow run scr
 
 ```bash
 gh run download <run id> -n screenshots-en -D shots/en       # one folder per language
-python3 Scripts/make_site_images.py publish shots/*         # originals into the pre-release screenshots-<date> and build/screenshots/
+python3 Scripts/make_site_images.py publish shots/*         # originals into a new pre-release screenshots-<date>[-<n>] and build/screenshots/
 python3 Scripts/make_site_images.py shots                   # the sizes the website and README load
 Scripts/fetch_screenshots.sh                                # elsewhere: the originals into build/screenshots/
 python3 Scripts/build_site.py --check

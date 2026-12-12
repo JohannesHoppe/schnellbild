@@ -257,27 +257,37 @@ def theme_loop(name, code, alt):
 
 DEMO = DOCS / "demo"
 # The home page's hero shows the demo's short cut (Scripts/make_demo_video.py), the
-# same for every language and theme: 960 px wide on phones, 1280 elsewhere.
+# same for every language, recorded in light and in dark: 960 px wide on phones,
+# 1280 elsewhere.
 DEMO_PHONE = "(max-width: 640px)"
+DEMO_DARK = "(prefers-color-scheme: dark)"
 
 
 def demo(label):
     """The short demo video in the hero: AV1 in WebM,
-    H.264 in MP4 for browsers without AV1, its first frame as the poster. Muted,
+    H.264 in MP4 for browsers without AV1, its first frame as the poster. The dark
+    recording's sources come first with the system's dark mode in their media, the
+    light ones after them for everything else; site.js follows a theme picked on
+    the page (the sources' media, the poster, the video loaded anew). Muted,
     looping, nothing loaded before it comes near; site.js plays it while it is on
     screen and hands it the controls instead with "reduce motion" or without
     script."""
-    for name in ("demo-short-960.webm", "demo-short-960.mp4", "demo-short-1280.webm",
-                 "demo-short-1280.mp4", "demo-poster-1280.webp"):
-        if not exists(DEMO / name):
-            problems.append(f"docs/demo/{name} is missing")
+    for theme in ("", "-dark"):
+        for name in (f"demo-short{theme}-960.webm", f"demo-short{theme}-960.mp4", f"demo-short{theme}-1280.webm",
+                     f"demo-short{theme}-1280.mp4", f"demo-poster{theme}-1280.webp"):
+            if not exists(DEMO / name):
+                problems.append(f"docs/demo/{name} is missing")
     # AV1 Main, 8 bit, at the files' levels (3.0 and 3.1), so a browser that has
     # WebM but no AV1 decoder takes the MP4
+    def media(*queries):
+        return f' media="{" and ".join(queries)}"' if queries else ""
     sources = "".join(
-        f'<source src="/demo/demo-short-{width}.{ext}" type="video/{ext}{codec}"{media}>'
-        for width, level, media in (("960", "04", f' media="{DEMO_PHONE}"'), ("1280", "05", ""))
+        f'<source src="/demo/demo-short{theme}-{width}.{ext}" type="video/{ext}{codec}"{media(*themed, *phone)}>'
+        for theme, themed in (("-dark", (DEMO_DARK,)), ("", ()))
+        for width, level, phone in (("960", "04", (DEMO_PHONE,)), ("1280", "05", ()))
         for ext, codec in (("webm", f'; codecs=av01.0.{level}M.08'), ("mp4", "; codecs=avc1.64001f")))
     return (f'<video class="demo" width="1280" height="720" poster="/demo/demo-poster-1280.webp" '
+            f'data-poster-light="/demo/demo-poster-1280.webp" data-poster-dark="/demo/demo-poster-dark-1280.webp" '
             f'muted loop playsinline controls preload="metadata" aria-label="{esc(label)}">{sources}</video>')
 
 

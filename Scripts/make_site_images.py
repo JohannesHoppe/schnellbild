@@ -274,10 +274,18 @@ def shots():
 
 
 def publish(folders):
-    """The artifacts' PNGs as the pre-release screenshots-<date>: a zip per language,
-    Scripts/screenshots.env with their SHA-256, and the folders in build/screenshots."""
+    """The artifacts' PNGs as a new pre-release screenshots-<date> (screenshots-<date>-2 …
+    when that one is taken, so the zips an earlier commit pinned stay as they are): a
+    zip per language, Scripts/screenshots.env with their SHA-256, and the folders in
+    build/screenshots."""
     import datetime, zipfile
-    tag = "screenshots-" + datetime.date.today().strftime("%Y%m%d")
+    def taken(tag):
+        return subprocess.run(["gh", "release", "view", tag], capture_output=True).returncode == 0
+    base = "screenshots-" + datetime.date.today().strftime("%Y%m%d")
+    tag, number = base, 1
+    while taken(tag):
+        number += 1
+        tag = f"{base}-{number}"
     languages = {}
     for folder in map(Path, folders):
         code = folder.name.removeprefix("screenshots-")
@@ -297,24 +305,22 @@ def publish(folders):
                     z.writestr(info, png.read_bytes())
             zips.append(out)
         # The languages not published in this run stay pinned: their zips are in the release
-        # Scripts/screenshots.env names, copied into this one when it is another
+        # Scripts/screenshots.env names, copied into this one
         old_tag, lines = pinned()
         for name, digest in sorted(lines.items()):
-            if old_tag == tag or any(z.name == name for z in zips):
+            if any(z.name == name for z in zips):
                 continue
             subprocess.run(["gh", "release", "download", old_tag, "-p", name, "-D", tmp], check=True)
             if hashlib.sha256((Path(tmp) / name).read_bytes()).hexdigest() != digest:
                 sys.exit(f"{old_tag}/{name} doesn't match its SHA-256 in Scripts/screenshots.env")
             zips.append(Path(tmp) / name)
-        exists = subprocess.run(["gh", "release", "view", tag], capture_output=True).returncode == 0
-        if not exists:
-            subprocess.run(["gh", "release", "create", tag, "--prerelease", "--latest=false",
-                            "--title", f"Screenshots {tag.removeprefix('screenshots-')} (originals)",
-                            "--notes", "The app's screenshots as screenshots.yml takes them (PNG, two pixels a point), "
-                                       "one zip per language. Scripts/fetch_screenshots.sh downloads them, "
-                                       "Scripts/make_site_images.py makes the website's variants from them."],
-                           check=True)
-        subprocess.run(["gh", "release", "upload", tag, "--clobber", *map(str, zips)], check=True)
+        subprocess.run(["gh", "release", "create", tag, "--prerelease", "--latest=false",
+                        "--title", f"Screenshots {tag.removeprefix('screenshots-')} (originals)",
+                        "--notes", "The app's screenshots as screenshots.yml takes them (PNG, two pixels a point), "
+                                   "one zip per language. Scripts/fetch_screenshots.sh downloads them, "
+                                   "Scripts/make_site_images.py makes the website's variants from them."],
+                       check=True)
+        subprocess.run(["gh", "release", "upload", tag, *map(str, zips)], check=True)
         for z in zips:
             lines[z.name] = hashlib.sha256(z.read_bytes()).hexdigest()
         header = ("# The screenshots' originals (Scripts/make_site_images.py publish makes the pre-release,\n"

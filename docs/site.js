@@ -66,6 +66,22 @@ if ("IntersectionObserver" in window) {
   reduceMotion.addEventListener("change", followMotion);
   demos.forEach((video) => playing.observe(video));
 
+  // Light or dark (build_site.py demo): the theme's poster, and once the theme's
+  // switch has set the sources' media, the video of the first source that fits
+  // now, loaded anew when another one plays
+  const systemDark = matchMedia("(prefers-color-scheme: dark)");
+  const followTheme = (video) => {
+    const dark = (document.documentElement.dataset.theme || (systemDark.matches ? "dark" : "light")) === "dark";
+    const poster = video.dataset[dark ? "posterDark" : "posterLight"];
+    if (poster && video.getAttribute("poster") !== poster) video.poster = poster;
+    const source = [...video.querySelectorAll("source")]
+      .find((element) => (!element.media || matchMedia(element.media).matches) && video.canPlayType(element.type));
+    if (!source || !video.currentSrc || video.currentSrc === source.src) return;
+    video.load();
+    if (visible.has(video) && !reduceMotion.matches) video.play().catch(() => { video.controls = true; });
+  };
+  document.addEventListener("themeshown", () => demos.forEach(followTheme));
+
   // Close the language menu when clicking or tabbing elsewhere, or with Escape.
   function closeMenus(keep) {
     document.querySelectorAll("details.lang[open]").forEach((menu) => {

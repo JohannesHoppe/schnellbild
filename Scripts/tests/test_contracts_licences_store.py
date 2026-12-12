@@ -306,7 +306,7 @@ def check_screenshots(_):
 
 def demo_store_command():
     source = read("Scripts/make_demo_video.py")
-    return source[source.index("store = tmp /"):source.index('out / "appstore-preview.mp4"')]
+    return source[source.index("store = tmp /"):source.index('out / f"appstore-preview{theme}.mp4"')]
 
 
 def check_preview_format(_):
