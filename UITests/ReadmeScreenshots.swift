@@ -271,6 +271,22 @@ final class ReadmeScreenshots: SchnellbildUITestCase {
         app.terminate()
     }
 
+    /// The full view with the histogram (H) over the fjord at sunset: the
+    /// website's histogram feature.
+    func testHistogramScreenshot() throws {
+        launchOnTempDir(waitFor: "Lofoten")
+        tile("Fjord at Sunset.jpg").click()
+        waitForSelected("Fjord at Sunset.jpg")
+        app.typeKey(.space, modifierFlags: [])
+        let fullImage = element("fullImage")
+        eventually("the image loads", timeout: 15) { text(of: fullImage).hasSuffix("loaded") }
+        app.typeKey("h", modifierFlags: [])
+        let panel = element("histogram")
+        eventually("the panel with the shares", timeout: 15) { self.text(of: panel).contains("highlights") }
+        shoot("histogram")
+        app.terminate()
+    }
+
     /// Settings → General with the app's own appearance chosen in its Mode
     /// menu: "Light" in the light run, "Dark" in the dark one
     /// (`settings-theme-light` / `-dark`). The website shows the two in turn,
