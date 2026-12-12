@@ -132,7 +132,7 @@ jobs:
           ls build/Products/*.xctestrun
 
       - name: Draw the sample media
-        run: swift Scripts/make_sample_media.swift /Users/Shared/Photos
+        run: swift Scripts/make_sample_media.swift /Users/Shared/Photos /Users/Shared/Glacier
 
       # Made here: the UI-test runner may not write into the library. Two
       # archives (one with a password) from the photos sorted by path, as

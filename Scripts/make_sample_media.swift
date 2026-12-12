@@ -6,8 +6,11 @@ import AVFoundation
 
 // Writes the sample library the README screenshots show: photos and two
 // short timelapse videos, drawn with CoreGraphics, the same on every run.
-// Usage: swift Scripts/make_sample_media.swift <folder>
-// (.github/workflows/screenshots.yml; UITests/ReadmeScreenshots.swift opens it)
+// Usage: swift Scripts/make_sample_media.swift <folder> [<glacier folder>]
+// (.github/workflows/screenshots.yml; UITests/ReadmeScreenshots.swift opens it).
+// The glacier folder gets one photo with clipped highlights and shadows, for
+// the histogram's screenshot, apart from the library so the other screenshots
+// don't show it.
 
 /// Landscape pictures drawn with CoreGraphics:
 /// sky gradient, sun or moon, layered mountain ridges fading into haze,
@@ -53,6 +56,12 @@ enum SampleScenes {
     static let golden = Scene(sky: [(110, 162, 226), (198, 210, 216), (250, 208, 138)],
                               ridges: [(190, 168, 112), (140, 132, 72), (86, 90, 44), (46, 54, 26)],
                               sun: (0.82, 0.36, 0.06, (255, 236, 180)), seed: 19)
+    /// Snow and sky in full sun over black lava: the camera's white and black,
+    /// red and blue in the histogram's clipping overlay.
+    static let glacier = Scene(sky: [(104, 160, 232), (206, 230, 252), (255, 255, 255)],
+                               ridges: [(255, 255, 255), (232, 240, 250), (44, 44, 50), (0, 0, 0)],
+                               sun: (0.74, 0.8, 0.05, (255, 255, 255)), seed: 139)
+    static let glacierPhoto = (path: "Glacier in the Sun.jpg", taken: "2025:03:19 13:12:40")
     static let lagoon = Scene(sky: [(250, 118, 92), (255, 160, 110), (255, 214, 150)],
                               ridges: [(206, 96, 96), (128, 54, 76)],
                               sun: (0.4, 0.54, 0.07, (255, 240, 190)), water: true, seed: 23)
@@ -458,3 +467,12 @@ enum SampleScenes {
 let target = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Photos", isDirectory: true)
 try await SampleScenes.writeLibrary(to: target)
 print("Wrote \(SampleScenes.library.count + SampleScenes.norway.count) pictures and \(SampleScenes.videos.count + 1) videos to \(target.path)")
+if CommandLine.arguments.count > 2 {
+    let glacier = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+    let photo = SampleScenes.glacierPhoto
+    let url = glacier.appendingPathComponent(photo.path)
+    try FileManager.default.createDirectory(at: glacier, withIntermediateDirectories: true)
+    try? FileManager.default.removeItem(at: url)
+    try SampleScenes.writeJPEG(SampleScenes.render(SampleScenes.glacier), taken: photo.taken, to: url)
+    print("Wrote \(photo.path) to \(glacier.path)")
+}

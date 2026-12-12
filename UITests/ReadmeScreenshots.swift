@@ -271,18 +271,24 @@ final class ReadmeScreenshots: SchnellbildUITestCase {
         app.terminate()
     }
 
-    /// The full view with the histogram (H) over the fjord at sunset: the
-    /// website's histogram feature.
+    /// The full view with the histogram (H) over the glacier in the sun, its
+    /// clipped snow red and its black lava blue: the website's histogram
+    /// feature. The photo lies beside the library (`Glacier`, the second
+    /// folder of Scripts/make_sample_media.swift), so the other screenshots
+    /// don't show it.
     func testHistogramScreenshot() throws {
-        launchOnTempDir(waitFor: "Lofoten")
-        tile("Fjord at Sunset.jpg").click()
-        waitForSelected("Fjord at Sunset.jpg")
+        let photo = "Glacier in the Sun.jpg"
+        launch(open: grantedRoot.appendingPathComponent("Glacier").path)
+        XCTAssertTrue(tile(photo).waitForExistence(timeout: 15), "the grid shows \(photo)")
+        tile(photo).click()
+        waitForSelected(photo)
         app.typeKey(.space, modifierFlags: [])
         let fullImage = element("fullImage")
         eventually("the image loads", timeout: 15) { text(of: fullImage).hasSuffix("loaded") }
         app.typeKey("h", modifierFlags: [])
         let panel = element("histogram")
         eventually("the panel with the shares", timeout: 15) { self.text(of: panel).contains("highlights") }
+        eventually("the clipping shown", timeout: 15) { self.text(of: fullImage).contains("clipping shown") }
         shoot("histogram")
         app.terminate()
     }
