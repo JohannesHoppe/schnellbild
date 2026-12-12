@@ -96,13 +96,17 @@
       "alt": "A apresentação com a playlist aberta"
     },
     {
+      "title": "RAW de câmera, HEIC e JPEG XL",
+      "text": "<p>O Schnellbild mostra os arquivos RAW de {raw} formatos de câmera, da Canon, Nikon, Sony, Fujifilm e Leica até a Phase One e as antigas câmeras Kodak. O que o macOS não revela sozinho, o Schnellbild revela com a LibRaw. Além disso, {fmt:heif} do iPhone, {fmt:jxl} e {fmt:avif} (<a href=\"{formats}\">todos os formatos</a>).</p>"
+    },
+    {
       "title": "Veja em tamanho grande, navegue pelas teclas",
       "text": "<p>A barra de espaço abre uma imagem tão grande quanto a janela permite, e <kbd>◀</kbd> / <kbd>▶</kbd> percorrem a pasta. Amplie com o trackpad ou com <kbd>+</kbd> / <kbd>−</kbd>, gire com <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, tela cheia com <kbd>F</kbd>. Também {fmt:gif} com as animações, {fmt:svg} e {fmt:pdf} página por página (<a href=\"{formats}\">todos os formatos</a>).</p>",
       "alt": "Uma foto na visualização completa"
     },
     {
       "title": "Suas fotos no mapa e no globo",
-      "text": "<p><kbd>L</kbd> passa da grade para a lista e depois para o atlas. O atlas mostra as fotos e os vídeos de uma pasta e das subpastas no lugar onde foram feitos. Bem de longe, o mapa é um globo diante do céu estrelado, com dia e noite se você quiser e as cidades iluminadas no lado noturno; ao aproximar, ele se achata no mapa.</p><ul><li>A linha do tempo organiza a viagem por data: arraste sobre um trecho e o mapa mostra só essa parte</li><li>O globo se inclina para o horizonte, com o relevo exagerado se você quiser: fiordes e montanhas se destacam</li><li><kbd>T</kbd> reproduz a viagem: o mapa desliza de um lugar a outro, as fotos aparecem grandes, os vídeos tocam alguns segundos</li><li>O mapa fica dentro do app: nada vai para a internet, nenhuma localização sai do seu Mac</li></ul>",
+      "text": "<p>O atlas mostra as fotos e os vídeos de uma pasta e das subpastas no lugar onde foram feitos. Bem de longe, o mapa é um globo diante do céu estrelado, com dia e noite se você quiser e as cidades iluminadas no lado noturno; ao aproximar, ele se achata no mapa.</p><ul><li>A linha do tempo organiza a viagem por data: arraste sobre um trecho e o mapa mostra só essa parte</li><li>O globo se inclina para o horizonte, com o relevo exagerado se você quiser: fiordes e montanhas se destacam</li><li><kbd>T</kbd> reproduz a viagem: o mapa desliza de um lugar a outro, as fotos aparecem grandes, os vídeos tocam alguns segundos</li><li>O mapa fica dentro do app: nada vai para a internet, nenhuma localização sai do seu Mac</li></ul>",
       "alt": "As fotos de uma viagem no globo, na visualização Atlas"
     },
     {
@@ -127,17 +131,13 @@
     },
     {
       "title": "Imagens melhores, arquivos intactos",
-      "text": "<p><kbd>E</kbd> melhora automaticamente exposição, contraste, saturação e nitidez, em fotos e vídeos. <kbd>A</kbd> abre os controles deslizantes. Só a visualização muda: seus arquivos continuam como estão.</p>",
+      "text": "<p><kbd>E</kbd> melhora automaticamente exposição, contraste, saturação e nitidez, em fotos e vídeos. <kbd>A</kbd> abre os controles deslizantes. Só a visualização muda: seus arquivos continuam como estão.</p><p>Uma imagem pequena numa janela grande, ou com zoom, fica borrada quando só é esticada. A menos que você desative (<kbd>U</kbd>), o próprio escalador do macOS primeiro a deixa quatro vezes maior: bordas e linhas finas continuam nítidas, e nenhum detalhe que a imagem não tem é acrescentado. Para imagens de até 1920 pixels por lado, a partir do macOS 26. Na primeira vez, o macOS baixa uma única vez o modelo da Apple; o próprio Schnellbild não envia nada.</p>",
       "alt": "Os controles de ajuste sobre uma foto"
     },
     {
       "title": "Para fotógrafos: histograma e recorte",
-      "text": "<p><kbd>H</kbd> mostra o histograma de uma foto, com os canais vermelho, verde e azul e o brilho. Realces estourados, branco puro sem nada a recuperar, ficam vermelhos na imagem, sombras empastadas ficam azuis, como no Lightroom. O painel diz quanto da imagem está cortado, medido no próprio arquivo: a melhoria automática e os controles não mudam isso. Num arquivo de 16 bits ou HDR, só o seu próprio máximo conta como cortado.</p>"
-    },
-    {
-      "title": "Imagens pequenas com resolução maior pelo macOS",
-      "text": "<p>Uma imagem pequena numa janela grande, ou com zoom, fica borrada quando só é esticada. A menos que você desative (<kbd>U</kbd>), o próprio escalador do macOS primeiro a deixa quatro vezes maior: bordas e linhas finas continuam nítidas, e nenhum detalhe que a imagem não tem é acrescentado. Para imagens de até 1920 pixels por lado, a partir do macOS 26. Na primeira vez, o macOS baixa uma única vez o modelo da Apple; o próprio Schnellbild não envia nada, e seus arquivos continuam como estão.</p>",
-      "alt": "Uma imagem pequena com resolução maior na visualização completa"
+      "text": "<p><kbd>H</kbd> mostra o histograma de uma foto, com os canais vermelho, verde e azul e o brilho. Realces estourados, branco puro sem nada a recuperar, ficam vermelhos na imagem, sombras empastadas ficam azuis, como no Lightroom. O painel diz quanto da imagem está cortado, medido no próprio arquivo: a melhoria automática e os controles não mudam isso. Num arquivo de 16 bits ou HDR, só o seu próprio máximo conta como cortado.</p>",
+      "alt": "Uma foto na visualização completa com o histograma"
     },
     {
       "title": "O que o arquivo realmente é",
@@ -278,5 +278,23 @@
   "themeToDark": "Ver escuro",
   "themeToLight": "Ver claro",
   "close": "Fechar",
-  "enlarge": "Ampliar"
+  "enlarge": "Ampliar",
+  "version": {
+    "line": "Versão {version} de {date}",
+    "date": "{d} de {M} de {y}",
+    "months": [
+      "janeiro",
+      "fevereiro",
+      "março",
+      "abril",
+      "maio",
+      "junho",
+      "julho",
+      "agosto",
+      "setembro",
+      "outubro",
+      "novembro",
+      "dezembro"
+    ]
+  }
 }

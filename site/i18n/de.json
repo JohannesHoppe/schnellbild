@@ -96,13 +96,17 @@
       "alt": "Die Diashow mit offener Playlist"
     },
     {
+      "title": "Kamera-RAW, HEIC und JPEG XL",
+      "text": "<p>Schnellbild zeigt die RAW-Dateien von {raw} Kameraformaten, von Canon, Nikon, Sony, Fujifilm und Leica bis zu Phase One und alten Kodak-Kameras. Was macOS nicht selbst entwickelt, entwickelt Schnellbild mit LibRaw. Dazu {fmt:heif} vom iPhone, {fmt:jxl} und {fmt:avif} (<a href=\"{formats}\">alle Formate</a>).</p>"
+    },
+    {
       "title": "Groß ansehen, mit den Tasten blättern",
       "text": "<p>Die Leertaste öffnet ein Bild so groß, wie das Fenster erlaubt, <kbd>◀</kbd> / <kbd>▶</kbd> blättern durch den Ordner. Zoomen mit dem Trackpad oder <kbd>+</kbd> / <kbd>−</kbd>, drehen mit <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, Vollbild mit <kbd>F</kbd>. Dazu {fmt:gif} mit seinen Animationen, {fmt:svg} und {fmt:pdf} Seite für Seite (<a href=\"{formats}\">alle Formate</a>).</p>",
       "alt": "Ein Foto in der Vollansicht"
     },
     {
       "title": "Deine Fotos auf der Karte und dem Globus",
-      "text": "<p><kbd>L</kbd> wechselt vom Raster zur Liste und weiter zum Atlas. Er zeigt die Fotos und Videos eines Ordners und seiner Unterordner dort, wo sie aufgenommen wurden. Weit herausgezoomt ist die Karte ein Globus vor dem Sternenhimmel, auf Wunsch mit Tag und Nacht und den Lichtern der Städte auf der Nachtseite; beim Hineinzoomen wird er zur flachen Karte.</p><ul><li>Die Zeitleiste ordnet die Reise nach der Zeit: Zieh über einen Abschnitt, und die Karte zeigt nur diesen Teil</li><li>Der Globus neigt sich zum Horizont, auf Wunsch mit überhöhtem Relief, sodass Fjorde und Berge hervortreten</li><li><kbd>T</kbd> spielt die Reise ab: Die Karte gleitet von Ort zu Ort, die Fotos erscheinen groß, die Videos laufen ein paar Sekunden</li><li>Die Karte steckt in der App: Nichts geht online, kein Ort verlässt deinen Mac</li></ul>",
+      "text": "<p>Der Atlas zeigt die Fotos und Videos eines Ordners und seiner Unterordner dort, wo sie aufgenommen wurden. Weit herausgezoomt ist die Karte ein Globus vor dem Sternenhimmel, auf Wunsch mit Tag und Nacht und den Lichtern der Städte auf der Nachtseite; beim Hineinzoomen wird er zur flachen Karte.</p><ul><li>Die Zeitleiste ordnet die Reise nach der Zeit: Zieh über einen Abschnitt, und die Karte zeigt nur diesen Teil</li><li>Der Globus neigt sich zum Horizont, auf Wunsch mit überhöhtem Relief, sodass Fjorde und Berge hervortreten</li><li><kbd>T</kbd> spielt die Reise ab: Die Karte gleitet von Ort zu Ort, die Fotos erscheinen groß, die Videos laufen ein paar Sekunden</li><li>Die Karte steckt in der App: Nichts geht online, kein Ort verlässt deinen Mac</li></ul>",
       "alt": "Die Fotos einer Reise auf dem Globus, in der Atlas-Ansicht"
     },
     {
@@ -127,17 +131,13 @@
     },
     {
       "title": "Schönere Bilder, Dateien unberührt",
-      "text": "<p><kbd>E</kbd> verbessert Belichtung, Kontrast, Sättigung und Schärfe automatisch, bei Fotos wie bei Videos. <kbd>A</kbd> öffnet die Regler. Das ist nur eine Ansicht: Deine Dateien bleiben, wie sie sind.</p>",
+      "text": "<p><kbd>E</kbd> verbessert Belichtung, Kontrast, Sättigung und Schärfe automatisch, bei Fotos wie bei Videos. <kbd>A</kbd> öffnet die Regler. Das ist nur eine Ansicht: Deine Dateien bleiben, wie sie sind.</p><p>Ein kleines Bild im großen Fenster, oder hineingezoomt, wird weich, wenn es nur vergrößert wird. Solange du es nicht ausschaltest (<kbd>U</kbd>), macht es der Skalierer von macOS zuerst viermal so groß: Kanten und feine Linien bleiben scharf, und es kommt kein Detail hinzu, das das Bild nicht hat. Für Bilder bis 1920 Pixel je Seite, ab macOS 26. Beim ersten Mal lädt macOS einmal Apples Modell dafür; Schnellbild selbst sendet nichts.</p>",
       "alt": "Die Regler über einem Foto"
     },
     {
       "title": "Für Fotografen: Histogramm und Clipping",
-      "text": "<p><kbd>H</kbd> zeigt das Histogramm eines Fotos, mit den Kanälen Rot, Grün und Blau und der Helligkeit. Ausgefressene Lichter, reines Weiß ohne jede Zeichnung, werden im Bild rot, abgesoffene Schatten blau, wie in Lightroom. Das Feld nennt, wie viel des Bildes beschnitten ist. Die Werte stammen aus der Datei selbst: Automatisch verbessern und die Regler ändern daran nichts. In einer 16-Bit- oder HDR-Datei zählt nur ihr eigenes Maximum als beschnitten.</p>"
-    },
-    {
-      "title": "Kleine Bilder, von macOS hochskaliert",
-      "text": "<p>Ein kleines Bild im großen Fenster, oder hineingezoomt, wird weich, wenn es nur vergrößert wird. Solange du es nicht ausschaltest (<kbd>U</kbd>), macht es der Skalierer von macOS zuerst viermal so groß: Kanten und feine Linien bleiben scharf, und es kommt kein Detail hinzu, das das Bild nicht hat. Für Bilder bis 1920 Pixel je Seite, ab macOS 26. Beim ersten Mal lädt macOS einmal Apples Modell dafür; Schnellbild selbst sendet nichts, und deine Dateien bleiben, wie sie sind.</p>",
-      "alt": "Ein kleines Bild, hochskaliert in der Vollansicht"
+      "text": "<p><kbd>H</kbd> zeigt das Histogramm eines Fotos, mit den Kanälen Rot, Grün und Blau und der Helligkeit. Ausgefressene Lichter, reines Weiß ohne jede Zeichnung, werden im Bild rot, abgesoffene Schatten blau, wie in Lightroom. Das Feld nennt, wie viel des Bildes beschnitten ist. Die Werte stammen aus der Datei selbst: Automatisch verbessern und die Regler ändern daran nichts. In einer 16-Bit- oder HDR-Datei zählt nur ihr eigenes Maximum als beschnitten.</p>",
+      "alt": "Ein Foto in der Vollansicht mit seinem Histogramm"
     },
     {
       "title": "Was die Datei wirklich ist",
@@ -278,5 +278,23 @@
   "themeToDark": "Dunkel anzeigen",
   "themeToLight": "Hell anzeigen",
   "close": "Schließen",
-  "enlarge": "Vergrößern"
+  "enlarge": "Vergrößern",
+  "version": {
+    "line": "Version {version} vom {date}",
+    "date": "{d}. {M} {y}",
+    "months": [
+      "Januar",
+      "Februar",
+      "März",
+      "April",
+      "Mai",
+      "Juni",
+      "Juli",
+      "August",
+      "September",
+      "Oktober",
+      "November",
+      "Dezember"
+    ]
+  }
 }

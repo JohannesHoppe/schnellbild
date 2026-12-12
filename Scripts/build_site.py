@@ -256,14 +256,13 @@ def theme_loop(name, code, alt):
 
 
 DEMO = DOCS / "demo"
-# The Atlas feature shows the demo's short cut (Scripts/make_demo_video.py), the
+# The home page's hero shows the demo's short cut (Scripts/make_demo_video.py), the
 # same for every language and theme: 960 px wide on phones, 1280 elsewhere.
-DEMO_FEATURE = "atlas"
 DEMO_PHONE = "(max-width: 640px)"
 
 
 def demo(label):
-    """The short demo video in the place of a feature's screenshot: AV1 in WebM,
+    """The short demo video in the hero: AV1 in WebM,
     H.264 in MP4 for browsers without AV1, its first frame as the poster. Muted,
     looping, nothing loaded before it comes near; site.js plays it while it is on
     screen and hands it the controls instead with "reduce motion" or without
@@ -279,7 +278,44 @@ def demo(label):
         for width, level, media in (("960", "04", f' media="{DEMO_PHONE}"'), ("1280", "05", ""))
         for ext, codec in (("webm", f'; codecs=av01.0.{level}M.08'), ("mp4", "; codecs=avc1.64001f")))
     return (f'<video class="demo" width="1280" height="720" poster="/demo/demo-poster-1280.webp" '
-            f'muted loop playsinline controls preload="none" aria-label="{esc(label)}">{sources}</video>')
+            f'muted loop playsinline controls preload="metadata" aria-label="{esc(label)}">{sources}</video>')
+
+
+# The RAW feature's picture: the camera formats of site/formats.json as tiles, each
+# linked to its row on the formats page
+RAW_FEATURE = "raw"
+
+
+def raw_formats(code):
+    tiles = "".join(f'<li><a href="{formats.path(code)}#{f["id"]}">{esc(f["abbr"])}</a></li>'
+                    for f in formats.formats if f["group"] == "raw")
+    return f'<ul class="raw-formats" lang="en">{tiles}</ul>'
+
+
+def release_date():
+    """The day the app's version was released: the commit that set it in
+    Resources/Info.plist, or today while it is being set (Scripts/release.sh builds
+    the site before it commits the version)."""
+    import subprocess
+    git = ["git", "-C", str(ROOT)]
+    plist = "Resources/Info.plist"
+    changed = subprocess.run(git + ["diff", "--quiet", "HEAD", "--", plist]).returncode != 0
+    day = None if changed else subprocess.run(
+        git + ["log", "-1", "--format=%cs", "-S", f"<string>{VERSION}</string>", "--", plist],
+        capture_output=True, text=True, check=True).stdout.strip()
+    return datetime.date.fromisoformat(day) if day else datetime.date.today()
+
+
+RELEASED = release_date()
+
+
+def version_line(t):
+    """"Version 0.13.12 vom 11. Dezember 2026" in the language's words and date."""
+    v = t["version"]
+    months = v.get("months")
+    date = (v["date"].replace("{d}", str(RELEASED.day)).replace("{m}", str(RELEASED.month))
+            .replace("{y}", str(RELEASED.year)).replace("{M}", months[RELEASED.month - 1] if months else ""))
+    return v["line"].replace("{version}", VERSION).replace("{date}", date)
 
 # Open Graph wants a territory: the one each language is most at home in.
 OG_LOCALES = {"en": "en_US", "de": "de_DE", "fr": "fr_FR", "es": "es_ES", "it": "it_IT", "pt-BR": "pt_BR",
@@ -496,14 +532,20 @@ def home(code, t):
         f'<h3>{esc(title)}</h3>{offline if i == 0 else ""}<p>{esc(text)}</p></div>'
         for i, (title, text) in enumerate(t["why"]))
     def feature(name, f):
-        text = f"""<div class="text" data-reveal><h3>{esc(f['title'])}</h3>{formats.links(code, f['text'])}</div>"""
+        raw = sum(1 for g in formats.formats if g["group"] == "raw")
+        text = f"""<div class="text" data-reveal><h3>{esc(f['title'])}</h3>{formats.links(code, f['text'].replace("{raw}", str(raw)))}</div>"""
+        if name == RAW_FEATURE:
+            return f"""
+    <div class="feature">
+      {text}
+      <div class="media" data-reveal>{raw_formats(code)}</div>
+    </div>"""
         if not sized(f"{name}-light"):
             return f"""
     <div class="feature text-only">
       {text}
     </div>"""
-        picture = (demo(t["demoLabel"]) if name == DEMO_FEATURE
-                   else theme_loop(name, code, f['alt']) if name == THEME_LOOP else shot(name, code, f['alt']))
+        picture = (theme_loop(name, code, f['alt']) if name == THEME_LOOP else shot(name, code, f['alt']))
         return f"""
     <div class="feature">
       {text}
@@ -518,6 +560,7 @@ def home(code, t):
     <a class="button primary" href="{DMG}">{esc(t['download'])}<small>Schnellbild.dmg</small></a>
     <span class="button soon">{esc(t['store'])}<small>{esc(t['storeSoon'])}</small></span>
   </div>
+    <p class="version"><a href="{REPO}/releases">{esc(version_line(t))}</a></p>
     <p class="star-row"><a class="star" href="{REPO}">{STAR}<span>{esc(t['starText'])} <b>{esc(t['starLink'])}</b></span>{OCTOCAT}</a></p>"""
     return head(code, t, t["seoTitle"], t["seoDescription"], path_of, share_title=t["title"],
                 keywords=t["keywords"], data=app_data(code, t)) + topbar(code, t, path_of) + f"""
@@ -531,7 +574,7 @@ def home(code, t):
     {buttons}
     <p class="fineprint">{fineprint(t['fineprint'])}</p>
   </div>
-  <div class="wrap wide"><div class="shot">{shot(HERO_SHOT, code, t['shotAlt'])}</div></div>
+  <div class="wrap wide"><div class="shot">{demo(t["demoLabel"])}</div></div>
 </div>
 
 <div class="wrap stats">{stats}</div>

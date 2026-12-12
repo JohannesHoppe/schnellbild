@@ -96,13 +96,17 @@
       "alt": "El pase de diapositivas con la lista de reproducción abierta"
     },
     {
+      "title": "RAW de cámara, HEIC y JPEG XL",
+      "text": "<p>Schnellbild muestra los archivos RAW de {raw} formatos de cámara, de Canon, Nikon, Sony, Fujifilm y Leica hasta Phase One y las antiguas cámaras Kodak. Lo que macOS no revela por sí mismo, Schnellbild lo revela con LibRaw. Además, {fmt:heif} del iPhone, {fmt:jxl} y {fmt:avif} (<a href=\"{formats}\">todos los formatos</a>).</p>"
+    },
+    {
       "title": "Míralo en grande, pasa con las teclas",
       "text": "<p>La barra espaciadora abre una imagen tan grande como permite la ventana; <kbd>◀</kbd> / <kbd>▶</kbd> recorren la carpeta. Amplía con el trackpad o con <kbd>+</kbd> / <kbd>−</kbd>, gira con <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd> y pasa a pantalla completa con <kbd>F</kbd>. También {fmt:gif} con sus animaciones, {fmt:svg} y {fmt:pdf} página a página (<a href=\"{formats}\">todos los formatos</a>).</p>",
       "alt": "Una foto en la vista completa"
     },
     {
       "title": "Tus fotos en el mapa y en el globo",
-      "text": "<p><kbd>L</kbd> pasa de la cuadrícula a la lista y de ahí al atlas. El atlas muestra las fotos y los vídeos de una carpeta y sus subcarpetas en el lugar donde se tomaron. Muy alejado, el mapa es un globo delante del cielo estrellado, con el día y la noche si quieres y las ciudades iluminadas en su lado nocturno; al acercarte se aplana en el mapa.</p><ul><li>La línea de tiempo ordena el viaje por fechas: arrastra sobre un tramo y el mapa muestra solo esa parte</li><li>El globo terráqueo se inclina hacia el horizonte, con el relieve exagerado si quieres: fiordos y montañas destacan</li><li><kbd>T</kbd> reproduce el viaje: el mapa se desliza de un lugar a otro, las fotos se ven en grande y los vídeos se reproducen unos segundos</li><li>El mapa va dentro de la app: nada sale a internet y ninguna ubicación sale de tu Mac</li></ul>",
+      "text": "<p>El atlas muestra las fotos y los vídeos de una carpeta y sus subcarpetas en el lugar donde se tomaron. Muy alejado, el mapa es un globo delante del cielo estrellado, con el día y la noche si quieres y las ciudades iluminadas en su lado nocturno; al acercarte se aplana en el mapa.</p><ul><li>La línea de tiempo ordena el viaje por fechas: arrastra sobre un tramo y el mapa muestra solo esa parte</li><li>El globo terráqueo se inclina hacia el horizonte, con el relieve exagerado si quieres: fiordos y montañas destacan</li><li><kbd>T</kbd> reproduce el viaje: el mapa se desliza de un lugar a otro, las fotos se ven en grande y los vídeos se reproducen unos segundos</li><li>El mapa va dentro de la app: nada sale a internet y ninguna ubicación sale de tu Mac</li></ul>",
       "alt": "Las fotos de un viaje en el globo, en la vista Atlas"
     },
     {
@@ -127,17 +131,13 @@
     },
     {
       "title": "Mejores imágenes, archivos intactos",
-      "text": "<p><kbd>E</kbd> mejora automáticamente la exposición, el contraste, la saturación y la nitidez, en fotos y vídeos por igual. <kbd>A</kbd> abre los reguladores. Solo cambia la vista: tus archivos se quedan como están.</p>",
+      "text": "<p><kbd>E</kbd> mejora automáticamente la exposición, el contraste, la saturación y la nitidez, en fotos y vídeos por igual. <kbd>A</kbd> abre los reguladores. Solo cambia la vista: tus archivos se quedan como están.</p><p>Una imagen pequeña en una ventana grande, o ampliada con el zoom, se ve borrosa si solo se agranda. Salvo que lo desactives (<kbd>U</kbd>), el escalador propio de macOS la hace primero cuatro veces más grande: los bordes y las líneas finas siguen nítidos, y no se añade ningún detalle que la imagen no tenga. Para imágenes de hasta 1920 píxeles por lado, desde macOS 26. La primera vez, macOS descarga una sola vez el modelo de Apple; Schnellbild no envía nada.</p>",
       "alt": "Los reguladores de ajuste sobre una foto"
     },
     {
       "title": "Para fotógrafos: histograma y recorte",
-      "text": "<p><kbd>H</kbd> muestra el histograma de una foto, con los canales rojo, verde y azul y la luminosidad. Las luces quemadas, blanco puro sin nada que recuperar, se ven en rojo sobre la imagen, las sombras empastadas en azul, como en Lightroom. El panel indica cuánto de la imagen está recortado, medido en el propio archivo: la mejora automática y los controles no lo cambian. En un archivo de 16 bits o HDR solo cuenta como recortado su propio máximo.</p>"
-    },
-    {
-      "title": "Imágenes pequeñas, escaladas por macOS",
-      "text": "<p>Una imagen pequeña en una ventana grande, o ampliada con el zoom, se ve borrosa si solo se agranda. Salvo que lo desactives (<kbd>U</kbd>), el escalador propio de macOS la hace primero cuatro veces más grande: los bordes y las líneas finas siguen nítidos, y no se añade ningún detalle que la imagen no tenga. Para imágenes de hasta 1920 píxeles por lado, desde macOS 26. La primera vez, macOS descarga una sola vez el modelo de Apple; Schnellbild no envía nada, y tus archivos se quedan como están.</p>",
-      "alt": "Una imagen pequeña escalada en la vista completa"
+      "text": "<p><kbd>H</kbd> muestra el histograma de una foto, con los canales rojo, verde y azul y la luminosidad. Las luces quemadas, blanco puro sin nada que recuperar, se ven en rojo sobre la imagen, las sombras empastadas en azul, como en Lightroom. El panel indica cuánto de la imagen está recortado, medido en el propio archivo: la mejora automática y los controles no lo cambian. En un archivo de 16 bits o HDR solo cuenta como recortado su propio máximo.</p>",
+      "alt": "Una foto en la vista completa con su histograma"
     },
     {
       "title": "Qué es de verdad el archivo",
@@ -278,5 +278,23 @@
   "themeToDark": "Ver oscuro",
   "themeToLight": "Ver claro",
   "close": "Cerrar",
-  "enlarge": "Ampliar"
+  "enlarge": "Ampliar",
+  "version": {
+    "line": "Versión {version} del {date}",
+    "date": "{d} de {M} de {y}",
+    "months": [
+      "enero",
+      "febrero",
+      "marzo",
+      "abril",
+      "mayo",
+      "junio",
+      "julio",
+      "agosto",
+      "septiembre",
+      "octubre",
+      "noviembre",
+      "diciembre"
+    ]
+  }
 }

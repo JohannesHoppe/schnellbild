@@ -96,13 +96,17 @@
       "alt": "La presentazione con la playlist aperta"
     },
     {
+      "title": "RAW della fotocamera, HEIC e JPEG XL",
+      "text": "<p>Schnellbild mostra i file RAW di {raw} formati di fotocamere, da Canon, Nikon, Sony, Fujifilm e Leica fino a Phase One e alle vecchie fotocamere Kodak. Ciò che macOS non sviluppa da sé, Schnellbild lo sviluppa con LibRaw. In più {fmt:heif} dell’iPhone, {fmt:jxl} e {fmt:avif} (<a href=\"{formats}\">tutti i formati</a>).</p>"
+    },
+    {
       "title": "Guarda in grande, sfoglia con i tasti",
       "text": "<p>La barra spaziatrice apre un’immagine grande quanto la finestra permette, <kbd>◀</kbd> / <kbd>▶</kbd> sfogliano la cartella. Ingrandisci con il trackpad o con <kbd>+</kbd> / <kbd>−</kbd>, ruota con <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, schermo intero con <kbd>F</kbd>. Anche {fmt:gif} con le sue animazioni, {fmt:svg} e {fmt:pdf} pagina per pagina (<a href=\"{formats}\">tutti i formati</a>).</p>",
       "alt": "Una foto nella vista completa"
     },
     {
       "title": "Le tue foto sulla mappa e sul globo",
-      "text": "<p><kbd>L</kbd> passa dalla griglia all’elenco e poi all’atlante. L’atlante mostra le foto e i video di una cartella e delle sue sottocartelle nel luogo in cui sono stati scattati. Da molto lontano la mappa è un globo davanti al cielo stellato, se vuoi con il giorno e la notte e le città illuminate sul lato notturno; avvicinandoti diventa la mappa piana.</p><ul><li>La linea del tempo ordina il viaggio per data: trascina su un tratto e la mappa mostra solo quella parte</li><li>Il globo si inclina verso l'orizzonte, con il rilievo accentuato se vuoi: fiordi e montagne risaltano</li><li><kbd>T</kbd> riproduce il viaggio: la mappa scorre da un luogo all’altro, le foto appaiono grandi, i video girano per qualche secondo</li><li>La mappa è dentro l’app: nulla va online, nessun luogo lascia il tuo Mac</li></ul>",
+      "text": "<p>L’atlante mostra le foto e i video di una cartella e delle sue sottocartelle nel luogo in cui sono stati scattati. Da molto lontano la mappa è un globo davanti al cielo stellato, se vuoi con il giorno e la notte e le città illuminate sul lato notturno; avvicinandoti diventa la mappa piana.</p><ul><li>La linea del tempo ordina il viaggio per data: trascina su un tratto e la mappa mostra solo quella parte</li><li>Il globo si inclina verso l'orizzonte, con il rilievo accentuato se vuoi: fiordi e montagne risaltano</li><li><kbd>T</kbd> riproduce il viaggio: la mappa scorre da un luogo all’altro, le foto appaiono grandi, i video girano per qualche secondo</li><li>La mappa è dentro l’app: nulla va online, nessun luogo lascia il tuo Mac</li></ul>",
       "alt": "Le foto di un viaggio sul globo, nella vista Atlante"
     },
     {
@@ -127,17 +131,13 @@
     },
     {
       "title": "Immagini migliori, file intatti",
-      "text": "<p><kbd>E</kbd> migliora automaticamente esposizione, contrasto, saturazione e nitidezza, per foto e video. <kbd>A</kbd> apre i cursori. Cambia solo la visualizzazione: i tuoi file restano come sono.</p>",
+      "text": "<p><kbd>E</kbd> migliora automaticamente esposizione, contrasto, saturazione e nitidezza, per foto e video. <kbd>A</kbd> apre i cursori. Cambia solo la visualizzazione: i tuoi file restano come sono.</p><p>Un’immagine piccola in una finestra grande, o ingrandita con lo zoom, diventa sfocata se viene solo allargata. Se non lo disattivi (<kbd>U</kbd>), lo strumento di macOS ne aumenta prima la risoluzione di quattro volte: bordi e linee sottili restano nitidi, e non viene aggiunto alcun dettaglio che l’immagine non abbia. Per immagini fino a 1920 pixel per lato, da macOS 26. La prima volta macOS scarica una sola volta il modello di Apple; Schnellbild non invia nulla.</p>",
       "alt": "I cursori di regolazione sopra una foto"
     },
     {
       "title": "Per i fotografi: istogramma e clipping",
-      "text": "<p><kbd>H</kbd> mostra l’istogramma di una foto, con i canali rosso, verde e blu e la luminosità. Le luci bruciate, bianco puro senza più nulla da recuperare, diventano rosse sull’immagine, le ombre chiuse blu, come in Lightroom. Il pannello indica quanta parte dell’immagine è tagliata, misurata sul file stesso: il miglioramento automatico e i cursori non la cambiano. In un file a 16 bit o HDR conta come tagliato solo il suo massimo.</p>"
-    },
-    {
-      "title": "Immagini piccole, a risoluzione più alta con macOS",
-      "text": "<p>Un’immagine piccola in una finestra grande, o ingrandita con lo zoom, diventa sfocata se viene solo allargata. Se non lo disattivi (<kbd>U</kbd>), lo strumento di macOS ne aumenta prima la risoluzione di quattro volte: bordi e linee sottili restano nitidi, e non viene aggiunto alcun dettaglio che l’immagine non abbia. Per immagini fino a 1920 pixel per lato, da macOS 26. La prima volta macOS scarica una sola volta il modello di Apple; Schnellbild non invia nulla, e i tuoi file restano come sono.</p>",
-      "alt": "Un’immagine piccola a risoluzione più alta nella vista completa"
+      "text": "<p><kbd>H</kbd> mostra l’istogramma di una foto, con i canali rosso, verde e blu e la luminosità. Le luci bruciate, bianco puro senza più nulla da recuperare, diventano rosse sull’immagine, le ombre chiuse blu, come in Lightroom. Il pannello indica quanta parte dell’immagine è tagliata, misurata sul file stesso: il miglioramento automatico e i cursori non la cambiano. In un file a 16 bit o HDR conta come tagliato solo il suo massimo.</p>",
+      "alt": "Una foto nella vista completa con il suo istogramma"
     },
     {
       "title": "Cos’è davvero il file",
@@ -278,5 +278,23 @@
   "themeToDark": "Mostra scuro",
   "themeToLight": "Mostra chiaro",
   "close": "Chiudi",
-  "enlarge": "Ingrandisci"
+  "enlarge": "Ingrandisci",
+  "version": {
+    "line": "Versione {version} del {date}",
+    "date": "{d} {M} {y}",
+    "months": [
+      "gennaio",
+      "febbraio",
+      "marzo",
+      "aprile",
+      "maggio",
+      "giugno",
+      "luglio",
+      "agosto",
+      "settembre",
+      "ottobre",
+      "novembre",
+      "dicembre"
+    ]
+  }
 }

@@ -49,7 +49,7 @@ HOME_COUNT = 8
 SECTION_SHOT = {"image": "grid", "video": "video", "comic": "archives", "files": "dualpane",
                 "photos": "grid", "maps": "atlas-globe-near", "windows": "grid"}
 # The home page feature whose words describe a screenshot that has no feature of its own.
-SHOT_FEATURE = {"atlas-globe-near": "atlas"}
+SHOT_FEATURE = {"atlas-globe-near": "atlas-globe"}
 CATEGORY_KIND = {"image": "image", "both": "image", "video": "video", "comic": "comic",
                  "file-manager": "files", "photo-manager": "photos"}
 

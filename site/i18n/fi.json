@@ -96,13 +96,17 @@
       "alt": "Diaesitys, soittolista auki"
     },
     {
+      "title": "Kameran RAW, HEIC ja JPEG XL",
+      "text": "<p>Schnellbild näyttää {raw} kameramuodon RAW-tiedostot Canonista, Nikonista, Sonysta, Fujifilmistä ja Leicasta Phase Oneen ja vanhoihin Kodakin kameroihin. Minkä macOS jättää kehittämättä, sen Schnellbild kehittää LibRaw’lla. Lisäksi {fmt:heif} iPhonesta, {fmt:jxl} ja {fmt:avif} (<a href=\"{formats}\">kaikki muodot</a>).</p>"
+    },
+    {
       "title": "Katso isona, selaa näppäimillä",
       "text": "<p>Välilyönti avaa kuvan niin isona kuin ikkuna sallii, <kbd>◀</kbd> / <kbd>▶</kbd> selaavat kansiota. Lähennä ohjauslevyllä tai näppäimillä <kbd>+</kbd> / <kbd>−</kbd>, käännä <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, koko näyttö näppäimellä <kbd>F</kbd>. Myös {fmt:gif} animaatioineen, {fmt:svg} ja {fmt:pdf} sivu kerrallaan (<a href=\"{formats}\">kaikki formaatit</a>).</p>",
       "alt": "Kuva koko näkymässä"
     },
     {
       "title": "Kuvasi kartalla ja maapallolla",
-      "text": "<p><kbd>L</kbd> vaihtaa ruudukosta luetteloon ja siitä kartastoon. Kartasto näyttää kansion ja sen alikansioiden kuvat ja videot siellä, missä ne on otettu. Kaukaa katsottuna kartta on maapallo tähtitaivasta vasten, halutessasi päivän ja yön kanssa, kaupunkien valot yöpuolella; lähemmäs zoomatessa se litistyy kartaksi.</p><ul><li>Aikajana järjestää matkan ajan mukaan: vedä jakson yli, niin kartta näyttää vain sen osan</li><li>Karttapallo kallistuu kohti horisonttia, halutessasi korostetulla korkokuvalla, niin vuonot ja vuoret erottuvat</li><li><kbd>T</kbd> toistaa matkan: kartta liukuu paikasta toiseen, kuvat näkyvät suurina, videot pyörivät muutaman sekunnin</li><li>Kartta on sovelluksessa: mitään ei haeta verkosta, eikä mikään sijainti lähde Macistasi</li></ul>",
+      "text": "<p>Kartasto näyttää kansion ja sen alikansioiden kuvat ja videot siellä, missä ne on otettu. Kaukaa katsottuna kartta on maapallo tähtitaivasta vasten, halutessasi päivän ja yön kanssa, kaupunkien valot yöpuolella; lähemmäs zoomatessa se litistyy kartaksi.</p><ul><li>Aikajana järjestää matkan ajan mukaan: vedä jakson yli, niin kartta näyttää vain sen osan</li><li>Karttapallo kallistuu kohti horisonttia, halutessasi korostetulla korkokuvalla, niin vuonot ja vuoret erottuvat</li><li><kbd>T</kbd> toistaa matkan: kartta liukuu paikasta toiseen, kuvat näkyvät suurina, videot pyörivät muutaman sekunnin</li><li>Kartta on sovelluksessa: mitään ei haeta verkosta, eikä mikään sijainti lähde Macistasi</li></ul>",
       "alt": "Matkan kuvat maapallolla atlasnäkymässä"
     },
     {
@@ -127,17 +131,13 @@
     },
     {
       "title": "Paremmat kuvat, tiedostot koskematta",
-      "text": "<p><kbd>E</kbd> parantaa valotusta, kontrastia, värikylläisyyttä ja terävyyttä automaattisesti, niin kuvissa kuin videoissakin. <kbd>A</kbd> avaa liukusäätimet. Kyse on vain näkymästä: tiedostosi pysyvät ennallaan.</p>",
+      "text": "<p><kbd>E</kbd> parantaa valotusta, kontrastia, värikylläisyyttä ja terävyyttä automaattisesti, niin kuvissa kuin videoissakin. <kbd>A</kbd> avaa liukusäätimet. Kyse on vain näkymästä: tiedostosi pysyvät ennallaan.</p><p>Pieni kuva suuressa ikkunassa tai lähennettynä pehmenee, jos sitä vain suurennetaan. Ellet kytke sitä pois (<kbd>U</kbd>), macOS:n oma skaalain tekee siitä ensin nelinkertaisen: reunat ja ohuet viivat pysyvät terävinä, eikä kuvaan tule yksityiskohtia, joita siinä ei ole. Kuville, joiden sivu on enintään 1920 pikseliä, macOS 26:sta alkaen. Ensimmäisellä kerralla macOS lataa Applen mallin kerran; Schnellbild itse ei lähetä mitään.</p>",
       "alt": "Säätöjen liukusäätimet kuvan päällä"
     },
     {
       "title": "Valokuvaajille: histogrammi ja leikkautuminen",
-      "text": "<p><kbd>H</kbd> näyttää kuvan histogrammin: punaisen, vihreän ja sinisen kanavan sekä kirkkauden. Puhki palaneet kohokohdat, puhdasta valkoista ilman mitään pelastettavaa, näkyvät kuvassa punaisina, tukkeutuneet varjot sinisinä, kuten Lightroomissa. Paneeli kertoo, kuinka suuri osa kuvasta on leikkautunut, mitattuna itse tiedostosta: automaattinen parannus ja liukusäätimet eivät muuta sitä. 16-bittisessä tai HDR-tiedostossa vain sen oma enimmäisarvo lasketaan leikkautuneeksi.</p>"
-    },
-    {
-      "title": "Pienet kuvat suuremmiksi macOS:n skaalauksella",
-      "text": "<p>Pieni kuva suuressa ikkunassa tai lähennettynä pehmenee, jos sitä vain suurennetaan. Ellet kytke sitä pois (<kbd>U</kbd>), macOS:n oma skaalain tekee siitä ensin nelinkertaisen: reunat ja ohuet viivat pysyvät terävinä, eikä kuvaan tule yksityiskohtia, joita siinä ei ole. Kuville, joiden sivu on enintään 1920 pikseliä, macOS 26:sta alkaen. Ensimmäisellä kerralla macOS lataa Applen mallin kerran; Schnellbild itse ei lähetä mitään, ja tiedostosi pysyvät ennallaan.</p>",
-      "alt": "Pieni kuva skaalattuna koko näkymässä"
+      "text": "<p><kbd>H</kbd> näyttää kuvan histogrammin: punaisen, vihreän ja sinisen kanavan sekä kirkkauden. Puhki palaneet kohokohdat, puhdasta valkoista ilman mitään pelastettavaa, näkyvät kuvassa punaisina, tukkeutuneet varjot sinisinä, kuten Lightroomissa. Paneeli kertoo, kuinka suuri osa kuvasta on leikkautunut, mitattuna itse tiedostosta: automaattinen parannus ja liukusäätimet eivät muuta sitä. 16-bittisessä tai HDR-tiedostossa vain sen oma enimmäisarvo lasketaan leikkautuneeksi.</p>",
+      "alt": "Kuva koko näkymässä histogrammin kanssa"
     },
     {
       "title": "Mikä tiedosto oikeasti on",
@@ -278,5 +278,23 @@
   "themeToDark": "Näytä tumma",
   "themeToLight": "Näytä vaalea",
   "close": "Sulje",
-  "enlarge": "Suurenna"
+  "enlarge": "Suurenna",
+  "version": {
+    "line": "Versio {version}, julkaistu {date}",
+    "date": "{d}. {M} {y}",
+    "months": [
+      "tammikuuta",
+      "helmikuuta",
+      "maaliskuuta",
+      "huhtikuuta",
+      "toukokuuta",
+      "kesäkuuta",
+      "heinäkuuta",
+      "elokuuta",
+      "syyskuuta",
+      "lokakuuta",
+      "marraskuuta",
+      "joulukuuta"
+    ]
+  }
 }

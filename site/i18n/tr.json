@@ -96,13 +96,17 @@
       "alt": "Oynatma listesi açık slayt gösterisi"
     },
     {
+      "title": "Kamera RAW, HEIC ve JPEG XL",
+      "text": "<p>Schnellbild; Canon, Nikon, Sony, Fujifilm ve Leica’dan Phase One’a ve eski Kodak kameralara kadar {raw} kamera biçiminin RAW dosyalarını gösterir. macOS’un kendisinin işlemediklerini Schnellbild LibRaw ile işler. Ayrıca iPhone’dan {fmt:heif}, {fmt:jxl} ve {fmt:avif} (<a href=\"{formats}\">tüm biçimler</a>).</p>"
+    },
+    {
       "title": "Büyük görüntüleyin, tuşlarla gezinin",
       "text": "<p>Boşluk tuşu bir resmi pencerenin izin verdiği kadar büyük açar, <kbd>◀</kbd> / <kbd>▶</kbd> klasörde gezinir. İzleme dörtgeniyle veya <kbd>+</kbd> / <kbd>−</kbd> ile yakınlaştırın, <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd> ile döndürün, <kbd>F</kbd> ile tam ekran. Animasyonlarıyla {fmt:gif}, {fmt:svg} ve sayfa sayfa {fmt:pdf} de dahil (<a href=\"{formats}\">tüm formatlar</a>).</p>",
       "alt": "Büyük görünümde bir fotoğraf"
     },
     {
       "title": "Fotoğraflarınız haritada ve küre üzerinde",
-      "text": "<p><kbd>L</kbd> ızgaradan listeye, oradan Atlas’a geçer. Atlas, bir klasörün ve alt klasörlerinin fotoğraflarını ve videolarını çekildikleri yerde gösterir. Çok uzaktan bakınca harita, yıldızlı gökyüzünün önünde bir küredir; isterseniz gece ve gündüzüyle, gece tarafında şehirlerin ışıklarıyla. Yaklaştıkça düz haritaya dönüşür.</p><ul><li>Zaman çizelgesi geziyi zamana göre dizer: bir bölümün üzerinden sürükleyin, harita yalnızca o kısmı göstersin</li><li>Küre ufka doğru eğilir, istersen kabartma abartılı gösterilir: fiyortlar ve dağlar öne çıkar</li><li><kbd>T</kbd> geziyi oynatır: harita yerden yere kayar, fotoğraflar büyük görünür, videolar birkaç saniye oynar</li><li>Harita uygulamanın içindedir: hiçbir şey internete çıkmaz, hiçbir konum Mac’inizden ayrılmaz</li></ul>",
+      "text": "<p>Atlas, bir klasörün ve alt klasörlerinin fotoğraflarını ve videolarını çekildikleri yerde gösterir. Çok uzaktan bakınca harita, yıldızlı gökyüzünün önünde bir küredir; isterseniz gece ve gündüzüyle, gece tarafında şehirlerin ışıklarıyla. Yaklaştıkça düz haritaya dönüşür.</p><ul><li>Zaman çizelgesi geziyi zamana göre dizer: bir bölümün üzerinden sürükleyin, harita yalnızca o kısmı göstersin</li><li>Küre ufka doğru eğilir, istersen kabartma abartılı gösterilir: fiyortlar ve dağlar öne çıkar</li><li><kbd>T</kbd> geziyi oynatır: harita yerden yere kayar, fotoğraflar büyük görünür, videolar birkaç saniye oynar</li><li>Harita uygulamanın içindedir: hiçbir şey internete çıkmaz, hiçbir konum Mac’inizden ayrılmaz</li></ul>",
       "alt": "Bir gezinin fotoğrafları küre üzerinde, Atlas görünümünde"
     },
     {
@@ -127,17 +131,13 @@
     },
     {
       "title": "Daha iyi görüntü, dosyalara dokunulmaz",
-      "text": "<p><kbd>E</kbd> pozlamayı, kontrastı, doygunluğu ve keskinliği otomatik olarak iyileştirir, fotoğraflar ve videolar için. <kbd>A</kbd> sürgüleri açar. Bu yalnızca bir görünümdür: Dosyalarınız olduğu gibi kalır.</p>",
+      "text": "<p><kbd>E</kbd> pozlamayı, kontrastı, doygunluğu ve keskinliği otomatik olarak iyileştirir, fotoğraflar ve videolar için. <kbd>A</kbd> sürgüleri açar. Bu yalnızca bir görünümdür: Dosyalarınız olduğu gibi kalır.</p><p>Büyük bir pencerede ya da yakınlaştırılmış küçük bir resim, yalnızca büyütüldüğünde yumuşar. Siz kapatmadıkça (<kbd>U</kbd>) macOS’un kendi ölçekleyicisi onu önce dört kat büyütür: kenarlar ve ince çizgiler keskin kalır, resimde olmayan hiçbir ayrıntı eklenmez. Bir kenarı en çok 1920 piksel olan resimler için, macOS 26 ve sonrasında. İlk seferde macOS, Apple’ın modelini bir kez indirir; Schnellbild’in kendisi hiçbir şey göndermez.</p>",
       "alt": "Bir fotoğrafın üzerinde ayar sürgüleri"
     },
     {
       "title": "Fotoğrafçılar için: histogram ve kırpılma",
-      "text": "<p><kbd>H</kbd> bir fotoğrafın histogramını kırmızı, yeşil ve mavi kanallarla ve parlaklıkla gösterir. Patlamış parlak alanlar, kurtarılacak hiçbir şey kalmamış saf beyaz, görüntüde kırmızı olur, kapanmış gölgeler mavi, Lightroom’daki gibi. Panel, görüntünün ne kadarının kırpıldığını dosyanın kendisi üzerinden ölçerek gösterir: otomatik iyileştirme ve kaydırıcılar bunu değiştirmez. 16 bit veya HDR bir dosyada yalnızca kendi en yüksek değeri kırpılmış sayılır.</p>"
-    },
-    {
-      "title": "Küçük resimler, macOS ile daha yüksek çözünürlükte",
-      "text": "<p>Büyük bir pencerede ya da yakınlaştırılmış küçük bir resim, yalnızca büyütüldüğünde yumuşar. Siz kapatmadıkça (<kbd>U</kbd>) macOS’un kendi ölçekleyicisi onu önce dört kat büyütür: kenarlar ve ince çizgiler keskin kalır, resimde olmayan hiçbir ayrıntı eklenmez. Bir kenarı en çok 1920 piksel olan resimler için, macOS 26 ve sonrasında. İlk seferde macOS, Apple’ın modelini bir kez indirir; Schnellbild’in kendisi hiçbir şey göndermez ve dosyalarınız olduğu gibi kalır.</p>",
-      "alt": "Tam görünümde çözünürlüğü yükseltilmiş küçük bir resim"
+      "text": "<p><kbd>H</kbd> bir fotoğrafın histogramını kırmızı, yeşil ve mavi kanallarla ve parlaklıkla gösterir. Patlamış parlak alanlar, kurtarılacak hiçbir şey kalmamış saf beyaz, görüntüde kırmızı olur, kapanmış gölgeler mavi, Lightroom’daki gibi. Panel, görüntünün ne kadarının kırpıldığını dosyanın kendisi üzerinden ölçerek gösterir: otomatik iyileştirme ve kaydırıcılar bunu değiştirmez. 16 bit veya HDR bir dosyada yalnızca kendi en yüksek değeri kırpılmış sayılır.</p>",
+      "alt": "Büyük görünümde histogramıyla bir fotoğraf"
     },
     {
       "title": "Dosya aslında ne",
@@ -278,5 +278,23 @@
   "themeToDark": "Koyu göster",
   "themeToLight": "Açık göster",
   "close": "Kapat",
-  "enlarge": "Büyüt"
+  "enlarge": "Büyüt",
+  "version": {
+    "line": "Sürüm {version}, {date}",
+    "date": "{d} {M} {y}",
+    "months": [
+      "Ocak",
+      "Şubat",
+      "Mart",
+      "Nisan",
+      "Mayıs",
+      "Haziran",
+      "Temmuz",
+      "Ağustos",
+      "Eylül",
+      "Ekim",
+      "Kasım",
+      "Aralık"
+    ]
+  }
 }

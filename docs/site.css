@@ -216,6 +216,9 @@ a.github { display: inline-flex; align-items: center; gap: 6px; }
 .button.soon { cursor: default; }
 /* Under the buttons: a quiet link to the repository, a star to give on GitHub */
 .star-row { margin: 18px 0 0; }
+/* The version and its day under the buttons, linked to every release's notes */
+.version { margin: 14px 0 0; font-size: 14px; color: var(--muted); }
+.version a { color: inherit; }
 .star {
   display: inline-flex; align-items: center; gap: 10px; max-width: 100%;
   padding: 8px 16px 8px 12px; border: 1px dashed var(--line-strong); border-radius: 999px;
@@ -236,9 +239,10 @@ a.github { display: inline-flex; align-items: center; gap: 6px; }
 }
 .fineprint { color: var(--muted); font-size: 13px; margin: 18px auto 0; max-width: 620px; }
 
-/* The hero screenshot lies tilted back and straightens up as the page scrolls */
+/* The hero's demo video lies tilted back and straightens up as the page scrolls */
 .shot { margin: 36px auto 0; perspective: 1600px; }
-.shot img {
+.shot video.demo { display: block; width: 100%; max-width: 1000px; height: auto; border-radius: 12px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22); background: var(--surface); }
+.shot img, .shot video.demo {
   margin: 0 auto;
   transform-origin: 50% 0;
   transform: rotateX(calc((1 - var(--p)) * 20deg)) scale(calc(0.92 + var(--p) * 0.08));
@@ -283,7 +287,7 @@ h3 { font-size: 21px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -0.01e
 
 /* Features read like an article: text and screenshot on the page itself,
    no panels (tiles are for the short facts above) */
-.feature { display: grid; grid-template-columns: 1fr 1.4fr; gap: 56px; align-items: center; padding: 48px 0; }
+.feature { display: grid; grid-template-columns: 1fr 1.4fr; gap: 56px; align-items: center; padding: 28px 0; }
 .feature:nth-of-type(even) { grid-template-columns: 1.4fr 1fr; }
 .feature:nth-of-type(even) .text { order: 2; }
 .feature.text-only, .feature.text-only:nth-of-type(even) { grid-template-columns: minmax(0, 40rem); }
@@ -358,6 +362,7 @@ footer.globe .wrap { position: relative; z-index: 1; }
   animation: rise 1s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .js .hero .star-row { animation-delay: 0.36s; }
+.js .hero .version { animation: rise 1s cubic-bezier(0.16, 1, 0.3, 1) 0.34s both; }
 .js .hero h1 { animation-delay: 0.08s; }
 .js .hero .tagline { animation-delay: 0.16s; }
 .js .hero .lead { animation-delay: 0.24s; }
@@ -382,7 +387,7 @@ footer.globe .wrap { position: relative; z-index: 1; }
   .js [data-reveal], .js .hero * { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }
   /* Every button stays in place under the pointer, not only the hero's */
   .button.primary:hover { transform: none; }
-  .shot img, .media [data-parallax] { transform: none !important; }
+  .shot img, .shot video.demo, .media [data-parallax] { transform: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
@@ -390,7 +395,7 @@ footer.globe .wrap { position: relative; z-index: 1; }
 /* Printed, everything shows as it stands */
 @media print {
   .js [data-reveal], .js .hero * { opacity: 1 !important; transform: none !important; animation: none !important; }
-  .shot img, .media [data-parallax] { transform: none !important; }
+  .shot img, .shot video.demo, .media [data-parallax] { transform: none !important; }
   .bar { position: static; }
   .lang, .theme { display: none !important; }
   dialog.lightbox { display: none; }
@@ -405,9 +410,14 @@ h1, h2, h3, .tagline, .lead, .intro { text-wrap: balance; }
 .zoomable { cursor: zoom-in; }
 .zoomable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
 .media img { max-height: 540px; width: auto; margin-inline: auto; }
-/* The demo video in a feature's place: the app's window content, so it gets the
-   corners and the shadow the screenshots' windows have (build_site.py demo) */
-.media video.demo { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: var(--lift); background: var(--surface); }
+/* The RAW feature's picture: the camera formats as tiles (build_site.py raw_formats) */
+.raw-formats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+.raw-formats a {
+  display: block; padding: 7px 0; border-radius: 9px; text-align: center; text-decoration: none;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--raise);
+  color: var(--text); font-weight: 600; font-size: 14px; letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
+}
+.raw-formats a:hover, .raw-formats a:focus-visible { text-decoration: none; border-color: var(--accent); color: var(--accent); }
 /* The video's still with the video playing over its picture, the badge and the
    bar in it (build_site.py places it): shown once it plays (site.js), so the
    still stands until then; none with "reduce motion" */

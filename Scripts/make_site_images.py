@@ -80,9 +80,10 @@ HERO_SHOT = "grid"
 GLOBE_SHOT = "atlas-globe-near"
 # The app's four views, side by side under the home page's hero, in this order
 VIEW_SHOTS = ["grid", "list", "atlas", "atlas-globe-near"]
-# The website's feature pictures, in the order of the features (site/i18n); a feature
-# whose picture has no master in docs/screenshots yet is shown as text alone
-FEATURE_SHOTS = ["playlist", "full", "atlas", "video", "archives", "dualpane", "search", "adjust", "histogram", "upscale",
+# The website's feature pictures, in the order of the features (site/i18n); "raw" is
+# drawn by the page (build_site.py raw_formats), a feature whose picture has no
+# master in docs/screenshots yet is shown as text alone
+FEATURE_SHOTS = ["playlist", "raw", "full", "atlas-globe", "video", "archives", "dualpane", "search", "adjust", "histogram",
                  "inspector", "help", "settings-theme"]
 OG_SIZE = (1200, 630)
 OG_LIMIT = 300_000

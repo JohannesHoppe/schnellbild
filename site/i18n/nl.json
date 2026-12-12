@@ -96,13 +96,17 @@
       "alt": "De diavoorstelling met de afspeellijst open"
     },
     {
+      "title": "Camera-RAW, HEIC en JPEG XL",
+      "text": "<p>Schnellbild toont de RAW-bestanden van {raw} cameraformaten, van Canon, Nikon, Sony, Fujifilm en Leica tot Phase One en oude Kodak-camera’s. Wat macOS niet zelf ontwikkelt, ontwikkelt Schnellbild met LibRaw. Daarnaast {fmt:heif} van de iPhone, {fmt:jxl} en {fmt:avif} (<a href=\"{formats}\">alle formaten</a>).</p>"
+    },
+    {
       "title": "Groot bekijken, bladeren met de toetsen",
       "text": "<p>De spatiebalk opent een afbeelding zo groot als het venster toelaat, met <kbd>◀</kbd> / <kbd>▶</kbd> blader je door de map. Zoom in met het trackpad of met <kbd>+</kbd> / <kbd>−</kbd>, draai met <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, schermvullend met <kbd>F</kbd>. Ook {fmt:gif} met animaties, {fmt:svg} en {fmt:pdf} pagina voor pagina (<a href=\"{formats}\">alle formaten</a>).</p>",
       "alt": "Een foto in de volledige weergave"
     },
     {
       "title": "Je foto’s op de kaart en de wereldbol",
-      "text": "<p><kbd>L</kbd> gaat van het raster naar de lijst en verder naar de atlas. De atlas toont de foto’s en video’s van een map en de submappen op de plek waar ze gemaakt zijn. Ver uitgezoomd is de kaart een wereldbol voor de sterrenhemel, desgewenst met dag en nacht en de verlichte steden op de nachtkant; bij inzoomen wordt hij de platte kaart.</p><ul><li>De tijdlijn zet de reis op volgorde van tijd: sleep over een stuk en de kaart toont alleen dat deel</li><li>De wereldbol kantelt naar de horizon, als je wilt met overdreven reliëf, zodat fjorden en bergen eruit springen</li><li><kbd>T</kbd> speelt de reis af: de kaart glijdt van plek naar plek, de foto’s verschijnen groot, de video’s spelen een paar seconden</li><li>De kaart zit in de app: er gaat niets online, geen locatie verlaat je Mac</li></ul>",
+      "text": "<p>De atlas toont de foto’s en video’s van een map en de submappen op de plek waar ze gemaakt zijn. Ver uitgezoomd is de kaart een wereldbol voor de sterrenhemel, desgewenst met dag en nacht en de verlichte steden op de nachtkant; bij inzoomen wordt hij de platte kaart.</p><ul><li>De tijdlijn zet de reis op volgorde van tijd: sleep over een stuk en de kaart toont alleen dat deel</li><li>De wereldbol kantelt naar de horizon, als je wilt met overdreven reliëf, zodat fjorden en bergen eruit springen</li><li><kbd>T</kbd> speelt de reis af: de kaart glijdt van plek naar plek, de foto’s verschijnen groot, de video’s spelen een paar seconden</li><li>De kaart zit in de app: er gaat niets online, geen locatie verlaat je Mac</li></ul>",
       "alt": "De foto’s van een reis op de wereldbol, in de atlasweergave"
     },
     {
@@ -127,17 +131,13 @@
     },
     {
       "title": "Mooiere foto’s, bestanden onaangeroerd",
-      "text": "<p><kbd>E</kbd> verbetert automatisch belichting, contrast, verzadiging en scherpte, voor foto’s en video’s. <kbd>A</kbd> opent de schuifknoppen. Alleen de weergave verandert: je bestanden blijven zoals ze zijn.</p>",
+      "text": "<p><kbd>E</kbd> verbetert automatisch belichting, contrast, verzadiging en scherpte, voor foto’s en video’s. <kbd>A</kbd> opent de schuifknoppen. Alleen de weergave verandert: je bestanden blijven zoals ze zijn.</p><p>Een kleine afbeelding in een groot venster, of ingezoomd, wordt zacht als ze alleen wordt vergroot. Tenzij je het uitzet (<kbd>U</kbd>), maakt de eigen schaler van macOS haar eerst vier keer zo groot: randen en fijne lijnen blijven scherp, en er komt geen detail bij dat de afbeelding niet heeft. Voor afbeeldingen tot 1920 pixels per zijde, vanaf macOS 26. De eerste keer downloadt macOS eenmalig het model van Apple; Schnellbild zelf verstuurt niets.</p>",
       "alt": "De schuifknoppen voor aanpassingen over een foto"
     },
     {
       "title": "Voor fotografen: histogram en clipping",
-      "text": "<p><kbd>H</kbd> toont het histogram van een foto, met de kanalen rood, groen en blauw en de helderheid. Uitgebeten hooglichten, zuiver wit zonder iets om terug te halen, worden rood op de foto, dichtgelopen schaduwen blauw, zoals in Lightroom. Het paneel zegt hoeveel van de foto geclipt is, gemeten aan het bestand zelf: automatisch verbeteren en de schuifregelaars veranderen dat niet. In een 16-bit- of HDR-bestand telt alleen het eigen maximum als geclipt.</p>"
-    },
-    {
-      "title": "Kleine afbeeldingen, opgeschaald door macOS",
-      "text": "<p>Een kleine afbeelding in een groot venster, of ingezoomd, wordt zacht als ze alleen wordt vergroot. Tenzij je het uitzet (<kbd>U</kbd>), maakt de eigen schaler van macOS haar eerst vier keer zo groot: randen en fijne lijnen blijven scherp, en er komt geen detail bij dat de afbeelding niet heeft. Voor afbeeldingen tot 1920 pixels per zijde, vanaf macOS 26. De eerste keer downloadt macOS eenmalig het model van Apple; Schnellbild zelf verstuurt niets, en je bestanden blijven zoals ze zijn.</p>",
-      "alt": "Een kleine afbeelding opgeschaald in de volledige weergave"
+      "text": "<p><kbd>H</kbd> toont het histogram van een foto, met de kanalen rood, groen en blauw en de helderheid. Uitgebeten hooglichten, zuiver wit zonder iets om terug te halen, worden rood op de foto, dichtgelopen schaduwen blauw, zoals in Lightroom. Het paneel zegt hoeveel van de foto geclipt is, gemeten aan het bestand zelf: automatisch verbeteren en de schuifregelaars veranderen dat niet. In een 16-bit- of HDR-bestand telt alleen het eigen maximum als geclipt.</p>",
+      "alt": "Een foto in de volledige weergave met het histogram"
     },
     {
       "title": "Wat het bestand echt is",
@@ -278,5 +278,23 @@
   "themeToDark": "Donker tonen",
   "themeToLight": "Licht tonen",
   "close": "Sluiten",
-  "enlarge": "Vergroten"
+  "enlarge": "Vergroten",
+  "version": {
+    "line": "Versie {version} van {date}",
+    "date": "{d} {M} {y}",
+    "months": [
+      "januari",
+      "februari",
+      "maart",
+      "april",
+      "mei",
+      "juni",
+      "juli",
+      "augustus",
+      "september",
+      "oktober",
+      "november",
+      "december"
+    ]
+  }
 }

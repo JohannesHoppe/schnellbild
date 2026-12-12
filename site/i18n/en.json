@@ -96,13 +96,17 @@
       "alt": "The slideshow with its playlist open"
     },
     {
+      "title": "Camera RAW, HEIC and JPEG XL",
+      "text": "<p>Schnellbild shows the RAW files of {raw} camera formats, from Canon, Nikon, Sony, Fujifilm and Leica to Phase One and old Kodak cameras. What macOS doesn't develop itself, Schnellbild develops with LibRaw. Plus {fmt:heif} from the iPhone, {fmt:jxl} and {fmt:avif} (<a href=\"{formats}\">all formats</a>).</p>"
+    },
+    {
       "title": "Look at it large, page with the keys",
       "text": "<p>Space opens a picture as large as the window allows, <kbd>◀</kbd> / <kbd>▶</kbd> page through the folder. Zoom in with the trackpad or <kbd>+</kbd> / <kbd>−</kbd>, turn with <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, full screen with <kbd>F</kbd>. Also {fmt:gif} with its animations, {fmt:svg} and {fmt:pdf} page by page (<a href=\"{formats}\">all formats</a>).</p>",
       "alt": "A photo in the full view"
     },
     {
       "title": "Your photos on the map and the globe",
-      "text": "<p><kbd>L</kbd> goes from the grid to the list and on to the Atlas. It shows the photos and videos of a folder and its subfolders where they were taken. Zoomed far out, the map is a globe in front of the stars, with day and night if you like and the cities lit on its night side; zoom in and it flattens into the map.</p><ul><li>The timeline lays the trip out by time: drag across it, and the map shows only that part</li><li>The globe tilts towards the horizon, the relief exaggerated if you like, so fjords and mountains stand out</li><li><kbd>T</kbd> plays the tour: the map glides from place to place, the photos show large, the videos play a few seconds</li><li>The map is inside the app: nothing goes online, no location leaves your Mac</li></ul>",
+      "text": "<p>The Atlas shows the photos and videos of a folder and its subfolders where they were taken. Zoomed far out, the map is a globe in front of the stars, with day and night if you like and the cities lit on its night side; zoom in and it flattens into the map.</p><ul><li>The timeline lays the trip out by time: drag across it, and the map shows only that part</li><li>The globe tilts towards the horizon, the relief exaggerated if you like, so fjords and mountains stand out</li><li><kbd>T</kbd> plays the tour: the map glides from place to place, the photos show large, the videos play a few seconds</li><li>The map is inside the app: nothing goes online, no location leaves your Mac</li></ul>",
       "alt": "The photos of a trip on the globe, in the Atlas view"
     },
     {
@@ -127,17 +131,13 @@
     },
     {
       "title": "Better pictures, files untouched",
-      "text": "<p><kbd>E</kbd> improves exposure, contrast, saturation and sharpness automatically, for photos and videos alike. <kbd>A</kbd> opens the sliders. It is a view: your files stay as they are.</p>",
+      "text": "<p><kbd>E</kbd> improves exposure, contrast, saturation and sharpness automatically, for photos and videos alike. <kbd>A</kbd> opens the sliders. It is a view: your files stay as they are.</p><p>A small picture in a large window, or zoomed in, turns soft when it is only blown up. On unless you turn it off (<kbd>U</kbd>), macOS's own scaler makes it four times larger first: edges and fine lines stay sharp, and no detail is added that the picture doesn't have. For pictures up to 1920 pixels a side, on macOS 26 and later. The first time a picture needs it, macOS downloads Apple's model for it once; Schnellbild itself sends nothing.</p>",
       "alt": "The adjustment sliders over a photo"
     },
     {
       "title": "For photographers: histogram and clipping",
-      "text": "<p><kbd>H</kbd> shows the histogram of a photo, with the red, green and blue channels and the brightness. Burned-out highlights, pure white with nothing left to recover, turn red on the picture, crushed shadows blue, as in Lightroom. The panel says how much of the picture is clipped. The figures come from the file itself: auto enhance and the sliders don't change it. In a 16-bit or HDR file only its own maximum counts as clipped.</p>"
-    },
-    {
-      "title": "Small pictures, upscaled by macOS",
-      "text": "<p>A small picture in a large window, or zoomed in, turns soft when it is only blown up. On unless you turn it off (<kbd>U</kbd>), macOS's own scaler makes it four times larger first: edges and fine lines stay sharp, and no detail is added that the picture doesn't have. For pictures up to 1920 pixels a side, on macOS 26 and later. The first time a picture needs it, macOS downloads Apple's model for it once; Schnellbild itself sends nothing, and your files stay as they are.</p>",
-      "alt": "A small picture upscaled in the full view"
+      "text": "<p><kbd>H</kbd> shows the histogram of a photo, with the red, green and blue channels and the brightness. Burned-out highlights, pure white with nothing left to recover, turn red on the picture, crushed shadows blue, as in Lightroom. The panel says how much of the picture is clipped. The figures come from the file itself: auto enhance and the sliders don't change it. In a 16-bit or HDR file only its own maximum counts as clipped.</p>",
+      "alt": "A photo in the full view with its histogram"
     },
     {
       "title": "What the file really is",
@@ -278,5 +278,23 @@
   "themeToDark": "Show dark",
   "themeToLight": "Show light",
   "close": "Close",
-  "enlarge": "Enlarge"
+  "enlarge": "Enlarge",
+  "version": {
+    "line": "Version {version}, released {date}",
+    "date": "{M} {d}, {y}",
+    "months": [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
+    ]
+  }
 }

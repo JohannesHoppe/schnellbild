@@ -96,13 +96,17 @@
       "alt": "Diasshowet med afspilningslisten åben"
     },
     {
+      "title": "Kamera-RAW, HEIC og JPEG XL",
+      "text": "<p>Schnellbild viser RAW-filer i {raw} kameraformater, fra Canon, Nikon, Sony, Fujifilm og Leica til Phase One og gamle Kodak-kameraer. Det, macOS ikke selv fremkalder, fremkalder Schnellbild med LibRaw. Dertil {fmt:heif} fra iPhone, {fmt:jxl} og {fmt:avif} (<a href=\"{formats}\">alle formater</a>).</p>"
+    },
+    {
       "title": "Se billedet stort, bladr med tasterne",
       "text": "<p>Mellemrum åbner et billede så stort, som vinduet tillader, <kbd>◀</kbd> / <kbd>▶</kbd> blader gennem mappen. Zoom med pegefeltet eller <kbd>+</kbd> / <kbd>−</kbd>, drej med <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, fuld skærm med <kbd>F</kbd>. Også {fmt:gif} med animationer, {fmt:svg} og {fmt:pdf} side for side (<a href=\"{formats}\">alle formater</a>).</p>",
       "alt": "Et foto i fuld visning"
     },
     {
       "title": "Dine fotos på kortet og globussen",
-      "text": "<p><kbd>L</kbd> skifter fra gitteret til listen og videre til atlasset. Det viser fotos og videoer fra en mappe og dens undermapper dér, hvor de blev taget. Langt ude er kortet en globus foran stjernehimlen, hvis du vil med dag og nat og byernes lys på natsiden; zoomer du ind, bliver den til det flade kort.</p><ul><li>Tidslinjen ordner turen efter tid: træk hen over et stykke, så viser kortet kun den del</li><li>Globussen vipper mod horisonten, med forstærket relief hvis du vil, så fjorde og bjerge træder frem</li><li><kbd>T</kbd> afspiller turen: kortet glider fra sted til sted, fotos vises stort, videoer kører nogle sekunder</li><li>Kortet ligger i appen: intet går online, ingen placering forlader din Mac</li></ul>",
+      "text": "<p>Atlasset viser fotos og videoer fra en mappe og dens undermapper dér, hvor de blev taget. Langt ude er kortet en globus foran stjernehimlen, hvis du vil med dag og nat og byernes lys på natsiden; zoomer du ind, bliver den til det flade kort.</p><ul><li>Tidslinjen ordner turen efter tid: træk hen over et stykke, så viser kortet kun den del</li><li>Globussen vipper mod horisonten, med forstærket relief hvis du vil, så fjorde og bjerge træder frem</li><li><kbd>T</kbd> afspiller turen: kortet glider fra sted til sted, fotos vises stort, videoer kører nogle sekunder</li><li>Kortet ligger i appen: intet går online, ingen placering forlader din Mac</li></ul>",
       "alt": "Fotos fra en tur på globussen, i atlasvisningen"
     },
     {
@@ -127,17 +131,13 @@
     },
     {
       "title": "Bedre billeder, urørte filer",
-      "text": "<p><kbd>E</kbd> forbedrer eksponering, kontrast, mætning og skarphed automatisk, for både fotos og videoer. <kbd>A</kbd> åbner skyderne. Det er kun en visning: Dine filer forbliver, som de er.</p>",
+      "text": "<p><kbd>E</kbd> forbedrer eksponering, kontrast, mætning og skarphed automatisk, for både fotos og videoer. <kbd>A</kbd> åbner skyderne. Det er kun en visning: Dine filer forbliver, som de er.</p><p>Et lille billede i et stort vindue, eller zoomet ind, bliver blødt, når det bare forstørres. Medmindre du slår det fra (<kbd>U</kbd>), gør macOS' egen skalering det fire gange større først: kanter og fine linjer forbliver skarpe, og der kommer ingen detaljer til, som billedet ikke har. For billeder på op til 1920 pixels pr. side, fra macOS 26. Første gang henter macOS Apples model til det én gang; Schnellbild selv sender intet.</p>",
       "alt": "Justeringsskyderne over et foto"
     },
     {
       "title": "Til fotografer: histogram og klipning",
-      "text": "<p><kbd>H</kbd> viser histogrammet for et foto, med kanalerne rød, grøn og blå og lysstyrken. Udbrændte højlys, rent hvidt uden noget at redde, bliver røde på billedet, druknede skygger blå, som i Lightroom. Panelet viser, hvor meget af billedet der er klippet, målt på selve filen: autoforbedring og skyderne ændrer ikke på det. I en 16-bit- eller HDR-fil tæller kun dens egen maksimumværdi som klippet.</p>"
-    },
-    {
-      "title": "Små billeder, opskaleret af macOS",
-      "text": "<p>Et lille billede i et stort vindue, eller zoomet ind, bliver blødt, når det bare forstørres. Medmindre du slår det fra (<kbd>U</kbd>), gør macOS' egen skalering det fire gange større først: kanter og fine linjer forbliver skarpe, og der kommer ingen detaljer til, som billedet ikke har. For billeder på op til 1920 pixels pr. side, fra macOS 26. Første gang henter macOS Apples model til det én gang; Schnellbild selv sender intet, og dine filer forbliver, som de er.</p>",
-      "alt": "Et lille billede opskaleret i fuld visning"
+      "text": "<p><kbd>H</kbd> viser histogrammet for et foto, med kanalerne rød, grøn og blå og lysstyrken. Udbrændte højlys, rent hvidt uden noget at redde, bliver røde på billedet, druknede skygger blå, som i Lightroom. Panelet viser, hvor meget af billedet der er klippet, målt på selve filen: autoforbedring og skyderne ændrer ikke på det. I en 16-bit- eller HDR-fil tæller kun dens egen maksimumværdi som klippet.</p>",
+      "alt": "Et foto i fuld visning med dets histogram"
     },
     {
       "title": "Hvad filen i virkeligheden er",
@@ -278,5 +278,23 @@
   "themeToDark": "Vis mørkt",
   "themeToLight": "Vis lyst",
   "close": "Luk",
-  "enlarge": "Forstør"
+  "enlarge": "Forstør",
+  "version": {
+    "line": "Version {version} fra {date}",
+    "date": "{d}. {M} {y}",
+    "months": [
+      "januar",
+      "februar",
+      "marts",
+      "april",
+      "maj",
+      "juni",
+      "juli",
+      "august",
+      "september",
+      "oktober",
+      "november",
+      "december"
+    ]
+  }
 }

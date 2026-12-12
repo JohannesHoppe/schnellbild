@@ -96,13 +96,17 @@
       "alt": "Pokaz slajdów z otwartą playlistą"
     },
     {
+      "title": "RAW z aparatów, HEIC i JPEG XL",
+      "text": "<p>Schnellbild pokazuje pliki RAW w {raw} formatach aparatów, od Canona, Nikona, Sony, Fujifilmu i Leiki po Phase One i stare aparaty Kodaka. To, czego macOS sam nie wywołuje, Schnellbild wywołuje za pomocą LibRaw. Do tego {fmt:heif} z iPhone’a, {fmt:jxl} i {fmt:avif} (<a href=\"{formats}\">wszystkie formaty</a>).</p>"
+    },
+    {
       "title": "Duży podgląd, przewijanie klawiszami",
       "text": "<p>Spacja otwiera obraz tak duży, jak pozwala okno, a <kbd>◀</kbd> / <kbd>▶</kbd> przewijają folder. Powiększaj gładzikiem lub klawiszami <kbd>+</kbd> / <kbd>−</kbd>, obracaj <kbd>⌥</kbd> + <kbd>◀</kbd> / <kbd>⌥</kbd> + <kbd>▶</kbd>, pełny ekran włączysz klawiszem <kbd>F</kbd>. Także {fmt:gif} z animacjami, {fmt:svg} i {fmt:pdf} strona po stronie (<a href=\"{formats}\">wszystkie formaty</a>).</p>",
       "alt": "Zdjęcie w pełnym widoku"
     },
     {
       "title": "Twoje zdjęcia na mapie i na globusie",
-      "text": "<p><kbd>L</kbd> przełącza z siatki na listę i dalej na atlas. Atlas pokazuje zdjęcia i filmy z folderu i jego podfolderów w miejscach, w których powstały. Przy dużym oddaleniu mapa jest globusem na tle gwiazd, jeśli chcesz z dniem i nocą oraz światłami miast po nocnej stronie; po przybliżeniu spłaszcza się w mapę.</p><ul><li>Oś czasu układa podróż według czasu: przeciągnij po fragmencie, a mapa pokaże tylko tę część</li><li>Globus pochyla się ku horyzontowi, z przewyższoną rzeźbą terenu, jeśli chcesz: fiordy i góry się wyróżniają</li><li><kbd>T</kbd> odtwarza podróż: mapa płynie od miejsca do miejsca, zdjęcia pojawiają się w dużym rozmiarze, filmy grają kilka sekund</li><li>Mapa jest w aplikacji: nic nie trafia do internetu, żadna lokalizacja nie opuszcza Twojego Maca</li></ul>",
+      "text": "<p>Atlas pokazuje zdjęcia i filmy z folderu i jego podfolderów w miejscach, w których powstały. Przy dużym oddaleniu mapa jest globusem na tle gwiazd, jeśli chcesz z dniem i nocą oraz światłami miast po nocnej stronie; po przybliżeniu spłaszcza się w mapę.</p><ul><li>Oś czasu układa podróż według czasu: przeciągnij po fragmencie, a mapa pokaże tylko tę część</li><li>Globus pochyla się ku horyzontowi, z przewyższoną rzeźbą terenu, jeśli chcesz: fiordy i góry się wyróżniają</li><li><kbd>T</kbd> odtwarza podróż: mapa płynie od miejsca do miejsca, zdjęcia pojawiają się w dużym rozmiarze, filmy grają kilka sekund</li><li>Mapa jest w aplikacji: nic nie trafia do internetu, żadna lokalizacja nie opuszcza Twojego Maca</li></ul>",
       "alt": "Zdjęcia z podróży na globusie, w widoku atlasu"
     },
     {
@@ -127,17 +131,13 @@
     },
     {
       "title": "Lepsze zdjęcia, pliki nietknięte",
-      "text": "<p><kbd>E</kbd> automatycznie poprawia ekspozycję, kontrast, nasycenie i ostrość w zdjęciach i filmach. <kbd>A</kbd> otwiera suwaki. Zmienia się tylko widok: Twoje pliki pozostają bez zmian.</p>",
+      "text": "<p><kbd>E</kbd> automatycznie poprawia ekspozycję, kontrast, nasycenie i ostrość w zdjęciach i filmach. <kbd>A</kbd> otwiera suwaki. Zmienia się tylko widok: Twoje pliki pozostają bez zmian.</p><p>Mały obraz w dużym oknie albo powiększony zoomem robi się miękki, gdy jest tylko rozciągany. Dopóki tego nie wyłączysz (<kbd>U</kbd>), skaler wbudowany w macOS najpierw powiększa go czterokrotnie: krawędzie i cienkie linie pozostają ostre i nie dochodzą żadne szczegóły, których obraz nie ma. Dla obrazów do 1920 pikseli na bok, od macOS 26. Za pierwszym razem macOS jednorazowo pobiera model Apple; sam Schnellbild niczego nie wysyła.</p>",
       "alt": "Suwaki korekty na zdjęciu"
     },
     {
       "title": "Dla fotografów: histogram i przycięcia",
-      "text": "<p><kbd>H</kbd> pokazuje histogram zdjęcia, z kanałami czerwonym, zielonym i niebieskim oraz jasnością. Przepalone światła, czysta biel bez niczego do odzyskania, stają się na zdjęciu czerwone, zablokowane cienie niebieskie, jak w Lightroomie. Panel podaje, jaka część zdjęcia jest przycięta, mierzona na samym pliku: automatyczna poprawa i suwaki tego nie zmieniają. W pliku 16-bitowym lub HDR za przycięte liczy się tylko jego własne maksimum.</p>"
-    },
-    {
-      "title": "Małe obrazy skalowane w górę przez macOS",
-      "text": "<p>Mały obraz w dużym oknie albo powiększony zoomem robi się miękki, gdy jest tylko rozciągany. Dopóki tego nie wyłączysz (<kbd>U</kbd>), skaler wbudowany w macOS najpierw powiększa go czterokrotnie: krawędzie i cienkie linie pozostają ostre i nie dochodzą żadne szczegóły, których obraz nie ma. Dla obrazów do 1920 pikseli na bok, od macOS 26. Za pierwszym razem macOS jednorazowo pobiera model Apple; sam Schnellbild niczego nie wysyła, a Twoje pliki pozostają bez zmian.</p>",
-      "alt": "Mały obraz przeskalowany w widoku pełnym"
+      "text": "<p><kbd>H</kbd> pokazuje histogram zdjęcia, z kanałami czerwonym, zielonym i niebieskim oraz jasnością. Przepalone światła, czysta biel bez niczego do odzyskania, stają się na zdjęciu czerwone, zablokowane cienie niebieskie, jak w Lightroomie. Panel podaje, jaka część zdjęcia jest przycięta, mierzona na samym pliku: automatyczna poprawa i suwaki tego nie zmieniają. W pliku 16-bitowym lub HDR za przycięte liczy się tylko jego własne maksimum.</p>",
+      "alt": "Zdjęcie w pełnym widoku z histogramem"
     },
     {
       "title": "Czym naprawdę jest plik",
@@ -278,5 +278,23 @@
   "themeToDark": "Pokaż ciemny",
   "themeToLight": "Pokaż jasny",
   "close": "Zamknij",
-  "enlarge": "Powiększ"
+  "enlarge": "Powiększ",
+  "version": {
+    "line": "Wersja {version} z {date}",
+    "date": "{d} {M} {y}",
+    "months": [
+      "stycznia",
+      "lutego",
+      "marca",
+      "kwietnia",
+      "maja",
+      "czerwca",
+      "lipca",
+      "sierpnia",
+      "września",
+      "października",
+      "listopada",
+      "grudnia"
+    ]
+  }
 }
