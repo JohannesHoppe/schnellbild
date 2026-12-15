@@ -668,8 +668,8 @@ final class VideoUITests: SchnellbildUITestCase {
     private func checkHistogramOnAVideo(vlc: Bool) throws {
         let fixture = vlc ? "clipping.mkv" : "clipping.mp4"
         try put(fixture, at: fixture)
-        let log = tempDir.appendingPathComponent("app.log")
-        launch(open: tempDir.appendingPathComponent(fixture).path, extra: ["--test-log=\(log.lastPathComponent)"])
+        // (the app's log, printed when the test fails, has each measurement)
+        launch(open: tempDir.appendingPathComponent(fixture).path, extra: ["--test-log=\(testLog("app.log").lastPathComponent)"])
         let video = element(vlc ? "video.vlc" : "video.avkit")
         XCTAssertTrue(video.waitForExistence(timeout: 20))
         waitForBadge(containing: fixture)
@@ -687,13 +687,17 @@ final class VideoUITests: SchnellbildUITestCase {
             guard let range = text.range(of: #"highlights [0-9.]+"#, options: .regularExpression) else { return nil }
             return Double(text[range].dropFirst("highlights ".count))
         }
-        // Paused, 2 s a step (10 % of 20 s) into the part whose white grows
-        for _ in 0..<5 {
+        // Paused, 2 s a step (10 % of 20 s) into the part whose white grows:
+        // six steps from where it was paused (0 s or later) reach 12 s or
+        // later, where the white has grown by 32 columns (at 10.0 s, five
+        // steps from 0 s, it hasn't yet: it first grows at 10.45 s)
+        for _ in 0..<6 {
             app.typeKey(.rightArrow, modifierFlags: [])
             RunLoop.current.run(until: Date().addingTimeInterval(0.4))
         }
         XCTAssertTrue(text(of: badge).contains("Paused"), "still paused: \(text(of: badge))")
-        eventually("the frame stepped to measured: \(text(of: panel)), \(text(of: badge))", timeout: 15) { (highlights() ?? 0) > 25.5 }
+        eventually("the frame stepped to measured", timeout: 15) { (highlights() ?? 0) > 25.5 }
+        XCTAssertGreaterThan(highlights() ?? 0, 25.5, "\(text(of: panel)), \(text(of: badge))")
         // Playing: the shares follow the picture
         app.typeKey(.space, modifierFlags: [])
         var seen: Set<Double> = []
