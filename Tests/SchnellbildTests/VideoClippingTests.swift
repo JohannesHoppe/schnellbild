@@ -417,12 +417,14 @@ final class VideoClippingTests: XCTestCase {
         let repeated = Task { @MainActor in
             await again.run(frames: {
                 number += 1
-                // A copy of the paused picture each time, then another picture
-                let buffer = number < 20 ? (try? self.rows(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, white: 235, black: 16)) : other
+                // A copy of the paused picture each time (ten times), then another picture
+                let buffer = number <= 10 ? (try? self.rows(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, white: 235, black: 16)) : other
                 return buffer.map { ClippingFrame(id: "vlc \(number)", buffer: $0, byContent: true) }
             }, report: { reports.append($0.highlightShare) })
         }
-        try await Task.sleep(for: .milliseconds(600))
+        // (by the frames asked for, not by time: a slow runner asks fewer in a given time)
+        let deadline = Date().addingTimeInterval(20)
+        while number < 15 || reports.count < 2, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
         repeated.cancel()
         await repeated.value
         XCTAssertEqual(counter.count - before, 2, "the paused picture once, the new one once")
