@@ -35,6 +35,7 @@ class PackageTests(unittest.TestCase):
     def test_each_source_belongs_to_its_package(self):
         self.assertEqual(check_coverage.package_of("Schnellbild/BrowserModel.swift"), "Schnellbild")
         self.assertEqual(check_coverage.package_of("OfflineMap/PMTiles.swift"), "OfflineMap")
+        self.assertEqual(check_coverage.package_of("UpdateCheck/UpdateCheck.swift"), "UpdateCheck")
         self.assertEqual(check_coverage.package_of("Native/CRaw/raw_shim.cpp"), "Native/CRaw")
         self.assertEqual(check_coverage.package_of("Scripts/build_site.py"), "Scripts")
 

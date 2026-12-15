@@ -9,7 +9,8 @@
 #   Scripts/entitlements.sh <entitlements> <out>   one file
 #   Scripts/entitlements.sh --all <out dir>        app.entitlements,
 #                                                  thumbnails.entitlements,
-#                                                  formats.entitlements
+#                                                  formats.entitlements,
+#                                                  updates.entitlements
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -27,6 +28,7 @@ if [ "${1:-}" = "--all" ]; then
   without_profile "$ROOT/Sandbox/Schnellbild.entitlements" "$OUT/app.entitlements"
   without_profile "$ROOT/Sandbox/SchnellbildThumbnails.entitlements" "$OUT/thumbnails.entitlements"
   without_profile "$ROOT/FormatReader/FormatReader.entitlements" "$OUT/formats.entitlements"
+  without_profile "$ROOT/Sandbox/SchnellbildUpdates.entitlements" "$OUT/updates.entitlements"
 else
   without_profile "${1:?usage: entitlements.sh <entitlements> <out>}" "${2:?usage: entitlements.sh <entitlements> <out>}"
 fi

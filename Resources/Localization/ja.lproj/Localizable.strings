@@ -751,3 +751,16 @@
 "macOS's scaler isn't working here, so pictures are shown as they are." = "この Mac では macOS のスケーラーが動作しないため、画像はそのまま表示されます。";
 "Start Slideshow (with Subfolders)" = "スライドショーを開始（サブフォルダも含む）";
 "Move to Trash (asks first, then the show goes on)" = "ゴミ箱に入れる（先に確認し、スライドショーはそのまま続く）";
+"Check for Updates… (goes online)" = "アップデートを確認…（オンラインに接続）";
+"You have version %@. The current version is %@." = "お使いのバージョンは%@です。最新のバージョンは%@です。";
+"Do you want to download it?" = "ダウンロードしますか？";
+"Download Now" = "今すぐダウンロード";
+"Not Now" = "後で";
+"You have version %@, the current one." = "お使いのバージョン%@は最新です。";
+"There is no connection to the internet." = "インターネットに接続されていません。";
+"GitHub didn't answer in time." = "GitHubから時間内に応答がありませんでした。";
+"GitHub's answer was unexpected." = "GitHubから予期しない応答がありました。";
+"The check for updates didn't start." = "アップデートの確認を開始できませんでした。";
+"Schnellbild couldn't check for updates." = "Schnellbildはアップデートを確認できませんでした。";
+"Schnellbild Website" = "Schnellbildのウェブサイト";
+"Report a Problem…" = "問題を報告…";

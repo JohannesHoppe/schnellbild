@@ -751,3 +751,16 @@
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS:n skaalain ei toimi täällä, joten kuvat näytetään sellaisinaan.";
 "Start Slideshow (with Subfolders)" = "Aloita diaesitys (alikansiot mukaan lukien)";
 "Move to Trash (asks first, then the show goes on)" = "Siirrä roskakoriin (kysyy ensin, sitten esitys jatkuu)";
+"Check for Updates… (goes online)" = "Tarkista päivitykset… (käyttää verkkoa)";
+"You have version %@. The current version is %@." = "Sinulla on versio %@. Uusin versio on %@.";
+"Do you want to download it?" = "Haluatko ladata sen?";
+"Download Now" = "Lataa nyt";
+"Not Now" = "Ei nyt";
+"You have version %@, the current one." = "Sinulla on versio %@, uusin.";
+"There is no connection to the internet." = "Internet-yhteyttä ei ole.";
+"GitHub didn't answer in time." = "GitHub ei vastannut ajoissa.";
+"GitHub's answer was unexpected." = "GitHubin vastaus oli odottamaton.";
+"The check for updates didn't start." = "Päivitysten tarkistus ei käynnistynyt.";
+"Schnellbild couldn't check for updates." = "Schnellbild ei voinut tarkistaa päivityksiä.";
+"Schnellbild Website" = "Schnellbildin verkkosivusto";
+"Report a Problem…" = "Ilmoita ongelmasta…";

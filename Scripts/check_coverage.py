@@ -71,7 +71,7 @@ def package_of(path):
     if parts[0] == "Scripts" and len(parts) == 2 and path.endswith(".py"):
         return "Scripts"
     if len(parts) >= 2 and parts[0] in ("Schnellbild", "VLCFrames", "OfflineMap", "FormatReader",
-                                         "ThumbnailExtension"):
+                                         "ThumbnailExtension", "UpdateCheck"):
         return parts[0]
     return None
 

@@ -751,3 +751,16 @@
 "macOS's scaler isn't working here, so pictures are shown as they are." = "De schaler van macOS werkt hier niet, dus de afbeeldingen worden getoond zoals ze zijn.";
 "Start Slideshow (with Subfolders)" = "Start diavoorstelling (met submappen)";
 "Move to Trash (asks first, then the show goes on)" = "Verplaats naar prullenmand (vraagt eerst, daarna gaat de voorstelling door)";
+"Check for Updates… (goes online)" = "Zoek naar updates… (gaat online)";
+"You have version %@. The current version is %@." = "Je hebt versie %@. De nieuwste versie is %@.";
+"Do you want to download it?" = "Wil je die downloaden?";
+"Download Now" = "Download nu";
+"Not Now" = "Niet nu";
+"You have version %@, the current one." = "Je hebt versie %@, de nieuwste.";
+"There is no connection to the internet." = "Er is geen verbinding met internet.";
+"GitHub didn't answer in time." = "GitHub antwoordde niet op tijd.";
+"GitHub's answer was unexpected." = "Het antwoord van GitHub was onverwacht.";
+"The check for updates didn't start." = "Het zoeken naar updates is niet gestart.";
+"Schnellbild couldn't check for updates." = "Schnellbild kon niet naar updates zoeken.";
+"Schnellbild Website" = "Website van Schnellbild";
+"Report a Problem…" = "Meld een probleem…";

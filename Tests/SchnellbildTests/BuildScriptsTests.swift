@@ -64,6 +64,31 @@ final class BuildScriptsTests: XCTestCase {
         XCTAssertEqual(store.status, 1, store.output)
     }
 
+    /// The Mac App Store package never carries the update check's XPC
+    /// service (the Store build goes online for nothing): a bundle with it
+    /// is refused before anything else, also in a dry run.
+    func testTheStorePackageRefusesTheUpdateService() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("store-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = folder.appendingPathComponent("Schnellbild.app")
+        try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/XPCServices/SchnellbildUpdates.xpc/Contents"),
+                                                withIntermediateDirectories: true)
+        let clean = ["-u", "APPSTORE_INSTALLER_IDENTITY"]
+        let package = ["Scripts/package_appstore.sh", app.path, folder.appendingPathComponent("Schnellbild.pkg").path]
+        let refused = try run(clean + package)
+        XCTAssertEqual(refused.status, 1, refused.output)
+        XCTAssertTrue(refused.output.contains("carries the update service"), refused.output)
+        // Without it the package goes on to its other checks (this bundle, unsigned, fails them)
+        try FileManager.default.removeItem(at: app.appendingPathComponent("Contents/XPCServices"))
+        let next = try run(clean + package)
+        XCTAssertNotEqual(next.status, 0, next.output)
+        XCTAssertFalse(next.output.contains("carries the update service"), next.output)
+        // sign_app.sh leaves the service out of the Store build and checks that no part may go online
+        let sign = try String(contentsOf: repository.appendingPathComponent("Scripts/sign_app.sh"), encoding: .utf8)
+        XCTAssertTrue(sign.contains(#"rm -rf "$APP/Contents/XPCServices""#))
+        XCTAssertTrue(sign.contains("the App Store build may go online"))
+    }
+
     /// macOS's bash 3.2 ends a script aborted by an unset variable with status
     /// 0 once an EXIT trap runs: every such trap fails unless the script set
     /// `finished` at its end (sign_app.sh's caller would go on with a half-signed app).

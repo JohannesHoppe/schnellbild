@@ -33,7 +33,12 @@ mkdir -p "$WORK/map"
 for f in OfflineMap/*.swift; do perl -pe 's/\@State\b/\@_State/g' "$f" > "$WORK/map/$(basename "$f")"; done
 swiftc -emit-module -emit-module-path "$WORK/mod/OfflineMap.swiftmodule" -module-name OfflineMap -parse-as-library -enable-testing \
   "${FLAGS[@]/-typecheck/}" Scripts/typecheck/StateShim.swift "$WORK"/map/*.swift || status=1
+echo "== UpdateCheck (shared by the app and its update service)"
+swiftc -emit-module -emit-module-path "$WORK/mod/UpdateCheck.swiftmodule" -module-name UpdateCheck -parse-as-library -enable-testing \
+  "${FLAGS[@]/-typecheck/}" UpdateCheck/*.swift || status=1
 FLAGS+=(-I "$WORK/mod")
+echo "== update service (XPC)"
+swiftc "${FLAGS[@]}" UpdateService/*.swift || status=1
 echo "== media extension (to SIL: also the checks after typechecking, such as a missing return)"
 swiftc "${FLAGS[@]/-typecheck/-emit-sil}" -wmo -o /dev/null -parse-as-library FormatReader/MatroskaIndex.swift FormatReader/TransportIndex.swift FormatReader/FormatReader.swift || status=1
 echo "== thumbnail extension"

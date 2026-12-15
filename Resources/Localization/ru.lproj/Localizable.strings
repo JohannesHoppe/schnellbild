@@ -751,3 +751,16 @@
 "macOS's scaler isn't working here, so pictures are shown as they are." = "Масштабатор macOS здесь не работает, поэтому изображения показываются как есть.";
 "Start Slideshow (with Subfolders)" = "Начать слайд-шоу (с подпапками)";
 "Move to Trash (asks first, then the show goes on)" = "Переместить в Корзину (сначала спросит, потом слайд-шоу продолжится)";
+"Check for Updates… (goes online)" = "Проверить обновления… (подключается к интернету)";
+"You have version %@. The current version is %@." = "У вас версия %@. Актуальная версия: %@.";
+"Do you want to download it?" = "Загрузить её?";
+"Download Now" = "Загрузить";
+"Not Now" = "Не сейчас";
+"You have version %@, the current one." = "У вас версия %@, она актуальная.";
+"There is no connection to the internet." = "Нет подключения к интернету.";
+"GitHub didn't answer in time." = "GitHub не ответил вовремя.";
+"GitHub's answer was unexpected." = "GitHub прислал неожиданный ответ.";
+"The check for updates didn't start." = "Проверка обновлений не запустилась.";
+"Schnellbild couldn't check for updates." = "Schnellbild не смог проверить обновления.";
+"Schnellbild Website" = "Сайт Schnellbild";
+"Report a Problem…" = "Сообщить о проблеме…";

@@ -15,6 +15,8 @@ struct SchnellbildApp: App {
     /// The keys the menu items show and answer to (Settings → Keyboard).
     @StateObject private var shortcuts = Shortcuts.shared
     @StateObject private var upscaling = Upscaling.shared
+    /// Check for Updates (the DMG build only)
+    @StateObject private var updates = Updates.shared
     private let defaults: UserDefaults
     private var window: WindowModel { focus.current ?? first }
     private var model: BrowserModel { window.active }
@@ -77,6 +79,12 @@ struct SchnellbildApp: App {
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("About Schnellbild") { AboutPanel.show() }
+                // Only in the DMG build, which carries the update service; goes
+                // online only when chosen (the Mac App Store updates its build)
+                if updates.offered {
+                    Button("Check for Updates… (goes online)") { updates.check() }
+                        .disabled(updates.checking)
+                }
             }
             CommandGroup(replacing: .newItem) {
                 NewWindowButton()
@@ -210,9 +218,15 @@ struct SchnellbildApp: App {
                 .disabled(away)
             }
             CommandGroup(replacing: .help) {
-                Button("Schnellbild Help") { window.openHelp() }
+                // In a browser window in every case: Settings or About in front
+                // bring one forward, none open opens one (`HelpMenu`)
+                Button("Schnellbild Help") { HelpMenu.openHelp() }
                     .keyboardShortcut(shortcuts.menuShortcut(.help))
-                    .disabled(window.anySheetOpen || away)
+                    .disabled(HelpMenu.disabled(target: focus.browserInFront ? window : HelpMenu.target))
+                Divider()
+                // In the browser (it goes online, not the app), in both builds
+                Button("Schnellbild Website") { HelpMenu.openWebsite() }
+                Button("Report a Problem…") { HelpMenu.reportProblem() }
                 if KeyGlyphsTestMenu.shown {
                     Divider()
                     KeyGlyphsTestMenu()

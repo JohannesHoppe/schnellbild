@@ -19,6 +19,13 @@ APP="${1:-build/Schnellbild.app}"
 PKG="${2:-build/Schnellbild.pkg}"
 INSTALLER="$(printf '%s' "${APPSTORE_INSTALLER_IDENTITY:-}" | sed 's/^ *//; s/ *$//')"
 
+# The App Store build has no update check and never goes online: its XPC
+# service is left out when signing (sign_app.sh with APPSTORE_SIGN_IDENTITY
+# or SCHNELLBILD_APPSTORE=1); a bundle that still carries it is refused,
+# signed package or dry run
+[ ! -e "$APP/Contents/XPCServices" ] \
+  || { echo "!! $APP carries the update service (Contents/XPCServices): the App Store build never goes online" >&2; exit 1; }
+
 # Every variant sign_app.sh makes is in the App Sandbox; only the App Store's
 # carries its provisioning profile, the App ID only a profile grants and the
 # App Store certificate. A signed package takes nothing else; a dry run (no

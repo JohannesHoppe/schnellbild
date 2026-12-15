@@ -67,6 +67,8 @@ jobs:
 
       - name: Build, signed for the App Store
         env:
+          # The Store variant, also in a dry run: without the update service
+          SCHNELLBILD_APPSTORE: "1"
           PROFILE_APP: ${{ secrets.APPSTORE_PROFILE_APP }}
           PROFILE_THUMBNAILS: ${{ secrets.APPSTORE_PROFILE_THUMBNAILS }}
           PROFILE_FORMATREADER: ${{ secrets.APPSTORE_PROFILE_FORMATREADER }}

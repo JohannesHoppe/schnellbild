@@ -43,7 +43,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Schnellbild",
-            dependencies: ["VLCKit", "VLCFrames", "CArchives", "CRaw", "OfflineMap"],
+            dependencies: ["VLCKit", "VLCFrames", "CArchives", "CRaw", "OfflineMap", "UpdateCheck"],
             path: "Schnellbild",
             linkerSettings: [
                 // Linked explicitly: without it, AVPlayerView can be missing
@@ -66,6 +66,21 @@ let package = Package(
             name: "VLCFrames",
             dependencies: ["VLCKit"],
             path: "VLCFrames"
+        ),
+        // The update check of the DMG build, what the app and its XPC service
+        // share: the address, the request, the answer's version, the protocol
+        .target(
+            name: "UpdateCheck",
+            path: "UpdateCheck"
+        ),
+        // The XPC service that asks GitHub for the latest release, the only
+        // part allowed to go online: Scripts/build_app.sh wraps it into
+        // Contents/XPCServices/SchnellbildUpdates.xpc (not in the App Store build)
+        .executableTarget(
+            name: "SchnellbildUpdates",
+            dependencies: ["UpdateCheck"],
+            path: "UpdateService",
+            exclude: ["Info.plist"]
         ),
         // The QuickLook thumbnail extension for the videos QuickLook can't
         // read (MKV, WebM, WMV, ASF, FLV, Ogg, VOB): Scripts/build_app.sh wraps the binary into
@@ -138,7 +153,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SchnellbildTests",
-            dependencies: ["Schnellbild", "VLCFrames", "VideoContainers", "OfflineMap"],
+            dependencies: ["Schnellbild", "VLCFrames", "VideoContainers", "OfflineMap", "UpdateCheck"],
             path: "Tests/SchnellbildTests",
             resources: [.copy("Archives"), .copy("Videos"), .copy("Locations"), .copy("Metadata"), .copy("Pictures")]
         )

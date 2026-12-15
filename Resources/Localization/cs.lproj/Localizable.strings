@@ -751,3 +751,16 @@
 "macOS's scaler isn't working here, so pictures are shown as they are." = "Nástroj macOS pro zvýšení rozlišení tady nefunguje, obrázky se proto zobrazují tak, jak jsou.";
 "Start Slideshow (with Subfolders)" = "Spustit prezentaci (i s podsložkami)";
 "Move to Trash (asks first, then the show goes on)" = "Přesunout do koše (nejdřív se zeptá, pak prezentace pokračuje)";
+"Check for Updates… (goes online)" = "Vyhledat aktualizace… (připojí se k internetu)";
+"You have version %@. The current version is %@." = "Máte verzi %@. Aktuální verze je %@.";
+"Do you want to download it?" = "Chcete ji stáhnout?";
+"Download Now" = "Stáhnout";
+"Not Now" = "Teď ne";
+"You have version %@, the current one." = "Máte verzi %@, tedy aktuální.";
+"There is no connection to the internet." = "Nejste připojeni k internetu.";
+"GitHub didn't answer in time." = "GitHub neodpověděl včas.";
+"GitHub's answer was unexpected." = "GitHub odpověděl neočekávaně.";
+"The check for updates didn't start." = "Vyhledávání aktualizací se nespustilo.";
+"Schnellbild couldn't check for updates." = "Schnellbild nemohl vyhledat aktualizace.";
+"Schnellbild Website" = "Web Schnellbild";
+"Report a Problem…" = "Nahlásit problém…";

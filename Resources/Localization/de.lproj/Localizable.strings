@@ -751,3 +751,16 @@
 "macOS's scaler isn't working here, so pictures are shown as they are." = "Der Skalierer von macOS funktioniert hier nicht, daher werden die Bilder gezeigt, wie sie sind.";
 "Start Slideshow (with Subfolders)" = "Diashow starten (mit Unterordnern)";
 "Move to Trash (asks first, then the show goes on)" = "In den Papierkorb legen (fragt vorher, dann läuft die Diashow weiter)";
+"Check for Updates… (goes online)" = "Nach Updates suchen … (geht online)";
+"You have version %@. The current version is %@." = "Du hast Version %@. Die aktuelle Version ist %@.";
+"Do you want to download it?" = "Möchtest du sie laden?";
+"Download Now" = "Jetzt laden";
+"Not Now" = "Nicht jetzt";
+"You have version %@, the current one." = "Du hast Version %@, die aktuelle.";
+"There is no connection to the internet." = "Es besteht keine Verbindung zum Internet.";
+"GitHub didn't answer in time." = "GitHub hat nicht rechtzeitig geantwortet.";
+"GitHub's answer was unexpected." = "Die Antwort von GitHub war unerwartet.";
+"The check for updates didn't start." = "Die Suche nach Updates ist nicht gestartet.";
+"Schnellbild couldn't check for updates." = "Schnellbild konnte nicht nach Updates suchen.";
+"Schnellbild Website" = "Schnellbild-Website";
+"Report a Problem…" = "Problem melden …";

@@ -107,6 +107,8 @@ private struct WindowView: View {
                 }
                 // Files the Finder opens from now on go to the window in front
                 OpenedFiles.started(window)
+                // The help asked for while no window was open
+                HelpMenu.started(window)
             }
             installKeyMonitor()
         }

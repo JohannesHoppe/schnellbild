@@ -2,7 +2,8 @@
 # Builds Schnellbild.app: renders the icon, assembles the .icns, compiles a
 # release binary, and wraps it in a proper macOS app bundle, in the App Sandbox
 # (Sandbox/). The same app goes out as the DMG and to the Mac App Store; only
-# its signature differs (Scripts/sign_app.sh).
+# its signature differs (Scripts/sign_app.sh), which also leaves the update
+# check's XPC service out of the App Store build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
@@ -113,6 +114,15 @@ done
 mkdir -p "$FORMATS/Contents/Resources"
 cp "$ROOT/Sandbox/Formats.xcprivacy" "$FORMATS/Contents/Resources/PrivacyInfo.xcprivacy"
 
+echo "==> Update service (XPC, the DMG build's Check for Updates; sign_app.sh leaves it out of the App Store build)"
+UPDATES="$APP/Contents/XPCServices/SchnellbildUpdates.xpc"
+mkdir -p "$UPDATES/Contents/MacOS"
+cp "$BINDIR/SchnellbildUpdates" "$UPDATES/Contents/MacOS/SchnellbildUpdates"
+cp "$ROOT/UpdateService/Info.plist" "$UPDATES/Contents/Info.plist"
+for key in CFBundleShortVersionString CFBundleVersion; do
+  /usr/libexec/PlistBuddy -c "Set :$key $(/usr/libexec/PlistBuddy -c "Print :$key" "$RES/Info.plist")" "$UPDATES/Contents/Info.plist"
+done
+
 # What Xcode writes into every bundle it builds: App Store Connect reads the
 # SDK and Xcode the app was built with from these keys (DTXcode "1620" is
 # Xcode 16.2, "2601" Xcode 26.0.1). They need a full Xcode; with only the
@@ -134,7 +144,7 @@ if xcode_version="$(xcodebuild -version 2>/dev/null)"; then
     "DTCompiler com.apple.compilers.llvm.clang.1_0"
     "BuildMachineOSBuild $(sw_vers -buildVersion)"
   )
-  for plist in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist" "$FORMATS/Contents/Info.plist"; do
+  for plist in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist" "$FORMATS/Contents/Info.plist" "$UPDATES/Contents/Info.plist"; do
     for entry in "${TOOLCHAIN[@]}"; do
       read -r key value <<<"$entry"
       [ -n "$value" ] || { echo "!! no value for $key" >&2; exit 1; }

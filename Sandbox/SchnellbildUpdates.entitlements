@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- The update check's XPC service (UpdateService/, only in the DMG build;
+         Scripts/sign_app.sh leaves it out of the Mac App Store build): its own
+         App Sandbox with outgoing connections and nothing else, no file
+         access. It asks GitHub for the latest release's version when the user
+         chooses Check for Updates; the app itself has no network access. -->
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <key>com.apple.security.network.client</key>
+    <true/>
+</dict>
+</plist>

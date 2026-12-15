@@ -751,3 +751,16 @@
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS 的超分辨率功能在这里无法使用，因此图片按原样显示。";
 "Start Slideshow (with Subfolders)" = "开始幻灯片放映（包括子文件夹）";
 "Move to Trash (asks first, then the show goes on)" = "移到废纸篓（先询问，然后放映继续）";
+"Check for Updates… (goes online)" = "检查更新…（会联网）";
+"You have version %@. The current version is %@." = "你的版本是 %@。当前版本是 %@。";
+"Do you want to download it?" = "要下载吗？";
+"Download Now" = "立即下载";
+"Not Now" = "以后再说";
+"You have version %@, the current one." = "你的版本 %@ 就是当前版本。";
+"There is no connection to the internet." = "没有连接到互联网。";
+"GitHub didn't answer in time." = "GitHub 未能及时回应。";
+"GitHub's answer was unexpected." = "GitHub 的回应不符合预期。";
+"The check for updates didn't start." = "检查更新未能启动。";
+"Schnellbild couldn't check for updates." = "Schnellbild 无法检查更新。";
+"Schnellbild Website" = "Schnellbild 网站";
+"Report a Problem…" = "报告问题…";

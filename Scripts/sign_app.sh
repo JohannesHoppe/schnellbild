@@ -4,11 +4,17 @@
 #   the app                  Sandbox/Schnellbild.entitlements
 #   the thumbnail extension  Sandbox/SchnellbildThumbnails.entitlements
 #   the media extension      FormatReader/FormatReader.entitlements
+#   the update service       Sandbox/SchnellbildUpdates.entitlements (XPC,
+#                            the DMG build only: network.client, no files)
 #
 # One app, three ways to sign it:
 #   APPSTORE_SIGN_IDENTITY  the Mac App Store ("Apple Distribution: …"): each
 #                           part with its App Store profile (APP_PROFILE,
-#                           THUMBNAILS_PROFILE, FORMATS_PROFILE)
+#                           THUMBNAILS_PROFILE, FORMATS_PROFILE); the update
+#                           service is removed first (the Store updates the
+#                           app, and the Store build never goes online).
+#                           SCHNELLBILD_APPSTORE=1 makes that variant without
+#                           the identity (an ad hoc dry run of the package)
 #   MACOS_SIGN_IDENTITY     the DMG ("Developer ID Application: …", notarized):
 #                           Hardened Runtime; the media extension with its
 #                           Developer ID profile (FORMATS_PROFILE), which its
@@ -30,6 +36,7 @@ STORE_ID="$(trim "${APPSTORE_SIGN_IDENTITY:-}")"
 DEVID="$(trim "${MACOS_SIGN_IDENTITY:-}")"
 APPEX="$APP/Contents/PlugIns/SchnellbildThumbnails.appex"
 FORMATS="$APP/Contents/Extensions/SchnellbildFormats.appex"
+UPDATES="$APP/Contents/XPCServices/SchnellbildUpdates.xpc"
 TMP="$(mktemp -d)"
 # bash 3.2 reports an aborted expansion (an unset variable) as success once an
 # EXIT trap runs: the trap fails unless the script got to its end.
@@ -38,6 +45,16 @@ trap 'rm -rf "$TMP"; [ -n "${finished:-}" ] || exit 1' EXIT
 APP_ENT="$ROOT/Sandbox/Schnellbild.entitlements"
 THUMB_ENT="$ROOT/Sandbox/SchnellbildThumbnails.entitlements"
 FORMATS_ENT="$ROOT/FormatReader/FormatReader.entitlements"
+UPDATES_ENT="$ROOT/Sandbox/SchnellbildUpdates.entitlements"
+STORE_VARIANT=""
+if [ -n "$STORE_ID" ] || [ "${SCHNELLBILD_APPSTORE:-}" = 1 ]; then STORE_VARIANT=1; fi
+
+# The Mac App Store build has no update check: its XPC service goes before
+# anything is signed (removing it afterwards would break the app's seal)
+if [ -n "$STORE_VARIANT" ] && [ -e "$APP/Contents/XPCServices" ]; then
+  echo "==> The App Store build: the update service left out"
+  rm -rf "$APP/Contents/XPCServices"
+fi
 
 # without_profile <entitlements> <out>: what only a profile allows, left out
 without_profile() { "$ROOT/Scripts/entitlements.sh" "$1" "$2"; }
@@ -141,20 +158,36 @@ is_macho() {
 MAIN="$APP/Contents/MacOS/Schnellbild"
 # Every other file with machine code, longest paths first (nested before what
 # holds it), handed to codesign in that order: it signs its paths one by one
-find "$APP/Contents" -type f ! -path "$MAIN" ! -path "$APPEX/Contents/MacOS/*" ! -path "$FORMATS/Contents/MacOS/*" -print0 \
+find "$APP/Contents" -type f ! -path "$MAIN" ! -path "$APPEX/Contents/MacOS/*" ! -path "$FORMATS/Contents/MacOS/*" \
+  ! -path "$UPDATES/Contents/MacOS/*" -print0 \
   | while IFS= read -r -d '' f; do if is_macho "$f"; then printf '%s\n' "$f"; fi; done \
   | awk '{ print length, $0 }' | sort -rn | cut -d' ' -f2- \
   | tr '\n' '\0' | xargs -0 codesign "${OPTS[@]}"
 codesign "${OPTS[@]}" "$APP/Contents/Frameworks/VLCKit.framework"
 codesign "${OPTS[@]}" --entitlements "$THUMB_ENT" "$APPEX"
 codesign "${OPTS[@]}" --entitlements "$FORMATS_ENT" "$FORMATS"
+PARTS=("$APP" "$APPEX" "$FORMATS")
+if [ -d "$UPDATES" ]; then
+  codesign "${OPTS[@]}" --entitlements "$UPDATES_ENT" "$UPDATES"
+  PARTS+=("$UPDATES")
+fi
 codesign "${OPTS[@]}" --entitlements "$APP_ENT" "$APP"
 codesign --verify --strict --deep "$APP"
 
 # Every part must be in the App Sandbox
-for part in "$APP" "$APPEX" "$FORMATS"; do
+for part in "${PARTS[@]}"; do
   codesign -d --entitlements - --xml "$part" 2>/dev/null | grep -q 'com.apple.security.app-sandbox' \
     || { echo "!! not in the App Sandbox: $part" >&2; exit 1; }
 done
+# The App Store build never goes online: no update service, no part with a
+# network entitlement
+if [ -n "$STORE_VARIANT" ]; then
+  [ ! -e "$APP/Contents/XPCServices" ] || { echo "!! the App Store build carries the update service" >&2; exit 1; }
+  for part in "${PARTS[@]}"; do
+    if codesign -d --entitlements - --xml "$part" 2>/dev/null | grep -q 'com.apple.security.network'; then
+      echo "!! the App Store build may go online: $part" >&2; exit 1
+    fi
+  done
+fi
 echo "==> Signed; app and extensions in the App Sandbox"
 finished=1

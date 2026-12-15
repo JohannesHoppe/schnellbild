@@ -25,6 +25,12 @@
       "functions": 27.0,
       "lines": 35.0
     },
+    "UpdateCheck": {
+      "statements": 85.0,
+      "branches": null,
+      "functions": 85.0,
+      "lines": 90.0
+    },
     "VLCFrames": {
       "statements": 82.0,
       "branches": null,

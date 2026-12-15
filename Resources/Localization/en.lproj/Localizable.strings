@@ -751,3 +751,16 @@
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS's scaler isn't working here, so pictures are shown as they are.";
 "Start Slideshow (with Subfolders)" = "Start Slideshow (with Subfolders)";
 "Move to Trash (asks first, then the show goes on)" = "Move to Trash (asks first, then the show goes on)";
+"Check for Updates… (goes online)" = "Check for Updates… (goes online)";
+"You have version %@. The current version is %@." = "You have version %@. The current version is %@.";
+"Do you want to download it?" = "Do you want to download it?";
+"Download Now" = "Download Now";
+"Not Now" = "Not Now";
+"You have version %@, the current one." = "You have version %@, the current one.";
+"There is no connection to the internet." = "There is no connection to the internet.";
+"GitHub didn't answer in time." = "GitHub didn't answer in time.";
+"GitHub's answer was unexpected." = "GitHub's answer was unexpected.";
+"The check for updates didn't start." = "The check for updates didn't start.";
+"Schnellbild couldn't check for updates." = "Schnellbild couldn't check for updates.";
+"Schnellbild Website" = "Schnellbild Website";
+"Report a Problem…" = "Report a Problem…";

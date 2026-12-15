@@ -751,3 +751,16 @@
 "macOS's scaler isn't working here, so pictures are shown as they are." = "macOS uppskalning fungerar inte här, så bilderna visas som de är.";
 "Start Slideshow (with Subfolders)" = "Starta bildspel (med undermappar)";
 "Move to Trash (asks first, then the show goes on)" = "Flytta till papperskorgen (frågar först, sedan fortsätter bildspelet)";
+"Check for Updates… (goes online)" = "Sök efter uppdateringar… (går ut på nätet)";
+"You have version %@. The current version is %@." = "Du har version %@. Den senaste versionen är %@.";
+"Do you want to download it?" = "Vill du hämta den?";
+"Download Now" = "Hämta nu";
+"Not Now" = "Inte nu";
+"You have version %@, the current one." = "Du har version %@, den senaste.";
+"There is no connection to the internet." = "Det finns ingen anslutning till internet.";
+"GitHub didn't answer in time." = "GitHub svarade inte i tid.";
+"GitHub's answer was unexpected." = "Svaret från GitHub var oväntat.";
+"The check for updates didn't start." = "Sökningen efter uppdateringar startade inte.";
+"Schnellbild couldn't check for updates." = "Schnellbild kunde inte söka efter uppdateringar.";
+"Schnellbild Website" = "Schnellbilds webbplats";
+"Report a Problem…" = "Rapportera ett problem…";

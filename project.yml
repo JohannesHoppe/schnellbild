@@ -199,6 +199,15 @@ targets:
     sources:
       - path: OfflineMap
 
+  # The update check's address, request, answer and XPC protocol, which the
+  # app shares with its update service (the service itself is in the
+  # bundle build_app.sh makes, which the UI tests launch)
+  UpdateCheck:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: UpdateCheck
+
   # What the app and its thumbnail extension share of VLC
   VLCFrames:
     type: library.static
@@ -283,6 +292,7 @@ targets:
       - target: CRaw
       - target: VLCFrames
       - target: OfflineMap
+      - target: UpdateCheck
       - target: SchnellbildThumbnails
         embed: true
       - sdk: AVKit.framework

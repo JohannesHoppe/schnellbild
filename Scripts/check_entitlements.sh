@@ -2,6 +2,7 @@
 # The app under test is the app that ships: it and its extensions are signed
 # with exactly the entitlements of Sandbox/ (FormatReader/ for the media
 # extension) without what only a profile allows (Scripts/entitlements.sh),
+# the update check's XPC service included (the DMG build: the app under test),
 # nothing more and nothing less, so the UI tests meet the App Sandbox a user
 # meets. Fails on any difference, a missing App Sandbox or a temporary
 # exception. Looser rights belong to the test runner only, never to the app.
@@ -49,6 +50,22 @@ check "$APP/Contents/PlugIns/SchnellbildThumbnails.appex" "$TMP/want/thumbnails.
 # The media extension: in the bundle build_app.sh makes, not in the Xcode build
 FORMATS="$APP/Contents/Extensions/SchnellbildFormats.appex"
 if [ -d "$FORMATS" ]; then check "$FORMATS" "$TMP/want/formats.entitlements"; fi
+# The update service: the only part that may go online (network.client and
+# the App Sandbox, nothing else), in the bundle build_app.sh makes
+UPDATES="$APP/Contents/XPCServices/SchnellbildUpdates.xpc"
+if [ -d "$FORMATS" ]; then
+  if [ -d "$UPDATES" ]; then
+    check "$UPDATES" "$TMP/want/updates.entitlements"
+  else
+    echo "!! $APP: no update service ($UPDATES)" >&2; failed=1
+  fi
+fi
+# Nothing else may reach the network
+for part in "$APP" "$APP/Contents/PlugIns/SchnellbildThumbnails.appex" "$FORMATS"; do
+  if [ -d "$part" ] && grep -q 'com.apple.security.network' "$TMP/got-$(basename "$part").plist" 2>/dev/null; then
+    echo "!! $part may go online" >&2; failed=1
+  fi
+done
 [ "$failed" = 0 ] || { echo "!! the app under test isn't signed as it ships" >&2; exit 1; }
 echo "==> Signed as it ships, in the App Sandbox"
 finished=1
