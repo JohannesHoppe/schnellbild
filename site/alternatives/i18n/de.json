@@ -338,7 +338,7 @@
   },
   "no_network": {
    "label": "Geht nie von selbst online",
-   "how": "Kein Netzwerkzugriff; nur die Update-Suche der Version von GitHub geht online, wenn du sie startest."
+   "how": "Kein Netzwerkzugriff; nur die Update-Suche der Version von GitHub geht ins Internet, wenn du sie startest."
   },
   "notarized_attested": {
    "label": "Notarisiert, nachweisbar aus öffentlichem Quelltext gebaut",

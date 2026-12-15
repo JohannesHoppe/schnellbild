@@ -160,7 +160,7 @@
   "safe": [
     [
       "In Apples App Sandbox.",
-      "Kein Netzwerk, startet von sich aus keine Programme, sieht nur die Ordner, die du freigibst, dazu Bilder. Das setzt macOS durch, wir könnten also nicht einmal schummeln, wenn wir wollten: Ins Internet kommt die App schlicht nicht. Nur die Update-Suche der Version von GitHub geht online, in einem eigenen kleinen Prozess, der keine Dateien liest, und nur, wenn du sie startest."
+      "Kein Netzwerk, startet von sich aus keine Programme, sieht nur die Ordner, die du freigibst, dazu Bilder. Das setzt macOS durch, wir könnten also nicht einmal schummeln, wenn wir wollten: Ins Internet kommt die App schlicht nicht. Nur die Update-Suche der Version von GitHub geht ins Internet, in einem eigenen kleinen Prozess, der keine Dateien liest, und nur, wenn du sie startest."
     ],
     [
       "Nur lesen.",
