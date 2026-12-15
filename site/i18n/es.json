@@ -85,7 +85,7 @@
       "Los archivos cortados o dañados se muestran hasta donde llegan, y la app lo indica; lo que no se puede mostrar recibe un marcador de posición y la app sigue funcionando."
     ]
   ],
-  "offlineBadge": "Cero conexión a internet",
+  "offlineBadge": "Nunca se conecta por su cuenta",
   "featuresTitle": "Qué hace",
   "demoLabel": "Vídeo: una foto abierta desde la cuadrícula, las fotos del viaje en el mapa y el globo, y luego el viaje reproducido",
   "featuresMore": "Y muchas más funciones: todos los detalles en GitHub",
@@ -160,7 +160,7 @@
   "safe": [
     [
       "En la App Sandbox de Apple.",
-      "Sin ninguna conexión de red, no abre programas por su cuenta, solo ve las carpetas que tú le abres, además de Imágenes. Lo impone macOS, así que no podríamos hacer trampa aunque quisiéramos: la app sencillamente no puede conectarse a internet."
+      "Sin ninguna conexión de red, no abre programas por su cuenta, solo ve las carpetas que tú le abres, además de Imágenes. Lo impone macOS, así que no podríamos hacer trampa aunque quisiéramos: la app sencillamente no puede conectarse a internet. Solo la búsqueda de actualizaciones de la versión de GitHub se conecta a internet, en un pequeño proceso aparte que no lee ningún archivo, y solo cuando tú la inicias."
     ],
     [
       "Solo lectura.",
@@ -256,10 +256,10 @@
   },
   "privacy": {
     "title": "Política de privacidad",
-    "description": "Schnellbild no recopila datos personales: sin cuenta, sin analítica, sin rastreo, sin acceso a la red.",
-    "intro": "Schnellbild es un visor de imágenes y vídeos para macOS. El responsable del tratamiento según el RGPD es HAUS HOPPE - ITS, Johannes Hoppe; la dirección completa figura en el <a href=\"https://haushoppe-its.de/impressum/\">aviso legal</a>. Esta política se aplica a la app, tanto descargada de GitHub como comprada en el Mac App Store (ambas son la misma app), y a este sitio web.",
+    "description": "Schnellbild no recopila datos personales: sin cuenta, sin analítica, sin rastreo. Solo se conecta a internet para la búsqueda de actualizaciones que tú inicias.",
+    "intro": "Schnellbild es un visor de imágenes y vídeos para macOS. El responsable del tratamiento según el RGPD es HAUS HOPPE - ITS, Johannes Hoppe; la dirección completa figura en el <a href=\"https://haushoppe-its.de/impressum/\">aviso legal</a>. Esta política se aplica a la app, tanto descargada de GitHub como comprada en el Mac App Store (la misma app, solo la versión de GitHub tiene búsqueda de actualizaciones), y a este sitio web.",
     "appTitle": "La app",
-    "appText": "<p><strong>Schnellbild no recopila datos personales.</strong> No tiene cuenta, ni analítica, ni publicidad, ni rastreo, y no se conecta a internet: la App Sandbox en la que se ejecuta no le da ningún acceso a la red.</p><p>Lo que se queda en tu Mac, y solo ahí:</p>",
+    "appText": "<p><strong>Schnellbild no recopila datos personales.</strong> No tiene cuenta, ni analítica, ni publicidad, ni rastreo. La app en sí no tiene acceso a la red: la App Sandbox en la que se ejecuta no se lo da. La versión del Mac App Store nunca se conecta a internet. La versión de GitHub se conecta para una sola cosa: cuando eliges «Buscar actualizaciones», un pequeño proceso aparte pregunta a GitHub la versión de la última publicación y no envía nada más. GitHub ve tu dirección IP y la petición, como cualquier sitio web. Si eliges descargar, la descarga se abre en tu navegador.</p><p>Lo que se queda en tu Mac, y solo ahí:</p>",
     "stays": [
       "<strong>Ajustes</strong> (la última carpeta, el orden, los marcadores, el volumen…) en las preferencias propias de la app.",
       "<strong>Acceso a carpetas:</strong> las carpetas que has abierto a Schnellbild, como marcadores de macOS, para que pueda mostrarlas de nuevo tras reiniciar. Ajustes → {folderAccess} las olvida.",

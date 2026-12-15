@@ -535,7 +535,8 @@ def home(code, t):
         f'<div class="stat" data-reveal style="--i:{i}"><b>{esc(value)}</b><span>{esc(label)}</span></div>'
         for i, (value, label) in enumerate(t["stats"]))
     # The first card ("no ads, no tracking, no account") carries the badge: neither the
-    # app's App Sandbox nor its extensions' has the network entitlement.
+    # app's App Sandbox nor its extensions' has the network entitlement; only the DMG
+    # build's update service has it, used when the user chooses Check for Updates.
     offline = f'<span class="offline">{OFFLINE}{esc(t["offlineBadge"])}</span>'
     why = "".join(
         f'<div class="card" data-reveal style="--i:{i % 3}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{WHY_ICONS[i]}</svg>'

@@ -85,7 +85,7 @@
       "截斷或損壞的檔案會盡量顯示，並註明這一點；完全無法顯示的只會顯示預留圖，App 不會因此當掉。"
     ]
   ],
-  "offlineBadge": "完全不連網",
+  "offlineBadge": "絕不自行連網",
   "featuresTitle": "功能一覽",
   "demoLabel": "影片：從網格中打開一張照片，在地圖和地球儀上查看旅途照片，然後播放旅程",
   "featuresMore": "還有更多功能：所有細節請見 GitHub",
@@ -160,7 +160,7 @@
   "safe": [
     [
       "在 Apple 的 App Sandbox 中執行。",
-      "完全不連網，不會自行啟動其他程式，只能取用你為它打開的檔案夾，以及「圖片」。 這由 macOS 強制執行，所以就算我們想作弊也做不到：App 根本無法連上網際網路。"
+      "完全不連網，不會自行啟動其他程式，只能取用你為它打開的檔案夾，以及「圖片」。 這由 macOS 強制執行，所以就算我們想作弊也做不到：App 根本無法連上網際網路。只有 GitHub 版的檢查更新項目會連網，它在一個不讀取任何檔案的獨立小程序中執行，而且只在你啟動時進行。"
     ],
     [
       "只讀不寫。",
@@ -256,10 +256,10 @@
   },
   "privacy": {
     "title": "隱私權政策",
-    "description": "Schnellbild 不蒐集任何個人資料：沒有帳號、沒有分析、沒有追蹤、沒有網路存取。",
-    "intro": "Schnellbild 是一款 macOS 影像與影片檢視器。GDPR 所稱的控管者為 HAUS HOPPE - ITS（Johannes Hoppe）；完整地址請見<a href=\"https://haushoppe-its.de/impressum/\">法律聲明</a>。本政策適用於這個 App（無論是從 GitHub 下載或在 Mac App Store 購買，兩者是同一個 App）以及本網站。",
+    "description": "Schnellbild 不蒐集任何個人資料：沒有帳號、沒有分析、沒有追蹤。只有你自己啟動檢查更新項目時才會連網。",
+    "intro": "Schnellbild 是一款 macOS 影像與影片檢視器。GDPR 所稱的控管者為 HAUS HOPPE - ITS（Johannes Hoppe）；完整地址請見<a href=\"https://haushoppe-its.de/impressum/\">法律聲明</a>。本政策適用於這個 App（無論是從 GitHub 下載或在 Mac App Store 購買，兩者是同一個 App，只有 GitHub 版有檢查更新項目）以及本網站。",
     "appTitle": "App",
-    "appText": "<p><strong>Schnellbild 不蒐集任何個人資料。</strong>它沒有帳號、分析、廣告和追蹤，也不會連上網際網路：它執行所在的 App Sandbox 完全不允許它存取網路。</p><p>以下內容儲存在你的 Mac 上，而且只儲存在那裡：</p>",
+    "appText": "<p><strong>Schnellbild 不蒐集任何個人資料。</strong>它沒有帳號、分析、廣告和追蹤。App 本身沒有網路存取權限：它執行所在的 App Sandbox 不允許它存取網路。Mac App Store 版絕不連網。GitHub 版只為一件事連網：當你選擇「檢查更新項目」時，一個獨立的小程序會向 GitHub 詢問最新發行版本的版本號，除此之外不傳送任何內容。和造訪任何網站一樣，GitHub 會看到你的 IP 位址和這次請求。如果你選擇下載，下載會在你的瀏覽器中打開。</p><p>以下內容儲存在你的 Mac 上，而且只儲存在那裡：</p>",
     "stays": [
       "<strong>設定</strong>（上次打開的檔案夾、排序方式、書籤、音量⋯⋯），儲存在 App 本身的偏好設定中。",
       "<strong>檔案夾存取權：</strong>你為 Schnellbild 打開的檔案夾，以 macOS 書籤的形式儲存，讓它在重新啟動後能再次顯示。可在「設定」→「{folderAccess}」中清除它們。",

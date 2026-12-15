@@ -45,7 +45,7 @@
   "ctaText": "Free, no account, every feature included.",
   "keywords": "{name} alternative, {name} mac, {name} for mac, {name} alternative mac, free {name} alternative, {name} vs Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild is a free Mac app for the pictures and videos in your folders: open a folder and its thumbnails are there, one key shows a picture large. It plays MKV, AVI and WebM, opens ZIP and RAR archives like folders, and works without an account and without network access.",
+  "introWhat": "Schnellbild is a free Mac app for the pictures and videos in your folders: open a folder and its thumbnails are there, one key shows a picture large. It plays MKV, AVI and WebM, opens ZIP and RAR archives like folders, and works without an account and never goes online by itself.",
   "whyTitle": "Schnellbild instead of {name}?",
   "kindImage": "Schnellbild opens a folder straight away, with nothing to import, and you page through its pictures with the arrow keys: HEIC, RAW, PSD, animated GIF and PDF included, with the folder's videos in the same grid.",
   "kindVideo": "Schnellbild isn't a full media player. It shows the videos of a folder as thumbnails next to the photos, plays MKV, AVI and WebM, and the arrow keys skim through a video a tenth at a time.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Plays streams and addresses from the internet",
-   "why": "Never goes online, on principle."
+   "why": "Never goes online by itself, on principle."
   },
   "online_subtitles": {
    "label": "Downloads subtitles from the internet",
-   "why": "Never goes online, on principle."
+   "why": "Never goes online by itself, on principle."
   },
   "video_filters_enhance": {
    "label": "Video adjustments (brightness, contrast …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Cloud sync, sharing online",
-   "why": "Never goes online, on principle."
+   "why": "Never goes online by itself, on principle."
   },
   "keyboard_first": {
    "label": "Everything by keyboard",
@@ -337,8 +337,8 @@
    "how": "The app and its extensions run in it."
   },
   "no_network": {
-   "label": "Never goes online",
-   "how": "No network access at all."
+   "label": "Never goes online by itself",
+   "how": "No network access; only the update check of the version from GitHub goes online, when you start it."
   },
   "notarized_attested": {
    "label": "Notarized, provably built from public source",

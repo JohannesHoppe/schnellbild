@@ -85,7 +85,7 @@
       "Ucięte lub uszkodzone pliki pokazują się tak daleko, jak sięgają, a aplikacja to zaznacza; to, czego nie da się pokazać wcale, dostaje symbol zastępczy, a aplikacja działa dalej."
     ]
   ],
-  "offlineBadge": "Zero połączeń z internetem",
+  "offlineBadge": "Sam nigdy nie łączy się z siecią",
   "featuresTitle": "Co potrafi",
   "demoLabel": "Wideo: zdjęcie otwarte z siatki, zdjęcia z podróży na mapie i globusie, potem odtworzona podróż",
   "featuresMore": "I wiele innych funkcji: wszystkie szczegóły na GitHubie",
@@ -160,7 +160,7 @@
   "safe": [
     [
       "W App Sandbox Apple.",
-      "Zero dostępu do sieci, sam z siebie nie uruchamia żadnych programów, widzi tylko foldery, które mu otworzysz, oraz Obrazki. Pilnuje tego macOS, więc nie moglibyśmy oszukiwać, nawet gdybyśmy chcieli: aplikacja po prostu nie ma dostępu do internetu."
+      "Zero dostępu do sieci, sam z siebie nie uruchamia żadnych programów, widzi tylko foldery, które mu otworzysz, oraz Obrazki. Pilnuje tego macOS, więc nie moglibyśmy oszukiwać, nawet gdybyśmy chcieli: aplikacja po prostu nie ma dostępu do internetu. Z internetem łączy się tylko sprawdzanie uaktualnień w wersji z GitHuba, w osobnym małym procesie, który nie czyta żadnych plików, i tylko wtedy, gdy je uruchomisz."
     ],
     [
       "Tylko odczyt.",
@@ -256,10 +256,10 @@
   },
   "privacy": {
     "title": "Polityka prywatności",
-    "description": "Schnellbild nie zbiera żadnych danych osobowych: bez konta, bez analityki, bez śledzenia, bez dostępu do sieci.",
-    "intro": "Schnellbild to przeglądarka zdjęć i wideo dla macOS. Administratorem w rozumieniu RODO jest HAUS HOPPE - ITS, Johannes Hoppe; pełny adres znajduje się w <a href=\"https://haushoppe-its.de/impressum/\">nocie prawnej</a>. Niniejsza polityka dotyczy aplikacji (zarówno pobranej z GitHuba, jak i kupionej w Mac App Store, bo to ta sama aplikacja) oraz tej strony internetowej.",
+    "description": "Schnellbild nie zbiera żadnych danych osobowych: bez konta, bez analityki, bez śledzenia. Z internetem łączy się tylko po to, by na Twoje żądanie sprawdzić uaktualnienia.",
+    "intro": "Schnellbild to przeglądarka zdjęć i wideo dla macOS. Administratorem w rozumieniu RODO jest HAUS HOPPE - ITS, Johannes Hoppe; pełny adres znajduje się w <a href=\"https://haushoppe-its.de/impressum/\">nocie prawnej</a>. Niniejsza polityka dotyczy aplikacji (zarówno pobranej z GitHuba, jak i kupionej w Mac App Store, bo to ta sama aplikacja; tylko wersja z GitHuba ma sprawdzanie uaktualnień) oraz tej strony internetowej.",
     "appTitle": "Aplikacja",
-    "appText": "<p><strong>Schnellbild nie zbiera żadnych danych osobowych.</strong> Nie ma konta, analityki, reklam ani śledzenia i nie łączy się z internetem: App Sandbox, w którym działa, nie daje mu żadnego dostępu do sieci.</p><p>Co zostaje na Twoim Macu, i tylko tam:</p>",
+    "appText": "<p><strong>Schnellbild nie zbiera żadnych danych osobowych.</strong> Nie ma konta, analityki, reklam ani śledzenia. Sama aplikacja nie ma dostępu do sieci: App Sandbox, w którym działa, go nie daje. Wersja z Mac App Store nigdy nie łączy się z internetem. Wersja z GitHuba łączy się tylko w jednym celu: gdy wybierzesz „Sprawdź uaktualnienia”, osobny mały proces pyta GitHuba o wersję najnowszego wydania i nie wysyła nic więcej. GitHub widzi przy tym Twój adres IP i zapytanie, jak każda strona internetowa. Jeśli wybierzesz pobieranie, otworzy się ono w Twojej przeglądarce.</p><p>Co zostaje na Twoim Macu, i tylko tam:</p>",
     "stays": [
       "<strong>Ustawienia</strong> (ostatni folder, kolejność sortowania, zakładki, głośność…) we własnych preferencjach aplikacji.",
       "<strong>Dostęp do folderów:</strong> foldery otwarte dla Schnellbild, zapisane jako zakładki macOS, aby mógł je ponownie pokazać po restarcie. Usuniesz je przez Ustawienia → {folderAccess}.",

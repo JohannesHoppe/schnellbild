@@ -45,7 +45,7 @@
   "ctaText": "Ilmainen, ei tiliä, kaikki ominaisuudet mukana.",
   "keywords": "{name} Mac, {name} Macille, {name} for Mac, {name} vaihtoehto, {name} vaihtoehto Mac, ilmainen {name} vaihtoehto, {name} vs Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild on ilmainen Mac-sovellus kansioidesi kuville ja videoille: avaa kansio, niin esikatselukuvat ovat heti esillä, ja yksi näppäin näyttää kuvan suurena. Se toistaa MKV-, AVI- ja WebM-videot, avaa ZIP- ja RAR-arkistot kuin kansiot ja toimii ilman tiliä ja ilman verkkoyhteyttä.",
+  "introWhat": "Schnellbild on ilmainen Mac-sovellus kansioidesi kuville ja videoille: avaa kansio, niin esikatselukuvat ovat heti esillä, ja yksi näppäin näyttää kuvan suurena. Se toistaa MKV-, AVI- ja WebM-videot, avaa ZIP- ja RAR-arkistot kuin kansiot ja toimii ilman tiliä eikä koskaan käytä verkkoa omin päin.",
   "whyTitle": "Schnellbild ohjelman {name} tilalle?",
   "kindImage": "Schnellbild avaa kansion heti ilman tuontia, ja selaat kuvia nuolinäppäimillä: HEIC, RAW, PSD, animoidut GIFit ja PDF mukaan lukien, kansion videot samassa ruudukossa.",
   "kindVideo": "Schnellbild ei ole täysi mediasoitin. Se näyttää kansion videot esikatselukuvina kuvien vieressä, toistaa MKV-, AVI- ja WebM-videot, ja nuolinäppäimet hyppäävät kymmenesosan videosta.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Toistaa suoratoistoja ja osoitteita internetistä",
-   "why": "Ei koskaan mene verkkoon, periaatteesta."
+   "why": "Ei koskaan mene verkkoon omin päin, periaatteesta."
   },
   "online_subtitles": {
    "label": "Lataa tekstityksiä internetistä",
-   "why": "Ei koskaan mene verkkoon, periaatteesta."
+   "why": "Ei koskaan mene verkkoon omin päin, periaatteesta."
   },
   "video_filters_enhance": {
    "label": "Videon säädöt (kirkkaus, kontrasti …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Pilvisynkronointi, jakaminen verkossa",
-   "why": "Ei koskaan mene verkkoon, periaatteesta."
+   "why": "Ei koskaan mene verkkoon omin päin, periaatteesta."
   },
   "keyboard_first": {
    "label": "Kaikki näppäimistöllä",
@@ -337,8 +337,8 @@
    "how": "Ohjelma ja sen laajennukset toimivat siinä."
   },
   "no_network": {
-   "label": "Ei koskaan mene verkkoon",
-   "how": "Ei lainkaan verkkoyhteyttä."
+   "label": "Ei koskaan mene verkkoon omin päin",
+   "how": "Ei verkkoyhteyttä; vain GitHubista ladatun version päivitysten tarkistus käyttää verkkoa, kun käynnistät sen."
   },
   "notarized_attested": {
    "label": "Notarisoitu, rakennettu todistettavasti julkisesta lähdekoodista",

@@ -45,7 +45,7 @@
   "ctaText": "Gratis, senza account, tutte le funzioni incluse.",
   "keywords": "{name} mac, {name} per mac, alternativa {name}, alternativa {name} mac, {name} mac gratis, {name} gratis per mac, {name} vs Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild è un’app gratuita per Mac per le immagini e i video nelle tue cartelle: apri una cartella e le miniature sono lì, un tasto mostra un’immagine in grande. Riproduce MKV, AVI e WebM, apre gli archivi ZIP e RAR come cartelle e funziona senza account e senza accesso alla rete.",
+  "introWhat": "Schnellbild è un’app gratuita per Mac per le immagini e i video nelle tue cartelle: apri una cartella e le miniature sono lì, un tasto mostra un’immagine in grande. Riproduce MKV, AVI e WebM, apre gli archivi ZIP e RAR come cartelle e funziona senza account e senza mai andare online di sua iniziativa.",
   "whyTitle": "Schnellbild al posto di {name}?",
   "kindImage": "Schnellbild apre subito una cartella, senza importare nulla, e sfogli le immagini con le frecce: HEIC, RAW, PSD, GIF animate e PDF compresi, con i video della cartella nella stessa griglia.",
   "kindVideo": "Schnellbild non è un lettore multimediale completo. Mostra i video di una cartella come miniature accanto alle foto, riproduce MKV, AVI e WebM, e le frecce saltano di un decimo del video.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Riproduce stream e indirizzi da internet",
-   "why": "Non va mai online, per principio."
+   "why": "Non va mai online di sua iniziativa, per principio."
   },
   "online_subtitles": {
    "label": "Scarica sottotitoli da internet",
-   "why": "Non va mai online, per principio."
+   "why": "Non va mai online di sua iniziativa, per principio."
   },
   "video_filters_enhance": {
    "label": "Regolazioni video (luminosità, contrasto …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Sincronizzazione cloud, condivisione online",
-   "why": "Non va mai online, per principio."
+   "why": "Non va mai online di sua iniziativa, per principio."
   },
   "keyboard_first": {
    "label": "Tutto da tastiera",
@@ -337,8 +337,8 @@
    "how": "L’app e le sue estensioni girano al suo interno."
   },
   "no_network": {
-   "label": "Non va mai online",
-   "how": "Nessun accesso alla rete."
+   "label": "Non va mai online di sua iniziativa",
+   "how": "Nessun accesso alla rete; solo la ricerca di aggiornamenti della versione da GitHub va online, quando la avvii tu."
   },
   "notarized_attested": {
    "label": "Notarizzato, build verificabile dal codice pubblico",

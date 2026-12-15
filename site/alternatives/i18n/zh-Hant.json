@@ -45,7 +45,7 @@
   "ctaText": "免費，不需帳號，所有功能都包含在內。",
   "keywords": "{name} mac, {name} mac 版, {name} 替代, {name} 替代 mac, {name} 免費替代, {name} mac 免費, {name} vs Schnellbild, Schnellbild",
   "listSep": "、",
-  "introWhat": "Schnellbild 是一款免費的 Mac App，用來看你檔案夾裡的圖片和影片：打開檔案夾，縮圖馬上就在，按一個鍵就能放大看圖。它能播放 MKV、AVI 和 WebM，像打開檔案夾一樣打開 ZIP 和 RAR 壓縮檔，不需帳號，也不連網。",
+  "introWhat": "Schnellbild 是一款免費的 Mac App，用來看你檔案夾裡的圖片和影片：打開檔案夾，縮圖馬上就在，按一個鍵就能放大看圖。它能播放 MKV、AVI 和 WebM，像打開檔案夾一樣打開 ZIP 和 RAR 壓縮檔，不需帳號，也絕不自行連網。",
   "whyTitle": "用 Schnellbild 取代 {name}？",
   "kindImage": "Schnellbild 打開檔案夾即可瀏覽，不必匯入，用方向鍵翻看圖片：支援 HEIC、RAW、PSD、動態 GIF 和 PDF，檔案夾裡的影片也在同一個格狀檢視中。",
   "kindVideo": "Schnellbild 不是完整的媒體播放器。它把檔案夾裡的影片以縮圖形式放在照片旁邊，能播放 MKV、AVI 和 WebM，方向鍵每次跳轉影片的十分之一。",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "播放網路串流和網址",
-   "why": "原則上絕不連網。"
+   "why": "原則上絕不自行連網。"
   },
   "online_subtitles": {
    "label": "從網路下載字幕",
-   "why": "原則上絕不連網。"
+   "why": "原則上絕不自行連網。"
   },
   "video_filters_enhance": {
    "label": "影片調整（亮度、對比⋯⋯）",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "雲端同步、線上分享",
-   "why": "原則上絕不連網。"
+   "why": "原則上絕不自行連網。"
   },
   "keyboard_first": {
    "label": "全部用鍵盤操作",
@@ -337,8 +337,8 @@
    "how": "App 及其延伸功能都在其中執行。"
   },
   "no_network": {
-   "label": "絕不連網",
-   "how": "完全沒有網路存取。"
+   "label": "絕不自行連網",
+   "how": "沒有網路存取。只有 GitHub 版的檢查更新項目會在你啟動時連網。"
   },
   "notarized_attested": {
    "label": "經過公證，可證明由公開原始碼建置",

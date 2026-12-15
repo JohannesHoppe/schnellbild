@@ -85,7 +85,7 @@
       "Neúplné nebo poškozené soubory se zobrazí, kam až to jde, a aplikace to řekne; co zobrazit nejde vůbec, dostane zástupný symbol a aplikace běží dál."
     ]
   ],
-  "offlineBadge": "Žádné připojení k internetu",
+  "offlineBadge": "Sám od sebe nikdy online",
   "featuresTitle": "Co umí",
   "demoLabel": "Video: fotka otevřená z mřížky, fotky z cesty na mapě a glóbu, potom přehraná cesta",
   "featuresMore": "A mnoho dalších funkcí: všechny podrobnosti na GitHubu",
@@ -160,7 +160,7 @@
   "safe": [
     [
       "V App Sandboxu od Applu.",
-      "Vůbec žádná síť, sám od sebe nespouští žádné programy, vidí jen složky, které mu otevřete, a k tomu Obrázky. Hlídá to macOS, takže bychom nemohli podvádět, ani kdybychom chtěli: aplikace se k internetu prostě nedostane."
+      "Vůbec žádná síť, sám od sebe nespouští žádné programy, vidí jen složky, které mu otevřete, a k tomu Obrázky. Hlídá to macOS, takže bychom nemohli podvádět, ani kdybychom chtěli: aplikace se k internetu prostě nedostane. K internetu se připojuje jen vyhledávání aktualizací ve verzi z GitHubu, v malém samostatném procesu, který nečte žádné soubory, a jen když ho spustíte."
     ],
     [
       "Pouze čtení.",
@@ -256,10 +256,10 @@
   },
   "privacy": {
     "title": "Zásady ochrany osobních údajů",
-    "description": "Schnellbild neshromažďuje žádné osobní údaje: žádný účet, žádná analytika, žádné sledování, žádný přístup k síti.",
-    "intro": "Schnellbild je prohlížeč obrázků a videí pro macOS. Správcem ve smyslu GDPR je HAUS HOPPE - ITS, Johannes Hoppe; úplnou adresu najdete v <a href=\"https://haushoppe-its.de/impressum/\">právních informacích</a>. Tyto zásady se vztahují na aplikaci, staženou z GitHubu i zakoupenou v Mac App Storu (obojí je stejná aplikace), a na tento web.",
+    "description": "Schnellbild neshromažďuje žádné osobní údaje: žádný účet, žádná analytika, žádné sledování. K internetu se připojí jen kvůli vyhledání aktualizací, které sami spustíte.",
+    "intro": "Schnellbild je prohlížeč obrázků a videí pro macOS. Správcem ve smyslu GDPR je HAUS HOPPE - ITS, Johannes Hoppe; úplnou adresu najdete v <a href=\"https://haushoppe-its.de/impressum/\">právních informacích</a>. Tyto zásady se vztahují na aplikaci, staženou z GitHubu i zakoupenou v Mac App Storu (stejná aplikace, jen verze z GitHubu má vyhledávání aktualizací), a na tento web.",
     "appTitle": "Aplikace",
-    "appText": "<p><strong>Schnellbild neshromažďuje žádné osobní údaje.</strong> Nemá účet, analytiku, reklamu ani sledování a nepřipojuje se k internetu: App Sandbox, ve kterém běží, mu vůbec neumožňuje přístup k síti.</p><p>Na vašem Macu, a pouze tam, zůstává:</p>",
+    "appText": "<p><strong>Schnellbild neshromažďuje žádné osobní údaje.</strong> Nemá účet, analytiku, reklamu ani sledování. Samotná aplikace nemá přístup k síti: App Sandbox, ve kterém běží, jí ho nedává. Verze z Mac App Storu se k internetu nikdy nepřipojuje. Verze z GitHubu se připojuje jen kvůli jediné věci: když zvolíte „Vyhledat aktualizace“, malý samostatný proces se zeptá GitHubu na verzi nejnovějšího vydání a nic jiného neodešle. GitHub vidí vaši IP adresu a požadavek, jako každý web. Pokud zvolíte stažení, otevře se ve vašem prohlížeči.</p><p>Na vašem Macu, a pouze tam, zůstává:</p>",
     "stays": [
       "<strong>Nastavení</strong> (poslední složka, řazení, záložky, hlasitost …) ve vlastních předvolbách aplikace.",
       "<strong>Přístup ke složkám:</strong> složky, které jste Schnellbildu otevřeli, jako záložky macOS, aby je mohl po restartu znovu zobrazit. Nastavení → {folderAccess} je zapomene.",

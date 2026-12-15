@@ -45,7 +45,7 @@
   "ctaText": "Gratuite, sans compte, toutes les fonctions incluses.",
   "keywords": "alternative à {name}, {name} mac, {name} pour mac, alternative {name} mac, {name} gratuit mac, équivalent {name} mac, {name} ou Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild est une app Mac gratuite pour les images et vidéos de vos dossiers : ouvrez un dossier, les vignettes sont là, une touche affiche une image en grand. Elle lit MKV, AVI et WebM, ouvre les archives ZIP et RAR comme des dossiers et fonctionne sans compte et sans accès réseau.",
+  "introWhat": "Schnellbild est une app Mac gratuite pour les images et vidéos de vos dossiers : ouvrez un dossier, les vignettes sont là, une touche affiche une image en grand. Elle lit MKV, AVI et WebM, ouvre les archives ZIP et RAR comme des dossiers et fonctionne sans compte, sans jamais aller en ligne d’elle-même.",
   "whyTitle": "Schnellbild à la place de {name} ?",
   "kindImage": "Schnellbild ouvre un dossier tout de suite, sans import, et vous feuilletez ses images avec les flèches : HEIC, RAW, PSD, GIF animés et PDF compris, avec les vidéos du dossier dans la même grille.",
   "kindVideo": "Schnellbild n’est pas un lecteur multimédia complet. Il montre les vidéos d’un dossier en vignettes à côté des photos, lit MKV, AVI et WebM, et les flèches avancent d’un dixième de la vidéo.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Lit des flux et adresses Internet",
-   "why": "Ne va jamais en ligne, par principe."
+   "why": "Ne va jamais en ligne d’elle-même, par principe."
   },
   "online_subtitles": {
    "label": "Télécharge des sous-titres sur Internet",
-   "why": "Ne va jamais en ligne, par principe."
+   "why": "Ne va jamais en ligne d’elle-même, par principe."
   },
   "video_filters_enhance": {
    "label": "Réglages vidéo (luminosité, contraste…)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Synchro cloud, partage en ligne",
-   "why": "Ne va jamais en ligne, par principe."
+   "why": "Ne va jamais en ligne d’elle-même, par principe."
   },
   "keyboard_first": {
    "label": "Tout au clavier",
@@ -337,8 +337,8 @@
    "how": "L’app et ses extensions y tournent."
   },
   "no_network": {
-   "label": "Ne va jamais en ligne",
-   "how": "Aucun accès réseau."
+   "label": "Ne va jamais en ligne d’elle-même",
+   "how": "Aucun accès réseau ; seule la recherche de mises à jour de la version GitHub va en ligne, quand vous la lancez."
   },
   "notarized_attested": {
    "label": "Notarisée, compilée depuis le code public, preuve à l’appui",

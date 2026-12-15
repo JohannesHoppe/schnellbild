@@ -45,7 +45,7 @@
   "ctaText": "Ücretsiz, hesapsız, tüm özellikler dahil.",
   "keywords": "{name} alternatifi, {name} mac, {name} mac için, mac için {name}, {name} mac alternatifi, ücretsiz {name} alternatifi, {name} mac indir, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild, klasörlerinizdeki resimler ve videolar için ücretsiz bir Mac uygulamasıdır: bir klasör açın, küçük resimler hemen orada, bir tuş bir resmi büyük gösterir. MKV, AVI ve WebM oynatır, ZIP ve RAR arşivlerini klasör gibi açar, hesap ve ağ erişimi olmadan çalışır.",
+  "introWhat": "Schnellbild, klasörlerinizdeki resimler ve videolar için ücretsiz bir Mac uygulamasıdır: bir klasör açın, küçük resimler hemen orada, bir tuş bir resmi büyük gösterir. MKV, AVI ve WebM oynatır, ZIP ve RAR arşivlerini klasör gibi açar, hesap olmadan çalışır ve kendiliğinden asla internete çıkmaz.",
   "whyTitle": "{name} yerine Schnellbild mi?",
   "kindImage": "Schnellbild bir klasörü hemen, içe aktarmadan açar; resimler arasında ok tuşlarıyla gezinirsiniz: HEIC, RAW, PSD, hareketli GIF ve PDF dahil, klasördeki videolar da aynı ızgarada.",
   "kindVideo": "Schnellbild tam bir medya oynatıcı değildir. Bir klasörün videolarını fotoğrafların yanında küçük resim olarak gösterir, MKV, AVI ve WebM oynatır, ok tuşları videoda onda bir atlar.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "İnternetten yayın ve adres oynatır",
-   "why": "İlke olarak asla internete çıkmaz."
+   "why": "İlke olarak kendiliğinden asla internete çıkmaz."
   },
   "online_subtitles": {
    "label": "İnternetten altyazı indirir",
-   "why": "İlke olarak asla internete çıkmaz."
+   "why": "İlke olarak kendiliğinden asla internete çıkmaz."
   },
   "video_filters_enhance": {
    "label": "Video ayarları (parlaklık, kontrast …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Bulut eşzamanlama, çevrimiçi paylaşım",
-   "why": "İlke olarak asla internete çıkmaz."
+   "why": "İlke olarak kendiliğinden asla internete çıkmaz."
   },
   "keyboard_first": {
    "label": "Her şey klavyeyle",
@@ -337,8 +337,8 @@
    "how": "Uygulama ve uzantıları onun içinde çalışır."
   },
   "no_network": {
-   "label": "Asla internete çıkmaz",
-   "how": "Hiçbir ağ erişimi yok."
+   "label": "Kendiliğinden asla internete çıkmaz",
+   "how": "Ağ erişimi yok; yalnızca GitHub sürümünün güncelleme denetimi, siz başlattığınızda internete çıkar."
   },
   "notarized_attested": {
    "label": "Onaylı (notarized), herkese açık kaynaktan derlendiği kanıtlanabilir",

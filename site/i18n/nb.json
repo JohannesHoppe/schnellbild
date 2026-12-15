@@ -85,7 +85,7 @@
       "Avkortede eller skadede filer vises så langt de rekker, og appen sier fra; det som ikke kan vises i det hele tatt, får en plassholder, og appen fortsetter å kjøre."
     ]
   ],
-  "offlineBadge": "Ingen tilkobling til internett",
+  "offlineBadge": "Aldri på nett av seg selv",
   "featuresTitle": "Hva den gjør",
   "demoLabel": "Video: et bilde åpnet fra rutenettet, turens bilder på kartet og globusen, deretter turen spilt av",
   "featuresMore": "Og mange flere funksjoner: alle detaljer på GitHub",
@@ -160,7 +160,7 @@
   "safe": [
     [
       "I Apples App Sandbox.",
-      "Ingen nettverkstilgang i det hele tatt, starter ingen programmer av seg selv, ser bare mappene du åpner for den, pluss Bilder. Det er macOS som håndhever dette, så vi kunne ikke jukset selv om vi ville: appen kommer rett og slett ikke ut på internett."
+      "Ingen nettverkstilgang i det hele tatt, starter ingen programmer av seg selv, ser bare mappene du åpner for den, pluss Bilder. Det er macOS som håndhever dette, så vi kunne ikke jukset selv om vi ville: appen kommer rett og slett ikke ut på internett. Bare oppdateringssøket i versjonen fra GitHub går på nett, i en egen liten prosess som ikke leser noen filer, og bare når du starter det."
     ],
     [
       "Leser bare.",
@@ -256,10 +256,10 @@
   },
   "privacy": {
     "title": "Personvernerklæring",
-    "description": "Schnellbild samler ikke inn personopplysninger: ingen konto, ingen analyse, ingen sporing, ingen nettverkstilgang.",
-    "intro": "Schnellbild er en bildefremviser og videospiller for macOS. Behandlingsansvarlig etter personvernforordningen (GDPR) er HAUS HOPPE - ITS, Johannes Hoppe; den fullstendige adressen står i den <a href=\"https://haushoppe-its.de/impressum/\">juridiske informasjonen</a>. Denne erklæringen gjelder appen, både når den lastes ned fra GitHub og når den kjøpes i Mac App Store (begge er den samme appen), og dette nettstedet.",
+    "description": "Schnellbild samler ikke inn personopplysninger: ingen konto, ingen analyse, ingen sporing. Den går bare på nett for oppdateringssøket du starter selv.",
+    "intro": "Schnellbild er en bildefremviser og videospiller for macOS. Behandlingsansvarlig etter personvernforordningen (GDPR) er HAUS HOPPE - ITS, Johannes Hoppe; den fullstendige adressen står i den <a href=\"https://haushoppe-its.de/impressum/\">juridiske informasjonen</a>. Denne erklæringen gjelder appen, både når den lastes ned fra GitHub og når den kjøpes i Mac App Store (den samme appen, bare versjonen fra GitHub har oppdateringssøk), og dette nettstedet.",
     "appTitle": "Appen",
-    "appText": "<p><strong>Schnellbild samler ikke inn personopplysninger.</strong> Den har ingen konto, ingen analyse, ingen reklame og ingen sporing, og den kobler seg ikke til internett: App Sandbox, som den kjører i, gir den ingen nettverkstilgang i det hele tatt.</p><p>Dette blir på Macen din, og bare der:</p>",
+    "appText": "<p><strong>Schnellbild samler ikke inn personopplysninger.</strong> Den har ingen konto, ingen analyse, ingen reklame og ingen sporing. Selve appen har ingen nettverkstilgang: App Sandbox, som den kjører i, gir den ingen. Versjonen fra Mac App Store går aldri på nett. Versjonen fra GitHub går på nett for bare én ting: Når du velger «Se etter oppdateringer», spør en egen liten prosess GitHub om versjonen av den nyeste utgivelsen og sender ingenting annet. GitHub ser IP-adressen din og forespørselen, som ethvert nettsted gjør. Velger du å laste ned, åpnes nedlastingen i nettleseren din.</p><p>Dette blir på Macen din, og bare der:</p>",
     "stays": [
       "<strong>Innstillinger</strong> (den siste mappen, sorteringsrekkefølge, bokmerker, volum …) i appens egne innstillinger.",
       "<strong>Mappetilgang:</strong> mappene du har åpnet for Schnellbild, som macOS-bokmerker, slik at den kan vise dem igjen etter en omstart. Innstillinger → {folderAccess} glemmer dem.",

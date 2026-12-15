@@ -85,7 +85,7 @@
       "Yarım kalmış veya bozuk dosyalar gidebildiği yere kadar gösterilir ve uygulama bunu belirtir; hiç gösterilemeyen bir yer tutucu alır, uygulama çalışmaya devam eder."
     ]
   ],
-  "offlineBadge": "İnternete sıfır bağlantı",
+  "offlineBadge": "Kendiliğinden asla internete çıkmaz",
   "featuresTitle": "Neler yapabiliyor",
   "demoLabel": "Video: ızgaradan açılan bir fotoğraf, gezinin fotoğrafları haritada ve kürede, ardından gezi oynatılıyor",
   "featuresMore": "Ve çok daha fazla özellik: tüm ayrıntılar GitHub'da",
@@ -160,7 +160,7 @@
   "safe": [
     [
       "Apple’ın App Sandbox’ında.",
-      "Hiçbir ağ erişimi yok, kendiliğinden hiçbir program başlatmaz, yalnızca ona açtığınız klasörleri ve Resimler klasörünü görür. Bunu macOS zorunlu kılar, yani istesek bile hile yapamayız: uygulama internete basitçe erişemez."
+      "Hiçbir ağ erişimi yok, kendiliğinden hiçbir program başlatmaz, yalnızca ona açtığınız klasörleri ve Resimler klasörünü görür. Bunu macOS zorunlu kılar, yani istesek bile hile yapamayız: uygulama internete basitçe erişemez. Yalnızca GitHub sürümünün güncelleme denetimi internete çıkar; bunu hiçbir dosya okumayan ayrı küçük bir süreçte ve yalnızca siz başlattığınızda yapar."
     ],
     [
       "Yalnızca okuma.",
@@ -256,10 +256,10 @@
   },
   "privacy": {
     "title": "Gizlilik politikası",
-    "description": "Schnellbild hiçbir kişisel veri toplamaz: hesap yok, analiz yok, izleme yok, ağ erişimi yok.",
-    "intro": "Schnellbild, macOS için bir görüntü ve video görüntüleyicidir. GDPR kapsamında veri sorumlusu HAUS HOPPE - ITS, Johannes Hoppe’dir; tam adres <a href=\"https://haushoppe-its.de/impressum/\">künyede</a> yer alır. Bu politika, GitHub’dan indirilen ve Mac App Store’dan satın alınan uygulamayı (ikisi de aynı uygulamadır) ve bu web sitesini kapsar.",
+    "description": "Schnellbild hiçbir kişisel veri toplamaz: hesap yok, analiz yok, izleme yok. Yalnızca sizin başlattığınız güncelleme denetimi için internete çıkar.",
+    "intro": "Schnellbild, macOS için bir görüntü ve video görüntüleyicidir. GDPR kapsamında veri sorumlusu HAUS HOPPE - ITS, Johannes Hoppe’dir; tam adres <a href=\"https://haushoppe-its.de/impressum/\">künyede</a> yer alır. Bu politika, GitHub’dan indirilen ve Mac App Store’dan satın alınan uygulamayı (ikisi de aynı uygulamadır, yalnızca GitHub sürümünde güncelleme denetimi vardır) ve bu web sitesini kapsar.",
     "appTitle": "Uygulama",
-    "appText": "<p><strong>Schnellbild hiçbir kişisel veri toplamaz.</strong> Hesap, analiz, reklam veya izleme içermez ve internete bağlanmaz: İçinde çalıştığı App Sandbox ona hiçbir ağ erişimi vermez.</p><p>Mac’inizde, yalnızca orada kalanlar:</p>",
+    "appText": "<p><strong>Schnellbild hiçbir kişisel veri toplamaz.</strong> Hesap, analiz, reklam veya izleme içermez. Uygulamanın kendisinin ağ erişimi yoktur: İçinde çalıştığı App Sandbox ona bunu vermez. Mac App Store sürümü asla internete çıkmaz. GitHub sürümü yalnızca tek bir iş için internete çıkar: “Güncellemeleri Denetle”yi seçtiğinizde ayrı küçük bir süreç GitHub’a en son yayının sürümünü sorar ve başka hiçbir şey göndermez. GitHub, her web sitesi gibi IP adresinizi ve isteği görür. İndirmeyi seçerseniz indirme tarayıcınızda açılır.</p><p>Mac’inizde, yalnızca orada kalanlar:</p>",
     "stays": [
       "<strong>Ayarlar</strong> (son klasör, sıralama düzeni, yer işaretleri, ses düzeyi …) uygulamanın kendi tercihlerinde.",
       "<strong>Klasör erişimi:</strong> Schnellbild’e açtığınız klasörler, yeniden başlatmadan sonra onları tekrar gösterebilmesi için macOS yer işaretleri olarak. Ayarlar → {folderAccess} bunları unutur.",

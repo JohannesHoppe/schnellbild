@@ -4,7 +4,9 @@
 <dict>
     <!-- The app, in the DMG and in the Mac App Store (Scripts/sign_app.sh;
          the App ID and team only with an App Store profile).
-         App Sandbox: no network; folders the user chooses or drops
+         App Sandbox: no network (the DMG build's Check for Updates asks its
+         XPC service, SchnellbildUpdates.entitlements, the only part that
+         may go online, and only when the user chooses it); folders the user chooses or drops
          (read and write: rename, trash, move), kept across launches as
          security-scoped bookmarks (FolderAccess); the Pictures folder
          without asking, where the first launch starts. No other standard

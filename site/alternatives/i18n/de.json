@@ -45,7 +45,7 @@
   "ctaText": "Kostenlos, ohne Konto, alle Funktionen inklusive.",
   "keywords": "{name} Mac, {name} für Mac, {name} Alternative, {name} Alternative Mac, {name} Mac kostenlos, kostenlose {name} Alternative, {name} vs Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild ist eine kostenlose Mac-App für die Bilder und Videos in deinen Ordnern: Ordner öffnen, und die Vorschaubilder sind da, eine Taste zeigt ein Bild groß. Es spielt MKV, AVI und WebM, öffnet ZIP- und RAR-Archive wie Ordner und kommt ohne Konto und ohne Netzwerkzugriff aus.",
+  "introWhat": "Schnellbild ist eine kostenlose Mac-App für die Bilder und Videos in deinen Ordnern: Ordner öffnen, und die Vorschaubilder sind da, eine Taste zeigt ein Bild groß. Es spielt MKV, AVI und WebM, öffnet ZIP- und RAR-Archive wie Ordner und kommt ohne Konto aus und geht nie von selbst online.",
   "whyTitle": "Schnellbild statt {name}?",
   "kindImage": "Schnellbild öffnet einen Ordner sofort, ohne Import, und du blätterst mit den Pfeiltasten durch seine Bilder: HEIC, RAW, PSD, animierte GIFs und PDF inklusive, die Videos des Ordners im selben Raster.",
   "kindVideo": "Schnellbild ist kein vollwertiger Mediaplayer. Es zeigt die Videos eines Ordners als Vorschaubilder neben den Fotos, spielt MKV, AVI und WebM, und die Pfeiltasten springen ein Zehntel durchs Video.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Spielt Streams und Adressen aus dem Internet",
-   "why": "Geht nie online, aus Prinzip."
+   "why": "Geht nie von selbst online, aus Prinzip."
   },
   "online_subtitles": {
    "label": "Lädt Untertitel aus dem Internet",
-   "why": "Geht nie online, aus Prinzip."
+   "why": "Geht nie von selbst online, aus Prinzip."
   },
   "video_filters_enhance": {
    "label": "Videoanpassungen (Helligkeit, Kontrast …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Cloud-Abgleich, online teilen",
-   "why": "Geht nie online, aus Prinzip."
+   "why": "Geht nie von selbst online, aus Prinzip."
   },
   "keyboard_first": {
    "label": "Alles per Tastatur",
@@ -337,8 +337,8 @@
    "how": "Die App und ihre Erweiterungen laufen darin."
   },
   "no_network": {
-   "label": "Geht nie online",
-   "how": "Überhaupt kein Netzwerkzugriff."
+   "label": "Geht nie von selbst online",
+   "how": "Kein Netzwerkzugriff; nur die Update-Suche der Version von GitHub geht online, wenn du sie startest."
   },
   "notarized_attested": {
    "label": "Notarisiert, nachweisbar aus öffentlichem Quelltext gebaut",

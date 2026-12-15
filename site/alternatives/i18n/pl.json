@@ -45,7 +45,7 @@
   "ctaText": "Za darmo, bez konta, ze wszystkimi funkcjami.",
   "keywords": "{name} mac, {name} na maca, {name} dla mac, alternatywa dla {name}, {name} alternatywa mac, darmowa alternatywa dla {name}, {name} czy Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild to darmowa aplikacja na Maca do obrazów i filmów w Twoich folderach: otwierasz folder i miniatury już są, jeden klawisz pokazuje obraz w dużym rozmiarze. Odtwarza MKV, AVI i WebM, otwiera archiwa ZIP i RAR jak foldery i działa bez konta i bez dostępu do sieci.",
+  "introWhat": "Schnellbild to darmowa aplikacja na Maca do obrazów i filmów w Twoich folderach: otwierasz folder i miniatury już są, jeden klawisz pokazuje obraz w dużym rozmiarze. Odtwarza MKV, AVI i WebM, otwiera archiwa ZIP i RAR jak foldery i działa bez konta, nigdy sama nie łącząc się z internetem.",
   "whyTitle": "Schnellbild zamiast {name}?",
   "kindImage": "Schnellbild od razu otwiera folder, bez importu, a obrazy przeglądasz strzałkami: HEIC, RAW, PSD, animowane GIF-y i PDF, a filmy z folderu w tej samej siatce.",
   "kindVideo": "Schnellbild nie jest pełnym odtwarzaczem multimediów. Pokazuje filmy z folderu jako miniatury obok zdjęć, odtwarza MKV, AVI i WebM, a strzałki przeskakują o jedną dziesiątą filmu.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Odtwarza strumienie i adresy z internetu",
-   "why": "Nigdy nie łączy się z siecią, z zasady."
+   "why": "Z zasady sam nigdy nie łączy się z siecią."
   },
   "online_subtitles": {
    "label": "Pobiera napisy z internetu",
-   "why": "Nigdy nie łączy się z siecią, z zasady."
+   "why": "Z zasady sam nigdy nie łączy się z siecią."
   },
   "video_filters_enhance": {
    "label": "Korekta obrazu wideo (jasność, kontrast …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Synchronizacja z chmurą, udostępnianie online",
-   "why": "Nigdy nie łączy się z siecią, z zasady."
+   "why": "Z zasady sam nigdy nie łączy się z siecią."
   },
   "keyboard_first": {
    "label": "Wszystko z klawiatury",
@@ -337,8 +337,8 @@
    "how": "Aplikacja i jej rozszerzenia działają w nim."
   },
   "no_network": {
-   "label": "Nigdy nie łączy się z siecią",
-   "how": "Zero dostępu do sieci."
+   "label": "Sam nigdy nie łączy się z siecią",
+   "how": "Brak dostępu do sieci; z siecią łączy się tylko sprawdzanie uaktualnień w wersji z GitHuba, gdy je uruchomisz."
   },
   "notarized_attested": {
    "label": "Notaryzowany, w sposób sprawdzalny zbudowany z publicznego kodu",

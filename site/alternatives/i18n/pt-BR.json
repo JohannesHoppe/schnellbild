@@ -45,7 +45,7 @@
   "ctaText": "Grátis, sem conta, com todos os recursos.",
   "keywords": "{name} para Mac, {name} Mac, alternativa ao {name}, alternativa ao {name} para Mac, {name} grátis para Mac, alternativa gratuita ao {name}, {name} ou Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "O Schnellbild é um app gratuito para Mac para as imagens e vídeos das suas pastas: abra uma pasta e as miniaturas já estão lá, uma tecla mostra uma imagem grande. Ele reproduz MKV, AVI e WebM, abre arquivos ZIP e RAR como pastas e funciona sem conta e sem acesso à rede.",
+  "introWhat": "O Schnellbild é um app gratuito para Mac para as imagens e vídeos das suas pastas: abra uma pasta e as miniaturas já estão lá, uma tecla mostra uma imagem grande. Ele reproduz MKV, AVI e WebM, abre arquivos ZIP e RAR como pastas e funciona sem conta e nunca se conecta à internet por conta própria.",
   "whyTitle": "Schnellbild no lugar do {name}?",
   "kindImage": "O Schnellbild abre uma pasta na hora, sem importar nada, e você passa as imagens com as setas: HEIC, RAW, PSD, GIFs animados e PDF incluídos, com os vídeos da pasta na mesma grade.",
   "kindVideo": "O Schnellbild não é um player completo. Ele mostra os vídeos de uma pasta como miniaturas ao lado das fotos, reproduz MKV, AVI e WebM, e as setas pulam um décimo do vídeo.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Reproduz streams e endereços da internet",
-   "why": "Nunca se conecta à internet, por princípio."
+   "why": "Nunca se conecta à internet por conta própria, por princípio."
   },
   "online_subtitles": {
    "label": "Baixa legendas da internet",
-   "why": "Nunca se conecta à internet, por princípio."
+   "why": "Nunca se conecta à internet por conta própria, por princípio."
   },
   "video_filters_enhance": {
    "label": "Ajustes de vídeo (brilho, contraste …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Sincronização na nuvem, compartilhamento online",
-   "why": "Nunca se conecta à internet, por princípio."
+   "why": "Nunca se conecta à internet por conta própria, por princípio."
   },
   "keyboard_first": {
    "label": "Tudo pelo teclado",
@@ -337,8 +337,8 @@
    "how": "O app e suas extensões rodam nela."
   },
   "no_network": {
-   "label": "Nunca se conecta à internet",
-   "how": "Nenhum acesso à rede."
+   "label": "Nunca se conecta à internet por conta própria",
+   "how": "Nenhum acesso à rede; só a busca por atualizações da versão do GitHub se conecta, quando você a inicia."
   },
   "notarized_attested": {
    "label": "Notarizado, compilado de forma comprovável a partir do código público",

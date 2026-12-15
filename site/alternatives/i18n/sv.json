@@ -45,7 +45,7 @@
   "ctaText": "Gratis, inget konto, alla funktioner ingår.",
   "keywords": "{name} mac, {name} för mac, {name}-alternativ, {name} alternativ mac, gratis {name}-alternativ, {name} macOS, {name} vs Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild är en gratis Mac-app för bilderna och videorna i dina mappar: öppna en mapp och miniatyrerna finns där, en tangent visar en bild stort. Den spelar MKV, AVI och WebM, öppnar ZIP- och RAR-arkiv som mappar och fungerar utan konto och utan nätverksåtkomst.",
+  "introWhat": "Schnellbild är en gratis Mac-app för bilderna och videorna i dina mappar: öppna en mapp och miniatyrerna finns där, en tangent visar en bild stort. Den spelar MKV, AVI och WebM, öppnar ZIP- och RAR-arkiv som mappar och fungerar utan konto och går aldrig ut på nätet av sig själv.",
   "whyTitle": "Schnellbild i stället för {name}?",
   "kindImage": "Schnellbild öppnar en mapp direkt, utan import, och du bläddrar bland bilderna med piltangenterna: HEIC, RAW, PSD, animerade GIF och PDF inräknade, med mappens videor i samma rutnät.",
   "kindVideo": "Schnellbild är ingen fullständig mediaspelare. Den visar en mapps videor som miniatyrer bredvid fotona, spelar MKV, AVI och WebM, och piltangenterna hoppar en tiondel i videon.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Spelar strömmar och adresser från internet",
-   "why": "Går aldrig ut på nätet, av princip."
+   "why": "Går aldrig ut på nätet av sig själv, av princip."
   },
   "online_subtitles": {
    "label": "Hämtar undertexter från internet",
-   "why": "Går aldrig ut på nätet, av princip."
+   "why": "Går aldrig ut på nätet av sig själv, av princip."
   },
   "video_filters_enhance": {
    "label": "Videojusteringar (ljusstyrka, kontrast …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Molnsynkronisering, dela på nätet",
-   "why": "Går aldrig ut på nätet, av princip."
+   "why": "Går aldrig ut på nätet av sig själv, av princip."
   },
   "keyboard_first": {
    "label": "Allt med tangentbordet",
@@ -337,8 +337,8 @@
    "how": "Appen och dess tillägg körs i den."
   },
   "no_network": {
-   "label": "Går aldrig ut på nätet",
-   "how": "Ingen nätverksåtkomst alls."
+   "label": "Går aldrig ut på nätet av sig själv",
+   "how": "Ingen nätverksåtkomst; bara uppdateringssökningen i versionen från GitHub går ut på nätet, när du startar den."
   },
   "notarized_attested": {
    "label": "Notariserad, bevisligen byggd från öppen källkod",

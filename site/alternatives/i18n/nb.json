@@ -45,7 +45,7 @@
   "ctaText": "Gratis, ingen konto, alle funksjoner inkludert.",
   "keywords": "{name} alternativ, {name} mac, {name} for mac, alternativ til {name} mac, gratis {name}-alternativ, {name} vs Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild er en gratis Mac-app for bildene og videoene i mappene dine: åpne en mappe, og miniatyrene er der, én tast viser et bilde stort. Den spiller av MKV, AVI og WebM, åpner ZIP- og RAR-arkiver som mapper og virker uten konto og uten nettverkstilgang.",
+  "introWhat": "Schnellbild er en gratis Mac-app for bildene og videoene i mappene dine: åpne en mappe, og miniatyrene er der, én tast viser et bilde stort. Den spiller av MKV, AVI og WebM, åpner ZIP- og RAR-arkiver som mapper og virker uten konto og går aldri på nett av seg selv.",
   "whyTitle": "Schnellbild i stedet for {name}?",
   "kindImage": "Schnellbild åpner en mappe med en gang, uten import, og du blar i bildene med piltastene: HEIC, RAW, PSD, animerte GIF-er og PDF inkludert, med mappens videoer i samme rutenett.",
   "kindVideo": "Schnellbild er ikke en full mediespiller. Den viser videoene i en mappe som miniatyrer ved siden av bildene, spiller av MKV, AVI og WebM, og piltastene hopper en tidel i videoen.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Spiller av strømmer og adresser fra internett",
-   "why": "Går aldri på nettet, av prinsipp."
+   "why": "Går aldri på nettet av seg selv, av prinsipp."
   },
   "online_subtitles": {
    "label": "Laster ned undertekster fra internett",
-   "why": "Går aldri på nettet, av prinsipp."
+   "why": "Går aldri på nettet av seg selv, av prinsipp."
   },
   "video_filters_enhance": {
    "label": "Videojusteringer (lysstyrke, kontrast …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Skysynkronisering, deling på nett",
-   "why": "Går aldri på nettet, av prinsipp."
+   "why": "Går aldri på nettet av seg selv, av prinsipp."
   },
   "keyboard_first": {
    "label": "Alt med tastaturet",
@@ -337,8 +337,8 @@
    "how": "Appen og utvidelsene dens kjører i den."
   },
   "no_network": {
-   "label": "Går aldri på nettet",
-   "how": "Ingen nettverkstilgang i det hele tatt."
+   "label": "Går aldri på nettet av seg selv",
+   "how": "Ingen nettverkstilgang; bare oppdateringssøket i versjonen fra GitHub går på nett, når du starter det."
   },
   "notarized_attested": {
    "label": "Notarisert, bevislig bygget fra åpen kildekode",

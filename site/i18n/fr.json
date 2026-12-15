@@ -85,7 +85,7 @@
       "Fichiers tronqués ou endommagés : affichés aussi loin qu’ils vont, et signalés ; ce qui ne s’affiche pas du tout prend un espace réservé, et l’app tient bon."
     ]
   ],
-  "offlineBadge": "Aucune connexion à Internet",
+  "offlineBadge": "Jamais en ligne d’elle-même",
   "featuresTitle": "Ce qu’elle fait",
   "demoLabel": "Vidéo : une photo ouverte depuis la grille, les photos du voyage sur la carte et le globe, puis le voyage lu",
   "featuresMore": "Et bien d’autres fonctions : tous les détails sur GitHub",
@@ -160,7 +160,7 @@
   "safe": [
     [
       "Dans l’App Sandbox d’Apple.",
-      "Aucun accès réseau, aucun programme lancé de sa propre initiative, accès aux seuls dossiers que vous lui ouvrez, plus Images. C’est macOS qui l’impose : même si nous le voulions, nous ne pourrions pas tricher. L’app ne peut tout simplement pas accéder à Internet."
+      "Aucun accès réseau, aucun programme lancé de sa propre initiative, accès aux seuls dossiers que vous lui ouvrez, plus Images. C’est macOS qui l’impose : même si nous le voulions, nous ne pourrions pas tricher. L’app ne peut tout simplement pas accéder à Internet. Seule la recherche de mises à jour de la version GitHub va en ligne, dans un petit processus à part qui ne lit aucun fichier, et uniquement quand vous la lancez."
     ],
     [
       "En lecture seule.",
@@ -256,10 +256,10 @@
   },
   "privacy": {
     "title": "Politique de confidentialité",
-    "description": "Schnellbild ne collecte aucune donnée personnelle : ni compte, ni mesure d’audience, ni pistage, ni accès réseau.",
-    "intro": "Schnellbild est une visionneuse d’images et de vidéos pour macOS. Le responsable du traitement au sens du RGPD est HAUS HOPPE - ITS, Johannes Hoppe ; l’adresse complète figure dans les <a href=\"https://haushoppe-its.de/impressum/\">mentions légales</a>. La présente politique couvre l’app, qu’elle soit téléchargée depuis GitHub ou achetée sur le Mac App Store (il s’agit de la même app), ainsi que ce site web.",
+    "description": "Schnellbild ne collecte aucune donnée personnelle : ni compte, ni mesure d’audience, ni pistage. Elle ne va en ligne que pour la recherche de mises à jour que vous lancez vous-même.",
+    "intro": "Schnellbild est une visionneuse d’images et de vidéos pour macOS. Le responsable du traitement au sens du RGPD est HAUS HOPPE - ITS, Johannes Hoppe ; l’adresse complète figure dans les <a href=\"https://haushoppe-its.de/impressum/\">mentions légales</a>. La présente politique couvre l’app, qu’elle soit téléchargée depuis GitHub ou achetée sur le Mac App Store (il s’agit de la même app, seule la version GitHub a une recherche de mises à jour), ainsi que ce site web.",
     "appTitle": "L’app",
-    "appText": "<p><strong>Schnellbild ne collecte aucune donnée personnelle.</strong> Elle n’a ni compte, ni mesure d’audience, ni publicité, ni pistage, et ne se connecte pas à Internet : l’App Sandbox dans laquelle elle s’exécute ne lui donne aucun accès réseau.</p><p>Ce qui reste sur votre Mac, et uniquement là :</p>",
+    "appText": "<p><strong>Schnellbild ne collecte aucune donnée personnelle.</strong> Elle n’a ni compte, ni mesure d’audience, ni publicité, ni pistage. L’app elle-même n’a aucun accès réseau : l’App Sandbox dans laquelle elle s’exécute ne lui en donne aucun. La version du Mac App Store ne va jamais en ligne. La version GitHub ne va en ligne que pour une seule chose : quand vous choisissez « Rechercher des mises à jour », un petit processus à part demande à GitHub la version de la dernière publication et n’envoie rien d’autre. GitHub voit votre adresse IP et la requête, comme tout site web. Si vous choisissez de télécharger, le téléchargement s’ouvre dans votre navigateur.</p><p>Ce qui reste sur votre Mac, et uniquement là :</p>",
     "stays": [
       "<strong>Réglages</strong> (dernier dossier, ordre de tri, signets, volume…) dans les préférences propres à l’app.",
       "<strong>Accès aux dossiers :</strong> les dossiers que vous avez ouverts à Schnellbild, sous forme de signets macOS, pour qu’elle puisse les afficher à nouveau après un redémarrage. Réglages → {folderAccess} les oublie.",

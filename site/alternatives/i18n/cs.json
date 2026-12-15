@@ -45,7 +45,7 @@
   "ctaText": "Zdarma, bez účtu, se všemi funkcemi.",
   "keywords": "alternativa k {name}, {name} mac, {name} pro mac, {name} mac zdarma, alternativa k {name} pro mac, bezplatná alternativa k {name}, {name} vs Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild je bezplatná aplikace pro Mac na obrázky a videa ve vašich složkách: otevřete složku a náhledy jsou hned tam, jedna klávesa ukáže obrázek velký. Přehraje MKV, AVI a WebM, otevře archivy ZIP a RAR jako složky a funguje bez účtu a bez přístupu k síti.",
+  "introWhat": "Schnellbild je bezplatná aplikace pro Mac na obrázky a videa ve vašich složkách: otevřete složku a náhledy jsou hned tam, jedna klávesa ukáže obrázek velký. Přehraje MKV, AVI a WebM, otevře archivy ZIP a RAR jako složky a funguje bez účtu a sama od sebe se k internetu nikdy nepřipojí.",
   "whyTitle": "Schnellbild místo programu {name}?",
   "kindImage": "Schnellbild otevře složku hned, bez importu, a obrázky listujete šipkami: HEIC, RAW, PSD, animované GIFy i PDF, s videi ze složky ve stejné mřížce.",
   "kindVideo": "Schnellbild není plnohodnotný přehrávač. Ukazuje videa ze složky jako náhledy vedle fotek, přehraje MKV, AVI a WebM a šipky přeskakují o desetinu videa.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Přehrává streamy a adresy z internetu",
-   "why": "Z principu se nikdy nepřipojuje k internetu."
+   "why": "Z principu se sám od sebe nikdy nepřipojuje k internetu."
   },
   "online_subtitles": {
    "label": "Stahuje titulky z internetu",
-   "why": "Z principu se nikdy nepřipojuje k internetu."
+   "why": "Z principu se sám od sebe nikdy nepřipojuje k internetu."
   },
   "video_filters_enhance": {
    "label": "Úpravy videa (jas, kontrast …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Synchronizace s cloudem, sdílení online",
-   "why": "Z principu se nikdy nepřipojuje k internetu."
+   "why": "Z principu se sám od sebe nikdy nepřipojuje k internetu."
   },
   "keyboard_first": {
    "label": "Vše z klávesnice",
@@ -337,8 +337,8 @@
    "how": "Aplikace i její rozšíření běží v něm."
   },
   "no_network": {
-   "label": "Nikdy se nepřipojuje k internetu",
-   "how": "Vůbec žádný přístup k síti."
+   "label": "Sám od sebe se nikdy nepřipojuje k internetu",
+   "how": "Žádný přístup k síti; k internetu se připojí jen vyhledávání aktualizací ve verzi z GitHubu, když ho spustíte."
   },
   "notarized_attested": {
    "label": "Notarizováno, prokazatelně sestaveno z veřejného kódu",

@@ -85,7 +85,7 @@
       "Kesken jääneet tai vioittuneet tiedostot näkyvät niin pitkälle kuin ne riittävät, ja ohjelma kertoo sen; mitä ei voi näyttää lainkaan, saa paikkamerkin, ja ohjelma toimii edelleen."
     ]
   ],
-  "offlineBadge": "Ei mitään yhteyttä internetiin",
+  "offlineBadge": "Ei koskaan verkossa omin päin",
   "featuresTitle": "Mitä se tekee",
   "demoLabel": "Video: kuva avataan ruudukosta, matkan kuvat kartalla ja maapallolla, sitten matka toistetaan",
   "featuresMore": "Ja paljon muita ominaisuuksia: kaikki yksityiskohdat GitHubissa",
@@ -160,7 +160,7 @@
   "safe": [
     [
       "Applen App Sandboxissa.",
-      "Ei lainkaan verkkoyhteyttä, ei käynnistä itse ohjelmia, näkee vain kansiot, jotka avaat sille, sekä Kuvat. Tämän valvoo macOS, joten emme voisi huijata, vaikka haluaisimme: sovellus ei yksinkertaisesti pääse internetiin."
+      "Ei lainkaan verkkoyhteyttä, ei käynnistä itse ohjelmia, näkee vain kansiot, jotka avaat sille, sekä Kuvat. Tämän valvoo macOS, joten emme voisi huijata, vaikka haluaisimme: sovellus ei yksinkertaisesti pääse internetiin. Vain GitHubista ladatun version päivitysten tarkistus käyttää verkkoa, omassa pienessä prosessissaan, joka ei lue tiedostoja, ja vain kun itse käynnistät sen."
     ],
     [
       "Vain lukeminen.",
@@ -256,10 +256,10 @@
   },
   "privacy": {
     "title": "Tietosuojaseloste",
-    "description": "Schnellbild ei kerää henkilötietoja: ei tiliä, ei analytiikkaa, ei seurantaa, ei verkkoyhteyttä.",
-    "intro": "Schnellbild on kuvankatselin ja videosoitin macOS:lle. Tietosuoja-asetuksen (GDPR) mukainen rekisterinpitäjä on HAUS HOPPE - ITS, Johannes Hoppe; täydellinen osoite löytyy <a href=\"https://haushoppe-its.de/impressum/\">oikeudellisista tiedoista</a>. Tämä seloste koskee ohjelmaa, sekä GitHubista ladattuna että Mac App Storesta ostettuna (molemmat ovat sama ohjelma), sekä tätä verkkosivustoa.",
+    "description": "Schnellbild ei kerää henkilötietoja: ei tiliä, ei analytiikkaa, ei seurantaa. Se käyttää verkkoa vain päivitysten tarkistukseen, jonka itse käynnistät.",
+    "intro": "Schnellbild on kuvankatselin ja videosoitin macOS:lle. Tietosuoja-asetuksen (GDPR) mukainen rekisterinpitäjä on HAUS HOPPE - ITS, Johannes Hoppe; täydellinen osoite löytyy <a href=\"https://haushoppe-its.de/impressum/\">oikeudellisista tiedoista</a>. Tämä seloste koskee ohjelmaa, sekä GitHubista ladattuna että Mac App Storesta ostettuna (sama ohjelma, vain GitHubista ladatussa versiossa on päivitysten tarkistus), sekä tätä verkkosivustoa.",
     "appTitle": "Ohjelma",
-    "appText": "<p><strong>Schnellbild ei kerää henkilötietoja.</strong> Siinä ei ole tiliä, analytiikkaa, mainontaa eikä seurantaa, eikä se ota yhteyttä internetiin: App Sandbox, jossa se toimii, ei anna sille lainkaan verkkoyhteyttä.</p><p>Nämä pysyvät Macillasi, eivätkä missään muualla:</p>",
+    "appText": "<p><strong>Schnellbild ei kerää henkilötietoja.</strong> Siinä ei ole tiliä, analytiikkaa, mainontaa eikä seurantaa. Sovelluksella itsellään ei ole verkkoyhteyttä: App Sandbox, jossa se toimii, ei anna sitä. Mac App Storen versio ei koskaan käytä verkkoa. GitHubista ladattu versio käyttää verkkoa vain yhteen asiaan: kun valitset ”Tarkista päivitykset”, oma pieni prosessi kysyy GitHubilta uusimman julkaisun version eikä lähetä mitään muuta. GitHub näkee IP-osoitteesi ja pyynnön, kuten mikä tahansa verkkosivusto. Jos valitset latauksen, se avautuu selaimessasi.</p><p>Nämä pysyvät Macillasi, eivätkä missään muualla:</p>",
     "stays": [
       "<strong>Asetukset</strong> (viimeisin kansio, lajittelujärjestys, kirjanmerkit, äänenvoimakkuus …) ohjelman omissa asetuksissa.",
       "<strong>Kansioiden käyttö:</strong> kansiot, jotka olet avannut Schnellbildille, macOS-kirjanmerkkeinä, jotta se voi näyttää ne uudelleen käynnistyksen jälkeen. Asetukset → {folderAccess} unohtaa ne.",

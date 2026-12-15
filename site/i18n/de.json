@@ -85,7 +85,7 @@
       "Unvollständige oder beschädigte Dateien zeigt sie, so weit es geht, und sagt es dazu; was sich gar nicht zeigen lässt, bekommt einen Platzhalter, und die App läuft weiter."
     ]
   ],
-  "offlineBadge": "Null Verbindung ins Internet",
+  "offlineBadge": "Nie von selbst online",
   "featuresTitle": "Was es kann",
   "demoLabel": "Video: ein Foto aus dem Raster geöffnet, die Fotos der Reise auf Karte und Globus, dann die Reise abgespielt",
   "featuresMore": "Und noch viel mehr Funktionen: alle Details auf GitHub",
@@ -160,7 +160,7 @@
   "safe": [
     [
       "In Apples App Sandbox.",
-      "Kein Netzwerk, startet von sich aus keine Programme, sieht nur die Ordner, die du freigibst, dazu Bilder. Das setzt macOS durch, wir könnten also nicht einmal schummeln, wenn wir wollten: Ins Internet kommt die App schlicht nicht."
+      "Kein Netzwerk, startet von sich aus keine Programme, sieht nur die Ordner, die du freigibst, dazu Bilder. Das setzt macOS durch, wir könnten also nicht einmal schummeln, wenn wir wollten: Ins Internet kommt die App schlicht nicht. Nur die Update-Suche der Version von GitHub geht online, in einem eigenen kleinen Prozess, der keine Dateien liest, und nur, wenn du sie startest."
     ],
     [
       "Nur lesen.",
@@ -256,10 +256,10 @@
   },
   "privacy": {
     "title": "Datenschutzerklärung",
-    "description": "Schnellbild erhebt keine personenbezogenen Daten: kein Konto, keine Analyse, kein Tracking, kein Netzwerkzugriff.",
-    "intro": "Schnellbild ist ein Bild- und Videobetrachter für macOS. Verantwortlich im Sinne der DSGVO ist HAUS HOPPE - ITS, Johannes Hoppe; die vollständige Anschrift steht im <a href=\"https://haushoppe-its.de/impressum/\">Impressum</a>. Diese Erklärung gilt für die App, ob von GitHub geladen oder im Mac App Store gekauft (beides ist dieselbe App), und für diese Website.",
+    "description": "Schnellbild erhebt keine personenbezogenen Daten: kein Konto, keine Analyse, kein Tracking. Online geht es nur für die Update-Suche, die du selbst startest.",
+    "intro": "Schnellbild ist ein Bild- und Videobetrachter für macOS. Verantwortlich im Sinne der DSGVO ist HAUS HOPPE - ITS, Johannes Hoppe; die vollständige Anschrift steht im <a href=\"https://haushoppe-its.de/impressum/\">Impressum</a>. Diese Erklärung gilt für die App, ob von GitHub geladen oder im Mac App Store gekauft (dieselbe App, nur die Version von GitHub hat eine Update-Suche), und für diese Website.",
     "appTitle": "Die App",
-    "appText": "<p><strong>Schnellbild erhebt keine personenbezogenen Daten.</strong> Es gibt kein Konto, keine Analyse, keine Werbung und kein Tracking, und die App verbindet sich nicht mit dem Internet: Die App Sandbox, in der sie läuft, gibt ihr keinerlei Netzwerkzugriff.</p><p>Was auf deinem Mac bleibt, und nur dort:</p>",
+    "appText": "<p><strong>Schnellbild erhebt keine personenbezogenen Daten.</strong> Es gibt kein Konto, keine Analyse, keine Werbung und kein Tracking. Die App selbst hat keinen Netzwerkzugriff: Die App Sandbox, in der sie läuft, gibt ihr keinen. Die Version aus dem Mac App Store geht nie online. Die Version von GitHub geht für genau eine Sache online: Wenn du „Nach Updates suchen“ wählst, fragt ein eigener kleiner Prozess GitHub nach der Version des neuesten Releases und sendet sonst nichts. GitHub sieht dabei deine IP-Adresse und die Anfrage, wie jede Website. Wählst du den Download, öffnet er sich in deinem Browser.</p><p>Was auf deinem Mac bleibt, und nur dort:</p>",
     "stays": [
       "<strong>Einstellungen</strong> (letzter Ordner, Sortierung, Lesezeichen, Lautstärke …) in den Einstellungen der App.",
       "<strong>Ordnerzugriff:</strong> die Ordner, die du für Schnellbild freigegeben hast, als Lesezeichen von macOS, damit die App sie nach einem Neustart wieder zeigen kann. Einstellungen → {folderAccess} vergisst sie.",

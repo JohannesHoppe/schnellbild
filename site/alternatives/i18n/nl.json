@@ -45,7 +45,7 @@
   "ctaText": "Gratis, geen account, alle functies inbegrepen.",
   "keywords": "{name} mac, {name} voor mac, {name} alternatief, {name} alternatief mac, gratis {name} alternatief, {name} downloaden mac, {name} vs Schnellbild, Schnellbild",
   "listSep": ", ",
-  "introWhat": "Schnellbild is een gratis Mac-app voor de afbeeldingen en video’s in je mappen: open een map en de miniaturen staan er, één toets toont een afbeelding groot. Het speelt MKV, AVI en WebM, opent ZIP- en RAR-archieven als mappen en werkt zonder account en zonder netwerktoegang.",
+  "introWhat": "Schnellbild is een gratis Mac-app voor de afbeeldingen en video’s in je mappen: open een map en de miniaturen staan er, één toets toont een afbeelding groot. Het speelt MKV, AVI en WebM, opent ZIP- en RAR-archieven als mappen en werkt zonder account en gaat nooit uit zichzelf online.",
   "whyTitle": "Schnellbild in plaats van {name}?",
   "kindImage": "Schnellbild opent een map meteen, zonder importeren, en je bladert met de pijltjestoetsen door de afbeeldingen: HEIC, RAW, PSD, geanimeerde GIF’s en PDF inbegrepen, met de video’s van de map in hetzelfde raster.",
   "kindVideo": "Schnellbild is geen volledige mediaspeler. Het toont de video’s van een map als miniaturen naast de foto’s, speelt MKV, AVI en WebM, en de pijltjestoetsen springen een tiende door de video.",
@@ -243,11 +243,11 @@
   },
   "streaming_urls": {
    "label": "Speelt streams en adressen van internet af",
-   "why": "Gaat nooit online, uit principe."
+   "why": "Gaat nooit uit zichzelf online, uit principe."
   },
   "online_subtitles": {
    "label": "Downloadt ondertitels van internet",
-   "why": "Gaat nooit online, uit principe."
+   "why": "Gaat nooit uit zichzelf online, uit principe."
   },
   "video_filters_enhance": {
    "label": "Videoaanpassingen (helderheid, contrast …)",
@@ -313,7 +313,7 @@
   },
   "cloud_sync": {
    "label": "Cloudsynchronisatie, online delen",
-   "why": "Gaat nooit online, uit principe."
+   "why": "Gaat nooit uit zichzelf online, uit principe."
   },
   "keyboard_first": {
    "label": "Alles met het toetsenbord",
@@ -337,8 +337,8 @@
    "how": "De app en zijn extensies draaien erin."
   },
   "no_network": {
-   "label": "Gaat nooit online",
-   "how": "Helemaal geen netwerktoegang."
+   "label": "Gaat nooit uit zichzelf online",
+   "how": "Geen netwerktoegang; alleen het zoeken naar updates in de versie van GitHub gaat online, als je het zelf start."
   },
   "notarized_attested": {
    "label": "Genotariseerd, aantoonbaar gebouwd uit openbare broncode",
