@@ -144,6 +144,36 @@ private struct Row {
     }
 }
 
+/// The help's search text. Esc with text in it clears it, ahead of the
+/// sheet (a local key monitor while the sheet shows): on macOS 26 a sheet
+/// closes on Esc from its text field before its cancel button sees the key
+/// (`GridUITests.testTheHelpsSearchFindsARow` on CI); macOS 15 gave it to
+/// the button.
+@MainActor
+final class HelpSearch: ObservableObject {
+    @Published var query = ""
+    private var monitor: Any?
+
+    func start() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 53 else { return event }
+            let inSheet = event.window?.sheetParent != nil
+            let cleared = MainActor.assumeIsolated { () -> Bool in
+                guard let self, inSheet, !self.query.isEmpty else { return false }
+                self.query = ""
+                return true
+            }
+            return cleared ? nil : event
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+}
+
 /// The keyboard-shortcut cheat sheet, shown via F1 or the "Schnellbild Help"
 /// menu item, and printed on one page (`printCheatSheet`, always every
 /// row). Its keys are the ones set in Settings → Keyboard. The search field
@@ -152,7 +182,7 @@ private struct Row {
 struct ShortcutsHelpView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var shortcuts = Shortcuts.shared
-    @State private var query = ""
+    @StateObject private var search = HelpSearch()
     @FocusState private var searchFocused: Bool
 
     /// The groups, with the keys as set.
@@ -303,14 +333,14 @@ struct ShortcutsHelpView: View {
                     .keyboardShortcut(.defaultAction)
                     .toolTip(String(localized: "Close the keyboard shortcuts"))
                 // Esc clears the search, then closes it
-                Button { if query.isEmpty { dismiss() } else { query = "" } } label: { EmptyView() }
+                Button { if search.query.isEmpty { dismiss() } else { search.query = "" } } label: { EmptyView() }
                     .keyboardShortcut(.cancelAction)
                     .frame(width: 0, height: 0)
                     .opacity(0)
                     .accessibilityHidden(true)
             }
             .padding()
-            TextField("Search actions or keys, such as “rename” or “⌘R”", text: $query)
+            TextField("Search actions or keys, such as “rename” or “⌘R”", text: $search.query)
                 .textFieldStyle(.roundedBorder)
                 .focused($searchFocused)
                 .toolTip(String(localized: "Finds actions by their names or by their keys"))
@@ -318,7 +348,7 @@ struct ShortcutsHelpView: View {
                 .padding(.horizontal)
                 .padding(.bottom, 12)
             Divider()
-            let groups = HelpGroup.filtered(Self.groups(shortcuts), by: query)
+            let groups = HelpGroup.filtered(Self.groups(shortcuts), by: search.query)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     if groups.isEmpty {
@@ -351,7 +381,11 @@ struct ShortcutsHelpView: View {
         }
         .frame(width: 600, height: 580)
         // The search has the keys at once: typing filters
-        .onAppear { DispatchQueue.main.async { searchFocused = true } }
+        .onAppear {
+            search.start()
+            DispatchQueue.main.async { searchFocused = true }
+        }
+        .onDisappear { search.stop() }
     }
 
     // MARK: Printing
