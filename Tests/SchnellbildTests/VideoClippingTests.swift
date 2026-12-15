@@ -402,6 +402,35 @@ final class VideoClippingTests: XCTestCase {
         await run.value
         XCTAssertEqual(counter.count, 1, "a paused frame once")
         XCTAssertEqual(try XCTUnwrap(reported).highlightShare, 0.10, accuracy: 1e-9)
+
+        // VLC hands the same picture over again under new numbers while
+        // paused: told apart by its pixels, measured once; a new picture again
+        let again = ClippingSampler(interval: .milliseconds(10)) { frame in
+            counter.begin()
+            counter.end()
+            return VideoClipping.measure(frame.buffer)
+        }
+        let before = counter.count
+        var number = 0
+        let other = try frame(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, width: 100, height: 100) { _, _ in 235 }
+        var reports: [Double] = []
+        let repeated = Task { @MainActor in
+            await again.run(frames: {
+                number += 1
+                // A copy of the paused picture each time, then another picture
+                let buffer = number < 20 ? (try? self.rows(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, white: 235, black: 16)) : other
+                return buffer.map { ClippingFrame(id: "vlc \(number)", buffer: $0, byContent: true) }
+            }, report: { reports.append($0.highlightShare) })
+        }
+        try await Task.sleep(for: .milliseconds(600))
+        repeated.cancel()
+        await repeated.value
+        XCTAssertEqual(counter.count - before, 2, "the paused picture once, the new one once")
+        XCTAssertEqual(reports, [0.10, 1.0])
+        XCTAssertEqual(VideoClipping.fingerprint(try rows(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, white: 235, black: 16)),
+                       VideoClipping.fingerprint(try rows(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, white: 235, black: 16)))
+        XCTAssertNotEqual(VideoClipping.fingerprint(other),
+                          VideoClipping.fingerprint(try rows(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, white: 235, black: 16)))
     }
 
     /// The model takes the measurement of the player on screen only.
@@ -477,6 +506,28 @@ final class VideoClippingTests: XCTestCase {
         XCTAssertEqual(looked.highlightShare, 0.25, accuracy: 0.0001, "the source frame, before the look")
         control.pause()
         control.setEnhancement(.off)
+    }
+
+    /// VLC paused, then a seek into the part whose white grows: VLC shows
+    /// the frame there, and the histogram's frames are that one.
+    @MainActor
+    func testVLCsFrameAfterASeekWhilePaused() async throws {
+        let url = try video("clipping.mkv")
+        let control = VLCPlaybackControl(source: .file(url, head: VLCSafety.head(of: url)), subtitles: false, resume: nil,
+                                         onStateChange: { _, _ in })
+        let view = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 240))
+        view.wantsLayer = true
+        control.attach(to: view)
+        control.setVolume(0)
+        defer { control.stop() }
+        let before = try await measure(control) { _, _ in true }
+        XCTAssertEqual(before.highlightShare, 0.25, accuracy: 0.0001)
+        control.pause()
+        try await Task.sleep(for: .seconds(1))
+        control.seek(toProgress: 0.7)   // 14 s: 80 + 8 × 8 columns white
+        let after = try await measure(control) { _, measured in measured.highlightShare > 0.26 }
+        XCTAssertEqual(after.highlightShare, 0.45, accuracy: 0.0001)
+        XCTAssertFalse(control.isPlaying)
     }
 
     /// AVKit and HDR10: the mastering display's peak (x265's L(10000000, 50):

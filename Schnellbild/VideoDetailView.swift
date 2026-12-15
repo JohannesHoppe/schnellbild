@@ -159,6 +159,7 @@ struct VideoDetailView: View {
             let model = self.model, shown = url
             control.prepareClipping(true)
             await ClippingSampler().run(frames: { control.clippingFrame() }) { [weak control] measured in
+                BrowserModel.testLog("histogram: video measured, \(measured.testText)")
                 if let control { model.videoClippingMeasured(measured, from: control) }
             }
             control.prepareClipping(false)

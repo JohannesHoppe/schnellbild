@@ -438,7 +438,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// the look and the app's own subtitle lines; lines VLC blends into the
     /// pictures it decodes in software are part of it), at the size shown.
     func clippingFrame() -> ClippingFrame? {
-        output.latestFrame.map { ClippingFrame(id: "vlc \($0.number)", buffer: $0.buffer) }
+        // (paused, VLC hands its picture over again and again: told apart by its pixels)
+        output.latestFrame.map { ClippingFrame(id: "vlc \($0.number)", buffer: $0.buffer, byContent: true) }
     }
 
     /// Playing or paused with its clock run on, with no length (VLC knows

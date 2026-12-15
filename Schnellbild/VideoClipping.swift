@@ -86,6 +86,38 @@ enum VideoClipping {
         return result.clipping(orientation: orientation, shownSize: shown, hdr: signal.hdrWhite)
     }
 
+    /// A hash of the buffer's planes (its rows as stored, padding left
+    /// out): the same picture handed over again has the same one.
+    static func fingerprint(_ buffer: CVPixelBuffer) -> UInt64 {
+        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return 0 }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        func add(_ base: UnsafeMutableRawPointer?, row: Int, bytes: Int, height: Int) {
+            guard let base else { return }
+            let words = bytes / 8
+            for y in 0..<height {
+                let line = base + y * row
+                for i in 0..<words {
+                    hash = (hash ^ line.loadUnaligned(fromByteOffset: i * 8, as: UInt64.self)) &* 0x100_0000_01b3
+                }
+                for i in (words * 8)..<bytes { hash = (hash ^ UInt64(line.load(fromByteOffset: i, as: UInt8.self))) &* 0x100_0000_01b3 }
+            }
+        }
+        let planes = CVPixelBufferGetPlaneCount(buffer)
+        if planes == 0 {
+            add(CVPixelBufferGetBaseAddress(buffer), row: CVPixelBufferGetBytesPerRow(buffer),
+                bytes: CVPixelBufferGetWidth(buffer) * 4, height: CVPixelBufferGetHeight(buffer))
+        }
+        // Bytes a sample: 2 for 10 bits; the colour plane holds Cb and Cr side by side
+        let sample = Layout(CVPixelBufferGetPixelFormatType(buffer)) == .yuv10 ? 2 : 1
+        for plane in 0..<planes {
+            let row = CVPixelBufferGetBytesPerRowOfPlane(buffer, plane)
+            let bytes = min(row, CVPixelBufferGetWidthOfPlane(buffer, plane) * sample * (plane == 0 ? 1 : 2))
+            add(CVPixelBufferGetBaseAddressOfPlane(buffer, plane), row: row, bytes: bytes, height: CVPixelBufferGetHeightOfPlane(buffer, plane))
+        }
+        return hash
+    }
+
     /// The pixel formats measured.
     enum Layout {
         case yuv8, yuv10, bgra
@@ -443,6 +475,10 @@ struct ClippingFrame: @unchecked Sendable {   // the buffer is only read
     let id: String
     let buffer: CVPixelBuffer
     var transform: CGAffineTransform = .identity
+    /// The player hands the same picture over again under a new `id` (VLC
+    /// does while paused, about 16 times a second): one whose pixels are
+    /// those measured last isn't measured again (`VideoClipping.fingerprint`).
+    var byContent = false
 }
 
 /// Measures the frames a video shows while the histogram is on: every
@@ -467,6 +503,8 @@ final class ClippingSampler {
     let interval: Duration
     private let measure: @Sendable (ClippingFrame) -> PictureClipping?
     private var lastID: String?
+    /// The pixels measured last (`ClippingFrame.byContent`).
+    private var lastFingerprint: UInt64?
     private var running: Task<Void, Never>?
     /// Measurements made, frames left out because one was running (tests).
     private(set) var measured = 0
@@ -498,13 +536,23 @@ final class ClippingSampler {
         guard frame.id != lastID else { return }
         guard running == nil else { leftOut += 1; return }
         lastID = frame.id
-        let measure = self.measure
+        let measure = self.measure, measuredLast = lastFingerprint
         running = Task { [weak self] in
-            let result = await detachedCancellable(priority: .userInitiated) { measure(frame) }
+            let (fingerprint, result) = await detachedCancellable(priority: .userInitiated) { () -> (UInt64?, PictureClipping?) in
+                let fingerprint = frame.byContent ? VideoClipping.fingerprint(frame.buffer) : nil
+                if let fingerprint, fingerprint == measuredLast { return (fingerprint, nil) }
+                return (fingerprint, measure(frame))
+            }
             guard let self, !Task.isCancelled else { return }
             self.running = nil
+            if fingerprint != nil, fingerprint == measuredLast { return }   // the same picture again
             self.measured += 1
-            if let result { report(result) } else { self.lastID = nil }
+            if let result {
+                self.lastFingerprint = fingerprint
+                report(result)
+            } else {
+                self.lastID = nil
+            }
         }
     }
 }

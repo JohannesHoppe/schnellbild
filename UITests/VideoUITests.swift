@@ -668,7 +668,8 @@ final class VideoUITests: SchnellbildUITestCase {
     private func checkHistogramOnAVideo(vlc: Bool) throws {
         let fixture = vlc ? "clipping.mkv" : "clipping.mp4"
         try put(fixture, at: fixture)
-        launch(open: tempDir.appendingPathComponent(fixture).path)
+        let log = tempDir.appendingPathComponent("app.log")
+        launch(open: tempDir.appendingPathComponent(fixture).path, extra: ["--test-log=\(log.lastPathComponent)"])
         let video = element(vlc ? "video.vlc" : "video.avkit")
         XCTAssertTrue(video.waitForExistence(timeout: 20))
         waitForBadge(containing: fixture)
@@ -692,7 +693,7 @@ final class VideoUITests: SchnellbildUITestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.4))
         }
         XCTAssertTrue(text(of: badge).contains("Paused"), "still paused: \(text(of: badge))")
-        eventually("the frame stepped to measured", timeout: 15) { (highlights() ?? 0) > 25.5 }
+        eventually("the frame stepped to measured: \(text(of: panel)), \(text(of: badge))", timeout: 15) { (highlights() ?? 0) > 25.5 }
         // Playing: the shares follow the picture
         app.typeKey(.space, modifierFlags: [])
         var seen: Set<Double> = []
