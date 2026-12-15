@@ -433,6 +433,27 @@ final class GridUITests: SchnellbildUITestCase {
         eventually("help closes") { !app.staticTexts["Keyboard Shortcuts"].exists }
     }
 
+    /// The help's search has the keys when the sheet opens: a word typed
+    /// leaves the rows it finds; Esc clears it, Esc again closes the sheet.
+    func testTheHelpsSearchFindsARow() {
+        launchOnTempDir()
+        app.typeKey(.F1, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["Keyboard Shortcuts"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Larger / smaller thumbnails"].exists)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        app.typeText("trash")
+        eventually("only the rows about the Trash: \(app.staticTexts.allElementsBoundByIndex.map(\.label))") {
+            self.app.staticTexts["Move to Trash"].exists && !self.app.staticTexts["Larger / smaller thumbnails"].exists
+        }
+        app.typeText("qqq")
+        XCTAssertTrue(element("help.noMatches").waitForExistence(timeout: 5), "No matches")
+        app.typeKey(.escape, modifierFlags: [])
+        eventually("Esc clears the search") { self.app.staticTexts["Larger / smaller thumbnails"].exists }
+        XCTAssertTrue(app.staticTexts["Keyboard Shortcuts"].exists, "the help stays open")
+        app.typeKey(.escape, modifierFlags: [])
+        eventually("Esc again closes the help") { !self.app.staticTexts["Keyboard Shortcuts"].exists }
+    }
+
     func testF1AndHelpMenuShowShortcuts() {
         launchOnTempDir()
         app.typeKey(.F1, modifierFlags: [])

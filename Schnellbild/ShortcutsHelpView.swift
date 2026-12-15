@@ -56,6 +56,27 @@ enum HelpKeys {
     /// The same as plain text: "⌘ + 1 … ⌘ + 5".
     @MainActor
     func text(_ shortcuts: Shortcuts) -> String? { caps(shortcuts)?.text }
+
+    /// The actions the row's keys belong to (their names are searched).
+    var actions: [ShortcutAction] {
+        switch self {
+        case .action(let action), .sequence(let action, _): return [action]
+        case .pair(let a, let b): return [a, b]
+        case .range(let actions): return actions
+        case .fixed, .words: return []
+        }
+    }
+
+    /// Every key of the row as `KeyChord.compactText` writes it ("⇧⌘N"),
+    /// which the help's search compares typed keys with.
+    @MainActor
+    func keyTexts(_ shortcuts: Shortcuts) -> [String] {
+        switch self {
+        case .fixed(let keys): return keys.map(\.compactText)
+        case .words: return []
+        default: return actions.flatMap { shortcuts.keys($0) }.map(\.compactText)
+        }
+    }
 }
 
 /// One line of the cheat sheet: the keys and what they do.
@@ -64,15 +85,44 @@ struct HelpShortcut: Identifiable {
     /// As drawn (`KeyCapsView`).
     let caps: KeyCaps
     let action: String
+    /// The names of the actions its keys belong to (Settings → Keyboard's).
+    var names: [String] = []
+    /// Its keys as `KeyChord.compactText` writes them.
+    var keyTexts: [String] = []
 
     /// As plain text.
     var keys: String { caps.text }
+
+    /// Whether the help's search finds the row: by what it says, its keys'
+    /// words ("drag") or its actions' names, or by its keys as typed
+    /// ("cmd shift r", "⌘R"), as Settings → Keyboard's search
+    /// (`Shortcuts.keySearch`). Everything for an empty query.
+    @MainActor
+    func matches(_ query: String) -> Bool {
+        let words = query.trimmingCharacters(in: .whitespaces)
+        guard !words.isEmpty else { return true }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        if ([action, keys] + names).contains(where: { $0.range(of: words, options: options) != nil }) { return true }
+        let wanted = Shortcuts.keySearch(words)
+        guard !wanted.isEmpty else { return false }
+        return keyTexts.contains { $0.uppercased().replacingOccurrences(of: " ", with: "").contains(wanted) }
+    }
 }
 
 struct HelpGroup: Identifiable {
     let id: Int
     let title: LocalizedStringKey
     let shortcuts: [HelpShortcut]
+
+    /// The groups with only the rows the search finds; a group without
+    /// one is left out.
+    @MainActor
+    static func filtered(_ groups: [HelpGroup], by query: String) -> [HelpGroup] {
+        groups.compactMap { group in
+            let found = group.shortcuts.filter { $0.matches(query) }
+            return found.isEmpty ? nil : HelpGroup(id: group.id, title: group.title, shortcuts: found)
+        }
+    }
 }
 
 /// A row as written in `ShortcutsHelpView.groups`, before its keys are
@@ -95,11 +145,15 @@ private struct Row {
 }
 
 /// The keyboard-shortcut cheat sheet, shown via F1 or the "Schnellbild Help"
-/// menu item, and printed on one page (`printCheatSheet`). Its keys are the
-/// ones set in Settings → Keyboard.
+/// menu item, and printed on one page (`printCheatSheet`, always every
+/// row). Its keys are the ones set in Settings → Keyboard. The search field
+/// on top has the keys when it opens and shows only the rows it finds
+/// (`HelpShortcut.matches`); Esc clears it first, then closes the sheet.
 struct ShortcutsHelpView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var shortcuts = Shortcuts.shared
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
 
     /// The groups, with the keys as set.
     @MainActor
@@ -229,7 +283,9 @@ struct ShortcutsHelpView: View {
                 number += 1
                 let caps = KeyCaps.either(row.keys.compactMap { $0.caps(s) })
                 return HelpShortcut(id: number, caps: caps.isEmpty ? KeyCaps([.words(String(localized: "no key"))]) : caps,
-                                    action: row.action)
+                                    action: row.action,
+                                    names: row.keys.flatMap(\.actions).map(\.name),
+                                    keyTexts: row.keys.flatMap { $0.keyTexts(s) })
             })
         }
     }
@@ -246,18 +302,31 @@ struct ShortcutsHelpView: View {
                 Button { dismiss() } label: { HStack(spacing: 6) { Text("Done"); KeyCap("↩") } }
                     .keyboardShortcut(.defaultAction)
                     .toolTip(String(localized: "Close the keyboard shortcuts"))
-                // Esc closes it too
-                Button { dismiss() } label: { EmptyView() }
+                // Esc clears the search, then closes it
+                Button { if query.isEmpty { dismiss() } else { query = "" } } label: { EmptyView() }
                     .keyboardShortcut(.cancelAction)
                     .frame(width: 0, height: 0)
                     .opacity(0)
                     .accessibilityHidden(true)
             }
             .padding()
+            TextField("Search actions or keys, such as “rename” or “⌘R”", text: $query)
+                .textFieldStyle(.roundedBorder)
+                .focused($searchFocused)
+                .toolTip(String(localized: "Finds actions by their names or by their keys"))
+                .accessibilityIdentifier("help.search")
+                .padding(.horizontal)
+                .padding(.bottom, 12)
             Divider()
+            let groups = HelpGroup.filtered(Self.groups(shortcuts), by: query)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    ForEach(Self.groups(shortcuts)) { group in
+                    if groups.isEmpty {
+                        Text("No matches")
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("help.noMatches")
+                    }
+                    ForEach(groups) { group in
                         VStack(alignment: .leading, spacing: 8) {
                             Text(group.title)
                                 .font(.headline)
@@ -281,6 +350,8 @@ struct ShortcutsHelpView: View {
             }
         }
         .frame(width: 600, height: 580)
+        // The search has the keys at once: typing filters
+        .onAppear { DispatchQueue.main.async { searchFocused = true } }
     }
 
     // MARK: Printing

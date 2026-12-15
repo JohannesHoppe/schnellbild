@@ -38,3 +38,59 @@ final class CheatSheetTests: XCTestCase {
         }
     }
 }
+
+/// The help's search: by a row's words, its actions' names (Settings →
+/// Keyboard's), its keys as typed; groups without a row found left out;
+/// everything for an empty query.
+@MainActor
+final class HelpSearchTests: XCTestCase {
+    private func found(_ query: String, in s: Shortcuts) -> [String] {
+        HelpGroup.filtered(ShortcutsHelpView.groups(s), by: query).flatMap(\.shortcuts).map(\.action)
+    }
+
+    func testAnEmptyQueryShowsEverything() {
+        let s = Shortcuts(defaults: makeTestDefaults())
+        let all = ShortcutsHelpView.groups(s)
+        XCTAssertEqual(HelpGroup.filtered(all, by: "").map(\.id), all.map(\.id))
+        XCTAssertEqual(HelpGroup.filtered(all, by: "   ").flatMap(\.shortcuts).count, all.flatMap(\.shortcuts).count)
+    }
+
+    func testRowsAreFoundByTheirWordsAndTheirActionsNames() {
+        let s = Shortcuts(defaults: makeTestDefaults())
+        let trash = found("trash", in: s)
+        XCTAssertTrue(trash.contains("Move to Trash"), "\(trash)")
+        XCTAssertFalse(trash.contains("Larger / smaller thumbnails"))
+        // Case doesn't count
+        XCTAssertEqual(found("TRASH", in: s), trash)
+        // A row of fixed keys by its text, a row of words by its words
+        XCTAssertTrue(found("selected result", in: s).contains("Open the selected result"))
+        XCTAssertTrue(found("right-click", in: s).contains("Subtitles, audio track, speed"))
+        // By the action's name in Settings → Keyboard ("New Folder"), not only the row's words
+        let named = found("New Folder", in: s)
+        XCTAssertTrue(named.contains { $0.hasPrefix("New folder") }, "\(named)")
+    }
+
+    func testRowsAreFoundByTheirKeysAsTyped() {
+        let s = Shortcuts(defaults: makeTestDefaults())
+        // ⇧⌘N: New Folder, written or named
+        for typed in ["⇧⌘N", "cmd shift n", "shift+cmd+n"] {
+            XCTAssertTrue(found(typed, in: s).contains { $0.hasPrefix("New folder") }, typed)
+            XCTAssertFalse(found(typed, in: s).contains("Move to Trash"), typed)
+        }
+        // A fixed key: ⌘Z (Undo)
+        XCTAssertTrue(found("cmd z", in: s).contains { $0.hasPrefix("Undo / redo") })
+        // A key the user gave an action is found with it
+        s.assign(KeyChord(.char("j"), command: true, control: true), to: .newFolder)
+        XCTAssertTrue(found("ctrl cmd j", in: s).contains { $0.hasPrefix("New folder") })
+    }
+
+    func testNothingFoundLeavesNoGroup() {
+        let s = Shortcuts(defaults: makeTestDefaults())
+        XCTAssertTrue(HelpGroup.filtered(ShortcutsHelpView.groups(s), by: "qqqxxyyzz").isEmpty)
+        // Only the groups with a row found remain, each with rows
+        let groups = HelpGroup.filtered(ShortcutsHelpView.groups(s), by: "playlist")
+        XCTAssertFalse(groups.isEmpty)
+        XCTAssertLessThan(groups.count, ShortcutsHelpView.groups(s).count)
+        XCTAssertTrue(groups.allSatisfy { !$0.shortcuts.isEmpty })
+    }
+}
