@@ -673,6 +673,11 @@ final class VideoUITests: SchnellbildUITestCase {
         let video = element(vlc ? "video.vlc" : "video.avkit")
         XCTAssertTrue(video.waitForExistence(timeout: 20))
         waitForBadge(containing: fixture)
+        // Paused once it has shown pictures: VLC paused before its first
+        // picture shows none (its video output never opened, seen on CI),
+        // so there would be no frame to measure
+        let progress = element("videoProgress")
+        eventually("plays", timeout: 20) { (Int(self.text(of: progress).filter(\.isNumber)) ?? 0) >= 2 }
         app.typeKey(.space, modifierFlags: [])
         waitForBadge(containing: "Paused")
         let panel = element("histogram")
