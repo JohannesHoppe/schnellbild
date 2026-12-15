@@ -734,10 +734,12 @@
 "%@ (%@)" = "%@ (%@)";
 "Histogram and Clipping" = "Histogram ve kırpılma";
 "Histogram" = "Histogram";
-"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Fotoğraflar: histogram açık / kapalı, patlamış parlak alanlar kırmızı, kapanmış gölgeler mavi";
+"Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Fotoğraflar ve videolar: histogram açık / kapalı, patlamış parlak alanlar kırmızı, kapanmış gölgeler mavi";
 "Highlights clipped %@" = "Patlamış parlak alanlar %@";
 "Shadows clipped %@" = "Kapanmış gölgeler %@";
 "Hide the histogram" = "Histogramı gizle";
+"HDR (PQ): white at %lld cd/m²" = "HDR (PQ): beyaz %lld cd/m² düzeyinde";
+"HDR (HLG): white at the signal's peak" = "HDR (HLG): beyaz sinyalin tepe noktasında";
 "Upscale small pictures" = "Küçük resimlerin çözünürlüğünü yükselt";
 "Upscale Small Pictures" = "Küçük Resimlerin Çözünürlüğünü Yükselt";
 "Upscale" = "Çözünürlüğü yükselt";

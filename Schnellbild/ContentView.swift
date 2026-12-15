@@ -842,11 +842,11 @@ struct PaneView: View {
             positionBadge(entry: entry, atTop: entry.kind == .video)
         }
         .overlay { if entry.kind == .video { VolumeDisplay() } }
-        // The histogram (H) of a photo: top right, below where the toolbar
-        // comes in when a picture is alone in full screen, left of a playlist
-        // lying over the picture; top left while the sliders' panel is there
+        // The histogram (H) of a photo or video: top right, below where the
+        // toolbar comes in when a picture is alone in full screen, left of a
+        // playlist lying over the picture; top left while the sliders' panel is there
         .overlay(alignment: model.showAdjustments && (model.slideshow != nil || window.pictureAlone) ? .topLeading : .topTrailing) {
-            if entry.kind == .image, let clipping = model.shownClipping {
+            if let clipping = model.shownClipping {
                 HistogramPanel(clipping: clipping)
                     .padding(16)
                     .padding(.top, window.pictureAlone ? WindowModel.keepBand - 16 : 0)

@@ -6,8 +6,8 @@
 # videos with two audio and two subtitle tracks
 # (UITests/Fixtures/tracks.mp4 and tracks.mkv), the HDR clips (`hdr` as
 # the only argument draws just those), the AC-3 / E-AC-3 sound (`sound`)
-# Teletext subtitles (`teletext`) and the visual check's clips of the
-# reference picture (`visual`).
+# Teletext subtitles (`teletext`), the visual check's clips of the
+# reference picture (`visual`) and the histogram's clips (`clipping`).
 # Needs ffmpeg (with libx265 for the HDR clips) and, for `visual`, swiftc;
 # the clips are committed, so
 # tests don't.
@@ -49,6 +49,27 @@ draw_hdr() {
   cp "$OUT/hdr10.mkv" UITests/Fixtures/hdr10.mkv
 }
 if [ "${1:-}" = hdr ]; then draw_hdr; exit 0; fi
+
+# The histogram on videos (`clipping` as the only argument draws just
+# these): 20 s at 320 × 240, 10 pictures a second, neutral (Cb and Cr 128),
+# limited range, BT.709: for its first 10 s columns 0 to 79 at white (Y 235),
+# 80 to 111 at black (16) and the rest grey (126), so 25 % clipped and 10 %
+# crushed, as the photo the UI tests draw; from 10 s on the white columns
+# grow by 8 every half second (the black ones move along), so the shares
+# change while it plays. The values are written into the planes (geq), the
+# colours stated on the pictures (setparams: stated only to the encoder,
+# ffmpeg would convert the planes and move them by a code) and kept by a
+# constant quantizer of 4. clipping.mp4 plays in AVKit, clipping.mkv (the
+# same stream) in VLC (the UI tests and VideoClippingTests).
+draw_clipping() {
+  local edge="if(lt(T,9.95),0,8*floor((T-9.95)*2))"
+  "$FFMPEG" -loglevel error -y -f lavfi -i "color=c=black:s=320x240:r=10:d=20,format=yuv420p" \
+    -vf "geq=lum='if(lt(X,80+$edge),235,if(lt(X,112+$edge),16,126))':cb=128:cr=128,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709" \
+    -c:v libx264 -profile:v high -qp 4 -g 10 \
+    -an -movflags +faststart -fflags +bitexact -flags:v +bitexact UITests/Fixtures/clipping.mp4
+  "$FFMPEG" -loglevel error -y -i UITests/Fixtures/clipping.mp4 -c copy -fflags +bitexact UITests/Fixtures/clipping.mkv
+}
+if [ "${1:-}" = clipping ]; then draw_clipping; exit 0; fi
 
 # Downloads not finished and names that say nothing (UITests/Fixtures/partial,
 # `partial` as the only argument draws just those): 10 s of ffmpeg's test
@@ -293,6 +314,7 @@ lines '{\an9}TOP RIGHT' > "$SUBS/top.srt"
   -disposition:s:0 default -disposition:s:1 0 -t 10 \
   -fflags +bitexact -flags:v +bitexact UITests/Fixtures/srtalign.mkv
 draw_hdr
+draw_clipping
 draw_sound
 draw_teletext
 draw_visual

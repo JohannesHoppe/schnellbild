@@ -215,7 +215,7 @@ struct ShortcutsHelpView: View {
                 Row(.pair(.zoomIn, .zoomOut), action: "Zoom in / out"),
                 Row(.pair(.zoomFit, .zoomActual), action: "Fit to window / 100 %"),
                 Row(.pair(.rotateLeft, .rotateRight), action: "Rotate left / right"),
-                Row(.action(.histogram), action: "Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue"),
+                Row(.action(.histogram), action: "Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue"),
             ] + (ShortcutAction.upscale.isAvailable ? [
                 Row(.action(.upscale), action: "Small pictures shown larger: upscaled 4× by macOS, on / off (files are not changed)"),
             ] : []) + [
@@ -242,7 +242,7 @@ struct ShortcutsHelpView: View {
                 Row(.action(.info), action: "File info"),
                 Row(.action(.enhance), action: "Auto enhance on / off (exposure, contrast, saturation, sharpness; files are not changed)"),
                 Row(.action(.adjust), action: "Sliders: adjust by hand (switches auto enhance off)"),
-                Row(.action(.histogram), action: "Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue"),
+                Row(.action(.histogram), action: "Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue"),
                 Row(.action(.trash), action: "Move to Trash (asks first, then the show goes on)"),
                 Row(.action(.playlist), action: "Playlist: the show's order; drag to reorder, click to show an item"),
                 Row(.pair(.listUp, .listDown), .action(.listShow), .action(.listTakeOut),

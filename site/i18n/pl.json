@@ -136,7 +136,7 @@
     },
     {
       "title": "Dla fotografów: histogram i przycięcia",
-      "text": "<p><kbd>H</kbd> pokazuje histogram zdjęcia, z kanałami czerwonym, zielonym i niebieskim oraz jasnością. Przepalone światła, czysta biel bez niczego do odzyskania, stają się na zdjęciu czerwone, zablokowane cienie niebieskie, jak w Lightroomie. Panel podaje, jaka część zdjęcia jest przycięta, mierzona na samym pliku: automatyczna poprawa i suwaki tego nie zmieniają. W pliku 16-bitowym lub HDR za przycięte liczy się tylko jego własne maksimum.</p>",
+      "text": "<p><kbd>H</kbd> pokazuje histogram zdjęcia, z kanałami czerwonym, zielonym i niebieskim oraz jasnością. Przepalone światła, czysta biel bez niczego do odzyskania, stają się na zdjęciu czerwone, zablokowane cienie niebieskie, jak w Lightroomie. Panel podaje, jaka część zdjęcia jest przycięta, mierzona na samym pliku: automatyczna poprawa i suwaki tego nie zmieniają. W pliku 16-bitowym lub HDR za przycięte liczy się tylko jego własne maksimum. Filmy też mają histogram: po zatrzymaniu pokazuje klatkę na ekranie, podczas odtwarzania podąża za obrazem.</p>",
       "alt": "Zdjęcie w pełnym widoku z histogramem"
     },
     {

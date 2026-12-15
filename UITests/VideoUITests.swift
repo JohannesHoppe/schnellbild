@@ -659,6 +659,57 @@ final class VideoUITests: SchnellbildUITestCase {
     func testVideosInBothPanesInAVKit() throws { try checkVideosInBothPanes(vlc: false) }
     func testVideosInBothPanesInVLC() throws { try checkVideosInBothPanes(vlc: true) }
 
+    /// H on a video (`clipping.mp4` / `clipping.mkv`: for its first 10 s
+    /// 25 % at white and 10 % at black, then the white grows every half
+    /// second). Paused, the frame on screen is measured as a photo is, with
+    /// the overlay; a step ahead into the growing part while paused
+    /// measures the new frame; playing, the panel follows the picture; H
+    /// again hides it all.
+    private func checkHistogramOnAVideo(vlc: Bool) throws {
+        let fixture = vlc ? "clipping.mkv" : "clipping.mp4"
+        try put(fixture, at: fixture)
+        launch(open: tempDir.appendingPathComponent(fixture).path)
+        let video = element(vlc ? "video.vlc" : "video.avkit")
+        XCTAssertTrue(video.waitForExistence(timeout: 20))
+        waitForBadge(containing: fixture)
+        app.typeKey(.space, modifierFlags: [])
+        waitForBadge(containing: "Paused")
+        let panel = element("histogram")
+        XCTAssertFalse(panel.exists, "off until H")
+        app.typeKey("h", modifierFlags: [])
+        eventually("the paused frame's shares", timeout: 15) {
+            self.text(of: panel).contains("highlights 25.00 %, shadows 10.00 %")
+        }
+        eventually("the overlay on the video") { self.text(of: video).contains("clipping shown") }
+        func highlights() -> Double? {
+            let text = text(of: panel)
+            guard let range = text.range(of: #"highlights [0-9.]+"#, options: .regularExpression) else { return nil }
+            return Double(text[range].dropFirst("highlights ".count))
+        }
+        // Paused, 2 s a step (10 % of 20 s) into the part whose white grows
+        for _ in 0..<5 {
+            app.typeKey(.rightArrow, modifierFlags: [])
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
+        XCTAssertTrue(text(of: badge).contains("Paused"), "still paused: \(text(of: badge))")
+        eventually("the frame stepped to measured", timeout: 15) { (highlights() ?? 0) > 25.5 }
+        // Playing: the shares follow the picture
+        app.typeKey(.space, modifierFlags: [])
+        var seen: Set<Double> = []
+        let end = Date().addingTimeInterval(4)
+        while Date() < end {
+            if let value = highlights() { seen.insert(value) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        XCTAssertGreaterThanOrEqual(seen.count, 3, "the panel follows the playing video: \(seen.sorted())")
+        XCTAssertTrue(seen.allSatisfy { $0 > 25.5 && $0 < 75 }, "\(seen.sorted())")
+        app.typeKey("h", modifierFlags: [])
+        eventually("H again hides it") { !panel.exists && !self.text(of: video).contains("clipping") }
+    }
+
+    func testTheHistogramOnAnAVKitVideo() throws { try checkHistogramOnAVideo(vlc: false) }
+    func testTheHistogramOnAVLCVideo() throws { try checkHistogramOnAVideo(vlc: true) }
+
     func testImageBadgeStaysAtTheBottom() {
         launch(open: tempDir.appendingPathComponent("a.jpg").path)
         waitForBadge(containing: "a.jpg")

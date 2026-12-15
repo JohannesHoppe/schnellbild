@@ -136,7 +136,7 @@
     },
     {
       "title": "Para fotógrafos: histograma y recorte",
-      "text": "<p><kbd>H</kbd> muestra el histograma de una foto, con los canales rojo, verde y azul y la luminosidad. Las luces quemadas, blanco puro sin nada que recuperar, se ven en rojo sobre la imagen, las sombras empastadas en azul, como en Lightroom. El panel indica cuánto de la imagen está recortado, medido en el propio archivo: la mejora automática y los controles no lo cambian. En un archivo de 16 bits o HDR solo cuenta como recortado su propio máximo.</p>",
+      "text": "<p><kbd>H</kbd> muestra el histograma de una foto, con los canales rojo, verde y azul y la luminosidad. Las luces quemadas, blanco puro sin nada que recuperar, se ven en rojo sobre la imagen, las sombras empastadas en azul, como en Lightroom. El panel indica cuánto de la imagen está recortado, medido en el propio archivo: la mejora automática y los controles no lo cambian. En un archivo de 16 bits o HDR solo cuenta como recortado su propio máximo. Los vídeos también tienen histograma: en pausa muestra el fotograma en pantalla y al reproducir sigue la imagen.</p>",
       "alt": "Una foto en la vista completa con su histograma"
     },
     {

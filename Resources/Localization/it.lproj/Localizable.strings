@@ -734,10 +734,12 @@
 "%@ (%@)" = "%@ (%@)";
 "Histogram and Clipping" = "Istogramma e clipping";
 "Histogram" = "Istogramma";
-"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Foto: istogramma sì / no, luci bruciate in rosso, ombre chiuse in blu";
+"Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Foto e video: istogramma sì / no, luci bruciate in rosso, ombre chiuse in blu";
 "Highlights clipped %@" = "Luci bruciate %@";
 "Shadows clipped %@" = "Ombre chiuse %@";
 "Hide the histogram" = "Nascondi l’istogramma";
+"HDR (PQ): white at %lld cd/m²" = "HDR (PQ): bianco a %lld cd/m²";
+"HDR (HLG): white at the signal's peak" = "HDR (HLG): bianco al picco del segnale";
 "Upscale small pictures" = "Aumenta la risoluzione delle immagini piccole";
 "Upscale Small Pictures" = "Aumenta la risoluzione delle immagini piccole";
 "Upscale" = "Aumenta risoluzione";

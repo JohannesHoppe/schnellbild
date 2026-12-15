@@ -136,7 +136,7 @@
     },
     {
       "title": "For fotografer: histogram og klipping",
-      "text": "<p><kbd>H</kbd> viser histogrammet for et bilde, med kanalene rød, grønn og blå og lysstyrken. Utbrente høylys, rent hvitt uten noe å hente tilbake, blir røde på bildet, tette skygger blå, som i Lightroom. Panelet viser hvor mye av bildet som er klippet, målt på selve filen: autoforbedring og glidebryterne endrer ikke det. I en 16-biters- eller HDR-fil teller bare dens egen maksimumsverdi som klippet.</p>",
+      "text": "<p><kbd>H</kbd> viser histogrammet for et bilde, med kanalene rød, grønn og blå og lysstyrken. Utbrente høylys, rent hvitt uten noe å hente tilbake, blir røde på bildet, tette skygger blå, som i Lightroom. Panelet viser hvor mye av bildet som er klippet, målt på selve filen: autoforbedring og glidebryterne endrer ikke det. I en 16-biters- eller HDR-fil teller bare dens egen maksimumsverdi som klippet. Videoer har også et histogram: på pause viser det bildet på skjermen, under avspilling følger det bildet.</p>",
       "alt": "Et bilde i full visning med histogrammet"
     },
     {

@@ -734,10 +734,12 @@
 "%@ (%@)" = "%@ (%@)";
 "Histogram and Clipping" = "Histogram og klipning";
 "Histogram" = "Histogram";
-"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Fotos: histogram til / fra, udbrændte højlys i rødt, druknede skygger i blåt";
+"Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Fotos og videoer: histogram til / fra, udbrændte højlys i rødt, druknede skygger i blåt";
 "Highlights clipped %@" = "Udbrændte højlys %@";
 "Shadows clipped %@" = "Druknede skygger %@";
 "Hide the histogram" = "Skjul histogrammet";
+"HDR (PQ): white at %lld cd/m²" = "HDR (PQ): hvid ved %lld cd/m²";
+"HDR (HLG): white at the signal's peak" = "HDR (HLG): hvid ved signalets top";
 "Upscale small pictures" = "Opskalér små billeder";
 "Upscale Small Pictures" = "Opskalér små billeder";
 "Upscale" = "Opskalér";

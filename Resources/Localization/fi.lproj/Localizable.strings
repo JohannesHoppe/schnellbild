@@ -734,10 +734,12 @@
 "%@ (%@)" = "%@ (%@)";
 "Histogram and Clipping" = "Histogrammi ja leikkautuminen";
 "Histogram" = "Histogrammi";
-"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Kuvat: histogrammi päälle / pois, puhki palaneet kohokohdat punaisella, tukkeutuneet varjot sinisellä";
+"Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Kuvat ja videot: histogrammi päälle / pois, puhki palaneet kohokohdat punaisella, tukkeutuneet varjot sinisellä";
 "Highlights clipped %@" = "Puhki palaneet kohokohdat %@";
 "Shadows clipped %@" = "Tukkeutuneet varjot %@";
 "Hide the histogram" = "Piilota histogrammi";
+"HDR (PQ): white at %lld cd/m²" = "HDR (PQ): valkoinen tasolla %lld cd/m²";
+"HDR (HLG): white at the signal's peak" = "HDR (HLG): valkoinen signaalin huipussa";
 "Upscale small pictures" = "Skaalaa pienet kuvat suuremmiksi";
 "Upscale Small Pictures" = "Skaalaa pienet kuvat suuremmiksi";
 "Upscale" = "Skaalaa";

@@ -734,10 +734,12 @@
 "%@ (%@)" = "%@（%@）";
 "Histogram and Clipping" = "直方圖和剪裁";
 "Histogram" = "直方圖";
-"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "照片：直方圖開啟 / 關閉，過曝的亮部顯示為紅色，死黑的暗部顯示為藍色";
+"Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "照片和影片：直方圖開啟 / 關閉，過曝的亮部顯示為紅色，死黑的暗部顯示為藍色";
 "Highlights clipped %@" = "過曝的亮部 %@";
 "Shadows clipped %@" = "死黑的暗部 %@";
 "Hide the histogram" = "隱藏直方圖";
+"HDR (PQ): white at %lld cd/m²" = "HDR (PQ)：白色為 %lld cd/m²";
+"HDR (HLG): white at the signal's peak" = "HDR (HLG)：白色為訊號峰值";
 "Upscale small pictures" = "小圖片超解析度放大";
 "Upscale Small Pictures" = "小圖片超解析度放大";
 "Upscale" = "超解析度";

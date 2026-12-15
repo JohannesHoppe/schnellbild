@@ -136,7 +136,7 @@
     },
     {
       "title": "Valokuvaajille: histogrammi ja leikkautuminen",
-      "text": "<p><kbd>H</kbd> näyttää kuvan histogrammin: punaisen, vihreän ja sinisen kanavan sekä kirkkauden. Puhki palaneet kohokohdat, puhdasta valkoista ilman mitään pelastettavaa, näkyvät kuvassa punaisina, tukkeutuneet varjot sinisinä, kuten Lightroomissa. Paneeli kertoo, kuinka suuri osa kuvasta on leikkautunut, mitattuna itse tiedostosta: automaattinen parannus ja liukusäätimet eivät muuta sitä. 16-bittisessä tai HDR-tiedostossa vain sen oma enimmäisarvo lasketaan leikkautuneeksi.</p>",
+      "text": "<p><kbd>H</kbd> näyttää kuvan histogrammin: punaisen, vihreän ja sinisen kanavan sekä kirkkauden. Puhki palaneet kohokohdat, puhdasta valkoista ilman mitään pelastettavaa, näkyvät kuvassa punaisina, tukkeutuneet varjot sinisinä, kuten Lightroomissa. Paneeli kertoo, kuinka suuri osa kuvasta on leikkautunut, mitattuna itse tiedostosta: automaattinen parannus ja liukusäätimet eivät muuta sitä. 16-bittisessä tai HDR-tiedostossa vain sen oma enimmäisarvo lasketaan leikkautuneeksi. Myös videoilla on histogrammi: pysäytettynä se näyttää ruudulla olevan kuvan, toistettaessa se seuraa kuvaa.</p>",
       "alt": "Kuva koko näkymässä histogrammin kanssa"
     },
     {

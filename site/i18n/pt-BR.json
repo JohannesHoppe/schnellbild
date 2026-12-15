@@ -136,7 +136,7 @@
     },
     {
       "title": "Para fotógrafos: histograma e recorte",
-      "text": "<p><kbd>H</kbd> mostra o histograma de uma foto, com os canais vermelho, verde e azul e o brilho. Realces estourados, branco puro sem nada a recuperar, ficam vermelhos na imagem, sombras empastadas ficam azuis, como no Lightroom. O painel diz quanto da imagem está cortado, medido no próprio arquivo: a melhoria automática e os controles não mudam isso. Num arquivo de 16 bits ou HDR, só o seu próprio máximo conta como cortado.</p>",
+      "text": "<p><kbd>H</kbd> mostra o histograma de uma foto, com os canais vermelho, verde e azul e o brilho. Realces estourados, branco puro sem nada a recuperar, ficam vermelhos na imagem, sombras empastadas ficam azuis, como no Lightroom. O painel diz quanto da imagem está cortado, medido no próprio arquivo: a melhoria automática e os controles não mudam isso. Num arquivo de 16 bits ou HDR, só o seu próprio máximo conta como cortado. Os vídeos também têm histograma: pausado, ele mostra o quadro na tela; tocando, acompanha a imagem.</p>",
       "alt": "Uma foto na visualização completa com o histograma"
     },
     {

@@ -304,11 +304,34 @@ final class VideoEnhancer: @unchecked Sendable {   // all state behind `lock`
 
     init(report: @escaping @Sendable (Look) -> Void) { self.report = report }
 
+    /// While the histogram is on (H): the last frame composed, as decoded
+    /// (the composition's source, before the look), and its time.
+    private var keepSource = false
+    private var source: (buffer: CVPixelBuffer, time: Double)?
+
+    var keepsSource: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return keepSource }
+        set {
+            lock.lock()
+            keepSource = newValue
+            if !newValue { source = nil }
+            lock.unlock()
+        }
+    }
+
+    /// The last frame composed while `keepsSource`, before the look.
+    var latestSource: (buffer: CVPixelBuffer, time: Double)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return source
+    }
+
     func set(_ mode: Enhancement) {
         lock.lock()
         self.mode = mode
-        // Off takes the composition away: frames are drawn as they are
-        if mode == .off { drawnMode = .off }
+        // Off takes the composition away: frames are drawn as they are (and
+        // its last source frame is no longer the one on screen)
+        if mode == .off { drawnMode = .off; source = nil }
         lastMeasure = -.infinity   // auto again: measure at once
         lock.unlock()
     }
@@ -336,6 +359,8 @@ final class VideoEnhancer: @unchecked Sendable {   // all state behind `lock`
         let measure = auto && (jumped || !adaptive.hasPicture || time - lastMeasure >= 1)
         if measure { lastMeasure = time }
         lastFrame = time
+        // The decoded frame AVFoundation composes from (its own form: 420v, x420 …)
+        if keepSource, let buffer = source.pixelBuffer { self.source = (buffer, time) }
         lock.unlock()
 
         let stats = measure ? PictureStats.of(source) : nil

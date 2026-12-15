@@ -340,7 +340,7 @@ enum ShortcutAction: String, CaseIterable {
         case .zoomActual:        return Spec(group: .fullView, scope: Self.viewing, standard: ["1"], performer: "1")
         case .rotateLeft:        return Spec(group: .fullView, scope: Self.viewing, standard: ["~left"], performer: "~left")
         case .rotateRight:       return Spec(group: .fullView, scope: Self.viewing, standard: ["~right"], performer: "~right")
-        // Photos only (`BrowserModel.histogramApplies`), as Lightroom's clipping warning (J there)
+        // Photos and videos only (`BrowserModel.histogramApplies`), as Lightroom's clipping warning (J there)
         case .histogram:         return Spec(group: .fullView, scope: Self.viewing, standard: ["h"], performer: "h")
         // The Inspector: I everywhere, ⌘I as the Finder's Get Info (the Actions menu)
         // (Phiewer's "Sidebar Expand/Collapse Get Info")

@@ -734,10 +734,12 @@
 "%@ (%@)" = "%@（%@）";
 "Histogram and Clipping" = "ヒストグラムとクリッピング";
 "Histogram" = "ヒストグラム";
-"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "写真：ヒストグラムのオン / オフ、白飛びを赤、黒つぶれを青で表示";
+"Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "写真と動画：ヒストグラムのオン / オフ、白飛びを赤、黒つぶれを青で表示";
 "Highlights clipped %@" = "白飛び %@";
 "Shadows clipped %@" = "黒つぶれ %@";
 "Hide the histogram" = "ヒストグラムを隠す";
+"HDR (PQ): white at %lld cd/m²" = "HDR（PQ）：白は%lld cd/m²";
+"HDR (HLG): white at the signal's peak" = "HDR（HLG）：白は信号のピーク";
 "Upscale small pictures" = "小さい画像をアップスケール";
 "Upscale Small Pictures" = "小さい画像をアップスケール";
 "Upscale" = "アップスケール";

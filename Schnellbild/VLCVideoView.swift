@@ -434,6 +434,13 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         return size.width > 0 && size.height > 0 ? size : nil
     }
 
+    /// The histogram (H): the picture VLC showed last, as decoded (before
+    /// the look and the app's own subtitle lines; lines VLC blends into the
+    /// pictures it decodes in software are part of it), at the size shown.
+    func clippingFrame() -> ClippingFrame? {
+        output.latestFrame.map { ClippingFrame(id: "vlc \($0.number)", buffer: $0.buffer) }
+    }
+
     /// Playing or paused with its clock run on, with no length (VLC knows
     /// none for a WebM a browser recorded). The state is libVLC's own:
     /// VLCKit's `state` also takes libVLC's buffering and track events,

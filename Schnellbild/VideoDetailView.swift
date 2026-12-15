@@ -92,6 +92,10 @@ struct VideoDetailView: View {
         }
         if !vlcDiagnostics.isEmpty { text += ", \(vlcDiagnostics)" }
         if TestSwitches.on, !takenOver.isEmpty { text += ", taken over from AVKit: \(takenOver)" }
+        // The histogram (H), as the full view's label says it for photos
+        if TestSwitches.on, model.showHistogram, let clipping = model.shownClipping {
+            text += clipping.overlay != nil ? ", clipping shown" : ", nothing clipped"
+        }
         return text
     }
 
@@ -99,27 +103,30 @@ struct VideoDetailView: View {
         GeometryReader { geo in
         ZStack {
             Color.black
-            Group {
-                if let vlcControl {
-                    VLCVideoView(control: vlcControl)
-                } else if let avControl {
-                    // The app's own control bar (`VideoControlBar`) serves both players
-                    AVPlayerLayerHost(control: avControl)
-                } else if let unplayable {
-                    Label {
-                        Text(unplayable)
-                    } icon: {
-                        Image(systemName: "arrow.down.circle")
+            ZStack {
+                Group {
+                    if let vlcControl {
+                        VLCVideoView(control: vlcControl)
+                    } else if let avControl {
+                        // The app's own control bar (`VideoControlBar`) serves both players
+                        AVPlayerLayerHost(control: avControl)
+                    } else if let unplayable {
+                        Label {
+                            Text(unplayable)
+                        } icon: {
+                            Image(systemName: "arrow.down.circle")
+                        }
+                        .font(.callout)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 420)
+                        .padding()
+                        .accessibilityIdentifier("video.unplayable")
+                    } else if checking {
+                        LoadingSpinner()
                     }
-                    .font(.callout)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 420)
-                    .padding()
-                    .accessibilityIdentifier("video.unplayable")
-                } else if checking {
-                    LoadingSpinner()
                 }
+                clippingOverlay
             }
             // Zoom (keys, pinch) and rotation like a picture; only the view
             // changes. Zoomed in, the player's own control bar is out of
@@ -145,6 +152,18 @@ struct VideoDetailView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(vlcControl != nil ? "video.vlc" : "video.avkit")
         .accessibilityLabel(accessibilityText)
+        // The histogram (H): the frames on screen measured while it is on,
+        // never while it is off
+        .task(id: ClippingRun(on: model.showHistogram, player: playerID)) {
+            guard model.showHistogram, let control = (avControl as PlaybackControl?) ?? vlcControl else { return }
+            let model = self.model, shown = url
+            control.prepareClipping(true)
+            await ClippingSampler().run(frames: { control.clippingFrame() }) { [weak control] measured in
+                if let control { model.videoClippingMeasured(measured, from: control) }
+            }
+            control.prepareClipping(false)
+            model.clippingMeasured(nil, of: shown)
+        }
         .task(id: vlcControl.map(ObjectIdentifier.init)) {
             vlcDiagnostics = ""
             guard TestSwitches.on, let control = vlcControl else { return }
@@ -376,6 +395,33 @@ struct VideoDetailView: View {
         let underlying = (error?.userInfo[NSUnderlyingErrorKey] as? NSError).map { " (\($0.domain) \($0.code))" } ?? ""
         return (itemFailed ? "item failed" : "failed to play to end")
             + (error.map { ": \($0.domain) \($0.code) \($0.localizedDescription)\(underlying)" } ?? ", no error")
+    }
+
+    /// The player on screen, for the histogram's task.
+    private var playerID: ObjectIdentifier? {
+        avControl.map(ObjectIdentifier.init) ?? vlcControl.map(ObjectIdentifier.init)
+    }
+
+    private struct ClippingRun: Hashable {
+        let on: Bool
+        let player: ObjectIdentifier?
+    }
+
+    /// The histogram's overlay over the video (H): the frame's clipped
+    /// pixels red, its crushed ones blue, at the frame's size stretched to
+    /// the size and shape the player shows it (`PictureClipping.shownSize`),
+    /// fitted into the view as the player fits the video, so it lies on
+    /// the picture under the same zoom, turn and pan; drawn without
+    /// interpolation, as over a photo.
+    @ViewBuilder private var clippingOverlay: some View {
+        if avControl != nil || vlcControl != nil, let clipping = model.shownClipping, let overlay = clipping.overlay {
+            Image(decorative: overlay, scale: 1)
+                .resizable()
+                .interpolation(.none)
+                .aspectRatio(clipping.shownSize ?? CGSize(width: overlay.width, height: overlay.height), contentMode: .fit)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     /// What `.task` is run again for: another file, or the same opened again.

@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The histogram panel (H) at the top right of a photo in the full view
-/// and the slideshow: the red, green and blue channels and the luminance,
-/// with the share of burned-out highlights and crushed shadows
-/// (`PictureClipping`, measured on the file's picture, not on the look shown).
+/// The histogram panel (H) at the top right of a photo or video in the full
+/// view and the slideshow: the red, green and blue channels and the
+/// luminance, with the share of burned-out highlights and crushed shadows
+/// (`PictureClipping`, measured on the file's picture or the video's decoded
+/// frame, not on the look shown); for an HDR video, where its white lies
+/// (`VideoClipping.HDRWhite`).
 /// Flat colours on the window's background, light or dark as the app is.
 struct HistogramPanel: View {
     let clipping: PictureClipping
@@ -22,6 +24,11 @@ struct HistogramPanel: View {
                       Text("Highlights clipped \(PictureClipping.percent(clipping.highlightShare))"))
                 share(Color(red: 0.15, green: 0.35, blue: 0.95),
                       Text("Shadows clipped \(PictureClipping.percent(clipping.shadowShare))"))
+                if let hdr = clipping.hdrWhite {
+                    Text(Self.describe(hdr))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("histogram")
@@ -50,6 +57,15 @@ struct HistogramPanel: View {
     private var spokenShares: String {
         String(localized: "Highlights clipped \(PictureClipping.percent(clipping.highlightShare))") + ", "
             + String(localized: "Shadows clipped \(PictureClipping.percent(clipping.shadowShare))")
+            + (clipping.hdrWhite.map { ", " + Self.describe($0) } ?? "")
+    }
+
+    /// Where an HDR video's white lies: PQ's at a luminance, HLG's at its signal's peak.
+    static func describe(_ hdr: VideoClipping.HDRWhite) -> String {
+        switch hdr {
+        case .pq(let nits): return String(localized: "HDR (PQ): white at \(nits) cd/m²")
+        case .hlg: return String(localized: "HDR (HLG): white at the signal's peak")
+        }
     }
 
     private func share(_ colour: Color, _ text: Text) -> some View {

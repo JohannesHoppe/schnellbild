@@ -154,6 +154,7 @@ struct MiniKeyboard: View {
                 Key(.subtitles, "v", word: "Subtitles"),
                 Key(.fullPreviousItem, "@left", word: "Previous item"),
                 Key(.fullNextItem, "@right", word: "Next item"),
+                Key(.histogram, "h", word: "Histogram"),
                 Key(.enhance, "e", word: "Auto Enhance"),
                 Key(.fullScreen, "f", word: "Full Screen"),
                 Key(.closeFullView, "escape", word: "Grid"),

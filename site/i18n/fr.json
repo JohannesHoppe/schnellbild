@@ -136,7 +136,7 @@
     },
     {
       "title": "Pour les photographes : histogramme et écrêtage",
-      "text": "<p><kbd>H</kbd> affiche l’histogramme d’une photo, avec les canaux rouge, vert et bleu et la luminosité. Les hautes lumières brûlées, d’un blanc pur sans plus aucun détail, passent en rouge sur l’image, les ombres bouchées en bleu, comme dans Lightroom. Le panneau indique la part de l’image écrêtée, mesurée sur le fichier lui-même : l’amélioration auto et les curseurs n’y changent rien. Dans un fichier 16 bits ou HDR, seul son propre maximum compte comme écrêté.</p>",
+      "text": "<p><kbd>H</kbd> affiche l’histogramme d’une photo, avec les canaux rouge, vert et bleu et la luminosité. Les hautes lumières brûlées, d’un blanc pur sans plus aucun détail, passent en rouge sur l’image, les ombres bouchées en bleu, comme dans Lightroom. Le panneau indique la part de l’image écrêtée, mesurée sur le fichier lui-même : l’amélioration auto et les curseurs n’y changent rien. Dans un fichier 16 bits ou HDR, seul son propre maximum compte comme écrêté. Les vidéos ont aussi un histogramme : en pause, il montre l’image à l’écran, en lecture, il suit l’image.</p>",
       "alt": "Une photo en affichage complet avec son histogramme"
     },
     {

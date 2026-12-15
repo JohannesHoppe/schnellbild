@@ -734,10 +734,12 @@
 "%@ (%@)" = "%@ (%@)";
 "Histogram and Clipping" = "Histogram a oříznutí";
 "Histogram" = "Histogram";
-"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Fotky: histogram zap. / vyp., přepálená světla červeně, slité stíny modře";
+"Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Fotky a videa: histogram zap. / vyp., přepálená světla červeně, slité stíny modře";
 "Highlights clipped %@" = "Přepálená světla %@";
 "Shadows clipped %@" = "Slité stíny %@";
 "Hide the histogram" = "Skrýt histogram";
+"HDR (PQ): white at %lld cd/m²" = "HDR (PQ): bílá při %lld cd/m²";
+"HDR (HLG): white at the signal's peak" = "HDR (HLG): bílá na špičce signálu";
 "Upscale small pictures" = "Zvýšit rozlišení malých obrázků";
 "Upscale Small Pictures" = "Zvýšit rozlišení malých obrázků";
 "Upscale" = "Zvýšit rozlišení";

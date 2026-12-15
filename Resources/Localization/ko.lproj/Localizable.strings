@@ -734,10 +734,12 @@
 "%@ (%@)" = "%@ (%@)";
 "Histogram and Clipping" = "히스토그램과 클리핑";
 "Histogram" = "히스토그램";
-"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "사진: 히스토그램 켜기 / 끄기, 날아간 하이라이트는 빨간색, 뭉개진 그림자는 파란색";
+"Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "사진과 동영상: 히스토그램 켜기 / 끄기, 날아간 하이라이트는 빨간색, 뭉개진 그림자는 파란색";
 "Highlights clipped %@" = "날아간 하이라이트 %@";
 "Shadows clipped %@" = "뭉개진 그림자 %@";
 "Hide the histogram" = "히스토그램 숨기기";
+"HDR (PQ): white at %lld cd/m²" = "HDR (PQ): 흰색 기준 %lld cd/m²";
+"HDR (HLG): white at the signal's peak" = "HDR (HLG): 흰색 기준 신호의 최대치";
 "Upscale small pictures" = "작은 이미지 업스케일";
 "Upscale Small Pictures" = "작은 이미지 업스케일";
 "Upscale" = "업스케일";

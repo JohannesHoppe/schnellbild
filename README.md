@@ -351,18 +351,20 @@ It's a filter on the screen only: your files stay as they are. Photos and videos
 
 ### Histogram and clipping
 
-Did the sky burn out, did the shadows go black? Press <kbd>H</kbd> on a photo (or View → Histogram and Clipping): a small histogram shows at the top right, with the red, green and blue channels and the brightness, and under it how much of the picture is clipped:
+Did the sky burn out, did the shadows go black? Press <kbd>H</kbd> on a photo or a video (or View → Histogram and Clipping): a small histogram shows at the top right, with the red, green and blue channels and the brightness, and under it how much of the picture is clipped:
 
 - **Highlights clipped:** pixels pure white in all three channels, with nothing left to bring back. They turn red on the picture.
 - **Shadows clipped:** pixels pure black in all three channels. They turn blue.
 
 Red and blue as in Lightroom (its key J). The marks follow zoom, panning and rotation, so you can zoom in on a clipped edge. Schnellbild measures the file as it decodes; auto enhance and the sliders don't change the numbers. In a 16-bit TIFF or PNG only 65 535, the largest value the format holds, counts as clipped; in an HDR picture (OpenEXR, Radiance) its brightest value. A RAW file is measured as Schnellbild develops it.
 
-The histogram stays on while you page through your photos, in the slideshow too, until you press <kbd>H</kbd> again. Videos, PDFs and vector pictures have none.
+On a video the histogram shows the frame on screen. Paused, that frame is measured as a photo is, again after every step; playing, the histogram and the marks follow the picture four times a second. A video is measured as it is decoded, in its own range: in an 8-bit video 235 is white and 16 black (255 and 0 in a full range video), in a 10-bit video 940 and 64, so a pixel counts as clipped when all three channels reach white once its colours are worked out. In an HDR video white is where the format puts it: for HLG the top of the signal, for PQ the peak brightness of the display the video was mastered on (for example 1000 cd/m²), or 10 000 cd/m², the most PQ holds, when the video doesn't say. The panel shows which. Only while the histogram is on does Schnellbild measure anything; normal playback costs nothing.
+
+The histogram stays on while you page through your photos and videos, in the slideshow too, until you press <kbd>H</kbd> again. PDFs, vector pictures and animations (GIF and the like) have none.
 
 | Key | Action |
 |---|---|
-| <kbd>H</kbd> | histogram and clipping on / off (photos) |
+| <kbd>H</kbd> | histogram and clipping on / off (photos and videos) |
 
 ### File info
 

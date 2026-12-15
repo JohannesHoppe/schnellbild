@@ -136,7 +136,7 @@
     },
     {
       "title": "Voor fotografen: histogram en clipping",
-      "text": "<p><kbd>H</kbd> toont het histogram van een foto, met de kanalen rood, groen en blauw en de helderheid. Uitgebeten hooglichten, zuiver wit zonder iets om terug te halen, worden rood op de foto, dichtgelopen schaduwen blauw, zoals in Lightroom. Het paneel zegt hoeveel van de foto geclipt is, gemeten aan het bestand zelf: automatisch verbeteren en de schuifregelaars veranderen dat niet. In een 16-bit- of HDR-bestand telt alleen het eigen maximum als geclipt.</p>",
+      "text": "<p><kbd>H</kbd> toont het histogram van een foto, met de kanalen rood, groen en blauw en de helderheid. Uitgebeten hooglichten, zuiver wit zonder iets om terug te halen, worden rood op de foto, dichtgelopen schaduwen blauw, zoals in Lightroom. Het paneel zegt hoeveel van de foto geclipt is, gemeten aan het bestand zelf: automatisch verbeteren en de schuifregelaars veranderen dat niet. In een 16-bit- of HDR-bestand telt alleen het eigen maximum als geclipt. Video’s hebben ook een histogram: gepauzeerd toont het het beeld op het scherm, tijdens het afspelen volgt het het beeld.</p>",
       "alt": "Een foto in de volledige weergave met het histogram"
     },
     {

@@ -136,7 +136,7 @@
     },
     {
       "title": "Pro fotografy: histogram a oříznutí",
-      "text": "<p><kbd>H</kbd> ukáže histogram fotky s červeným, zeleným a modrým kanálem a jasem. Přepálená světla, čistě bílá bez čehokoli k záchraně, se na snímku zbarví červeně, slité stíny modře, jako v Lightroomu. Panel uvádí, jaká část snímku je oříznutá, měřeno na samotném souboru: automatické vylepšení ani posuvníky to nemění. V 16bitovém nebo HDR souboru se za oříznuté počítá jen jeho vlastní maximum.</p>",
+      "text": "<p><kbd>H</kbd> ukáže histogram fotky s červeným, zeleným a modrým kanálem a jasem. Přepálená světla, čistě bílá bez čehokoli k záchraně, se na snímku zbarví červeně, slité stíny modře, jako v Lightroomu. Panel uvádí, jaká část snímku je oříznutá, měřeno na samotném souboru: automatické vylepšení ani posuvníky to nemění. V 16bitovém nebo HDR souboru se za oříznuté počítá jen jeho vlastní maximum. Histogram mají i videa: při pozastavení ukazuje snímek na obrazovce, při přehrávání sleduje obraz.</p>",
       "alt": "Fotka v plném zobrazení s histogramem"
     },
     {

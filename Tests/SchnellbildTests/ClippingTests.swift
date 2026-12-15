@@ -227,10 +227,10 @@ final class ClippingTests: XCTestCase {
         XCTAssertEqual(measured.shadowShare, 0.05, accuracy: 1e-9)
     }
 
-    /// H toggles the histogram over a photo; over a video, a PDF or an SVG
-    /// it does nothing, and in the grid neither.
+    /// H toggles the histogram over a photo and a video; over a PDF or an
+    /// SVG it does nothing, and in the grid neither.
     @MainActor
-    func testTheKeyWorksOverPhotosOnly() async throws {
+    func testTheKeyWorksOverPhotosAndVideosOnly() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("clipping-key-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -246,13 +246,20 @@ final class ClippingTests: XCTestCase {
         XCTAssertTrue(m.histogramApplies)
         XCTAssertTrue(m.handleKey(.char("h"), command: false))
         XCTAssertTrue(m.showHistogram)
-        for other in ["b.mp4", "c.svg", "d.pdf"] {
+        for other in ["c.svg", "d.pdf"] {
             m.selectEntry(named: other)
             XCTAssertFalse(m.histogramApplies, other)
             XCTAssertFalse(m.handleKey(.char("h"), command: false), other)
             XCTAssertTrue(m.showHistogram, "stays on while paging: \(other)")
         }
+        m.selectEntry(named: "b.mp4")
+        XCTAssertTrue(m.histogramApplies, "a video")
+        XCTAssertTrue(m.handleKey(.char("h"), command: false))
+        XCTAssertFalse(m.showHistogram, "off over a video")
+        m.handleKey(.char("h"), command: false)
+        XCTAssertTrue(m.showHistogram, "and on again")
         m.selectEntry(named: "a.jpg")
+        XCTAssertTrue(m.showHistogram, "stays on while paging from a video")
         m.handleKey(.char("h"), command: false)
         XCTAssertFalse(m.showHistogram)
     }

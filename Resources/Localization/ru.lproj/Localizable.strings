@@ -734,10 +734,12 @@
 "%@ (%@)" = "%@ (%@)";
 "Histogram and Clipping" = "Гистограмма и пересветы";
 "Histogram" = "Гистограмма";
-"Photos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Фото: гистограмма вкл. / выкл., пересветы красным, провалы в тенях синим";
+"Photos and videos: histogram on / off, with burned-out highlights in red and crushed shadows in blue" = "Фото и видео: гистограмма вкл. / выкл., пересветы красным, провалы в тенях синим";
 "Highlights clipped %@" = "Пересветы %@";
 "Shadows clipped %@" = "Провалы в тенях %@";
 "Hide the histogram" = "Скрыть гистограмму";
+"HDR (PQ): white at %lld cd/m²" = "HDR (PQ): белый при %lld кд/м²";
+"HDR (HLG): white at the signal's peak" = "HDR (HLG): белый на пике сигнала";
 "Upscale small pictures" = "Повышать разрешение маленьких изображений";
 "Upscale Small Pictures" = "Повышать разрешение маленьких изображений";
 "Upscale" = "Повысить разрешение";

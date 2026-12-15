@@ -152,6 +152,13 @@ protocol PlaybackControl: AnyObject {
     /// can't say (the UI tests read them).
     var playerVolume: Double? { get }
     var playerSpeed: Double? { get }
+    /// The histogram (H) on a video: true before its frames are asked for
+    /// (`clippingFrame`), false once they no longer are; nothing is taken
+    /// from the player while it is off.
+    func prepareClipping(_ on: Bool)
+    /// The decoded frame on screen, before the look (what the file holds),
+    /// with what tells it from the next; nil while there is none.
+    func clippingFrame() -> ClippingFrame?
 }
 
 extension PlaybackControl {
@@ -169,6 +176,8 @@ extension PlaybackControl {
     func selectAudioTrack(_ id: Int) {}
     func selectSubtitleTrack(_ id: Int?) {}
     func setSpeed(_ speed: Double) {}
+    func prepareClipping(_ on: Bool) {}
+    func clippingFrame() -> ClippingFrame? { nil }
 }
 
 /// The user's yes to moving items to the Trash. Every way to the Trash
@@ -2185,24 +2194,28 @@ final class BrowserModel: ObservableObject {
         return shown.integrity.note
     }
 
-    /// The histogram and clipping warning (H): over a photo in the full
-    /// view and the slideshow, the histogram panel and the clipped pixels
-    /// (burned-out highlights red, crushed shadows blue, as Lightroom's J).
+    /// The histogram and clipping warning (H): over a photo or a video in
+    /// the full view and the slideshow, the histogram panel and the clipped
+    /// pixels (burned-out highlights red, crushed shadows blue, as Lightroom's J).
     /// Stays on while paging until switched off, as auto enhance does; not
     /// remembered across launches.
     @Published var showHistogram = false
-    /// The histogram of the photo on screen as the full view measured it
+    /// The histogram of the photo on screen as the full view measured it, or
+    /// of the video frame on screen as its player's frames were measured
     /// (`PictureClipping`), nil while there is none.
     @Published private(set) var clipping: (url: URL, measured: PictureClipping)?
 
-    /// Whether the item on screen is a photo the histogram is for (not a
-    /// video, a PDF or a vector picture).
+    /// Whether the item on screen is a photo or video the histogram is for
+    /// (not a PDF or a vector picture: drawn, no numbers of their own).
     var histogramApplies: Bool {
-        guard let entry = shownMediaEntry, entry.kind == .image else { return false }
-        return !VectorPicture.isVector(entry.url)
+        switch shownMediaEntry?.kind {
+        case .video: return true
+        case .image: return !VectorPicture.isVector(shownMediaEntry!.url)
+        default: return false
+        }
     }
 
-    /// H: the histogram on or off, only over a photo.
+    /// H: the histogram on or off, only over a photo or video.
     func toggleHistogram() {
         guard histogramApplies else { return }
         showHistogram.toggle()
@@ -2218,7 +2231,14 @@ final class BrowserModel: ObservableObject {
         }
     }
 
-    /// The histogram of the photo on screen while the histogram is on.
+    /// The player on screen measured its frame (`ClippingSampler`); one
+    /// that no longer plays here is left out.
+    func videoClippingMeasured(_ measured: PictureClipping, from control: PlaybackControl) {
+        guard control === activePlayer, let url = activePlayerURL else { return }
+        clipping = (url, measured)
+    }
+
+    /// The histogram of the photo or video on screen while the histogram is on.
     var shownClipping: PictureClipping? {
         guard showHistogram, histogramApplies, let clipping, clipping.url == shownMediaEntry?.url else { return nil }
         return clipping.measured
@@ -5038,7 +5058,7 @@ final class BrowserModel: ObservableObject {
         case "]" where command: navigateForward(); return true
         case "s" where !command: startSlideshow(); return true
         case "e" where !command: enhance.toggle(); return true
-        // Over a photo only: elsewhere the key does nothing
+        // Over a photo or video only: elsewhere the key does nothing
         case "h" where !command:
             guard histogramApplies else { return false }
             toggleHistogram(); return true
@@ -8024,6 +8044,7 @@ final class AVPlaybackControl: PlaybackControl {
                 self.onAutoLook(self, look)
             }
         })
+        if self.enhancer == nil { enhancer.keepsSource = clippingOn }
         self.enhancer = enhancer
         enhancer.set(enhancement)
         guard compositionTask == nil else { return }
@@ -8052,6 +8073,87 @@ final class AVPlaybackControl: PlaybackControl {
             item.videoComposition = made
             self.redrawIfPaused()   // a paused item doesn't draw its frame again by itself
         }
+    }
+
+    // MARK: Histogram (H)
+
+    /// The decoded frames while the histogram is on and no composition is
+    /// attached; with one, its source frames (`VideoEnhancer.latestSource`):
+    /// the output's frames would carry the look.
+    private var clippingOutput: AVPlayerItemVideoOutput?
+    private var clippingOn = false
+    /// The track's preferred transform (a phone's portrait video), which
+    /// the layer applies and the overlay follows; nil until loaded.
+    private var clippingTransform: CGAffineTransform?
+    private var lastOutputFrame: ClippingFrame?
+    /// Asks without a frame, and whether a paused frame was drawn again for one.
+    private var clippingMisses = 0
+    private var clippingRedrawn = false
+
+    /// The decoder's own forms (8 or 10 bits, limited or full range), so no
+    /// conversion changes the numbers measured.
+    static let clippingFormats: [OSType] = [
+        kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+        kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr10BiPlanarFullRange,
+    ]
+
+    func prepareClipping(_ on: Bool) {
+        clippingOn = on
+        enhancer?.keepsSource = on
+        lastOutputFrame = nil
+        clippingMisses = 0
+        clippingRedrawn = false
+        guard on else {
+            if let output = clippingOutput { player.currentItem?.remove(output) }
+            clippingOutput = nil
+            return
+        }
+        guard clippingTransform == nil, let asset = player.currentItem?.asset else { return }
+        Task { [weak self] in
+            let track = try? await asset.loadTracks(withMediaType: .video).first
+            let transform = track == nil ? nil : try? await track?.load(.preferredTransform)
+            self?.clippingTransform = transform ?? .identity
+        }
+    }
+
+    func clippingFrame() -> ClippingFrame? {
+        guard clippingOn, let item = player.currentItem, let transform = clippingTransform else { return nil }
+        var frame: ClippingFrame?
+        if item.videoComposition != nil {
+            if let output = clippingOutput { item.remove(output) }
+            clippingOutput = nil
+            lastOutputFrame = nil
+            if let source = enhancer?.latestSource {
+                frame = ClippingFrame(id: "composed \(source.time)", buffer: source.buffer, transform: transform)
+            }
+        } else {
+            let output: AVPlayerItemVideoOutput
+            if let clippingOutput {
+                output = clippingOutput
+            } else {
+                output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: Self.clippingFormats])
+                item.add(output)
+                clippingOutput = output
+            }
+            var shown = CMTime.invalid
+            if let buffer = output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: &shown) {
+                lastOutputFrame = ClippingFrame(id: "decoded \(shown.value)/\(shown.timescale)", buffer: buffer, transform: transform)
+            }
+            frame = lastOutputFrame
+        }
+        // A paused video hands a new output or the composition no frame
+        // until it draws one: its frame drawn again, once
+        if frame != nil {
+            clippingMisses = 0
+            clippingRedrawn = false
+        } else {
+            clippingMisses += 1
+            if clippingMisses >= 2, !clippingRedrawn, !isPlaying {
+                clippingRedrawn = true
+                redrawIfPaused()
+            }
+        }
+        return frame
     }
 
     /// Where the last nudge went ahead to (the next goes back from there).

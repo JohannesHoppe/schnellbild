@@ -32,6 +32,8 @@ import Foundation
 /// The picture is decoded at the full view's size, so a clipped area of a
 /// few pixels between unclipped ones may be averaged away until the view
 /// is zoomed in (which decodes it larger and measures again).
+///
+/// A video's frames are measured by `VideoClipping` into the same form.
 final class PictureClipping: @unchecked Sendable {
     /// Bins per channel.
     static let bins = 256
@@ -50,13 +52,19 @@ final class PictureClipping: @unchecked Sendable {
     /// The overlay at the picture's size: red where the highlights are
     /// clipped, blue where the shadows are, clear elsewhere; nil when none is.
     let overlay: CGImage?
+    /// A video frame's size and shape as the player shows it, which the
+    /// overlay is stretched to (anamorphic pixels, a turned track); nil for
+    /// a photo, whose overlay lies over the picture at its own size.
+    let shownSize: CGSize?
+    /// What white is in an HDR video frame (`VideoClipping`), for the panel.
+    let hdrWhite: VideoClipping.HDRWhite?
 
     /// Clipped highlights, 0 … 1 of the pixels counted.
     var highlightShare: Double { pixels > 0 ? Double(highlights) / Double(pixels) : 0 }
     var shadowShare: Double { pixels > 0 ? Double(shadows) / Double(pixels) : 0 }
 
-    private init(red: [Int], green: [Int], blue: [Int], luminance: [Int], pixels: Int, highlights: Int, shadows: Int,
-                 width: Int, height: Int, overlay: CGImage?) {
+    init(red: [Int], green: [Int], blue: [Int], luminance: [Int], pixels: Int, highlights: Int, shadows: Int,
+         width: Int, height: Int, overlay: CGImage?, shownSize: CGSize? = nil, hdrWhite: VideoClipping.HDRWhite? = nil) {
         self.red = red
         self.green = green
         self.blue = blue
@@ -67,6 +75,8 @@ final class PictureClipping: @unchecked Sendable {
         self.width = width
         self.height = height
         self.overlay = overlay
+        self.shownSize = shownSize
+        self.hdrWhite = hdrWhite
     }
 
     /// The most pixels measured (the full view decodes at most 64 Mpx).

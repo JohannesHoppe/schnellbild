@@ -136,7 +136,7 @@
     },
     {
       "title": "Per i fotografi: istogramma e clipping",
-      "text": "<p><kbd>H</kbd> mostra l’istogramma di una foto, con i canali rosso, verde e blu e la luminosità. Le luci bruciate, bianco puro senza più nulla da recuperare, diventano rosse sull’immagine, le ombre chiuse blu, come in Lightroom. Il pannello indica quanta parte dell’immagine è tagliata, misurata sul file stesso: il miglioramento automatico e i cursori non la cambiano. In un file a 16 bit o HDR conta come tagliato solo il suo massimo.</p>",
+      "text": "<p><kbd>H</kbd> mostra l’istogramma di una foto, con i canali rosso, verde e blu e la luminosità. Le luci bruciate, bianco puro senza più nulla da recuperare, diventano rosse sull’immagine, le ombre chiuse blu, come in Lightroom. Il pannello indica quanta parte dell’immagine è tagliata, misurata sul file stesso: il miglioramento automatico e i cursori non la cambiano. In un file a 16 bit o HDR conta come tagliato solo il suo massimo. Anche i video hanno l’istogramma: in pausa mostra il fotogramma sullo schermo, in riproduzione segue l’immagine.</p>",
       "alt": "Una foto nella vista completa con il suo istogramma"
     },
     {

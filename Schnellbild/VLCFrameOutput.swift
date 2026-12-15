@@ -662,6 +662,14 @@ final class VLCFrameOutput: @unchecked Sendable {   // state behind `lock`; the 
         return PictureStats.of(image)
     }
 
+    /// The last picture VLC showed, as decoded, and its number (each picture
+    /// shown counts one more: the histogram measures a new one only).
+    var latestFrame: (buffer: CVPixelBuffer, number: Int)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return latest.map { ($0, sequence) }
+    }
+
     /// The last picture VLC showed, as decoded (tests).
     var latestPicture: CVPixelBuffer? {
         lock.lock()
