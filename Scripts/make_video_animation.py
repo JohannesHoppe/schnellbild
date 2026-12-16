@@ -225,7 +225,8 @@ def encode(pictures, out, kind):
               "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
               "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an"]
     if kind == "webm":
-        run(*common, "-c:v", "libsvtav1", "-preset", "4", "-crf", "26", "-g", "180", str(out))
+        # bitexact: no random UIDs and no date in the Matroska header, the same frames give the same file
+        run(*common, "-c:v", "libsvtav1", "-preset", "4", "-crf", "26", "-g", "180", "-fflags", "+bitexact", str(out))
     else:
         run(*common, "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-profile:v", "high", "-level:v", "4.0",
             "-movflags", "+faststart", str(out))
