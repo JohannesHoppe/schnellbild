@@ -1,6 +1,6 @@
 # Source mappings
 
-Schnellbild follows sources it doesn't set itself: specifications (Matroska, MPEG-TS, ISO BMFF, QOI, PCX, PMTiles, MVT, gzip, GPX, XMP, ISO 6709 …), the source code of the libraries it ships or imitates (VLC 3.0.24, VLCKit 3.7.5, libass, UnRAR, LibRaw, FFmpeg), other apps' documented behaviour (Phiewer's and IINA's keys), Apple's platform facts (key codes, App Store limits) and licences. Each document here maps what such a source says to what the app's code does, row by row.
+Schnellbild follows sources it doesn't set itself: specifications (Matroska, MPEG-TS, ISO BMFF, QOI, PCX, PMTiles, MVT, gzip, GPX, XMP, ISO 6709, ITU-T H.273, ITU-R BT.709 and BT.2100 …), the source code of the libraries it ships or imitates (VLC 3.0.24, VLCKit 3.7.5, libass, UnRAR, LibRaw, FFmpeg), other apps' documented behaviour (Phiewer's and IINA's keys), Apple's platform facts (key codes, App Store limits) and licences. Each document here maps what such a source says to what the app's code does, row by row.
 
 **These mappings are binding.** The code follows them. A change to the code in an area, or to a row, needs Johannes' explicit yes; before changing code in an area, read its mapping.
 
@@ -15,6 +15,7 @@ Schnellbild follows sources it doesn't set itself: specifications (Matroska, MPE
 | B7 Languages and names | [B7-languages-names.md](B7-languages-names.md) | `B7LanguagesNamesContracts.swift` |
 | B8 Map and globe | [B8-map-globe.md](B8-map-globe.md) | `B8MapGlobeContracts.swift` |
 | B9 Licences and App Store | [B9-licences-store.md](B9-licences-store.md) | `B9LicencesStoreContracts.swift` |
+| B10 Video levels | [B10-video-levels.md](B10-video-levels.md) | `B10VideoLevelsContracts.swift` |
 
 Python scripts' rows are checked in `Scripts/tests/test_contracts_<area>.py` (`CONTRACTS`, see `Scripts/tests/contracts.py`).
 

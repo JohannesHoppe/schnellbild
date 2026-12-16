@@ -52,8 +52,8 @@ final class MappingTests: XCTestCase {
     func documentRows() throws -> [DocumentRow] {
         let folder = repository.appendingPathComponent("docs/mapping")
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-            .filter { $0.range(of: #"^B\d-.+\.md$"#, options: .regularExpression) != nil }.sorted()
-        XCTAssertEqual(names.count, 9, "one document per area, B1 … B9: \(names)")
+            .filter { $0.range(of: #"^B\d+-.+\.md$"#, options: .regularExpression) != nil }.sorted()
+        XCTAssertEqual(names.count, 10, "one document per area, B1 … B10: \(names)")
         var rows: [DocumentRow] = []
         for name in names {
             let text = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
@@ -68,7 +68,7 @@ final class MappingTests: XCTestCase {
                     continue
                 }
                 guard let columns, let id = cells.first,
-                      id.range(of: #"^B\d-\d+$"#, options: .regularExpression) != nil else { continue }
+                      id.range(of: #"^B\d+-\d+$"#, options: .regularExpression) != nil else { continue }
                 XCTAssertGreaterThan(cells.count, max(columns.variants, columns.status), "\(name): \(id) lacks cells")
                 guard cells.count > max(columns.variants, columns.status) else { continue }
                 let status = cells[columns.status].replacingOccurrences(of: "`", with: "")
@@ -85,7 +85,7 @@ final class MappingTests: XCTestCase {
         let folder = repository.appendingPathComponent("Scripts/tests")
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
             .filter { $0.hasPrefix("test_contracts_") && $0.hasSuffix(".py") }
-        let entry = try NSRegularExpression(pattern: #"^\s*"(B\d-\d+)"\s*:\s*\(\s*\[([^\]]*)\]"#,
+        let entry = try NSRegularExpression(pattern: #"^\s*"(B\d+-\d+)"\s*:\s*\(\s*\[([^\]]*)\]"#,
                                             options: .anchorsMatchLines)
         var rows: [String: Set<String>] = [:]
         for name in names {

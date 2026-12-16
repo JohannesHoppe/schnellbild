@@ -27,6 +27,7 @@ enum Contracts {
         "B1": B1Contracts.rows, "B2": B2Contracts.rows, "B3": B3Contracts.rows,
         "B4": B4Contracts.rows, "B5": B5Contracts.rows, "B6": B6Contracts.rows,
         "B7": B7Contracts.rows, "B8": B8Contracts.rows, "B9": B9Contracts.rows,
+        "B10": B10Contracts.rows,
     ]
 }
 
