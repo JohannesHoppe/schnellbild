@@ -204,8 +204,8 @@ enum VideoClipping {
             guard let data, data.count >= 24 else { return nil }
             let bytes = [UInt8](data)
             let raw = UInt32(bytes[16]) << 24 | UInt32(bytes[17]) << 16 | UInt32(bytes[18]) << 8 | UInt32(bytes[19])
-            let nits = Double(raw) / 10_000
-            return nits > 0 && nits <= 10_000 ? nits : nil
+            // H.265 D.3.28: a value outside 50 000 … 100 000 000 (5 … 10 000 cd/m²) states no peak
+            return (50_000...100_000_000).contains(raw) ? Double(raw) / 10_000 : nil
         }
 
         /// PQ's signal for a luminance (SMPTE ST 2084's inverse EOTF).

@@ -237,9 +237,8 @@ enum B10Contracts {
             try expect(VideoClipping.Signal.masteringPeak(masteringDisplay(max: 100_000_001)), nil, "above 100 000 000: unknown")
             try expect(VideoClipping.Signal.masteringPeak(masteringDisplay(max: 100_000_000)), 10000, "100 000 000: 10 000 cd/m²")
             try expect(VideoClipping.Signal.masteringPeak(masteringDisplay(max: 50_000)), 5, "50 000: 5 cd/m²")
-            // Owner: H.265 calls 1 … 49 999 unknown; the code takes them
-            try expect(VideoClipping.Signal.masteringPeak(masteringDisplay(max: 49_999)), 4.9999, "49 999 taken as 4.9999 cd/m²")
-            try expect(VideoClipping.Signal.masteringPeak(masteringDisplay(max: 1)), 0.0001, "1 taken as 0.0001 cd/m²")
+            try expect(VideoClipping.Signal.masteringPeak(masteringDisplay(max: 49_999)), nil, "49 999: unknown")
+            try expect(VideoClipping.Signal.masteringPeak(masteringDisplay(max: 1)), nil, "1: unknown")
         },
         Contract("B10-11") { _ in
             let a = 0.17883277, b = 1 - 4 * a, c = 0.5 - a * log(4 * a)
