@@ -126,13 +126,18 @@ enum B10Contracts {
             let m = matrices[variant]!
             let point = CVYCbCrMatrixGetIntegerCodePointForString(m.tag)
             try expect(m.codePoints.contains(point), "\(m.tag) is H.273's code point \(m.codePoints.sorted()), CoreVideo says \(point)")
-            // Tagged, the tag decides at any height
-            for height in [480, 1080] {
-                let s = try signal(frame(kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, height: height, luma: 64,
-                                         attachments: [kCVImageBufferYCbCrMatrixKey: m.tag]))
-                try expect(s.matrix, m.matrix, "\(m.tag) at \(height) rows")
+            // Tagged by any of its code points' strings, the tag decides at any height
+            for code in m.codePoints.sorted() {
+                guard let tag = CVYCbCrMatrixGetStringForIntegerCodePoint(code)?.takeUnretainedValue() else {
+                    throw ContractViolation(description: "CoreVideo has no string for code point \(code)")
+                }
+                for height in [480, 1080] {
+                    let s = try signal(frame(kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, height: height, luma: 64,
+                                             attachments: [kCVImageBufferYCbCrMatrixKey: tag]))
+                    try expect(s.matrix, m.matrix, "\(tag) (\(code)) at \(height) rows")
                 try expect(close(Double(s.weights.red), m.kr) && close(Double(s.weights.blue), m.kb),
                            "KR, KB \(m.kr), \(m.kb); the code gives \(s.weights)")
+                }
             }
         },
         Contract("B10-02", variants: ["bt601", "bt709", "bt2020", "smpte240"]) { variant in
@@ -224,8 +229,8 @@ enum B10Contracts {
                 throw ContractViolation(description: "VideoColour wrote no mastering display")
             }
             try expect(written.count, 24, "24 bytes")
-            try expect([UInt8](written.prefix(4)), [0x33, 0xC2, 0x86, 0xC4], "green first: 0.2650, 0.6900 × 50000")
-            try expect([UInt8](written.suffix(8)), [0x00, 0x98, 0x96, 0x80, 0x00, 0x00, 0x00, 0x32], "1000 and 0.005 cd/m² in 0.0001 cd/m²")
+            try expect(written, masteringDisplay(max: 10_000_000, min: 50),
+                       "green, blue, red, white point × 50000, then 1000 and 0.005 cd/m² in 0.0001 cd/m², all big-endian")
             let buffer = try frame(kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, luma: 940)
             colour.attach(to: buffer)
             let s = try signal(buffer)

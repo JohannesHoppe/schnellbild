@@ -179,12 +179,15 @@ enum VideoClipping {
             }
         }
 
+        /// The tag's H.273 code point (CoreVideo names 5 and 6, both BT.601, by different strings).
         static func matrix(_ name: String?, height: Int) -> Matrix {
-            let named: [(CFString, Matrix)] = [
-                (kCVImageBufferYCbCrMatrix_ITU_R_601_4, .bt601), (kCVImageBufferYCbCrMatrix_ITU_R_709_2, .bt709),
-                (kCVImageBufferYCbCrMatrix_ITU_R_2020, .bt2020), (kCVImageBufferYCbCrMatrix_SMPTE_240M_1995, .smpte240),
-            ]
-            return named.first { $0.0 as String == name }?.1 ?? (height > 576 ? .bt709 : .bt601)
+            switch name.map({ CVYCbCrMatrixGetIntegerCodePointForString($0 as CFString) }) {
+            case 1: return .bt709
+            case 5, 6: return .bt601
+            case 7: return .smpte240
+            case 9: return .bt2020
+            default: return height > 576 ? .bt709 : .bt601
+            }
         }
 
         /// Kr, Kb.
