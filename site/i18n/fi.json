@@ -278,23 +278,5 @@
   "themeToDark": "Näytä tumma",
   "themeToLight": "Näytä vaalea",
   "close": "Sulje",
-  "enlarge": "Suurenna",
-  "version": {
-    "line": "Versio {version}, julkaistu {date}",
-    "date": "{d}. {M} {y}",
-    "months": [
-      "tammikuuta",
-      "helmikuuta",
-      "maaliskuuta",
-      "huhtikuuta",
-      "toukokuuta",
-      "kesäkuuta",
-      "heinäkuuta",
-      "elokuuta",
-      "syyskuuta",
-      "lokakuuta",
-      "marraskuuta",
-      "joulukuuta"
-    ]
-  }
+  "enlarge": "Suurenna"
 }

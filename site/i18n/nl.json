@@ -278,23 +278,5 @@
   "themeToDark": "Donker tonen",
   "themeToLight": "Licht tonen",
   "close": "Sluiten",
-  "enlarge": "Vergroten",
-  "version": {
-    "line": "Versie {version} van {date}",
-    "date": "{d} {M} {y}",
-    "months": [
-      "januari",
-      "februari",
-      "maart",
-      "april",
-      "mei",
-      "juni",
-      "juli",
-      "augustus",
-      "september",
-      "oktober",
-      "november",
-      "december"
-    ]
-  }
+  "enlarge": "Vergroten"
 }

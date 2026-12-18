@@ -278,23 +278,5 @@
   "themeToDark": "Visa mörkt",
   "themeToLight": "Visa ljust",
   "close": "Stäng",
-  "enlarge": "Förstora",
-  "version": {
-    "line": "Version {version} från {date}",
-    "date": "{d} {M} {y}",
-    "months": [
-      "januari",
-      "februari",
-      "mars",
-      "april",
-      "maj",
-      "juni",
-      "juli",
-      "augusti",
-      "september",
-      "oktober",
-      "november",
-      "december"
-    ]
-  }
+  "enlarge": "Förstora"
 }

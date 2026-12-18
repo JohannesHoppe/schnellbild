@@ -278,23 +278,5 @@
   "themeToDark": "Pokaż ciemny",
   "themeToLight": "Pokaż jasny",
   "close": "Zamknij",
-  "enlarge": "Powiększ",
-  "version": {
-    "line": "Wersja {version} z {date}",
-    "date": "{d} {M} {y}",
-    "months": [
-      "stycznia",
-      "lutego",
-      "marca",
-      "kwietnia",
-      "maja",
-      "czerwca",
-      "lipca",
-      "sierpnia",
-      "września",
-      "października",
-      "listopada",
-      "grudnia"
-    ]
-  }
+  "enlarge": "Powiększ"
 }

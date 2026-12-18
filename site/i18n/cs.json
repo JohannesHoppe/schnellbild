@@ -278,23 +278,5 @@
   "themeToDark": "Zobrazit tmavě",
   "themeToLight": "Zobrazit světle",
   "close": "Zavřít",
-  "enlarge": "Zvětšit",
-  "version": {
-    "line": "Verze {version} z {date}",
-    "date": "{d}. {M} {y}",
-    "months": [
-      "ledna",
-      "února",
-      "března",
-      "dubna",
-      "května",
-      "června",
-      "července",
-      "srpna",
-      "září",
-      "října",
-      "listopadu",
-      "prosince"
-    ]
-  }
+  "enlarge": "Zvětšit"
 }

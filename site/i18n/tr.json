@@ -278,23 +278,5 @@
   "themeToDark": "Koyu göster",
   "themeToLight": "Açık göster",
   "close": "Kapat",
-  "enlarge": "Büyüt",
-  "version": {
-    "line": "Sürüm {version}, {date}",
-    "date": "{d} {M} {y}",
-    "months": [
-      "Ocak",
-      "Şubat",
-      "Mart",
-      "Nisan",
-      "Mayıs",
-      "Haziran",
-      "Temmuz",
-      "Ağustos",
-      "Eylül",
-      "Ekim",
-      "Kasım",
-      "Aralık"
-    ]
-  }
+  "enlarge": "Büyüt"
 }

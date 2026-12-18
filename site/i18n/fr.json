@@ -278,23 +278,5 @@
   "themeToDark": "Affichage sombre",
   "themeToLight": "Affichage clair",
   "close": "Fermer",
-  "enlarge": "Agrandir",
-  "version": {
-    "line": "Version {version} du {date}",
-    "date": "{d} {M} {y}",
-    "months": [
-      "janvier",
-      "février",
-      "mars",
-      "avril",
-      "mai",
-      "juin",
-      "juillet",
-      "août",
-      "septembre",
-      "octobre",
-      "novembre",
-      "décembre"
-    ]
-  }
+  "enlarge": "Agrandir"
 }

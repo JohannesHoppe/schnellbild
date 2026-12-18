@@ -302,31 +302,6 @@ def raw_formats(code):
     return f'<ul class="raw-formats" lang="en">{tiles}</ul>'
 
 
-def release_date():
-    """The day the app's version was released: the commit that set it in
-    Resources/Info.plist, or today while it is being set (Scripts/release.sh builds
-    the site before it commits the version)."""
-    import subprocess
-    git = ["git", "-C", str(ROOT)]
-    plist = "Resources/Info.plist"
-    changed = subprocess.run(git + ["diff", "--quiet", "HEAD", "--", plist]).returncode != 0
-    day = None if changed else subprocess.run(
-        git + ["log", "-1", "--format=%cs", "-S", f"<string>{VERSION}</string>", "--", plist],
-        capture_output=True, text=True, check=True).stdout.strip()
-    return datetime.date.fromisoformat(day) if day else datetime.date.today()
-
-
-RELEASED = release_date()
-
-
-def version_line(t):
-    """"Version 0.13.12 vom 11. Dezember 2026" in the language's words and date."""
-    v = t["version"]
-    months = v.get("months")
-    date = (v["date"].replace("{d}", str(RELEASED.day)).replace("{m}", str(RELEASED.month))
-            .replace("{y}", str(RELEASED.year)).replace("{M}", months[RELEASED.month - 1] if months else ""))
-    return v["line"].replace("{version}", VERSION).replace("{date}", date)
-
 # Open Graph wants a territory: the one each language is most at home in.
 OG_LOCALES = {"en": "en_US", "de": "de_DE", "fr": "fr_FR", "es": "es_ES", "it": "it_IT", "pt-BR": "pt_BR",
               "nl": "nl_NL", "pl": "pl_PL", "sv": "sv_SE", "da": "da_DK", "nb": "nb_NO", "fi": "fi_FI",
@@ -571,7 +546,6 @@ def home(code, t):
     <a class="button primary" href="{DMG}">{esc(t['download'])}<small>Schnellbild.dmg</small></a>
     <span class="button soon">{esc(t['store'])}<small>{esc(t['storeSoon'])}</small></span>
   </div>
-    <p class="version"><a href="{REPO}/releases">{esc(version_line(t))}</a></p>
     <p class="star-row"><a class="star" href="{REPO}">{STAR}<span>{esc(t['starText'])} <b>{esc(t['starLink'])}</b></span>{OCTOCAT}</a></p>"""
     return head(code, t, t["seoTitle"], t["seoDescription"], path_of, share_title=t["title"],
                 keywords=t["keywords"], data=app_data(code, t)) + topbar(code, t, path_of) + f"""

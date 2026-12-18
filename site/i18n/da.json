@@ -278,23 +278,5 @@
   "themeToDark": "Vis mørkt",
   "themeToLight": "Vis lyst",
   "close": "Luk",
-  "enlarge": "Forstør",
-  "version": {
-    "line": "Version {version} fra {date}",
-    "date": "{d}. {M} {y}",
-    "months": [
-      "januar",
-      "februar",
-      "marts",
-      "april",
-      "maj",
-      "juni",
-      "juli",
-      "august",
-      "september",
-      "oktober",
-      "november",
-      "december"
-    ]
-  }
+  "enlarge": "Forstør"
 }

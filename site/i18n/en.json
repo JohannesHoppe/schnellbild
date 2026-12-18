@@ -278,23 +278,5 @@
   "themeToDark": "Show dark",
   "themeToLight": "Show light",
   "close": "Close",
-  "enlarge": "Enlarge",
-  "version": {
-    "line": "Version {version}, released {date}",
-    "date": "{M} {d}, {y}",
-    "months": [
-      "January",
-      "February",
-      "March",
-      "April",
-      "May",
-      "June",
-      "July",
-      "August",
-      "September",
-      "October",
-      "November",
-      "December"
-    ]
-  }
+  "enlarge": "Enlarge"
 }
