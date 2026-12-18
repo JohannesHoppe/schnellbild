@@ -14,7 +14,6 @@ never block the main thread.
 - Repo: <https://github.com/JohannesHoppe/schnellbild>, **public, MIT**,
   © 2026 HAUS HOPPE - ITS (Johannes Hoppe).
 - Bundle id: `art.haushoppe.schnellbild`. Current version: **0.13.13**.
-- **Next App Store submission:** `AppStore/CHECKLIST.md`, section "Next submission" (content rights and EULA, set by the metadata run; check its log, Johannes sets by hand what App Store Connect refuses). Remind him when an App Store submission comes up.
 - Everything (code, comments, UI source strings, docs, commits) is in **English**;
   the UI is translated (see Localization). The user converses in **German**.
 

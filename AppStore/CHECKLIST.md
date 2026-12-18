@@ -17,15 +17,6 @@ One app, two ways out: free as the DMG on GitHub Releases, and for 0,99 € in t
 - [x] Privacy policy: on the website, per language (https://schnellbild.haushoppe-its.de/privacy/, https://schnellbild.haushoppe-its.de/de/datenschutz/).
 - [x] Screenshots, 2880 × 1800, in every language: made at upload by `Scripts/appstore_connect.swift` from the light originals (`Scripts/fetch_screenshots.sh`, `build/screenshots`; `Scripts/make_store_screenshots.swift`; motifs and languages in `app.json`).
 
-## Next submission: content rights and license agreement
-
-Version 0.12.2 is approved without the Atlas (no map, no globe). The next version brings them, so its run of `appstore.yml -f metadata=true` sets two things for the whole app (`Scripts/appstore_connect.swift`, from `app.json`); its log shows both, and whatever App Store Connect refuses Johannes sets by hand under App Information:
-
-- [ ] **Content rights:** "Yes, it contains, shows, or accesses third-party content" (`contentRights` `USES_THIRD_PARTY_CONTENT`: OpenStreetMap, ESA WorldCover, NOAA, NASA; details in item 12 below).
-- [ ] **License agreement:** custom, the current text of `AppStore/EULA.md` (its §3 names the map and globe data).
-
-What's New for that version is ready in every language (`AppStore/metadata/*/release_notes.txt`) and goes up with `appstore.yml -f metadata=true`. Tick both boxes and remove this section once the version is submitted.
-
 ## For Johannes (Apple Developer account, App Store Connect)
 
 How to make the certificates, profiles and secrets again when they run out: `docs/SIGNING.md`.
@@ -41,7 +32,7 @@ How to make the certificates, profiles and secrets again when they run out: `doc
 9. [x] **Early TestFlight upload:** `gh workflow run appstore.yml -f upload=true` as soon as the package builds signed, before the texts are final: App Store Connect's checks of the upload (signature, profiles, entitlements, privacy manifests, toolchain keys, ITMS-91053 for a missing API reason) come only with an upload and arrive by email and in App Store Connect → TestFlight. Every upload needs a higher build number (`CFBundleVersion` in `Resources/Info.plist`); the version must be the one in App Store Connect.
 10. [x] **Metadata:** `gh workflow run appstore.yml -f metadata=true` (texts in every language, screenshots, URLs, categories, copyright, review notes; with `-f upload=true` it picks the build too). What's New (`release_notes.txt`) shows only from the second version on: write it anew for each version.
 11. [x] **Review contact:** the secret `APPSTORE_REVIEW_CONTACT` in the environment `release` (JSON `{"firstName":…,"lastName":…,"phone":…,"email":…}`, kept out of the repository); `appstore_connect.swift` puts it into the review details.
-12. [x] **By hand in App Store Connect, once** (done for 0.12.2; content rights and the license agreement change with the Atlas: "Next submission" above):
+12. [x] **By hand in App Store Connect, once** (done for 0.12.2; the metadata run sets content rights and the license agreement from `app.json`):
     - **App Privacy:** "Data Not Collected" (the position from Use My Location stays on the Mac: data that never leaves the device isn't collected in Apple's sense; Review sees the location entitlement and `NSLocationUsageDescription`).
     - **Age rating:** Apple's current questionnaire (with the 13+, 16+ and 18+ ratings and the questions on in-app controls and capabilities): every content question "None", no user-generated content shared with others, no messaging or chat, no unrestricted web access, no advertising, no gambling, no contests. Result: 4+.
     - **Content rights:** "Does your app contain, show, or access third-party content?" Yes: the app carries OpenStreetMap's map data (ODbL 1.0), glacier areas from ESA WorldCover (CC BY 4.0) and the globe's data and pictures from NOAA (CC0 1.0) and NASA (public domain or NASA's media usage guidelines), all under licenses that allow it, with their notices in the About window and the EULA's §3 (`contentRights` `USES_THIRD_PARTY_CONTENT` in `app.json`). The user's own files are not third-party content.
