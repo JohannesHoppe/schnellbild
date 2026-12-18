@@ -20,7 +20,7 @@ on:
         type: boolean
         default: false
       metadata:
-        description: "Put texts and screenshots (AppStore/metadata) into App Store Connect; with upload also pick the build"
+        description: "Put texts and screenshots (AppStore/metadata) into App Store Connect; with upload or submit also pick the build"
         type: boolean
         default: false
       submit:
@@ -139,14 +139,15 @@ jobs:
       - name: The screenshots' originals
         run: ./Scripts/fetch_screenshots.sh
 
-      - name: Texts, screenshots, URLs, categories, review notes${{ inputs.upload && ', build' || '' }}
+      - name: Texts, screenshots, URLs, categories, review notes${{ (inputs.upload || inputs.submit) && ', build' || '' }}
         env:
           # An App Manager key if there is one, else the notarization key.
           P8: ${{ secrets.APPSTORE_API_KEY_P8 || secrets.NOTARY_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID || secrets.NOTARY_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
           ASC_REVIEW_CONTACT: ${{ secrets.APPSTORE_REVIEW_CONTACT }}
-          PICK_BUILD: ${{ inputs.upload }}
+          # The build of Resources/Info.plist's version, uploaded in this run or an earlier one
+          PICK_BUILD: ${{ inputs.upload || inputs.submit }}
           SUBMIT: ${{ inputs.submit }}
         run: |
           export ASC_KEY_PATH="$RUNNER_TEMP/asc.p8"
