@@ -102,7 +102,7 @@ struct VideoChrome: View {
             let area = geo.size
             ZStack {
                 VideoMouseCatcher(onMove: activity, onExit: mouseLeft, menu: { VideoMenus.contextMenu(model) })
-                if visible || NSWorkspace.shared.isVoiceOverEnabled {
+                if visible || model.holdVideoBar || NSWorkspace.shared.isVoiceOverEnabled {
                     VideoControlBar(areaWidth: area.width, dragging: $dragging,
                                     onDrag: { translation in drag(translation, area: area) },
                                     onDragEnd: { endDrag(area: area) })

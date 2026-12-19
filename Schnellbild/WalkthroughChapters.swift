@@ -70,7 +70,7 @@ enum WalkthroughChapters {
                             check: .holds { $0.fullView && $0.showsVideo }, showMe: { $0.window.perform(.gridOpen) }),
             WalkthroughStep(text: String(localized: "Move the mouse over the video for its control bar: play, position, volume, speed and subtitles."),
                             keys: [WalkthroughKey(.action(.fullSpace), label: String(localized: "Play / pause"))],
-                            anchor: .id("videoBar")),
+                            anchor: .id("videoBar"), enter: { $0.model.holdVideoBar = true }),
             WalkthroughStep(text: String(localized: "Jump through the video, a tenth of its length at a time."),
                             keys: [WalkthroughKey(.pair(.fullPrevious, .fullNext))],
                             check: .either(.grows(\.videoSeeks), .changes(\.shownItem)), showMe: { $0.window.perform(.fullNext) }),

@@ -302,6 +302,7 @@ final class WalkthroughController: ObservableObject {
             model.showHistogram = false
             model.showInspector = false
             model.showMiniKeyboard = false
+            model.holdVideoBar = false
             if model.mode == .detail { model.closeDetail() }
             if model.viewMode != .grid { model.viewMode = .grid }
             if !model.searchText.isEmpty { model.searchText = "" }

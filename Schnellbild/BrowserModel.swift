@@ -2194,6 +2194,9 @@ final class BrowserModel: ObservableObject {
         return shown.integrity.note
     }
 
+    /// The video's control bar shows without the mouse moving: the
+    /// walkthrough points at it (`VideoChrome`).
+    @Published var holdVideoBar = false
     /// The histogram and clipping warning (H): over a photo or a video in
     /// the full view and the slideshow, the histogram panel and the clipped
     /// pixels (burned-out highlights red, crushed shadows blue, as Lightroom's J).

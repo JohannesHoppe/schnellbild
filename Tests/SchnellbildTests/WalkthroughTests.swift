@@ -370,6 +370,32 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(window.left.showHistogram)
     }
 
+    /// A step that points at the video's control bar keeps it shown without
+    /// the mouse moving (else its spotlight finds nothing); the walkthrough
+    /// ending lets it go again.
+    func testTheVideoBarStaysWhileAStepPointsAtIt() async throws {
+        let base = try temporaryFolder()
+        let root = base.appendingPathComponent(WalkthroughFolder.name, isDirectory: true)
+        typealias Sample = WalkthroughChapters.Sample
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try writePictures([Sample.blueHour, Sample.fjord, Sample.lagoon, Sample.goldenValley], in: root)
+        let window = makeWindow()
+        let chapters = WalkthroughChapters.all()
+        let steps = chapters.flatMap(\.steps).filter { $0.anchor == .id("videoBar") }
+        XCTAssertFalse(steps.isEmpty, "a step points at the control bar")
+        for step in steps {
+            window.left.holdVideoBar = false
+            step.enter?(WalkthroughContext(window: window, root: root))
+            XCTAssertTrue(window.left.holdVideoBar, "“\(step.text)” holds the bar")
+        }
+        let viewing = try XCTUnwrap(chapters.first { $0.number == 4 })
+        let controller = WalkthroughController.begin(in: window, root: root, chapters: [viewing])
+        await waitUntil { !controller.preparing }
+        window.left.holdVideoBar = true
+        controller.end()
+        XCTAssertFalse(window.left.holdVideoBar, "the bar as the mouse has it again")
+    }
+
     /// The sheets and the bubble draw (their bodies laid out).
     func testTheSheetsAndTheBubbleDraw() async throws {
         let window = makeWindow()
