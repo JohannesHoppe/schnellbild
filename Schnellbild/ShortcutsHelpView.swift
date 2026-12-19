@@ -305,6 +305,7 @@ struct ShortcutsHelpView: View {
                 Row(.action(.bossKey), action: "Boss key on: every window turns invisible and every video silent at once"),
                 Row(.sequence(.bossKey, times: 3), action: "Boss key off: press it three times within a second with Schnellbild in front (⌘ + Tab)"),
                 Row(.action(.help), action: "Show this list"),
+                Row(.words("Help menu"), action: "Walkthrough: the app in chapters, on sample photos and videos"),
             ]),
         ]
         var number = 0

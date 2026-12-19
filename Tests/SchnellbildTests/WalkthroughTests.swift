@@ -1,0 +1,430 @@
+import XCTest
+import SwiftUI
+import UniformTypeIdentifiers
+@testable import Schnellbild
+
+/// The walkthrough: the way through its steps (show steps go on with
+/// Continue, try steps once their action happened, by any key or Show Me),
+/// the chapters as written, the first launch's question, the sample
+/// folder's copy, the bubble's place, finding controls by their
+/// identifiers, and a chapter run in a window on its real keys, with the
+/// window put back as it was at the end.
+@MainActor
+final class WalkthroughTests: XCTestCase {
+    // MARK: The way through the steps
+
+    private func show(_ text: String) -> WalkthroughStep { WalkthroughStep(text: text) }
+
+    private func tryStep(_ text: String, _ check: WalkthroughCheck) -> WalkthroughStep {
+        WalkthroughStep(text: text, check: check, showMe: { _ in })
+    }
+
+    private func chapter(_ number: Int, _ steps: [WalkthroughStep]) -> WalkthroughChapter {
+        WalkthroughChapter(number: number, title: "Chapter \(number)", summary: "", steps: steps)
+    }
+
+    func testShowStepsGoOnAndTryStepsWaitForTheirAction() {
+        var progress = WalkthroughProgress(chapters: [chapter(1, [show("a"), tryStep("b", .holds { $0.fullView }), show("c")])],
+                                           chapterCount: 8)
+        XCTAssertTrue(progress.needsSetup)
+        XCTAssertEqual(progress.next(), .none, "nothing before the chapter's setup")
+        progress.enter(WalkthroughState())
+        XCTAssertFalse(progress.waiting)
+        XCTAssertFalse(progress.canGoBack)
+        XCTAssertEqual(progress.next(), .step)
+        progress.enter(WalkthroughState())
+        XCTAssertTrue(progress.waiting)
+        XCTAssertEqual(progress.observe(WalkthroughState()), .none)
+        XCTAssertEqual(progress.stepIndex, 1)
+        // The action happened (whichever key, click or menu): on by itself
+        XCTAssertEqual(progress.observe(WalkthroughState(fullView: true)), .step)
+        progress.enter(WalkthroughState(fullView: true))
+        XCTAssertEqual(progress.stepIndex, 2)
+        XCTAssertTrue(progress.isLastStep)
+        XCTAssertEqual(progress.observe(WalkthroughState()), .none, "a show step doesn't go on by itself")
+        XCTAssertEqual(progress.next(), .finished)
+        XCTAssertTrue(progress.finished)
+        XCTAssertEqual(progress.next(), .none)
+    }
+
+    func testShowMeAndAStepDoneAlreadyLetItGoOn() {
+        var progress = WalkthroughProgress(chapters: [chapter(1, [tryStep("a", .holds { $0.help }), tryStep("b", .changes(\.zoom))])],
+                                           chapterCount: 8)
+        progress.enter(WalkthroughState())
+        XCTAssertTrue(progress.waiting)
+        progress.didShow()
+        XCTAssertFalse(progress.waiting, "Show Me done: Continue")
+        XCTAssertTrue(progress.completed)
+        XCTAssertEqual(progress.next(), .step)
+        progress.enter(WalkthroughState())
+        XCTAssertTrue(progress.waiting)
+        // Back to a step whose state holds already: done, with Continue
+        XCTAssertEqual(progress.back(), .step)
+        progress.enter(WalkthroughState(help: true))
+        XCTAssertTrue(progress.completed)
+        XCTAssertEqual(progress.observe(WalkthroughState(help: true)), .none, "done steps wait for Continue")
+    }
+
+    func testBackAndTheChaptersSetups() {
+        var progress = WalkthroughProgress(chapters: [chapter(3, [show("a"), show("b")]), chapter(4, [show("c")])], chapterCount: 8)
+        progress.enter(WalkthroughState())
+        XCTAssertEqual(progress.back(), .none, "nothing before the first step")
+        XCTAssertEqual(progress.next(), .step)
+        progress.enter(WalkthroughState())
+        XCTAssertEqual(progress.next(), .chapter)
+        XCTAssertTrue(progress.needsSetup)
+        XCTAssertEqual(progress.chapter.number, 4)
+        XCTAssertEqual(progress.back(), .none, "not while the setup runs")
+        progress.enter(WalkthroughState())
+        XCTAssertTrue(progress.canGoBack)
+        // From a chapter's first step: the previous chapter's first, after its setup
+        XCTAssertEqual(progress.back(), .chapter)
+        XCTAssertEqual(progress.chapter.number, 3)
+        XCTAssertEqual(progress.stepIndex, 0)
+        XCTAssertTrue(progress.needsSetup)
+    }
+
+    func testTheChecks() {
+        let start = WalkthroughState(zoom: 1, undoDepth: 2, videoSeeks: 0)
+        XCTAssertFalse(WalkthroughCheck.changes(\.zoom).done(start, start))
+        XCTAssertTrue(WalkthroughCheck.changes(\.zoom).done(start, WalkthroughState(zoom: 2, undoDepth: 2)))
+        XCTAssertFalse(WalkthroughCheck.changes(\.zoom).already(start))
+        XCTAssertTrue(WalkthroughCheck.grows(\.undoDepth).done(start, WalkthroughState(undoDepth: 3)))
+        XCTAssertFalse(WalkthroughCheck.grows(\.undoDepth).done(start, WalkthroughState(undoDepth: 1)))
+        XCTAssertTrue(WalkthroughCheck.shrinks(\.undoDepth).done(start, WalkthroughState(undoDepth: 1)))
+        XCTAssertFalse(WalkthroughCheck.shrinks(\.undoDepth).done(start, start))
+        let either = WalkthroughCheck.either(.grows(\.videoSeeks), .changes(\.shownItem))
+        XCTAssertFalse(either.done(start, start))
+        XCTAssertTrue(either.done(start, WalkthroughState(videoSeeks: 1)))
+        XCTAssertTrue(either.done(start, WalkthroughState(shownItem: "b.jpg")))
+        XCTAssertFalse(either.already(start))
+        XCTAssertTrue(WalkthroughCheck.holds { $0.dual }.already(WalkthroughState(dual: true)))
+    }
+
+    // MARK: The chapters
+
+    func testTheChaptersAreAsTheConceptSays() throws {
+        let chapters = WalkthroughChapters.all()
+        XCTAssertEqual(chapters.map(\.number), Array(1...8))
+        XCTAssertEqual(WalkthroughChapters.count, chapters.count)
+        let shortcuts = Shortcuts(defaults: makeTestDefaults())
+        for chapter in chapters {
+            XCTAssertTrue((3...6).contains(chapter.steps.count), "chapter \(chapter.number): \(chapter.steps.count) steps")
+            XCTAssertFalse(chapter.title.isEmpty)
+            XCTAssertFalse(chapter.summary.isEmpty)
+            for (index, step) in chapter.steps.enumerated() {
+                XCTAssertFalse(step.text.isEmpty)
+                if step.kind == .tryIt {
+                    XCTAssertNotNil(step.showMe, "chapter \(chapter.number) step \(index + 1): a try step has Show Me")
+                }
+                for key in step.keys {
+                    XCTAssertNotNil(key.keys.caps(shortcuts), "chapter \(chapter.number) step \(index + 1): keys shown")
+                    XCTAssertFalse(key.words.isEmpty)
+                }
+            }
+        }
+        // The walkthrough is never called a tour: only the Atlas's tour is
+        let texts = chapters.flatMap { [$0.title, $0.summary] + $0.steps.map(\.text) }
+        for text in texts where text.localizedCaseInsensitiveContains("tour") {
+            XCTAssertTrue(text.contains("Atlas") || text.contains("end the tour"), "“\(text)” names a tour that isn't the Atlas's")
+        }
+        // The items the chapters use are those the sample folder's script writes
+        let script = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Scripts/make_sample_media.swift"), encoding: .utf8)
+        typealias Sample = WalkthroughChapters.Sample
+        for name in [Sample.fjord, Sample.lagoon, Sample.blueHour, Sample.goldenValley, Sample.mkv, Sample.zip, Sample.rar,
+                     Sample.slideshowFolder + "/", Sample.atlasFolder + "/"] {
+            XCTAssertTrue(script.contains("\"\(name)"), "\(name) is in the sample folder")
+        }
+        XCTAssertTrue(script.contains("\"\(Sample.search)"), "the search finds “\(Sample.search)”")
+    }
+
+    // MARK: The first launch's question
+
+    func testTheFirstLaunchAsksOnceAndNotUnderUITestsUnlessAsked() {
+        let defaults = makeTestDefaults()
+        XCTAssertFalse(WalkthroughOffer.shouldOffer(defaults: defaults, testing: true, asked: false), "UI tests and screenshots: never")
+        XCTAssertTrue(WalkthroughOffer.shouldOffer(defaults: defaults, testing: true, asked: true))
+        XCTAssertTrue(WalkthroughOffer.take(defaults: defaults, testing: false, asked: false))
+        XCTAssertFalse(WalkthroughOffer.take(defaults: defaults, testing: false, asked: false), "once ever")
+        XCTAssertFalse(WalkthroughOffer.shouldOffer(defaults: defaults, testing: true, asked: true))
+    }
+
+    // MARK: The sample folder
+
+    private func temporaryFolder() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("walkthrough-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    private func writePictures(_ names: [String], in folder: URL) throws {
+        let jpeg = try XCTUnwrap(FormatFixtures.written(UTType.jpeg.identifier))
+        for name in names { try jpeg.write(to: folder.appendingPathComponent(name)) }
+    }
+
+    func testTheSampleFolderIsCopiedFreshAndKnownAsItsOwn() throws {
+        let base = try temporaryFolder()
+        let source = base.appendingPathComponent("source", isDirectory: true)
+        try FileManager.default.createDirectory(at: source.appendingPathComponent("Norway"), withIntermediateDirectories: true)
+        try writePictures(["a.jpg", "Norway/b.jpg"], in: source)
+        let copy = base.appendingPathComponent("Support/Schnellbild Walkthrough", isDirectory: true)
+        try WalkthroughFolder.prepare(from: source, to: copy)
+        try Data("left over".utf8).write(to: copy.appendingPathComponent("renamed.jpg"))
+        // Again: what an earlier walkthrough left goes
+        try WalkthroughFolder.prepare(from: source, to: copy)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: copy.path).sorted(), ["Norway", "a.jpg"])
+        XCTAssertTrue(WalkthroughFolder.contains(copy.appendingPathComponent("Norway/b.jpg"), copy: copy))
+        XCTAssertTrue(WalkthroughFolder.contains(copy, copy: copy))
+        XCTAssertFalse(WalkthroughFolder.contains(source, copy: copy))
+        XCTAssertEqual(WalkthroughFolder.copy.lastPathComponent, WalkthroughFolder.name)
+        WalkthroughFolder.remove(copy)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+    }
+
+    func testUndoForgetsTheSampleFoldersStepsAndOnePasswordGoes() {
+        let root = URL(fileURLWithPath: "/tmp/walkthrough-root", isDirectory: true)
+        let history = FileHistory()
+        history.record(UndoStep(kind: .rename, parts: [.moved(root.appendingPathComponent("a.jpg"), to: root.appendingPathComponent("b.jpg"), identity: nil)]))
+        history.record(UndoStep(kind: .rename, parts: [.moved(URL(fileURLWithPath: "/tmp/other/a.jpg"), to: URL(fileURLWithPath: "/tmp/other/b.jpg"), identity: nil)]))
+        history.record(UndoStep(kind: .copy, parts: [.copied(URL(fileURLWithPath: "/tmp/other/c.jpg"), to: root.appendingPathComponent("c.jpg"), identity: nil)]))
+        history.record(UndoStep(kind: .trash, parts: [.trashed(root.appendingPathComponent("d.jpg"), inTrash: URL(fileURLWithPath: "/tmp/Trash/d.jpg"), identity: nil)]))
+        history.record(UndoStep(kind: .newFolder, parts: [.created(root.appendingPathComponent("New"), identity: nil)]))
+        history.forget(inside: root)
+        XCTAssertEqual(history.undoSteps.count, 1)
+        XCTAssertEqual(history.undoSteps.first?.kind, .rename)
+
+        let passwords = PasswordStore.memory()
+        passwords.remember("x")
+        passwords.remember("secret")
+        passwords.forget("secret")
+        XCTAssertEqual(passwords.all, ["x"])
+        passwords.forget("missing")
+        XCTAssertEqual(passwords.all, ["x"])
+    }
+
+    // MARK: The bubble and the spotlight
+
+    func testTheBubbleGoesBesideTheControlAndStaysInTheWindow() {
+        let window = NSRect(x: 100, y: 100, width: 1000, height: 700)
+        let size = NSSize(width: 360, height: 200)
+        // Room below the control: under it, centred on it
+        let below = WalkthroughOverlay.place(size, beside: NSRect(x: 500, y: 600, width: 100, height: 50), in: window, sheet: false)
+        XCTAssertEqual(below, NSPoint(x: 370, y: 600 - 12 - 200))
+        // A control at the bottom: above it
+        let above = WalkthroughOverlay.place(size, beside: NSRect(x: 500, y: 120, width: 100, height: 50), in: window, sheet: false)
+        XCTAssertEqual(above.y, 120 + 50 + 12)
+        // Near the window's left edge: kept inside
+        let edge = WalkthroughOverlay.place(size, beside: NSRect(x: 105, y: 600, width: 20, height: 20), in: window, sheet: false)
+        XCTAssertEqual(edge.x, 112)
+        // A control as tall as the window: beside it
+        let side = WalkthroughOverlay.place(size, beside: NSRect(x: 150, y: 110, width: 200, height: 680), in: window, sheet: false)
+        XCTAssertEqual(side.x, 350 + 12)
+        // None: the bottom middle; with a sheet up, the bottom right
+        XCTAssertEqual(WalkthroughOverlay.place(size, beside: nil, in: window, sheet: false), NSPoint(x: 420, y: 148))
+        XCTAssertEqual(WalkthroughOverlay.place(size, beside: nil, in: window, sheet: true), NSPoint(x: 1100 - 360 - 12, y: 112))
+    }
+
+    func testControlsAreFoundByTheirAccessibilityIdentifiers() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        let button = NSButton(title: "Grid", target: nil, action: nil)
+        button.frame = NSRect(x: 20, y: 20, width: 120, height: 30)
+        button.setAccessibilityIdentifier("grid")
+        window.contentView?.addSubview(button)
+        let found = WalkthroughAnchors.find(["missing", "grid"], in: window)
+        XCTAssertEqual(found?.id, "grid")
+        XCTAssertGreaterThan(found?.frame.width ?? 0, 1)
+        XCTAssertNil(WalkthroughAnchors.find(["missing"], in: window))
+        XCTAssertNil(WalkthroughAnchors.find([], in: window))
+    }
+
+    // MARK: In a window
+
+    private func makeWindow() -> WindowModel {
+        let defaults = makeTestDefaults()
+        let spy = FileActionsSpy()
+        let left = BrowserModel(defaults: defaults, fileActions: spy.actions)
+        left.searchDebounce = .zero
+        left.setFullScreen = { _ in false }
+        return WindowModel(left: left, defaults: defaults) {
+            let right = BrowserModel(defaults: defaults, fileActions: spy.actions, settingsPrefix: "rightPane.")
+            right.setFullScreen = { _ in false }
+            return right
+        }
+    }
+
+    func testThePaneGoesBackWhereItWas() async throws {
+        let base = try temporaryFolder()
+        let folders = ["A", "B", "C", "D"].map { base.appendingPathComponent($0, isDirectory: true) }
+        for folder in folders {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try writePictures(["x.jpg", "y.jpg"], in: folder)
+        }
+        let model = makeWindow().left
+        await openAndWait(model, folders[0])
+        await openAndWait(model, folders[1])
+        model.selectEntry(named: "y.jpg")
+        let kept = model.keepPlace()
+        await openAndWait(model, folders[2])
+        await openAndWait(model, folders[3])
+        model.restoreSort(.size, ascending: false)
+        model.viewMode = .list
+        model.returnTo(kept)
+        await waitUntil { model.isAt(folders[1]) }
+        XCTAssertEqual(model.selectedEntry?.name, "y.jpg")
+        XCTAssertEqual(model.sortKey, .name)
+        XCTAssertTrue(model.sortAscending)
+        XCTAssertEqual(model.viewMode, .grid)
+        XCTAssertFalse(model.canGoForward)
+        model.navigateBack()
+        await waitUntil { model.isAt(folders[0]) }
+        XCTAssertFalse(model.canGoBack, "the folders opened meanwhile are out of the history")
+
+        // No folder before: none after
+        let fresh = makeWindow().left
+        let none = fresh.keepPlace()
+        await openAndWait(fresh, folders[0])
+        fresh.returnTo(none)
+        XCTAssertNil(fresh.folderURL)
+        XCTAssertTrue(fresh.entries.isEmpty)
+        XCTAssertFalse(fresh.isLoading)
+    }
+
+    /// The first chapter on its real keys (Schnellbild's), each try step
+    /// going on by itself once its action happened, the last by Show Me;
+    /// the end puts the pane back and removes the copy.
+    func testTheBasicsChapterRunsOnItsKeysAndTheWindowComesBack() async throws {
+        let base = try temporaryFolder()
+        let home = base.appendingPathComponent("home", isDirectory: true)
+        let root = base.appendingPathComponent(WalkthroughFolder.name, isDirectory: true)
+        for folder in [home, root] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        try writePictures(["a.jpg"], in: home)
+        typealias Sample = WalkthroughChapters.Sample
+        try writePictures([Sample.blueHour, Sample.fjord, Sample.lagoon], in: root)
+        let window = makeWindow()
+        let model = window.left
+        await openAndWait(model, home)
+        let basics = try XCTUnwrap(WalkthroughChapters.all().first)
+        let controller = WalkthroughController.begin(in: window, root: root, chapters: [basics])
+        XCTAssertTrue(WalkthroughController.running === controller)
+        await waitUntil { !controller.preparing }
+        XCTAssertTrue(model.isAt(root))
+        XCTAssertEqual(model.selectedEntry?.name, Sample.fjord)
+        XCTAssertEqual(controller.progress.stepIndex, 0)
+        XCTAssertEqual(controller.progress.step.anchor, .id("grid"))
+        XCTAssertEqual(WalkthroughAnchors.ids(for: .selectedTile, in: model), ["tile.\(Sample.fjord)"])
+
+        func step(_ index: Int, after action: () -> Void, file: StaticString = #filePath, line: UInt = #line) async {
+            action()
+            await waitUntil({ controller.tick(); return controller.progress.stepIndex == index || controller.progress.finished },
+                            file: file, line: line)
+        }
+        controller.next()
+        XCTAssertTrue(controller.progress.waiting, "open the picture large")
+        controller.tick()
+        XCTAssertEqual(controller.progress.stepIndex, 1, "nothing happened yet")
+        await step(2) { window.typeKey(.space) }
+        XCTAssertEqual(model.mode, .detail)
+        await step(3) { window.typeKey(.right) }
+        XCTAssertEqual(model.shownMediaEntry?.name, Sample.lagoon)
+        await step(4) { window.typeKey(.escape) }
+        XCTAssertEqual(model.mode, .grid)
+        await step(5) { window.typeKey(.f1) }
+        XCTAssertTrue(model.showHelp)
+        XCTAssertEqual(WalkthroughController.state(of: window).sheet, true)
+        // The last step by Show Me: the help closed, the mini keyboard on; the end
+        controller.showMe()
+        await waitUntil { WalkthroughController.running == nil }
+        XCTAssertTrue(controller.progress.finished)
+        await waitUntil { model.isAt(home) }
+        XCTAssertFalse(model.showMiniKeyboard, "the mini keyboard as it was")
+        XCTAssertFalse(model.showHelp)
+        XCTAssertFalse(model.canGoBack, "the sample folder isn't in the history")
+        await waitUntil { !FileManager.default.fileExists(atPath: root.path) }
+    }
+
+    /// Show Me does each step's action in the chapters that change nothing
+    /// on disk, and the state shows it.
+    func testShowMeDoesWhatTheStepsAskFor() async throws {
+        let base = try temporaryFolder()
+        let root = base.appendingPathComponent(WalkthroughFolder.name, isDirectory: true)
+        typealias Sample = WalkthroughChapters.Sample
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try writePictures([Sample.blueHour, Sample.fjord, Sample.lagoon, Sample.goldenValley], in: root)
+        let window = makeWindow()
+        let chapters = WalkthroughChapters.all()
+        let viewing = try XCTUnwrap(chapters.first { $0.number == 4 })
+        let controller = WalkthroughController.begin(in: window, root: root, chapters: [viewing])
+        await waitUntil { !controller.preparing }
+        XCTAssertEqual(window.left.mode, .detail, "the chapter starts in the full view")
+        XCTAssertEqual(window.left.shownMediaEntry?.name, Sample.lagoon)
+        for index in 0..<viewing.steps.count {
+            XCTAssertEqual(controller.progress.stepIndex, index)
+            controller.showMe()
+            await waitUntil { controller.tick(); return controller.progress.stepIndex != index || controller.progress.finished }
+        }
+        XCTAssertTrue(controller.progress.finished)
+        XCTAssertNil(WalkthroughController.running)
+        XCTAssertFalse(window.left.enhance, "the look as it was")
+        XCTAssertFalse(window.left.showHistogram)
+    }
+
+    /// The sheets and the bubble draw (their bodies laid out).
+    func testTheSheetsAndTheBubbleDraw() async throws {
+        let window = makeWindow()
+        let model = window.left
+        for view in [AnyView(WalkthroughOfferView().environmentObject(model)),
+                     AnyView(WalkthroughChaptersView().environmentObject(model).environmentObject(window))] {
+            let host = NSHostingView(rootView: view)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertGreaterThan(host.fittingSize.height, 50)
+        }
+        let base = try temporaryFolder()
+        try writePictures([WalkthroughChapters.Sample.fjord], in: base)
+        let chapters = WalkthroughChapters.all()
+        let controller = WalkthroughController.begin(in: window, root: base, chapters: [chapters[0], chapters[1]])
+        let bubble = NSHostingView(rootView: WalkthroughBubble(controller: controller, overlay: WalkthroughSpotlight()))
+        XCTAssertGreaterThan(bubble.fittingSize.height, 40, "preparing")
+        await waitUntil { !controller.preparing }
+        bubble.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(bubble.fittingSize.height, 80)
+        XCTAssertEqual(WalkthroughBubble.chapterLine(controller.progress), "Chapter 1 of 8: Basics")
+        XCTAssertEqual(WalkthroughBubble.stepLine(controller.progress), "Step 1 of 6")
+        let dim = NSHostingView(rootView: WalkthroughDimView(spotlight: {
+            let spotlight = WalkthroughSpotlight()
+            spotlight.set(cutout: CGRect(x: 10, y: 10, width: 50, height: 40), test: "")
+            return spotlight
+        }()))
+        dim.frame = NSRect(x: 0, y: 0, width: 200, height: 200)
+        dim.layoutSubtreeIfNeeded()
+        XCTAssertEqual(SpotlightShape(cutout: CGRect(x: 1, y: 2, width: 3, height: 4)).animatableData.second.second, 4)
+        controller.end()
+        XCTAssertNil(WalkthroughController.running)
+    }
+
+    /// The bubble's windows over a browser window: they follow it and never
+    /// take the keys.
+    func testTheOverlayFollowsItsWindow() async throws {
+        let window = makeWindow()
+        let nsWindow = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 900, height: 600), styleMask: [.titled, .resizable],
+                                backing: .buffered, defer: false)
+        nsWindow.isReleasedWhenClosed = false
+        window.nsWindow = nsWindow
+        let base = try temporaryFolder()
+        try writePictures([WalkthroughChapters.Sample.fjord], in: base)
+        let controller = WalkthroughController.begin(in: window, root: base, chapters: [WalkthroughChapters.all()[0]])
+        await waitUntil { !controller.preparing }
+        controller.tick()
+        controller.tick()
+        let children = nsWindow.childWindows ?? []
+        XCTAssertEqual(children.count, 2)
+        XCTAssertTrue(children.allSatisfy { !$0.canBecomeKey && !$0.canBecomeMain })
+        XCTAssertTrue(children.contains { $0.frame == nsWindow.frame }, "the dimming covers the window, its toolbar too")
+        nsWindow.setFrame(NSRect(x: 50, y: 50, width: 1000, height: 700), display: false)
+        NotificationCenter.default.post(name: NSWindow.didResizeNotification, object: nsWindow)
+        XCTAssertTrue(children.contains { $0.frame == nsWindow.frame })
+        controller.end()
+        XCTAssertTrue((nsWindow.childWindows ?? []).isEmpty)
+    }
+}

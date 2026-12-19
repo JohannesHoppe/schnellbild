@@ -109,6 +109,13 @@ private struct WindowView: View {
                 OpenedFiles.started(window)
                 // The help asked for while no window was open
                 HelpMenu.started(window)
+                // The very first launch: a walkthrough? (asked once ever)
+                if window.number == 1, WalkthroughOffer.take(defaults: BrowserModel.makeDefaults()) {
+                    let pane = window.left
+                    DispatchQueue.main.async {
+                        if !pane.anySheetOpen { pane.walkthroughSheet = .offer }
+                    }
+                }
             }
             installKeyMonitor()
         }
@@ -613,6 +620,12 @@ struct PaneView: View {
         .sheet(item: $model.renameFileTarget) { RenameView(file: $0) }
         .sheet(item: $model.passwordRequest) { PasswordView(request: $0) }
         .sheet(isPresented: $model.newFolderRequested) { NewFolderView() }
+        .sheet(item: $model.walkthroughSheet) { sheet in
+            switch sheet {
+            case .offer: WalkthroughOfferView()
+            case .chapters: WalkthroughChaptersView().environmentObject(window)
+            }
+        }
         .sheet(isPresented: $model.distanceOriginRequested) { DistanceOriginView(start: model.distanceOrigin) }
         .alert(Text(verbatim: model.locationMissing.map { String(localized: "“\($0)” has no location") } ?? ""),
                isPresented: Binding(get: { model.locationMissing != nil }, set: { if !$0 { model.locationMissing = nil } })) {

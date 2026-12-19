@@ -356,6 +356,21 @@ final class FolderAccess {
         guard sandboxed else { return true }
         let path = BrowserModel.canonicalPath(url)
         return isGranted(path) || held.contains { $0.path == path } || standard.contains { Self.path(path, isIn: $0) }
+            || own.contains { Self.path(path, isIn: $0) }
+    }
+
+    /// Folders in the app's own container (the walkthrough's sample folder):
+    /// the sandbox opens them to the app without a grant.
+    private var own: [String] = []
+
+    func allowOwn(_ folder: URL) {
+        let path = BrowserModel.canonicalPath(folder)
+        if !own.contains(path) { own.append(path) }
+    }
+
+    func forgetOwn(_ folder: URL) {
+        let path = BrowserModel.canonicalPath(folder)
+        own.removeAll { $0 == path }
     }
 
     /// Whether the app may rename or move what lies in `folder`, or add to
@@ -364,7 +379,7 @@ final class FolderAccess {
     func mayChange(in folder: URL) -> Bool {
         guard sandboxed else { return true }
         let path = BrowserModel.canonicalPath(folder)
-        return isGranted(path) || standard.contains { Self.path(path, isIn: $0) }
+        return isGranted(path) || standard.contains { Self.path(path, isIn: $0) } || own.contains { Self.path(path, isIn: $0) }
     }
 
     /// How many folders are granted (Settings), those on volumes not there included.

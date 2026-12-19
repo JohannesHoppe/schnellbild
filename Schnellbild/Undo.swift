@@ -137,6 +137,25 @@ final class FileHistory: ObservableObject {
         }
     }
 
+    /// Steps that touch what lies in `folder` go (the walkthrough's
+    /// sample folder, removed at its end).
+    func forget(inside folder: URL) {
+        let root = BrowserModel.canonicalPath(folder)
+        func touches(_ step: UndoStep) -> Bool {
+            step.parts.contains { part in
+                let places: [URL]
+                switch part {
+                case .moved(let from, let to, _), .copied(let from, let to, _): places = [from, to]
+                case .trashed(let from, _, _): places = [from]
+                case .created(let url, _): places = [url]
+                }
+                return places.contains { BrowserModel.isSameOrInside(BrowserModel.canonicalPath($0), root) }
+            }
+        }
+        undoSteps.removeAll(where: touches)
+        redoSteps.removeAll(where: touches)
+    }
+
     fileprivate func popUndo() -> UndoStep? { undoSteps.popLast() }
     fileprivate func popRedo() -> UndoStep? { redoSteps.popLast() }
     fileprivate func pushUndo(_ step: UndoStep) { undoSteps.append(step) }
