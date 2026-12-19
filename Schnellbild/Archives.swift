@@ -773,6 +773,18 @@ final class PasswordStore: @unchecked Sendable {
         store(merged)
     }
 
+    /// One password goes (the walkthrough's sample archive's, unless it was
+    /// saved before the walkthrough).
+    func forget(_ password: String) {
+        lock.lock(); defer { lock.unlock() }
+        loadIfNeeded()
+        unsaved.removeAll { $0 == password }
+        guard var list = cached, list.contains(password) else { return }
+        list.removeAll { $0 == password }
+        cached = list
+        store(list)
+    }
+
     /// Every saved password goes (Settings): archives that need one ask again.
     func forgetAll() {
         lock.lock(); defer { lock.unlock() }

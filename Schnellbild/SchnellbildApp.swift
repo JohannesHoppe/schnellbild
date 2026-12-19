@@ -45,6 +45,9 @@ struct SchnellbildApp: App {
         VTRegisterProfessionalVideoWorkflowVideoDecoders()
         let defaults = BrowserModel.makeDefaults()
         self.defaults = defaults
+        // A walkthrough the app quit in the middle of left its sample folder's copy
+        let walkthroughCopy = WalkthroughFolder.copy
+        DispatchQueue.global(qos: .utility).async { WalkthroughFolder.remove(walkthroughCopy) }
         AppAppearance.defaults = defaults
         // The folders opened to the app before (App Sandbox), before any is read
         FolderAccess.shared.defaults = defaults
@@ -223,6 +226,10 @@ struct SchnellbildApp: App {
                 Button("Schnellbild Help") { HelpMenu.openHelp() }
                     .keyboardShortcut(shortcuts.menuShortcut(.help))
                     .disabled(HelpMenu.disabled(target: focus.browserInFront ? window : HelpMenu.target))
+                // The walkthrough's chapters, on a sample folder of its own
+                Button("Walkthrough…") { HelpMenu.openWalkthrough() }
+                    .disabled(HelpMenu.disabled(target: focus.browserInFront ? window : HelpMenu.target)
+                              || (focus.browserInFront && model.presenting))
                 Divider()
                 // In the browser (it goes online, not the app), in both builds
                 Button("Schnellbild Website") { HelpMenu.openWebsite() }

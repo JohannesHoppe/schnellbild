@@ -1,0 +1,192 @@
+import XCTest
+
+/// The walkthrough end to end: the first launch's question (asked for with
+/// `--offer-walkthrough`; other UI tests never see it), the chapter
+/// overview, then every chapter played through with each try step done by
+/// its real key (Schnellbild's), each show step by Continue, the bubble's
+/// state read from its text (under `--ui-testing`: "chapter 2 step 3 of 5,
+/// try waiting, anchor tile.x"). At the end the pane is back in the
+/// folder it showed before.
+final class WalkthroughUITests: SchnellbildUITestCase {
+    private var bubbleText: XCUIElement { element("walkthrough.text").firstMatch }
+
+    /// Waits for the bubble at chapter `chapter`, step `step`.
+    private func waitFor(_ chapter: Int, _ step: Int, file: StaticString = #filePath, line: UInt = #line) {
+        eventually("the bubble at chapter \(chapter) step \(step) (it says “\(text(of: bubbleText))”)", timeout: 20,
+                   file: file, line: line) {
+            text(of: bubbleText).hasPrefix("chapter \(chapter) step \(step) ")
+        }
+        print("walkthrough: \(text(of: bubbleText))")
+    }
+
+    /// A show step: Continue.
+    private func continueOn(file: StaticString = #filePath, line: UInt = #line) {
+        let next = element("walkthrough.next").firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 10), "Continue", file: file, line: line)
+        next.click()
+    }
+
+    private func key(_ key: String, _ modifiers: XCUIElement.KeyModifierFlags = []) {
+        app.typeKey(key, modifierFlags: modifiers)
+    }
+
+    func testEveryChapterOnItsKeys() throws {
+        launch(open: tempDir.path, extra: ["--offer-walkthrough"])
+        XCTAssertTrue(app.staticTexts["a.jpg"].waitForExistence(timeout: 15), "the grid of the folder")
+
+        // The first launch's question: no is the default; start is on the left
+        let start = element("walkthrough.offer.start").firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "the first launch asks")
+        XCTAssertTrue(element("walkthrough.offer.decline").firstMatch.exists)
+        start.click()
+        let all = element("walkthrough.startAll").firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 10), "the chapter overview")
+        XCTAssertTrue(element("walkthrough.chapter.8").firstMatch.exists, "eight chapters")
+        all.click()
+
+        // 1 Basics
+        waitFor(1, 1)
+        XCTAssertTrue(text(of: bubbleText).contains("anchor grid"), "the grid in the spotlight: \(text(of: bubbleText))")
+        continueOn()
+        waitFor(1, 2)
+        XCTAssertTrue(text(of: bubbleText).contains("try waiting"))
+        key(" ")
+        waitFor(1, 3)
+        app.typeKey(.rightArrow, modifierFlags: [])
+        waitFor(1, 4)
+        app.typeKey(.escape, modifierFlags: [])
+        waitFor(1, 5)
+        app.typeKey(.F1, modifierFlags: [])
+        waitFor(1, 6)
+        app.typeKey(.escape, modifierFlags: [])
+        key("k")
+
+        // 2 Videos
+        waitFor(2, 1)
+        key(" ")
+        waitFor(2, 2)
+        continueOn()
+        waitFor(2, 3)
+        app.typeKey(.rightArrow, modifierFlags: [])
+        waitFor(2, 4)
+        app.typeKey(.downArrow, modifierFlags: [])
+        waitFor(2, 5)
+        continueOn()
+
+        // 3 Slideshow (full screen)
+        waitFor(3, 1)
+        key("s")
+        waitFor(3, 2)
+        key("p")
+        waitFor(3, 3)
+        continueOn()
+        waitFor(3, 4)
+        app.typeKey(.escape, modifierFlags: [])   // the playlist
+        app.typeKey(.escape, modifierFlags: [])   // the show
+
+        // 4 Viewing
+        waitFor(4, 1)
+        key("+")
+        waitFor(4, 2)
+        app.typeKey(.rightArrow, modifierFlags: .option)
+        waitFor(4, 3)
+        key("e")
+        waitFor(4, 4)
+        key("a")
+        waitFor(4, 5)
+        key("a")   // the sliders away
+        key("h")
+
+        // 5 Organizing, in the sample folder's copy
+        waitFor(5, 1)
+        app.typeKey(.F2, modifierFlags: [])
+        let rename = app.textFields["renameField"]
+        XCTAssertTrue(rename.waitForExistence(timeout: 10), "the rename sheet")
+        rename.typeText("Blue Hour Renamed")
+        rename.typeKey(.return, modifierFlags: [])
+        waitFor(5, 2)
+        key("n", [.command, .shift])
+        let folder = app.textFields["newFolderField"]
+        XCTAssertTrue(folder.waitForExistence(timeout: 10), "the new folder sheet")
+        folder.typeText("Mine")
+        folder.typeKey(.return, modifierFlags: [])
+        waitFor(5, 3)
+        app.typeKey(.delete, modifierFlags: .command)
+        let confirm = app.buttons["Move to Trash"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "asks first")
+        confirm.click()
+        waitFor(5, 4)
+        key("z", .command)
+        waitFor(5, 5)
+        key("d")
+        waitFor(5, 6)
+        app.typeKey(.F5, modifierFlags: [])
+
+        // 6 Archives
+        waitFor(6, 1)
+        key(" ")
+        waitFor(6, 2)
+        app.typeKey(.delete, modifierFlags: [])
+        waitFor(6, 3)
+        key(" ")
+        let password = app.secureTextFields["passwordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 15), "asks for the password")
+        password.typeText("secret\r")
+        waitFor(6, 4)
+        continueOn()
+
+        // 7 Atlas
+        waitFor(7, 1)
+        key("l")
+        key("l")
+        waitFor(7, 2)
+        continueOn()
+        waitFor(7, 3)
+        continueOn()
+        waitFor(7, 4)
+        key("t")
+        waitFor(7, 5)
+        app.typeKey(.escape, modifierFlags: [])
+
+        // 8 Your settings
+        waitFor(8, 1)
+        continueOn()
+        waitFor(8, 2)
+        continueOn()
+        waitFor(8, 3)
+        key("f", .command)
+        searchField.typeText("Sunset")
+        waitFor(8, 4)
+        key("4", .command)
+        waitFor(8, 5)
+        continueOn()   // Finish
+
+        // Back where it was, the bubble gone
+        eventually("the walkthrough ends", timeout: 10) { !self.bubbleText.exists }
+        XCTAssertTrue(tile("a.jpg").waitForExistence(timeout: 15), "the folder shown before")
+    }
+
+    /// No thanks: the question goes and never comes back; the walkthrough
+    /// stays in the Help menu.
+    func testNoThanksAndTheHelpMenu() throws {
+        launch(open: tempDir.path, extra: ["--offer-walkthrough"])
+        let decline = element("walkthrough.offer.decline").firstMatch
+        XCTAssertTrue(decline.waitForExistence(timeout: 15), "the first launch asks")
+        app.typeKey(.escape, modifierFlags: [])
+        eventually("esc says no") { !decline.exists }
+        quitApp()
+        launch(open: tempDir.path, resetState: false, extra: ["--offer-walkthrough"])
+        XCTAssertTrue(app.staticTexts["a.jpg"].waitForExistence(timeout: 15))
+        XCTAssertFalse(element("walkthrough.offer.decline").firstMatch.waitForExistence(timeout: 3), "asked once ever")
+        clickMenu("Help", "Walkthrough…")
+        XCTAssertTrue(element("walkthrough.startAll").firstMatch.waitForExistence(timeout: 10), "the chapter overview")
+        // One chapter alone: the Atlas
+        element("walkthrough.chapter.7").firstMatch.click()
+        waitFor(7, 1)
+        element("walkthrough.showMe").firstMatch.click()
+        waitFor(7, 2)
+        element("walkthrough.end").firstMatch.click()
+        eventually("the walkthrough ends", timeout: 10) { !self.bubbleText.exists }
+        XCTAssertTrue(tile("a.jpg").waitForExistence(timeout: 15), "the folder shown before")
+    }
+}

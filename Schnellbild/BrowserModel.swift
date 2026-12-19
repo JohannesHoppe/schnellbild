@@ -2507,7 +2507,8 @@ final class BrowserModel: ObservableObject {
         searchText = location.query
         resetTransforms()
         stopSlideshow()
-        defaults.set(location.folder.path, forKey: lastFolderKey)
+        // (the walkthrough's sample folder is removed at its end: never reopened at launch)
+        if !WalkthroughFolder.contains(location.folder) { defaults.set(location.folder.path, forKey: lastFolderKey) }
         let url = location.folder
         let target = location.selected, shownHidden = explicitItems
         Task {
@@ -4055,6 +4056,73 @@ final class BrowserModel: ObservableObject {
         }
         let run = isFiltering && !isLoading ? search : nil
         return Location(folder: folderURL, query: searchText, selected: selectedEntry?.url, search: run)
+    }
+
+    /// Where the pane stands, with its history, view and sort: kept while
+    /// the walkthrough shows its sample folder, `returnTo` goes back.
+    struct PlaceKept {
+        fileprivate let location: Location?
+        fileprivate let back: [Location]
+        fileprivate let forward: [Location]
+        fileprivate let sortKey: SortKey
+        fileprivate let sortAscending: Bool
+        fileprivate let viewMode: ViewMode
+    }
+
+    func keepPlace() -> PlaceKept {
+        PlaceKept(location: currentLocation, back: backStack, forward: forwardStack,
+                  sortKey: sortKey, sortAscending: sortAscending, viewMode: viewMode)
+    }
+
+    /// Back where `kept` was: its folder (with its search and selection;
+    /// none: no folder), its history in place of what was added since, its
+    /// view and sort. Nothing goes into the history.
+    func returnTo(_ kept: PlaceKept) {
+        restoreSort(kept.sortKey, ascending: kept.sortAscending)
+        if viewMode != kept.viewMode { viewMode = kept.viewMode }
+        let keptSteps = kept.back + kept.forward
+        let added = (backStack + forwardStack).filter { location in
+            !keptSteps.contains { $0.search === location.search && Self.sameSpot($0, location) }
+        }
+        backStack = kept.back
+        forwardStack = kept.forward
+        stopSearches(of: added)
+        if let location = kept.location { load(location) } else { leaveFolder() }
+    }
+
+    /// No folder shown ("No folder open"), as at a first launch without one.
+    func leaveFolder() {
+        loadGeneration += 1
+        stopSlideshow()
+        leaveSearch()
+        stopDeep()
+        stopReadingLocations()
+        loadingLocation = nil
+        isLoading = false
+        folderURL = nil
+        entries = []
+        allEntries = []
+        otherFiles = []
+        loadError = nil
+        clearMarks()
+        selection = nil
+        mode = .grid
+        if !searchText.isEmpty { searchText = "" }
+    }
+
+    /// The sort as given (not reversed when it is the same key, as
+    /// `setSort` does), remembered.
+    func restoreSort(_ key: SortKey, ascending: Bool) {
+        guard key != sortKey || ascending != sortAscending else { return }
+        if key == .distance, distanceOrigin == nil { return }
+        sortKey = key
+        sortAscending = ascending
+        defaults.set(key.rawValue, forKey: sortKeyKey)
+        defaults.set(ascending, forKey: sortAscendingKey)
+        if key != .distance { stopReadingLocations() }
+        resort()
+        readCaptureDatesIfNeeded()
+        readLocationsIfNeeded()
     }
 
     private func recordHistory() {
@@ -6120,7 +6188,10 @@ final class BrowserModel: ObservableObject {
     }
 
     /// A sheet other than the help is open (a second sheet can't open on top).
-    var otherSheetOpen: Bool { renameTarget != nil || renameFileTarget != nil || passwordRequest != nil || newFolderRequested || distanceOriginRequested }
+    var otherSheetOpen: Bool {
+        renameTarget != nil || renameFileTarget != nil || passwordRequest != nil || newFolderRequested || distanceOriginRequested
+            || walkthroughSheet != nil
+    }
     /// Any of the sheets is open (they keep their keys).
     var anySheetOpen: Bool { showHelp || otherSheetOpen }
 
@@ -6129,6 +6200,10 @@ final class BrowserModel: ObservableObject {
     /// The new-folder sheet is open (⇧⌘N): nothing exists until a name is
     /// given and confirmed; Esc leaves no folder behind.
     @Published var newFolderRequested = false
+
+    /// The walkthrough's question at the first launch, or its chapters
+    /// (Help → Walkthrough…).
+    @Published var walkthroughSheet: WalkthroughSheet?
 
     /// Tiles are being dragged over this pane where a drop goes into the
     /// folder it shows (free space, a picture or video tile, the bars):
@@ -6585,7 +6660,7 @@ final class BrowserModel: ObservableObject {
             // (the pane may have moved on meanwhile; the change reaches it)
             if folderURL.map(Self.canonicalPath) == Self.canonicalPath(old) {
                 folderURL = new
-                defaults.set(new.path, forKey: lastFolderKey)
+                if !WalkthroughFolder.contains(new) { defaults.set(new.path, forKey: lastFolderKey) }
                 if let parent = Self.parentFolder(of: new), let i = allEntries.firstIndex(where: { $0.kind == .parent }) {
                     allEntries[i] = GridEntry(url: parent, kind: .parent)
                     if let j = entries.firstIndex(where: { $0.kind == .parent }) { entries[j] = allEntries[i] }
@@ -6777,7 +6852,7 @@ final class BrowserModel: ObservableObject {
         if let moved = Self.through(changes, folderURL) {
             guard Self.canonicalPath(moved) != Self.canonicalPath(folderURL) else { return false }
             self.folderURL = moved
-            defaults.set(moved.path, forKey: lastFolderKey)
+            if !WalkthroughFolder.contains(moved) { defaults.set(moved.path, forKey: lastFolderKey) }
             refresh()
         } else {
             var parent = Self.parentFolder(of: folderURL)
@@ -7012,6 +7087,10 @@ final class BrowserModel: ObservableObject {
     /// So one key pages through images and skims through videos. A PDF in
     /// the full view: its previous / next page; before its first and after
     /// its last page the previous / next item, as at a video's start and end.
+    /// How often ← → or ⇧← ⇧→ jumped through a video (the walkthrough's
+    /// step waits for it; not published: it reads it a few times a second).
+    private(set) var videoSeeks = 0
+
     func skim(_ direction: Int) {
         if slideshow == nil, let entry = shownMediaEntry, PDFPages.isPDF(entry.url) {
             // Not open yet (or unreadable): on as from a picture, but not
@@ -7043,11 +7122,12 @@ final class BrowserModel: ObservableObject {
             // A step that would reach the end stops shortly before it first,
             // so the last moments can be seen
             player.seek(toProgress: min(progress + Self.videoJump, Self.videoEndCheck))
+            videoSeeks += 1
         } else {
             // Close to the start counts as the start, so a playing video
             // doesn't keep catching the key.
             if progress < Self.videoJump / 4 { if !keyRepeating { page(-1) } }
-            else { player.seek(toProgress: max(progress - Self.videoJump, 0)) }
+            else { player.seek(toProgress: max(progress - Self.videoJump, 0)); videoSeeks += 1 }
         }
     }
 
@@ -7061,6 +7141,7 @@ final class BrowserModel: ObservableObject {
               let progress = player.progress else { return }
         let target = min(max(progress + Double(direction) * Self.fineVideoJump, 0), 1)
         player.seek(toProgress: direction > 0 ? min(target, 0.999) : target)
+        videoSeeks += 1
     }
 
     /// Previous / next item: in the slideshow, or in the full view.

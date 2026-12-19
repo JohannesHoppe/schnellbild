@@ -1,7 +1,8 @@
 import AppKit
 
-/// The Help menu: Schnellbild Help (the F1 sheet), the website and the
-/// form to report a problem. The help opens in a browser window in every
+/// The Help menu: Schnellbild Help (the F1 sheet), the walkthrough's
+/// chapters (`WalkthroughChaptersView`), the website and the form to report
+/// a problem. The help and the walkthrough open in a browser window in every
 /// case: the one with the keys; with Settings or About in front, the
 /// window behind them, brought forward; with no browser window, a new one
 /// (`WindowOpener`), which opens it as it starts (`started`). Disabled only
@@ -33,35 +34,42 @@ enum HelpMenu {
     /// The menu item is disabled: the window it would open in shows a sheet.
     static func disabled(target: WindowModel?) -> Bool { target?.anySheetOpen ?? false }
 
-    /// The help asked for while no browser window was open: the next window
-    /// to start opens it.
-    private static var waiting = false
+    /// What a menu item opens in a browser window.
+    enum Sheet { case help, walkthrough }
 
-    static func openHelp() {
+    /// Asked for while no browser window was open: the next window to
+    /// start opens it.
+    private static var waiting: Sheet?
+
+    static func openHelp() { open(.help) }
+
+    static func openWalkthrough() { open(.walkthrough) }
+
+    private static func open(_ sheet: Sheet) {
         let window = target
         let way = route(browserInFront: WindowModel.inFront != nil, hasBrowserWindow: window != nil)
-        BrowserModel.testLog("help menu: help \(way)")
+        BrowserModel.testLog("help menu: \(sheet) \(way)")
         switch way {
         case .here:
-            window?.openHelp()
+            window?.open(sheet)
         case .bringForward:
             guard let window else { return }
             NSApp.activate(ignoringOtherApps: true)
             if window.nsWindow?.isMiniaturized == true { window.nsWindow?.deminiaturize(nil) }
             window.nsWindow?.makeKeyAndOrderFront(nil)
-            window.openHelp()
+            window.open(sheet)
         case .newWindow:
-            waiting = true
+            waiting = sheet
             NSApp.activate(ignoringOtherApps: true)
             WindowOpener.open?()
         }
     }
 
-    /// A window has started: the help asked for meanwhile opens in it.
+    /// A window has started: what was asked for meanwhile opens in it.
     static func started(_ window: WindowModel) {
-        guard waiting else { return }
-        waiting = false
-        window.openHelp()
+        guard let sheet = waiting else { return }
+        waiting = nil
+        window.open(sheet)
     }
 
     static func openWebsite() { WebLinks.open(WebLinks.website) }

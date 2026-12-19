@@ -251,6 +251,21 @@ final class WindowModel: ObservableObject {
         guard !anySheetOpen else { return }
         active.openHelp()
     }
+
+    /// The walkthrough's chapters (Help → Walkthrough…), in the active pane:
+    /// not over another sheet, nor over a slideshow or the tour.
+    func openWalkthrough() {
+        guard !anySheetOpen, !active.presenting else { return }
+        active.walkthroughSheet = .chapters
+    }
+
+    /// What the Help menu opens.
+    func open(_ sheet: HelpMenu.Sheet) {
+        switch sheet {
+        case .help: openHelp()
+        case .walkthrough: openWalkthrough()
+        }
+    }
     /// Both panes, the right one also while hidden.
     private var allPanes: [BrowserModel] { [left, right].compactMap { $0 } }
     /// Every pane of every open window.

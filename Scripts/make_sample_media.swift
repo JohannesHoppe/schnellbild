@@ -11,6 +11,14 @@ import AVFoundation
 // The glacier folder gets one photo with clipped highlights and shadows, for
 // the histogram's screenshot, apart from the library so the other screenshots
 // don't show it.
+//
+// swift Scripts/make_sample_media.swift --walkthrough <folder> <password RAR>
+// writes the walkthrough's sample folder instead (Scripts/build_app.sh puts
+// it into the app as Resources/Walkthrough; Schnellbild/WalkthroughChapters.swift
+// names its items): a few MB of photos (some with GPS for the Atlas), an MP4,
+// an MKV (Matroska written here from the H.264 AVFoundation encodes, so no
+// ffmpeg is needed), a subfolder for the slideshow, one for the Atlas, a ZIP
+// (/usr/bin/zip) and the password-protected RAR given (password "secret").
 
 /// Landscape pictures drawn with CoreGraphics:
 /// sky gradient, sun or moon, layered mountain ridges fading into haze,
@@ -191,9 +199,11 @@ enum SampleScenes {
     /// `dissolve`: the first that many frames show the scene after the end
     /// fading into their own, so the last frame leads into the first and the
     /// video loops without a jump.
+    /// `bitRate` and no frame reordering: small files whose samples are in
+    /// the order shown (the walkthrough's, whose MKV is made from them).
     static func writeVideo(_ scene: Scene, to url: URL, seconds: Int = 6, fps: Int32 = 30, dissolve: Int = 0,
-                           metadata: [(AVMetadataIdentifier, String)] = []) async throws {
-        let width = 1280, height = 720
+                           metadata: [(AVMetadataIdentifier, String)] = [],
+                           width: Int = 1280, height: Int = 720, bitRate: Int? = nil) async throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: url.pathExtension == "mov" ? .mov : .mp4)
         writer.metadata = metadata.map { identifier, value in
             let item = AVMutableMetadataItem()
@@ -202,11 +212,17 @@ enum SampleScenes {
             item.dataType = kCMMetadataBaseDataType_UTF8 as String
             return item
         }
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+        var settings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: width,
             AVVideoHeightKey: height,
-        ])
+        ]
+        if let bitRate {
+            settings[AVVideoCompressionPropertiesKey] = [AVVideoAverageBitRateKey: bitRate,
+                                                         AVVideoAllowFrameReorderingKey: false,
+                                                         AVVideoMaxKeyFrameIntervalKey: Int(fps)]
+        }
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32ARGB,
@@ -462,6 +478,215 @@ enum SampleScenes {
         CGImageDestinationAddImage(dest, image, properties as CFDictionary)
         guard CGImageDestinationFinalize(dest) else { throw CocoaError(.fileWriteUnknown) }
     }
+}
+
+// MARK: The walkthrough's sample folder
+
+enum WalkthroughSamples {
+    typealias Scene = SampleScenes.Scene
+    static func with(_ scene: Scene, seed: UInt64) -> Scene { SampleScenes.with(scene, seed: seed) }
+
+    /// Photos: path, capture time, place (nil: none), scene.
+    static let photos: [(path: String, taken: String, place: (Double, Double)?, scene: Scene)] = [
+        ("Fjord at Sunset.jpg", "2024:06:18 22:31:09", (62.104900, 7.206200), with(SampleScenes.fjord, seed: 31)),
+        ("Lagoon Sunset.jpg", "2024:09:02 19:44:56", nil, SampleScenes.lagoon),
+        ("Blue Hour.jpg", "2025:01:11 17:02:18", nil, with(SampleScenes.blueHour, seed: 37)),
+        ("Golden Valley.jpg", "2025:05:09 20:13:27", nil, with(SampleScenes.golden, seed: 43)),
+        ("Alpine Lake.jpg", "2025:08:16 10:05:33", nil, { var s = SampleScenes.alpine; s.water = true; s.seed = 53; return s }()),
+        ("Lofoten/Sunset over Reine.jpg", "2026:02:14 16:42:08", nil, SampleScenes.fjord),
+        ("Lofoten/Blue Hour Harbour.jpg", "2026:02:15 08:51:12", nil, SampleScenes.blueHour),
+        ("Norway/Bryggen Houses.jpg", "2026:06:14 10:20:41", (60.3978, 5.3236), with(SampleScenes.golden, seed: 73)),
+        ("Norway/Flam Valley.jpg", "2026:06:15 09:40:10", (60.8628, 7.1137), with(SampleScenes.mist, seed: 89)),
+        ("Norway/Geirangerfjord.jpg", "2026:06:16 11:02:44", (62.1009, 7.2059), with(SampleScenes.fjord, seed: 103)),
+        ("Norway/Dalsnibba.jpg", "2026:06:16 16:30:55", (62.0469, 7.2717), with(SampleScenes.alpine, seed: 109)),
+        ("Norway/Alesund from Aksla.jpg", "2026:06:17 19:45:21", (62.4747, 6.1595), with(SampleScenes.lagoon, seed: 113)),
+    ]
+    /// The photos inside the ZIP.
+    static let zipName = "Desert Trip.zip"
+    static let zipped: [(name: String, taken: String, scene: Scene)] = [
+        ("Desert Dusk.jpg", "2025:11:03 18:05:21", SampleScenes.desert),
+        ("Red Rocks.jpg", "2025:11:04 17:49:37", with(SampleScenes.desert, seed: 59)),
+    ]
+    static let rarName = "Locked.rar"
+    static let mp4Name = "Sunset Timelapse.mp4"
+    static let mkvName = "Northern Lights.mkv"
+    static let width = 1200, height = 800
+    static let videoWidth = 960, videoHeight = 540, bitRate = 700_000
+
+    static func write(to folder: URL, rar: URL) async throws {
+        let manager = FileManager.default
+        try? manager.removeItem(at: folder)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        for photo in photos {
+            let url = folder.appendingPathComponent(photo.path)
+            try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            var extra: [CFString: Any] = [kCGImagePropertyExifDictionary: [kCGImagePropertyExifOffsetTimeOriginal: "+02:00"]]
+            if let (latitude, longitude) = photo.place {
+                extra[kCGImagePropertyGPSDictionary] = [
+                    kCGImagePropertyGPSLatitude: latitude, kCGImagePropertyGPSLatitudeRef: "N",
+                    kCGImagePropertyGPSLongitude: longitude, kCGImagePropertyGPSLongitudeRef: "E",
+                ]
+            }
+            try SampleScenes.writeJPEG(SampleScenes.render(photo.scene, width: width, height: height),
+                                       taken: photo.taken, extra: extra, to: url)
+        }
+        // The ZIP, its photos made beside it and packed by their names alone
+        let zipFolder = folder.appendingPathComponent(".zip-\(UUID().uuidString)", isDirectory: true)
+        try manager.createDirectory(at: zipFolder, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: zipFolder) }
+        for photo in zipped {
+            try SampleScenes.writeJPEG(SampleScenes.render(photo.scene, width: width, height: height),
+                                       taken: photo.taken, to: zipFolder.appendingPathComponent(photo.name))
+        }
+        let zip = Process()
+        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        zip.currentDirectoryURL = zipFolder
+        zip.arguments = ["-q", "-X", folder.appendingPathComponent(zipName).path] + zipped.map(\.name)
+        try zip.run()
+        zip.waitUntilExit()
+        guard zip.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
+        try manager.copyItem(at: rar, to: folder.appendingPathComponent(rarName))
+        // The videos: the MP4 as written, the MKV from an MP4 written beside it
+        try await SampleScenes.writeVideo(SampleScenes.sunsetVideo, to: folder.appendingPathComponent(mp4Name), dissolve: 36,
+                                          width: videoWidth, height: videoHeight, bitRate: bitRate)
+        let source = folder.appendingPathComponent(".mkv-source-\(UUID().uuidString).mp4")
+        defer { try? manager.removeItem(at: source) }
+        var aurora = with(SampleScenes.night, seed: 67)
+        aurora.clouds = 3
+        try await SampleScenes.writeVideo(aurora, to: source, seconds: 12,
+                                          width: videoWidth, height: videoHeight, bitRate: bitRate)
+        try await Matroska.remux(source, to: folder.appendingPathComponent(mkvName), width: videoWidth, height: videoHeight)
+    }
+}
+
+/// A Matroska file from an H.264 MP4 without reordered frames: the samples
+/// as they are (AVCC, the `avcC` as CodecPrivate), a cluster per key frame,
+/// Cues and a SeekHead pointing at them, as the Matroska specification
+/// (RFC 9559) lays them out. Element sizes are written in 8 bytes.
+enum Matroska {
+    static func remux(_ source: URL, to target: URL, width: Int, height: Int) async throws {
+        let asset = AVURLAsset(url: source)
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw CocoaError(.fileReadCorruptFile) }
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
+        var samples: [(ms: Int, key: Bool, data: Data)] = []
+        var avcC: Data?
+        while let buffer = output.copyNextSampleBuffer() {
+            guard let block = CMSampleBufferGetDataBuffer(buffer), CMSampleBufferGetNumSamples(buffer) == 1 else { continue }
+            if avcC == nil, let format = CMSampleBufferGetFormatDescription(buffer),
+               let atoms = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms) as? [String: Any] {
+                avcC = atoms["avcC"] as? Data
+            }
+            var data = Data(count: CMBlockBufferGetDataLength(block))
+            let status = data.withUnsafeMutableBytes { CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
+            guard status == noErr else { throw CocoaError(.fileReadCorruptFile) }
+            let attachments = CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false) as? [[CFString: Any]]
+            let notSync = (attachments?.first?[kCMSampleAttachmentKey_NotSync] as? Bool) ?? false
+            let time = CMSampleBufferGetPresentationTimeStamp(buffer)
+            samples.append((Int((time.seconds * 1000).rounded()), !notSync, data))
+        }
+        guard let avcC, let first = samples.first, first.key else { throw CocoaError(.fileReadCorruptFile) }
+        let frame = samples.count > 1 ? samples[1].ms - samples[0].ms : 33
+        let duration = Double((samples.last?.ms ?? 0) + frame)
+
+        let info = element(0x1549A966, [
+            uint(0x2AD7B1, 1_000_000),
+            element(0x4489, float64(duration)),
+            element(0x4D80, Data("Schnellbild".utf8)),
+            element(0x5741, Data("Schnellbild".utf8)),
+        ])
+        let tracks = element(0x1654AE6B, [element(0xAE, [
+            uint(0xD7, 1), uint(0x73C5, 1), uint(0x83, 1), uint(0x9C, 0),
+            element(0x86, Data("V_MPEG4/ISO/AVC".utf8)),
+            element(0x63A2, avcC),
+            uint(0x23E383, frame * 1_000_000),
+            element(0xE0, [uint(0xB0, width), uint(0xBA, height)]),
+        ])])
+        // Clusters: one per key frame (each GOP a second long)
+        var clusters: [(ms: Int, data: Data)] = []
+        var current: (ms: Int, blocks: [Data])?
+        for sample in samples {
+            if sample.key || current == nil || sample.ms - current!.ms > 30_000 {
+                if let done = current { clusters.append((done.ms, element(0x1F43B675, [uint(0xE7, done.ms)] + done.blocks))) }
+                current = (sample.ms, [])
+            }
+            var block = Data([0x81])
+            let relative = Int16(sample.ms - current!.ms)
+            block.append(UInt8(truncatingIfNeeded: UInt16(bitPattern: relative) >> 8))
+            block.append(UInt8(truncatingIfNeeded: UInt16(bitPattern: relative)))
+            block.append(sample.key ? 0x80 : 0x00)
+            block.append(sample.data)
+            current!.blocks.append(element(0xA3, block))
+        }
+        if let done = current { clusters.append((done.ms, element(0x1F43B675, [uint(0xE7, done.ms)] + done.blocks))) }
+        // Positions count from the start of the Segment's data
+        let seekHeadSize = element(0x114D9B74, [seek(0x1C53BB6B, 0)]).count
+        var position = seekHeadSize + info.count + tracks.count
+        var cuePoints: [Data] = []
+        for cluster in clusters {
+            cuePoints.append(element(0xBB, [uint(0xB3, cluster.ms), element(0xB7, [uint(0xF7, 1), uint8(0xF1, position)])]))
+            position += cluster.data.count
+        }
+        let cues = element(0x1C53BB6B, cuePoints)
+        let seekHead = element(0x114D9B74, [seek(0x1C53BB6B, position)])
+        let segment = element(0x18538067, [seekHead, info, tracks] + clusters.map(\.data) + [cues])
+        let header = element(0x1A45DFA3, [
+            uint(0x4286, 1), uint(0x42F7, 1), uint(0x42F2, 4), uint(0x42F3, 8),
+            element(0x4282, Data("matroska".utf8)), uint(0x4287, 4), uint(0x4285, 2),
+        ])
+        try (header + segment).write(to: target)
+    }
+
+    private static func id(_ id: UInt32) -> Data {
+        let bytes = withUnsafeBytes(of: id.bigEndian) { Data($0) }
+        return bytes.drop { $0 == 0 }
+    }
+
+    private static func element(_ elementID: UInt32, _ payload: Data) -> Data {
+        var data = id(elementID)
+        data.append(0x01)
+        let size = UInt64(payload.count)
+        for shift in stride(from: 48, through: 0, by: -8) { data.append(UInt8(truncatingIfNeeded: size >> UInt64(shift))) }
+        data.append(payload)
+        return data
+    }
+
+    private static func element(_ elementID: UInt32, _ children: [Data]) -> Data {
+        element(elementID, children.reduce(Data(), +))
+    }
+
+    /// An unsigned integer in as few bytes as it needs.
+    private static func uint(_ elementID: UInt32, _ value: Int) -> Data {
+        var bytes = withUnsafeBytes(of: UInt64(value).bigEndian) { Data($0) }.drop { $0 == 0 }
+        if bytes.isEmpty { bytes = Data([0]) }
+        return element(elementID, Data(bytes))
+    }
+
+    /// An unsigned integer in 8 bytes (a position known only later keeps its size).
+    private static func uint8(_ elementID: UInt32, _ value: Int) -> Data {
+        element(elementID, withUnsafeBytes(of: UInt64(value).bigEndian) { Data($0) })
+    }
+
+    private static func float64(_ value: Double) -> Data {
+        withUnsafeBytes(of: value.bitPattern.bigEndian) { Data($0) }
+    }
+
+    private static func seek(_ target: UInt32, _ position: Int) -> Data {
+        element(0x4DBB, [element(0x53AB, id(target)), uint8(0x53AC, position)])
+    }
+}
+
+if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "--walkthrough" {
+    guard CommandLine.arguments.count > 3 else {
+        print("usage: swift Scripts/make_sample_media.swift --walkthrough <folder> <password RAR>")
+        exit(2)
+    }
+    let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+    try await WalkthroughSamples.write(to: folder, rar: URL(fileURLWithPath: CommandLine.arguments[3]))
+    print("Wrote the walkthrough's sample folder to \(folder.path)")
+    exit(0)
 }
 
 let target = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Photos", isDirectory: true)
