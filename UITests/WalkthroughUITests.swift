@@ -5,22 +5,29 @@ import XCTest
 /// overview, then every chapter played through with each try step done by
 /// its real key (Schnellbild's), each show step by Continue, the bubble's
 /// state read from its text (under `--ui-testing`: "chapter 2 step 3 of 5,
-/// try waiting, anchor tile.x"). At the end the pane is back in the
-/// folder it showed before.
+/// try waiting, anchor tile.x"). Only typed keys and clicks, as a user
+/// gives them: Show me is never used, Continue only on a step that is
+/// read (a try step goes on only by doing it), and every step whose
+/// spotlight points at a control finds that control on screen. At the end
+/// the pane is back in the folder it showed before.
 final class WalkthroughUITests: SchnellbildUITestCase {
     private var bubbleText: XCUIElement { element("walkthrough.text").firstMatch }
 
-    /// Waits for the bubble at chapter `chapter`, step `step`.
+    /// Waits for the bubble at chapter `chapter`, step `step`, its
+    /// spotlight on the control the step is about (none missing).
     private func waitFor(_ chapter: Int, _ step: Int, file: StaticString = #filePath, line: UInt = #line) {
-        eventually("the bubble at chapter \(chapter) step \(step) (it says “\(text(of: bubbleText))”)", timeout: 20,
-                   file: file, line: line) {
-            text(of: bubbleText).hasPrefix("chapter \(chapter) step \(step) ")
+        eventually("the bubble at chapter \(chapter) step \(step) with its control found (it says “\(text(of: bubbleText))”)",
+                   timeout: 20, file: file, line: line) {
+            let state = text(of: bubbleText)
+            return state.hasPrefix("chapter \(chapter) step \(step) ") && !state.contains("anchor missing")
         }
         print("walkthrough: \(text(of: bubbleText))")
     }
 
-    /// A show step: Continue.
+    /// A show step: Continue. Never on a try step, which only doing it ends.
     private func continueOn(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(text(of: bubbleText).contains(", show, "),
+                      "Continue only on a step to read: \(text(of: bubbleText))", file: file, line: line)
         let next = element("walkthrough.next").firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 10), "Continue", file: file, line: line)
         next.click()
