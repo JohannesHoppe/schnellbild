@@ -1,6 +1,7 @@
 {
   "name": "日本語",
   "privacySlug": "privacy",
+  "accessibilitySlug": "accessibility",
   "alternativesSlug": "alternatives",
   "formatsSlug": "formats",
   "title": "Schnellbild：イライラしない、Mac用の画像・動画ビューア",
@@ -195,6 +196,7 @@
   "ctaTitle": "試してみてください。",
   "ctaText": "無料。アカウント不要。",
   "footerPrivacy": "プライバシー",
+  "footerAccessibility": "アクセシビリティ",
   "footerImprint": "法的情報 (Impressum)",
   "footerEula": "使用許諾契約",
   "footerAlternatives": "代替アプリ",
@@ -274,6 +276,35 @@
     "rightsText": "GDPRに基づき、お客様には、アクセス、訂正、消去、処理の制限、データポータビリティの各権利、およびデータ保護監督機関に苦情を申し立てる権利があります。<strong>また、ご自身の特別な状況に関する理由により、当方の正当な利益に基づく処理に異議を申し立てる権利があります</strong>（GDPR第21条）。Appも本ウェブサイトも独自に個人データを保持していないため、当方で照会や削除を行うべきものは一切ありません。そのため、開示請求への回答は短いものになります。当方はあなたについて何も知りません。",
     "contactTitle": "お問い合わせ",
     "contactText": "Schnellbildに関することは、ご質問、アイデア、不具合、データに関するご請求も含め、すべてGitHubからご連絡ください。<a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>でIssueを作成してください。そこがいちばん早く回答でき、回答はほかの方の役にも立ちます。Issueは公開されます。公開したくないご用件は、<a href=\"https://haushoppe-its.de/impressum/\">法的情報</a>に記載のその他の連絡先をご利用ください。"
+  },
+  "accessibility": {
+    "title": "アクセシビリティ",
+    "description": "Mac用の画像・動画ビューア Schnellbild は、キーボードだけでも VoiceOver でも使え、「視差効果を減らす」と「コントラストを上げる」に従い、ライトとダークを選べます。",
+    "intro": "Schnellbild のすべての操作にはキーがあり、アプリは VoiceOver、「視差効果を減らす」、「コントラストを上げる」の macOS の設定に従います。",
+    "keysTitle": "まずキーボード",
+    "keys": [
+      "すべての操作にキーがあり、フォーカスがどこにあってもキーが効きます。",
+      "<kbd>F1</kbd> で「{help}」が開きます。すべてのキーとその働きが並び、検索欄では働きからもキーそのものからもキーを探せます。1ページに印刷することもできます。",
+      "<kbd>K</kbd> でウインドウの下に「{miniKeyboard}」が出ます。いま画面にあるものに効くキーが並び、キーを押す代わりにクリックできます。",
+      "設定 →「{keyboard}」で、どの操作にも別のキーや複数のキーを割り当てられます。プリセット「{phiewer}」は、操作に Phiewer のキーを割り当てます。"
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver が読み上げるもの：",
+    "voiceOver": [
+      "タイルとリストの各行（1つの要素として、名前、種類、マークの有無、「{open}」アクション付き）",
+      "アトラスの地図上の各場所",
+      "アトラスのタイムラインのハンドル（VoiceOver で動かせます）",
+      "ステータスバーのパスのメニュー（アクションとして）",
+      "動画のコントロールバー（VoiceOver がオンの間は表示されたまま）"
+    ],
+    "motionTitle": "視差効果を減らす",
+    "motionText": "「視差効果を減らす」がオンのとき（システム設定 → アクセシビリティ → ディスプレイ）、Schnellbild では何もすべったりスライドインしたりしません。地図と地球儀は飛ばずに切り替わり、アトラスの旅は場所から場所へカットで移ります。このウェブサイトもこの設定に従います。",
+    "contrastTitle": "コントラストを上げる",
+    "contrastText": "「コントラストを上げる」がオンのとき（同じ場所）、タイルの背景、マーク、グレー表示のフォルダがはっきりします。",
+    "themeTitle": "ライトかダークか",
+    "themeText": "Schnellbild は macOS に合わせるほか、macOS に関係なくライトやダークに固定できます。設定 →「{general}」で「{sameAsSystem}」「{light}」「{dark}」から選びます。このウェブサイト上部のボタンは、サイトのページに同じことをします。",
+    "contactTitle": "うまくいかないときは",
+    "contactText": "Schnellbild でキーボード、VoiceOver、表示の設定とうまく合わないところがあれば、GitHub の issue でお知らせください：<a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>"
   },
   "themeToDark": "ダーク表示",
   "themeToLight": "ライト表示",

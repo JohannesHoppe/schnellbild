@@ -31,6 +31,12 @@ LAJITTELU KAHDELLA PANEELILLA
 TURVALLINEN MUIDEN TIEDOSTOJEN KANSSA
 Schnellbild toimii Applen App Sandboxissa: ei verkkoa, ei muita ohjelmia, vain kansiot, jotka avaat sille. Arkistoja vain luetaan, eikä ”video” voi lähettää appia internetiin.
 
-Vaalea tai tumma, sinä valitset: Schnellbild seuraa macOS:ää tai pysyy asetuksissa vaaleana tai tummana.
+SAAVUTETTAVUUS
+• Jokaisella toiminnolla on näppäimet, ja ne toimivat, missä fokus sitten onkin
+• F1 näyttää kaikki näppäimet ja hakukentän, K klikattavan pienen näppäimistön
+• Omat näppäimet mille tahansa toiminnolle asetuksissa
+• VoiceOver lukee pikkukuvat ja luettelon rivit, kartan paikat, aikajanan ja videon säätimet
+• Vähennä liikettä: mikään ei liu’u. Lisää kontrastia: voimakkaammat ruudut ja merkinnät
+• Vaalea tai tumma: Schnellbild seuraa macOS:ää tai pysyy asetuksissa vaaleana tai tummana
 
-Kaikki näppäimet yhdellä silmäyksellä F1:llä, klikattava pieni näppäimistö K:lla. 20 kielellä.
+20 kielellä.

@@ -1,6 +1,7 @@
 {
   "name": "Svenska",
   "privacySlug": "privacy",
+  "accessibilitySlug": "tillganglighet",
   "alternativesSlug": "alternativ",
   "formatsSlug": "format",
   "title": "Schnellbild: en bildvisare och videospelare för macOS som helt enkelt inte suger",
@@ -195,6 +196,7 @@
   "ctaTitle": "Prova den.",
   "ctaText": "Gratis, inget konto.",
   "footerPrivacy": "Integritet",
+  "footerAccessibility": "Tillgänglighet",
   "footerImprint": "Juridisk information (Impressum)",
   "footerEula": "Licensavtal",
   "footerAlternatives": "Alternativ",
@@ -274,6 +276,35 @@
     "rightsText": "Enligt dataskyddsförordningen (GDPR) har du rätt till tillgång, rättelse, radering, begränsning av behandling och dataportabilitet, samt rätt att lämna in klagomål till en tillsynsmyndighet för dataskydd. <strong>Du har rätt att invända</strong> mot behandling som grundar sig på vårt berättigade intresse, av skäl som hänför sig till din specifika situation (artikel 21 i dataskyddsförordningen). Eftersom varken appen eller denna webbplats sparar några egna personuppgifter finns det ingenting hos oss att slå upp eller radera. Ett svar på en begäran om registerutdrag blir därför kort: Vi vet ingenting om dig.",
     "contactTitle": "Kontakt",
     "contactText": "För allt som rör Schnellbild (frågor, idéer, fel och även förfrågningar om dina uppgifter) kontakta oss helst via GitHub: skapa ett ärende på <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>. Där svarar vi snabbast, och andra har också nytta av svaret. Ett ärende är offentligt; för sådant du hellre inte tar upp offentligt finns andra kontaktvägar i den <a href=\"https://haushoppe-its.de/impressum/\">juridiska informationen</a>."
+  },
+  "accessibility": {
+    "title": "Tillgänglighet",
+    "description": "Schnellbild, bildvisaren och videospelaren för Mac, går att använda med bara tangentbordet och med VoiceOver, följer ”Minska rörelse” och ”Öka kontrast” och finns i ljust eller mörkt.",
+    "intro": "Varje åtgärd i Schnellbild har tangenter, och appen följer inställningarna i macOS för VoiceOver, ”Minska rörelse” och ”Öka kontrast”.",
+    "keysTitle": "Tangentbordet först",
+    "keys": [
+      "Varje åtgärd har tangenter, och tangenterna fungerar var fokus än är.",
+      "<kbd>F1</kbd> öppnar ”{help}”: alla tangenter med vad de gör, och ett sökfält som hittar en tangent efter vad den gör eller efter själva tangenten. Den går också att skriva ut på en sida.",
+      "<kbd>K</kbd> visar ”{miniKeyboard}” under fönstret: tangenterna som fungerar på det som är på skärmen just nu. Du kan klicka på dess tangenter i stället för att trycka på dem.",
+      "I Inställningar → {keyboard} kan varje åtgärd få andra tangenter, eller flera. Förinställningen ”{phiewer}” ger åtgärderna Phiewers tangenter."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver läser upp:",
+    "voiceOver": [
+      "varje ruta och varje rad i listan som ett element: namn, typ, om den är markerad, och åtgärden ”{open}”",
+      "varje plats på kartan i Atlas",
+      "handtagen på tidslinjen i Atlas, som du kan flytta med VoiceOver",
+      "sökvägens meny i statusfältet, som åtgärder",
+      "kontrollfältet för en video, som ligger kvar på skärmen så länge VoiceOver är på"
+    ],
+    "motionTitle": "Minska rörelse",
+    "motionText": "Med ”Minska rörelse” på (Systeminställningar → Hjälpmedel → Bildskärm) glider ingenting i Schnellbild och ingenting glider in: kartan och jordgloben hoppar i stället för att flyga, och resan i Atlas klipper från plats till plats. Den här webbplatsen följer också inställningen.",
+    "contrastTitle": "Öka kontrast",
+    "contrastText": "Med ”Öka kontrast” på (på samma ställe) är rutornas bakgrund, markeringarna och nedtonade mappar kraftigare.",
+    "themeTitle": "Ljust eller mörkt",
+    "themeText": "Schnellbild följer macOS, eller förblir ljust eller mörkt oavsett macOS: Inställningar → {general}, ”{sameAsSystem}”, ”{light}” eller ”{dark}”. Knappen högst upp på den här webbplatsen gör samma sak för dess sidor.",
+    "contactTitle": "Fungerar något inte?",
+    "contactText": "Om något i Schnellbild inte fungerar med tangentbordet, med VoiceOver eller med dina skärminställningar, skriv gärna det i en issue på GitHub: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Visa mörkt",
   "themeToLight": "Visa ljust",

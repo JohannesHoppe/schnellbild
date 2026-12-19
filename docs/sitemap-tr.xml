@@ -27,7 +27,7 @@
   </url>
   <url>
     <loc>https://schnellbild.haushoppe-its.de/tr/privacy/</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://schnellbild.haushoppe-its.de/privacy/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://schnellbild.haushoppe-its.de/de/datenschutz/"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://schnellbild.haushoppe-its.de/fr/privacy/"/>
@@ -49,6 +49,31 @@
     <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://schnellbild.haushoppe-its.de/zh-hans/privacy/"/>
     <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://schnellbild.haushoppe-its.de/zh-hant/privacy/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://schnellbild.haushoppe-its.de/privacy/"/>
+  </url>
+  <url>
+    <loc>https://schnellbild.haushoppe-its.de/tr/erisilebilirlik/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://schnellbild.haushoppe-its.de/accessibility/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://schnellbild.haushoppe-its.de/de/barrierefreiheit/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://schnellbild.haushoppe-its.de/fr/accessibilite/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://schnellbild.haushoppe-its.de/es/accesibilidad/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://schnellbild.haushoppe-its.de/it/accessibilita/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://schnellbild.haushoppe-its.de/pt-br/acessibilidade/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://schnellbild.haushoppe-its.de/nl/toegankelijkheid/"/>
+    <xhtml:link rel="alternate" hreflang="pl" href="https://schnellbild.haushoppe-its.de/pl/dostepnosc/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://schnellbild.haushoppe-its.de/sv/tillganglighet/"/>
+    <xhtml:link rel="alternate" hreflang="da" href="https://schnellbild.haushoppe-its.de/da/tilgaengelighed/"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://schnellbild.haushoppe-its.de/nb/tilgjengelighet/"/>
+    <xhtml:link rel="alternate" hreflang="fi" href="https://schnellbild.haushoppe-its.de/fi/saavutettavuus/"/>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://schnellbild.haushoppe-its.de/cs/pristupnost/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://schnellbild.haushoppe-its.de/tr/erisilebilirlik/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://schnellbild.haushoppe-its.de/ru/accessibility/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://schnellbild.haushoppe-its.de/uk/accessibility/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://schnellbild.haushoppe-its.de/ja/accessibility/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://schnellbild.haushoppe-its.de/ko/accessibility/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://schnellbild.haushoppe-its.de/zh-hans/accessibility/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://schnellbild.haushoppe-its.de/zh-hant/accessibility/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://schnellbild.haushoppe-its.de/accessibility/"/>
   </url>
   <url>
     <loc>https://schnellbild.haushoppe-its.de/tr/alternatifler/</loc>

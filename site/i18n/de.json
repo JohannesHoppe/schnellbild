@@ -1,6 +1,7 @@
 {
   "name": "Deutsch",
   "privacySlug": "datenschutz",
+  "accessibilitySlug": "barrierefreiheit",
   "alternativesSlug": "alternativen",
   "formatsSlug": "formate",
   "title": "Schnellbild: ein Bild- und Videobetrachter für den Mac, der einfach nicht nervt",
@@ -195,6 +196,7 @@
   "ctaTitle": "Probier es aus.",
   "ctaText": "Kostenlos und ohne Konto.",
   "footerPrivacy": "Datenschutz",
+  "footerAccessibility": "Barrierefreiheit",
   "footerImprint": "Impressum",
   "footerEula": "Lizenzvertrag",
   "footerAlternatives": "Alternativen",
@@ -274,6 +276,35 @@
     "rightsText": "Nach der DSGVO hast du das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit sowie das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren. <strong>Du hast das Recht, aus Gründen, die sich aus deiner besonderen Situation ergeben, der Verarbeitung auf Grundlage unseres berechtigten Interesses zu widersprechen</strong> (Art. 21 DSGVO). Da weder die App noch diese Website selbst personenbezogene Daten speichert, gibt es bei uns nichts nachzusehen oder zu löschen. Eine Auskunft fällt daher kurz aus: Wir wissen nichts über dich.",
     "contactTitle": "Kontakt",
     "contactText": "Für alle Anliegen rund um Schnellbild (Fragen, Ideen, Fehler und auch Anfragen zu deinen Daten) kontaktiere uns bitte über GitHub: Eröffne ein Issue unter <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>. Dort antworten wir am schnellsten, und andere haben auch etwas von der Antwort. Ein Issue ist öffentlich; was du lieber nicht öffentlich besprechen möchtest, erreicht uns über die Kontaktangaben im <a href=\"https://haushoppe-its.de/impressum/\">Impressum</a>."
+  },
+  "accessibility": {
+    "title": "Barrierefreiheit",
+    "description": "Schnellbild, der Bild- und Videobetrachter für den Mac, lässt sich allein mit der Tastatur und mit VoiceOver bedienen, folgt „Bewegung reduzieren“ und „Kontrast erhöhen“ und ist hell oder dunkel.",
+    "intro": "Jede Aktion in Schnellbild hat Tasten, und die App folgt den Einstellungen von macOS für VoiceOver, „Bewegung reduzieren“ und „Kontrast erhöhen“.",
+    "keysTitle": "Tastatur zuerst",
+    "keys": [
+      "Jede Aktion hat Tasten, und die Tasten wirken, wo auch immer der Fokus liegt.",
+      "<kbd>F1</kbd> öffnet die {help}: alle Tasten mit dem, was sie tun, und ein Suchfeld, das eine Taste über ihre Aufgabe oder über die Taste selbst findet. Sie lässt sich auch auf einer Seite ausdrucken.",
+      "<kbd>K</kbd> zeigt die {miniKeyboard} unter dem Fenster: die Tasten, die gerade für das wirken, was du siehst. Du kannst ihre Tasten anklicken, statt sie zu tippen.",
+      "Unter Einstellungen → {keyboard} bekommt jede Aktion andere Tasten oder mehrere. Die Vorgabe „{phiewer}“ gibt den Aktionen die Tasten von Phiewer."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver liest vor:",
+    "voiceOver": [
+      "jede Kachel und jede Listenzeile als ein Element: Name, Art, ob sie markiert ist, und die Aktion „{open}“",
+      "jeden Ort auf der Karte des Atlas",
+      "die Griffe der Zeitleiste im Atlas, die du mit VoiceOver verschieben kannst",
+      "das Menü des Pfads in der Statusleiste, als Aktionen",
+      "die Steuerleiste eines Videos, die stehen bleibt, solange VoiceOver an ist"
+    ],
+    "motionTitle": "Bewegung reduzieren",
+    "motionText": "Ist „Bewegung reduzieren“ an (Systemeinstellungen → Bedienungshilfen → Anzeige), gleitet in Schnellbild nichts und nichts fährt herein: Karte und Globus springen, statt zu fliegen, und die Reise im Atlas schneidet von Ort zu Ort. Diese Website folgt der Einstellung auch.",
+    "contrastTitle": "Kontrast erhöhen",
+    "contrastText": "Ist „Kontrast erhöhen“ an (an derselben Stelle), sind die Hintergründe der Kacheln, die Markierungen und ausgegraute Ordner kräftiger.",
+    "themeTitle": "Hell oder dunkel",
+    "themeText": "Schnellbild folgt macOS oder bleibt hell oder dunkel, unabhängig von macOS: Einstellungen → {general}, „{sameAsSystem}“, „{light}“ oder „{dark}“. Der Schalter oben auf dieser Website macht dasselbe für ihre Seiten.",
+    "contactTitle": "Etwas klappt nicht?",
+    "contactText": "Wenn in Schnellbild etwas mit der Tastatur, mit VoiceOver oder mit deinen Einstellungen für die Anzeige nicht klappt, schreib es bitte in ein Issue auf GitHub: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Dunkel anzeigen",
   "themeToLight": "Hell anzeigen",

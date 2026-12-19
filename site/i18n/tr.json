@@ -1,6 +1,7 @@
 {
   "name": "Türkçe",
   "privacySlug": "privacy",
+  "accessibilitySlug": "erisilebilirlik",
   "alternativesSlug": "alternatifler",
   "formatsSlug": "formatlar",
   "title": "Schnellbild: Mac için sinir bozmayan bir fotoğraf ve video görüntüleyici",
@@ -195,6 +196,7 @@
   "ctaTitle": "Deneyin.",
   "ctaText": "Ücretsiz ve hesapsız.",
   "footerPrivacy": "Gizlilik",
+  "footerAccessibility": "Erişilebilirlik",
   "footerImprint": "Künye (Impressum)",
   "footerEula": "Lisans sözleşmesi",
   "footerAlternatives": "Alternatifler",
@@ -274,6 +276,35 @@
     "rightsText": "AB Genel Veri Koruma Tüzüğü (GDPR) kapsamında erişim, düzeltme, silme, işlemenin kısıtlanması ve veri taşınabilirliği haklarına ve bir veri koruma denetim makamına şikâyette bulunma hakkına sahipsiniz. <strong>Özel durumunuzdan kaynaklanan nedenlerle, meşru menfaatimize dayanan işlemeye itiraz etme hakkına sahipsiniz</strong> (GDPR md. 21). Ne uygulama ne de bu web sitesi kendine ait kişisel veri tutmadığından, bizim tarafımızda bakılacak veya silinecek hiçbir şey yoktur. Bu yüzden erişim talebine vereceğimiz yanıt kısa olacaktır: Hakkınızda hiçbir şey bilmiyoruz.",
     "contactTitle": "İletişim",
     "contactText": "Schnellbild ile ilgili her konuda (sorular, fikirler, hatalar ve verilerinizle ilgili talepler dahil) lütfen bize GitHub üzerinden ulaşın: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a> adresinde bir issue açın. En hızlı orada yanıt veriyoruz ve yanıt başkalarının da işine yarıyor. Issue herkese açıktır; herkesin önünde konuşmak istemediğiniz konular için <a href=\"https://haushoppe-its.de/impressum/\">künyede</a> başka iletişim yolları bulabilirsiniz."
+  },
+  "accessibility": {
+    "title": "Erişilebilirlik",
+    "description": "Mac için fotoğraf ve video görüntüleyici Schnellbild, yalnızca klavyeyle ve VoiceOver ile kullanılabilir, “Hareketi Azalt” ve “Kontrastı Artır” ayarlarını izler, açık ya da koyu görünür.",
+    "intro": "Schnellbild’deki her eylemin tuşları vardır ve uygulama VoiceOver, “Hareketi Azalt” ve “Kontrastı Artır” için macOS ayarlarını izler.",
+    "keysTitle": "Önce klavye",
+    "keys": [
+      "Her eylemin tuşları vardır ve tuşlar odak nerede olursa olsun çalışır.",
+      "<kbd>F1</kbd>, “{help}” penceresini açar: tüm tuşlar ne yaptıklarıyla birlikte, ayrıca bir tuşu yaptığı işe ya da tuşun kendisine göre bulan bir arama alanı. Tek sayfaya yazdırılabilir de.",
+      "<kbd>K</kbd>, pencerenin altında “{miniKeyboard}” gösterir: o an ekranda olana etki eden tuşlar. Tuşlarına basmak yerine tıklayabilirsiniz.",
+      "Ayarlar → {keyboard} bölümünde her eyleme başka tuşlar ya da birden fazla tuş verilebilir. “{phiewer}” hazır ayarı eylemlere Phiewer’ın tuşlarını verir."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver şunları okur:",
+    "voiceOver": [
+      "her kutucuğu ve listenin her satırını tek bir öğe olarak: adı, türü, işaretli olup olmadığı ve “{open}” eylemi",
+      "Atlas haritasındaki her yeri",
+      "Atlas’taki zaman çizelgesinin tutamaçlarını; bunları VoiceOver ile taşıyabilirsiniz",
+      "durum çubuğundaki yol menüsünü, eylemler olarak",
+      "bir videonun denetim çubuğunu; VoiceOver açıkken ekranda kalır"
+    ],
+    "motionTitle": "Hareketi Azalt",
+    "motionText": "“Hareketi Azalt” açıkken (Sistem Ayarları → Erişilebilirlik → Ekran) Schnellbild’de hiçbir şey kaymaz ya da kayarak gelmez: harita ve küre uçmak yerine atlar, Atlas’taki gezi yerden yere kesmeyle geçer. Bu web sitesi de bu ayarı izler.",
+    "contrastTitle": "Kontrastı Artır",
+    "contrastText": "“Kontrastı Artır” açıkken (aynı yerde) kutucukların arka planı, işaretler ve soluk gösterilen klasörler daha belirgindir.",
+    "themeTitle": "Açık ya da koyu",
+    "themeText": "Schnellbild macOS’i izler ya da macOS’ten bağımsız olarak açık veya koyu kalır: Ayarlar → {general}, “{sameAsSystem}”, “{light}” ya da “{dark}”. Bu sitenin üstündeki düğme, sitenin sayfaları için aynısını yapar.",
+    "contactTitle": "Bir şey çalışmıyor mu?",
+    "contactText": "Schnellbild’de bir şey klavyeyle, VoiceOver ile ya da ekran ayarlarınızla çalışmıyorsa, lütfen GitHub’da bir issue açarak bize bildirin: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Koyu göster",
   "themeToLight": "Açık göster",

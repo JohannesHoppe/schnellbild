@@ -31,6 +31,12 @@ RIORDINA CON DUE PANNELLI
 SICURO CON I FILE DEGLI ALTRI
 Schnellbild funziona nell’App Sandbox di Apple: niente rete, nessun altro programma, solo le cartelle che gli apri tu. Gli archivi vengono solo letti, e un «video» non può mandare l’app su internet.
 
-Chiaro o scuro, scegli tu: Schnellbild segue macOS, oppure resta chiaro o scuro nelle Impostazioni.
+ACCESSIBILITÀ
+• Ogni azione ha i suoi tasti, e funzionano ovunque si trovi il focus
+• F1 elenca tutti i tasti con un campo di ricerca; K mostra una mini tastiera cliccabile
+• Tasti tuoi per qualsiasi azione, nelle Impostazioni
+• VoiceOver legge le miniature e le righe dell’elenco, i luoghi sulla mappa, la linea del tempo e i controlli dei video
+• Riduci movimento: niente scorre. Aumenta contrasto: miniature e segni più marcati
+• Chiaro o scuro: Schnellbild segue macOS, oppure resta chiaro o scuro nelle Impostazioni
 
-Tutti i tasti a colpo d’occhio con F1, una mini tastiera cliccabile con K. In 20 lingue.
+In 20 lingue.

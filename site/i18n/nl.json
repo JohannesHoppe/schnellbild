@@ -1,6 +1,7 @@
 {
   "name": "Nederlands",
   "privacySlug": "privacy",
+  "accessibilitySlug": "toegankelijkheid",
   "alternativesSlug": "alternatieven",
   "formatsSlug": "formaten",
   "title": "Schnellbild: een fotoviewer en videospeler voor macOS waar je niet gek van wordt",
@@ -195,6 +196,7 @@
   "ctaTitle": "Probeer het uit.",
   "ctaText": "Gratis, geen account.",
   "footerPrivacy": "Privacy",
+  "footerAccessibility": "Toegankelijkheid",
   "footerImprint": "Juridische informatie (Impressum)",
   "footerEula": "Licentieovereenkomst",
   "footerAlternatives": "Alternatieven",
@@ -274,6 +276,35 @@
     "rightsText": "Op grond van de AVG heb je recht op inzage, rectificatie, wissing, beperking van de verwerking en overdraagbaarheid van gegevens, en het recht om een klacht in te dienen bij een toezichthoudende autoriteit voor gegevensbescherming. <strong>Je hebt het recht om bezwaar te maken</strong> tegen verwerking op grond van ons gerechtvaardigd belang, om redenen die verband houden met je specifieke situatie (art. 21 AVG). Omdat de app noch deze website zelf persoonsgegevens bewaart, is er aan onze kant niets in te zien of te wissen. Een antwoord op een inzageverzoek zal daarom kort zijn: we weten niets over je.",
     "contactTitle": "Contact",
     "contactText": "Voor alles rond Schnellbild (vragen, ideeën, fouten en ook verzoeken over je gegevens) neem je het best contact met ons op via GitHub: open een issue op <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>. Daar antwoorden we het snelst, en anderen hebben ook iets aan het antwoord. Een issue is openbaar; voor wat je liever niet openbaar bespreekt, vind je andere contactmogelijkheden in de <a href=\"https://haushoppe-its.de/impressum/\">juridische informatie</a>."
+  },
+  "accessibility": {
+    "title": "Toegankelijkheid",
+    "description": "Schnellbild, de foto- en videoviewer voor de Mac, werkt met alleen het toetsenbord en met VoiceOver, volgt ‘Minder beweging’ en ‘Meer contrast’ en is licht of donker.",
+    "intro": "Elke actie in Schnellbild heeft toetsen, en de app volgt de instellingen van macOS voor VoiceOver, ‘Minder beweging’ en ‘Meer contrast’.",
+    "keysTitle": "Het toetsenbord eerst",
+    "keys": [
+      "Elke actie heeft toetsen, en de toetsen werken waar de focus ook staat.",
+      "<kbd>F1</kbd> opent {help}: alle toetsen met wat ze doen, en een zoekveld dat een toets vindt op wat ze doet of op de toets zelf. Je kunt het ook op één pagina afdrukken.",
+      "<kbd>K</kbd> toont het {miniKeyboard} onder het venster: de toetsen die werken op wat er nu in beeld is. Je kunt op de toetsen klikken in plaats van ze te typen.",
+      "In Instellingen → {keyboard} krijgt elke actie andere toetsen, of meer dan één. De voorinstelling ‘{phiewer}’ geeft de acties de toetsen van Phiewer."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver leest voor:",
+    "voiceOver": [
+      "elke tegel en elke rij in de lijst als één element: naam, soort, of hij gemarkeerd is, en de actie ‘{open}’",
+      "elke plek op de kaart van de Atlas",
+      "de grepen van de tijdlijn in de Atlas, die je met VoiceOver kunt verschuiven",
+      "het menu van het pad in de statusbalk, als acties",
+      "de bedieningsbalk van een video, die in beeld blijft zolang VoiceOver aan staat"
+    ],
+    "motionTitle": "Minder beweging",
+    "motionText": "Met ‘Minder beweging’ aan (Systeeminstellingen → Toegankelijkheid → Beeldscherm) glijdt er in Schnellbild niets en schuift er niets in beeld: de kaart en de globe springen in plaats van te vliegen, en de reis in de Atlas springt van plek naar plek. Deze website volgt de instelling ook.",
+    "contrastTitle": "Meer contrast",
+    "contrastText": "Met ‘Meer contrast’ aan (op dezelfde plek) zijn de achtergrond van de tegels, de markeringen en grijze mappen sterker.",
+    "themeTitle": "Licht of donker",
+    "themeText": "Schnellbild volgt macOS, of blijft licht of donker, wat macOS ook toont: Instellingen → {general}, ‘{sameAsSystem}’, ‘{light}’ of ‘{dark}’. De knop bovenaan deze website doet hetzelfde voor deze pagina’s.",
+    "contactTitle": "Werkt iets niet?",
+    "contactText": "Werkt iets in Schnellbild niet met het toetsenbord, met VoiceOver of met je weergave-instellingen, meld het dan in een issue op GitHub: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Donker tonen",
   "themeToLight": "Licht tonen",

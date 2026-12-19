@@ -31,6 +31,12 @@ KLASÖR GİBİ ARŞİVLER
 BAŞKALARININ DOSYALARIYLA GÜVENLİ
 Schnellbild, Apple’ın App Sandbox’ında çalışır: ağ yok, başka programlar yok, yalnızca sizin açtığınız klasörler. Arşivler yalnızca okunur ve bir “video” uygulamayı internete gönderemez.
 
-Açık ya da koyu, sen seç: Schnellbild macOS'i izler ya da ayarlarda açık veya koyu kalır.
+ERİŞİLEBİLİRLİK
+• Her eylemin tuşları var ve odak nerede olursa olsun çalışırlar
+• F1 tüm tuşları bir arama alanıyla gösterir, K tıklanabilir bir mini klavye
+• Ayarlar’da her eyleme kendi tuşlarınızı verebilirsiniz
+• VoiceOver küçük resimleri ve liste satırlarını, haritadaki yerleri, zaman çizelgesini ve video denetimlerini okur
+• Hareketi Azalt: hiçbir şey kaymaz. Kontrastı Artır: daha belirgin kutucuklar ve işaretler
+• Açık ya da koyu: Schnellbild macOS'i izler ya da ayarlarda açık veya koyu kalır
 
-F1 ile tüm tuşlar bir bakışta, K ile tıklanabilir mini klavye. 20 dilde.
+20 dilde.

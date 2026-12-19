@@ -1,1 +1,1 @@
-Image viewer that doesn't suck
+Image & video viewer, no fuss

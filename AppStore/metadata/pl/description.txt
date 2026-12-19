@@ -31,6 +31,12 @@ PORZĄDKOWANIE W DWÓCH PANELACH
 BEZPIECZNY Z PLIKAMI OD INNYCH
 Schnellbild działa w App Sandbox firmy Apple: bez sieci, bez innych programów, tylko foldery, które mu otworzysz. Archiwa są tylko odczytywane, a „wideo” nie wyśle aplikacji do internetu.
 
-Jasny albo ciemny, jak wolisz: Schnellbild podąża za macOS albo zostaje jasny lub ciemny w ustawieniach.
+DOSTĘPNOŚĆ
+• Każda czynność ma klawisze, a działają one bez względu na to, gdzie jest fokus
+• F1 pokazuje wszystkie klawisze z polem wyszukiwania, K klikalną mini klawiaturę
+• Własne klawisze dla każdej czynności w ustawieniach
+• VoiceOver odczytuje miniatury i wiersze listy, miejsca na mapie, oś czasu i sterowanie filmem
+• Redukuj ruch: nic nie płynie. Zwiększ kontrast: wyraźniejsze kafelki i zaznaczenia
+• Jasny albo ciemny: Schnellbild podąża za macOS albo zostaje jasny lub ciemny w ustawieniach
 
-Wszystkie klawisze w jednym miejscu pod F1, klikalna mini klawiatura pod K. W 20 językach.
+W 20 językach.

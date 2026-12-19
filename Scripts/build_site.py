@@ -4,8 +4,8 @@
 The page structure is here, once; the words are in one JSON file per language
 (the app's languages, Resources/Localization). English is the master: a key
 missing in another language falls back to it and is reported. The menu names
-in the privacy policy come from the app's own translations, so they read as the
-app shows them.
+in the privacy policy and the accessibility page come from the app's own
+translations, so they read as the app shows them.
 
     python3 Scripts/build_site.py           # write docs/**/index.html and the files below
     python3 Scripts/build_site.py --check   # fail if docs/ isn't what the build gives
@@ -18,7 +18,8 @@ name; a page's lastmod changes when its HTML does. Each page carries what
 search engines and link previews read: title and description (seoTitle,
 seoDescription), canonical and hreflang, Open Graph and Twitter tags with the
 language's preview image docs/og/<lang>.jpg, and schema.org data (the app on
-the home page, breadcrumbs on the privacy policy). The icons, preview images
+the home page, breadcrumbs on the privacy policy and the accessibility
+page). The icons, preview images
 and the screenshots' WebP variants come from Scripts/make_site_images.py;
 --check fails when a screenshot the pages show has no variants in
 docs/screenshots/sized.
@@ -149,6 +150,10 @@ def home_path(code):
 
 def privacy_path(code, t):
     return "/" + folder(code) + t["privacySlug"] + "/"
+
+
+def accessibility_path(code, t):
+    return "/" + folder(code) + t["accessibilitySlug"] + "/"
 
 
 def srcset(name):
@@ -357,8 +362,9 @@ def app_data(code, t):
     return json_ld({"@graph": [app, website, ORGANIZATION]})
 
 
-def breadcrumbs(code, t):
-    items = [("Schnellbild", SITE + home_path(code)), (t["privacy"]["title"], SITE + privacy_path(code, t))]
+def breadcrumbs(code, title, path):
+    """The way to a page under the home page (privacy policy, accessibility)."""
+    items = [("Schnellbild", SITE + home_path(code)), (title, SITE + path)]
     return json_ld(breadcrumb_list(items))
 
 
@@ -446,6 +452,7 @@ def footer(code, t, globe=False):
       <a href="{formats.path(code)}">{esc(t['footerFormats'])}</a>
       <a href="{alternatives.path(code)}">{esc(t['footerAlternatives'])}</a>
       <a href="{privacy_path(code, t)}">{esc(t['footerPrivacy'])}</a>
+      <a href="{accessibility_path(code, t)}">{esc(t['footerAccessibility'])}</a>
       <a href="/eula/">{esc(t['footerEula'])}</a>
       <a href="{IMPRINT}">{esc(t['footerImprint'])}</a>
       <a class="github" href="{REPO}">{OCTOCAT}GitHub</a>
@@ -643,7 +650,7 @@ def privacy(code, t):
     stays = "".join(f"<li>{fill(item)}</li>" for item in p["stays"])
     path_of = lambda c: privacy_path(c, tr[c])
     return head(code, t, f"{p['title']} | Schnellbild", p["description"], path_of,
-                data=breadcrumbs(code, t)) + topbar(code, t, path_of, sections=False) + f"""
+                data=breadcrumbs(code, p["title"], privacy_path(code, t))) + topbar(code, t, path_of, sections=False) + f"""
 <main class="wrap narrow page">
   <h1>{esc(p['title'])}</h1>
   <p>{p['intro']}</p>
@@ -657,6 +664,45 @@ def privacy(code, t):
   <p>{p['rightsText']}</p>
   <h2>{esc(p['contactTitle'])}</h2>
   <p>{p['contactText']}</p>
+</main>
+""" + footer(code, t)
+
+
+def accessibility(code, t):
+    """What the app does for accessibility (the App Store's accessibility URL), with
+    the settings and windows it names in the app's own words."""
+    a = t["accessibility"]
+    names = {"{help}": "Schnellbild Help", "{miniKeyboard}": "Mini Keyboard", "{keyboard}": "Keyboard",
+             "{general}": "General", "{phiewer}": "As in Phiewer", "{sameAsSystem}": "Same as System",
+             "{light}": "Light", "{dark}": "Dark", "{open}": "Open"}
+
+    def fill(text):
+        for placeholder, key in names.items():
+            text = text.replace(placeholder, esc(app_string(code, key)))
+        return text
+
+    def items(key):
+        return "".join(f"<li>{fill(item)}</li>" for item in a[key])
+    path_of = lambda c: accessibility_path(c, tr[c])
+    return head(code, t, f"{a['title']} | Schnellbild", a["description"], path_of,
+                data=breadcrumbs(code, a["title"], accessibility_path(code, t))) + \
+        topbar(code, t, path_of, sections=False) + f"""
+<main class="wrap narrow page">
+  <h1>{esc(a['title'])}</h1>
+  <p>{fill(a['intro'])}</p>
+  <h2>{esc(a['keysTitle'])}</h2>
+  <ul>{items('keys')}</ul>
+  <h2>{esc(a['voiceOverTitle'])}</h2>
+  <p>{fill(a['voiceOverText'])}</p>
+  <ul>{items('voiceOver')}</ul>
+  <h2>{esc(a['motionTitle'])}</h2>
+  <p>{fill(a['motionText'])}</p>
+  <h2>{esc(a['contrastTitle'])}</h2>
+  <p>{fill(a['contrastText'])}</p>
+  <h2>{esc(a['themeTitle'])}</h2>
+  <p>{fill(a['themeText'])}</p>
+  <h2>{esc(a['contactTitle'])}</h2>
+  <p>{fill(a['contactText'])}</p>
 </main>
 """ + footer(code, t)
 
@@ -759,7 +805,7 @@ for code in LANGUAGES:
     for where, text in strings(tr[code]):
         problems.extend(f"{code}: {where} has {p}" for p in markup_problems(text))
     # The slugs are folders of the site
-    for key in ("privacySlug", "formatsSlug", "alternativesSlug"):
+    for key in ("privacySlug", "accessibilitySlug", "formatsSlug", "alternativesSlug"):
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", tr[code][key]):
             problems.append(f"{code}: {key} {tr[code][key]!r} isn't a slug (lower case letters, digits, hyphens)")
 if re.search(unwanted("en"), (ROOT / "AppStore" / "EULA.md").read_text(encoding="utf-8")):
@@ -782,6 +828,7 @@ pages = {}
 for code in LANGUAGES:
     pages[DOCS / folder(code) / "index.html"] = home(code, tr[code])
     pages[DOCS / folder(code) / tr[code]["privacySlug"] / "index.html"] = privacy(code, tr[code])
+    pages[DOCS / folder(code) / tr[code]["accessibilitySlug"] / "index.html"] = accessibility(code, tr[code])
     if not exists(DOCS / "og" / f"{code}.jpg"):
         problems.append(f"{code}: docs/og/{code}.jpg is missing (python3 Scripts/make_site_images.py og)")
 

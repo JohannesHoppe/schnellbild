@@ -1,6 +1,7 @@
 {
   "name": "Français",
   "privacySlug": "privacy",
+  "accessibilitySlug": "accessibilite",
   "alternativesSlug": "alternatives",
   "formatsSlug": "formats",
   "title": "Schnellbild : une visionneuse photo et vidéo pour Mac qui ne prend pas la tête",
@@ -195,6 +196,7 @@
   "ctaTitle": "Essayez-la.",
   "ctaText": "Gratuite, sans compte.",
   "footerPrivacy": "Confidentialité",
+  "footerAccessibility": "Accessibilité",
   "footerImprint": "Mentions légales (Impressum)",
   "footerEula": "Contrat de licence",
   "footerAlternatives": "Alternatives",
@@ -274,6 +276,35 @@
     "rightsText": "En vertu du RGPD, vous disposez d’un droit d’accès, de rectification, d’effacement, de limitation du traitement et de portabilité des données, ainsi que du droit d’introduire une réclamation auprès d’une autorité de contrôle chargée de la protection des données. <strong>Vous avez le droit de vous opposer</strong>, pour des raisons tenant à votre situation particulière, au traitement fondé sur notre intérêt légitime (art. 21 du RGPD). Comme ni l’app ni ce site web ne conservent eux-mêmes de données personnelles, il n’y a rien à consulter ni à supprimer de notre côté. Une demande d’accès recevra donc une réponse courte : nous ne savons rien de vous.",
     "contactTitle": "Contact",
     "contactText": "Pour tout ce qui concerne Schnellbild (questions, idées, bugs, et aussi demandes sur vos données), contactez-nous de préférence via GitHub : ouvrez un ticket sur <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>. C’est là que nous répondons le plus vite, et la réponse profite aussi aux autres. Un ticket est public ; pour ce que vous préférez ne pas aborder publiquement, les <a href=\"https://haushoppe-its.de/impressum/\">mentions légales</a> indiquent d’autres moyens de nous joindre."
+  },
+  "accessibility": {
+    "title": "Accessibilité",
+    "description": "Schnellbild, la visionneuse photo et vidéo pour Mac, s’utilise au clavier seul et avec VoiceOver, suit « Réduire les animations » et « Augmenter le contraste », en clair ou en sombre.",
+    "intro": "Chaque action de Schnellbild a ses touches, et l’app suit les réglages de macOS pour VoiceOver, « Réduire les animations » et « Augmenter le contraste ».",
+    "keysTitle": "Le clavier d’abord",
+    "keys": [
+      "Chaque action a ses touches, et les touches agissent où que soit le focus.",
+      "<kbd>F1</kbd> ouvre l’{help} : toutes les touches avec ce qu’elles font, et un champ de recherche qui trouve une touche par ce qu’elle fait ou par la touche elle-même. Elle s’imprime aussi sur une page.",
+      "<kbd>K</kbd> affiche le {miniKeyboard} sous la fenêtre : les touches qui agissent sur ce qui est à l’écran en ce moment. Vous pouvez cliquer sur ses touches au lieu de les taper.",
+      "Dans Réglages → {keyboard}, chaque action peut recevoir d’autres touches, ou plusieurs. Le préréglage « {phiewer} » donne aux actions les touches de Phiewer."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver lit :",
+    "voiceOver": [
+      "chaque vignette et chaque ligne de la liste comme un seul élément : son nom, son type, si elle est marquée, et l’action « {open} »",
+      "chaque lieu sur la carte de l’Atlas",
+      "les poignées de la frise chronologique de l’Atlas, que vous pouvez déplacer avec VoiceOver",
+      "le menu du chemin dans la barre d’état, sous forme d’actions",
+      "la barre de commandes d’une vidéo, qui reste à l’écran tant que VoiceOver est activé"
+    ],
+    "motionTitle": "Réduire les animations",
+    "motionText": "Avec « Réduire les animations » activé (Réglages Système → Accessibilité → Affichage), rien ne glisse dans Schnellbild : la carte et le globe sautent au lieu de voler, et le voyage de l’Atlas passe d’un lieu à l’autre sans transition. Ce site suit aussi ce réglage.",
+    "contrastTitle": "Augmenter le contraste",
+    "contrastText": "Avec « Augmenter le contraste » activé (au même endroit), le fond des vignettes, les marques et les dossiers grisés sont plus prononcés.",
+    "themeTitle": "Clair ou sombre",
+    "themeText": "Schnellbild suit macOS, ou reste clair ou sombre quel que soit le réglage de macOS : Réglages → {general}, « {sameAsSystem} », « {light} » ou « {dark} ». Le bouton en haut de ce site fait de même pour ses pages.",
+    "contactTitle": "Quelque chose ne va pas ?",
+    "contactText": "Si quelque chose dans Schnellbild ne fonctionne pas au clavier, avec VoiceOver ou avec vos réglages d’affichage, dites-le-nous dans une issue sur GitHub : <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Affichage sombre",
   "themeToLight": "Affichage clair",

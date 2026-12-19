@@ -1,6 +1,7 @@
 {
   "name": "Português (Brasil)",
   "privacySlug": "privacy",
+  "accessibilitySlug": "acessibilidade",
   "alternativesSlug": "alternativas",
   "formatsSlug": "formatos",
   "title": "Schnellbild: um visualizador de fotos e vídeos para Mac que não dá dor de cabeça",
@@ -195,6 +196,7 @@
   "ctaTitle": "Experimente.",
   "ctaText": "Grátis, sem conta.",
   "footerPrivacy": "Privacidade",
+  "footerAccessibility": "Acessibilidade",
   "footerImprint": "Aviso legal (Impressum)",
   "footerEula": "Contrato de licença",
   "footerAlternatives": "Alternativas",
@@ -274,6 +276,35 @@
     "rightsText": "Pelo GDPR, você tem direito de acesso, retificação, apagamento, limitação do tratamento e portabilidade dos dados, além do direito de apresentar reclamação a uma autoridade de controle de proteção de dados. <strong>Você tem o direito de se opor</strong>, por motivos relacionados à sua situação particular, ao tratamento baseado no nosso legítimo interesse (art. 21 do GDPR). Como nem o app nem este site guardam dados pessoais próprios, não há nada do nosso lado para consultar ou apagar. Por isso, a resposta a um pedido de acesso será curta: não sabemos nada sobre você.",
     "contactTitle": "Contato",
     "contactText": "Para tudo sobre o Schnellbild (dúvidas, ideias, erros e também pedidos sobre seus dados), fale com a gente pelo GitHub: abra uma issue em <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>. É lá que respondemos mais rápido, e a resposta também ajuda outras pessoas. Uma issue é pública; para o que você preferir não tratar em público, o <a href=\"https://haushoppe-its.de/impressum/\">aviso legal</a> traz outras formas de contato."
+  },
+  "accessibility": {
+    "title": "Acessibilidade",
+    "description": "Schnellbild, o visualizador de fotos e vídeos para Mac, funciona só com o teclado e com o VoiceOver, segue “Reduzir Movimento” e “Aumente o contraste” e vem em claro ou escuro.",
+    "intro": "Cada ação do Schnellbild tem teclas, e o app segue os ajustes do macOS para VoiceOver, “Reduzir Movimento” e “Aumente o contraste”.",
+    "keysTitle": "O teclado primeiro",
+    "keys": [
+      "Cada ação tem teclas, e as teclas funcionam onde quer que esteja o foco.",
+      "<kbd>F1</kbd> abre a {help}: todas as teclas com o que fazem, e um campo de busca que encontra uma tecla pelo que ela faz ou pela própria tecla. Ela também pode ser impressa numa página.",
+      "<kbd>K</kbd> mostra o {miniKeyboard} embaixo da janela: as teclas que funcionam com o que está na tela agora. Você pode clicar nas teclas dele em vez de digitá-las.",
+      "Em Ajustes → {keyboard}, cada ação pode ganhar outras teclas, ou mais de uma. O preset “{phiewer}” dá às ações as teclas do Phiewer."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "O VoiceOver lê:",
+    "voiceOver": [
+      "cada miniatura e cada linha da lista como um só elemento: nome, tipo, se está marcada, e a ação “{open}”",
+      "cada lugar no mapa do Atlas",
+      "as alças da linha do tempo do Atlas, que você pode mover com o VoiceOver",
+      "o menu do caminho na barra de status, como ações",
+      "a barra de controles de um vídeo, que fica na tela enquanto o VoiceOver está ativado"
+    ],
+    "motionTitle": "Reduzir Movimento",
+    "motionText": "Com “Reduzir Movimento” ativado (Ajustes do Sistema → Acessibilidade → Tela), nada no Schnellbild desliza nem entra deslizando: o mapa e o globo saltam em vez de voar, e a viagem do Atlas corta de um lugar para o outro. Este site também segue esse ajuste.",
+    "contrastTitle": "Aumente o contraste",
+    "contrastText": "Com “Aumente o contraste” ativado (no mesmo lugar), o fundo das miniaturas, as marcações e as pastas acinzentadas ficam mais fortes.",
+    "themeTitle": "Claro ou escuro",
+    "themeText": "O Schnellbild segue o macOS, ou fica claro ou escuro independentemente do macOS: Ajustes → {general}, “{sameAsSystem}”, “{light}” ou “{dark}”. O botão no topo deste site faz o mesmo nas páginas dele.",
+    "contactTitle": "Algo não funciona?",
+    "contactText": "Se algo no Schnellbild não funciona com o teclado, com o VoiceOver ou com seus ajustes de tela, conte para a gente numa issue no GitHub: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Ver escuro",
   "themeToLight": "Ver claro",

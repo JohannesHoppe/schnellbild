@@ -31,6 +31,12 @@ SORT WITH TWO PANES
 SAFE WITH FILES FROM OTHERS
 Schnellbild runs in Apple's App Sandbox: no network, no other programs, only the folders you open to it. Archives are only read, and a "video" can't send the app onto the internet.
 
-Light or dark, your choice: Schnellbild follows macOS, or stays light or dark in its Settings.
+ACCESSIBILITY
+• Every action has keys, and they work wherever the focus is
+• F1 lists every key with a search field; K shows a mini keyboard you can click
+• Give any action your own keys in Settings
+• VoiceOver reads the thumbnails and list rows, the places on the map, the timeline and the video controls
+• Reduce Motion: nothing glides or slides in. Increase Contrast: stronger tiles and marks
+• Light or dark: Schnellbild follows macOS, or stays light or dark in its Settings
 
-Every key at a glance with F1, a clickable mini keyboard with K. In 20 languages.
+In 20 languages.

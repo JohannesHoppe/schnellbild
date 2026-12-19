@@ -31,6 +31,12 @@ ORGANIZAR COM DOIS PAINÉIS
 SEGURO COM FICHEIROS DE OUTRAS PESSOAS
 O Schnellbild corre na App Sandbox da Apple: sem rede, sem outros programas, só as pastas que lhe abrir. Os arquivos são apenas lidos, e um “vídeo” não consegue levar a app para a internet.
 
-Claro ou escuro, à sua escolha: o Schnellbild segue o macOS, ou fica claro ou escuro nas Definições.
+ACESSIBILIDADE
+• Cada ação tem teclas, e funcionam onde quer que esteja o foco
+• F1 lista todas as teclas com um campo de pesquisa; K mostra um mini teclado clicável
+• Teclas à sua escolha para qualquer ação, nas Definições
+• O VoiceOver lê as miniaturas e as linhas da lista, os locais no mapa, a linha temporal e os controlos de vídeo
+• Reduzir movimento: nada desliza. Aumentar contraste: miniaturas e marcações mais fortes
+• Claro ou escuro: o Schnellbild segue o macOS, ou fica claro ou escuro nas Definições
 
-Todas as teclas num relance com F1, um mini teclado clicável com K. Em 20 idiomas.
+Em 20 idiomas.

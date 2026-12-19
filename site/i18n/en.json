@@ -1,6 +1,7 @@
 {
   "name": "English",
   "privacySlug": "privacy",
+  "accessibilitySlug": "accessibility",
   "alternativesSlug": "alternatives",
   "formatsSlug": "formats",
   "title": "Schnellbild: an image & video viewer for macOS that just doesn't suck",
@@ -195,6 +196,7 @@
   "ctaTitle": "Try it.",
   "ctaText": "Free, no account.",
   "footerPrivacy": "Privacy",
+  "footerAccessibility": "Accessibility",
   "footerImprint": "Imprint (Impressum)",
   "footerEula": "License agreement",
   "footerAlternatives": "Alternatives",
@@ -274,6 +276,35 @@
     "rightsText": "Under the GDPR you have the right to access, rectification, erasure, restriction of processing and data portability, and the right to lodge a complaint with a data protection supervisory authority. <strong>You have the right to object</strong>, on grounds relating to your particular situation, to processing based on our legitimate interest (Art. 21 GDPR). Since neither the app nor this website keeps personal data of its own, there is nothing on our side to look up or delete. A request for access will therefore get a short answer: we know nothing about you.",
     "contactTitle": "Contact",
     "contactText": "For everything about Schnellbild (questions, ideas, bugs, and requests about your data too), please contact us through GitHub: open an issue at <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>. That's where we answer fastest, and others can read the answer too. An issue is public; for anything you'd rather not discuss in public, the <a href=\"https://haushoppe-its.de/impressum/\">imprint</a> lists other ways to reach us."
+  },
+  "accessibility": {
+    "title": "Accessibility",
+    "description": "Schnellbild, the image and video viewer for Mac, works with the keyboard alone and with VoiceOver, follows Reduce Motion and Increase Contrast, and comes in light or dark.",
+    "intro": "Every action in Schnellbild has keys, and the app follows the macOS settings for VoiceOver, Reduce Motion and Increase Contrast.",
+    "keysTitle": "Keyboard first",
+    "keys": [
+      "Every action has keys, and the keys work wherever the focus is.",
+      "<kbd>F1</kbd> opens {help}: every key with what it does, and a search field that finds a key by what it does or by the key itself. It also prints on one page.",
+      "<kbd>K</kbd> shows the {miniKeyboard} under the window: the keys that work on what is on screen right now. You can click its keys instead of typing them.",
+      "In Settings → {keyboard}, any action can get other keys, or more than one. The preset “{phiewer}” gives the actions Phiewer's keys."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver reads:",
+    "voiceOver": [
+      "every tile and list row as one element: its name, its kind, whether it is marked, and the action “{open}”",
+      "every place on the Atlas's map",
+      "the handles of the Atlas's timeline, which you can move with VoiceOver",
+      "the menu of the path in the status bar, as actions",
+      "a video's control bar, which stays on screen while VoiceOver is on"
+    ],
+    "motionTitle": "Reduce Motion",
+    "motionText": "With Reduce Motion on (System Settings → Accessibility → Display), nothing in Schnellbild glides or slides in: the map and the globe jump instead of flying, and the Atlas's tour cuts from place to place. This website follows the setting too.",
+    "contrastTitle": "Increase Contrast",
+    "contrastText": "With Increase Contrast on (in the same place), the tiles' backgrounds, the marks and greyed-out folders are stronger.",
+    "themeTitle": "Light or dark",
+    "themeText": "Schnellbild follows macOS, or stays light or dark whatever macOS uses: Settings → {general}, “{sameAsSystem}”, “{light}” or “{dark}”. The switch at the top of this website does the same for its pages.",
+    "contactTitle": "Something doesn't work?",
+    "contactText": "If something in Schnellbild doesn't work with the keyboard, with VoiceOver or with your display settings, please tell us in an issue on GitHub: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Show dark",
   "themeToLight": "Show light",

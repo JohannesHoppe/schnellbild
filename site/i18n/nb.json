@@ -1,6 +1,7 @@
 {
   "name": "Norsk",
   "privacySlug": "privacy",
+  "accessibilitySlug": "tilgjengelighet",
   "alternativesSlug": "alternativer",
   "formatsSlug": "formater",
   "title": "Schnellbild: en bildefremviser og videospiller for macOS som rett og slett ikke suger",
@@ -195,6 +196,7 @@
   "ctaTitle": "Prøv den.",
   "ctaText": "Gratis, ingen konto.",
   "footerPrivacy": "Personvern",
+  "footerAccessibility": "Tilgjengelighet",
   "footerImprint": "Juridisk informasjon (Impressum)",
   "footerEula": "Lisensavtale",
   "footerAlternatives": "Alternativer",
@@ -274,6 +276,35 @@
     "rightsText": "Etter personvernforordningen (GDPR) har du rett til innsyn, retting, sletting, begrensning av behandlingen og dataportabilitet, og rett til å klage til en tilsynsmyndighet for personvern. <strong>Du har rett til å protestere</strong> mot behandling basert på vår berettigede interesse, av grunner som gjelder din særlige situasjon (personvernforordningen artikkel 21). Siden verken appen eller dette nettstedet lagrer egne personopplysninger, er det ingenting hos oss å slå opp eller slette. Et svar på en innsynsbegjæring blir derfor kort: Vi vet ingenting om deg.",
     "contactTitle": "Kontakt",
     "contactText": "For alt om Schnellbild (spørsmål, ideer, feil og også henvendelser om dine data) kontakt oss helst via GitHub: opprett en sak på <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>. Der svarer vi raskest, og andre har også nytte av svaret. En sak er offentlig; for det du heller ikke vil ta opp offentlig, finner du andre kontaktmåter i den <a href=\"https://haushoppe-its.de/impressum/\">juridiske informasjonen</a>."
+  },
+  "accessibility": {
+    "title": "Tilgjengelighet",
+    "description": "Schnellbild, bildefremviseren og videospilleren for Mac, kan brukes med bare tastaturet og med VoiceOver, følger «Reduser bevegelse» og «Øk kontrast» og finnes i lyst eller mørkt.",
+    "intro": "Hver handling i Schnellbild har taster, og appen følger innstillingene i macOS for VoiceOver, «Reduser bevegelse» og «Øk kontrast».",
+    "keysTitle": "Tastaturet først",
+    "keys": [
+      "Hver handling har taster, og tastene virker uansett hvor fokuset er.",
+      "<kbd>F1</kbd> åpner «{help}»: alle tastene med hva de gjør, og et søkefelt som finner en tast etter hva den gjør eller etter selve tasten. Den kan også skrives ut på én side.",
+      "<kbd>K</kbd> viser «{miniKeyboard}» under vinduet: tastene som virker på det som er på skjermen nå. Du kan klikke på tastene i stedet for å trykke på dem.",
+      "I Innstillinger → {keyboard} kan hver handling få andre taster, eller flere. Forhåndsinnstillingen «{phiewer}» gir handlingene tastene fra Phiewer."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver leser opp:",
+    "voiceOver": [
+      "hver flis og hver rad i listen som ett element: navn, type, om den er merket, og handlingen «{open}»",
+      "hvert sted på kartet i Atlas",
+      "håndtakene på tidslinjen i Atlas, som du kan flytte med VoiceOver",
+      "menyen til banen i statuslinjen, som handlinger",
+      "kontrollinjen til en video, som blir på skjermen så lenge VoiceOver er på"
+    ],
+    "motionTitle": "Reduser bevegelse",
+    "motionText": "Med «Reduser bevegelse» slått på (Systeminnstillinger → Tilgjengelighet → Skjerm) glir ingenting i Schnellbild, og ingenting glir inn: kartet og globusen hopper i stedet for å fly, og turen i Atlas klipper fra sted til sted. Dette nettstedet følger også innstillingen.",
+    "contrastTitle": "Øk kontrast",
+    "contrastText": "Med «Øk kontrast» slått på (samme sted) er bakgrunnen til flisene, merkingene og gråtonede mapper kraftigere.",
+    "themeTitle": "Lyst eller mørkt",
+    "themeText": "Schnellbild følger macOS, eller blir lyst eller mørkt uansett macOS: Innstillinger → {general}, «{sameAsSystem}», «{light}» eller «{dark}». Knappen øverst på dette nettstedet gjør det samme for sidene her.",
+    "contactTitle": "Virker noe ikke?",
+    "contactText": "Hvis noe i Schnellbild ikke virker med tastaturet, med VoiceOver eller med skjerminnstillingene dine, skriv det gjerne i en issue på GitHub: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Vis mørkt",
   "themeToLight": "Vis lyst",

@@ -1,6 +1,7 @@
 {
   "name": "Polski",
   "privacySlug": "privacy",
+  "accessibilitySlug": "dostepnosc",
   "alternativesSlug": "alternatywy",
   "formatsSlug": "formaty",
   "title": "Schnellbild: przeglądarka zdjęć i wideo dla macOS, która nie działa na nerwy",
@@ -195,6 +196,7 @@
   "ctaTitle": "Wypróbuj.",
   "ctaText": "Za darmo, bez konta.",
   "footerPrivacy": "Prywatność",
+  "footerAccessibility": "Dostępność",
   "footerImprint": "Nota prawna (Impressum)",
   "footerEula": "Umowa licencyjna",
   "footerAlternatives": "Alternatywy",
@@ -274,6 +276,35 @@
     "rightsText": "Na mocy RODO przysługuje Ci prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania i przenoszenia danych, a także prawo wniesienia skargi do organu nadzorczego ds. ochrony danych. Z przyczyn związanych z Twoją szczególną sytuacją <strong>masz prawo wnieść sprzeciw</strong> wobec przetwarzania opartego na naszym prawnie uzasadnionym interesie (art. 21 RODO). Ponieważ ani aplikacja, ani ta strona nie przechowują własnych danych osobowych, po naszej stronie nie ma nic do sprawdzenia ani usunięcia. Odpowiedź na żądanie dostępu będzie więc krótka: nie wiemy o Tobie nic.",
     "contactTitle": "Kontakt",
     "contactText": "We wszystkich sprawach dotyczących Schnellbild (pytaniach, pomysłach, błędach, a także wnioskach dotyczących Twoich danych) skontaktuj się z nami przez GitHub: otwórz zgłoszenie na <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>. Tam odpowiadamy najszybciej, a odpowiedź przyda się też innym. Zgłoszenie jest publiczne; w sprawach, których nie chcesz omawiać publicznie, inne dane kontaktowe znajdziesz w <a href=\"https://haushoppe-its.de/impressum/\">nocie prawnej</a>."
+  },
+  "accessibility": {
+    "title": "Dostępność",
+    "description": "Schnellbild, przeglądarka zdjęć i wideo dla Maca, działa z samą klawiaturą i z VoiceOver, stosuje ustawienia „Redukuj ruch” i „Zwiększ kontrast” i ma jasny lub ciemny wygląd.",
+    "intro": "Każda czynność w Schnellbild ma swoje klawisze, a aplikacja stosuje ustawienia macOS dla VoiceOver, „Redukuj ruch” i „Zwiększ kontrast”.",
+    "keysTitle": "Najpierw klawiatura",
+    "keys": [
+      "Każda czynność ma klawisze, a klawisze działają bez względu na to, gdzie jest fokus.",
+      "<kbd>F1</kbd> otwiera „{help}”: wszystkie klawisze z tym, co robią, i pole wyszukiwania, które znajduje klawisz po tym, co robi, albo po samym klawiszu. Można ją też wydrukować na jednej stronie.",
+      "<kbd>K</kbd> pokazuje pod oknem „{miniKeyboard}”: klawisze, które działają na to, co jest teraz na ekranie. Jej klawisze można klikać zamiast je wciskać.",
+      "W Ustawieniach → {keyboard} każda czynność może dostać inne klawisze albo kilka. Ustawienie wstępne „{phiewer}” daje czynnościom klawisze z Phiewer."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver odczytuje:",
+    "voiceOver": [
+      "każdy kafelek i każdy wiersz listy jako jeden element: nazwę, rodzaj, czy jest zaznaczony, oraz czynność „{open}”",
+      "każde miejsce na mapie Atlasu",
+      "uchwyty osi czasu w Atlasie, które można przesuwać za pomocą VoiceOver",
+      "menu ścieżki na pasku stanu, jako czynności",
+      "pasek sterowania filmu, który zostaje na ekranie, dopóki VoiceOver jest włączony"
+    ],
+    "motionTitle": "Redukuj ruch",
+    "motionText": "Gdy „Redukuj ruch” jest włączone (Ustawienia systemowe → Dostępność → Ekran), w Schnellbild nic nie płynie ani nie wsuwa się: mapa i globus przeskakują zamiast lecieć, a podróż w Atlasie przechodzi od miejsca do miejsca cięciem. Ta strona też stosuje to ustawienie.",
+    "contrastTitle": "Zwiększ kontrast",
+    "contrastText": "Gdy „Zwiększ kontrast” jest włączone (w tym samym miejscu), tło kafelków, zaznaczenia i wyszarzone foldery są wyraźniejsze.",
+    "themeTitle": "Jasny albo ciemny",
+    "themeText": "Schnellbild podąża za macOS albo zostaje jasny lub ciemny niezależnie od macOS: Ustawienia → {general}, „{sameAsSystem}”, „{light}” albo „{dark}”. Przełącznik u góry tej witryny robi to samo dla jej stron.",
+    "contactTitle": "Coś nie działa?",
+    "contactText": "Jeśli coś w Schnellbild nie działa z klawiaturą, z VoiceOver albo z Twoimi ustawieniami ekranu, napisz o tym w zgłoszeniu (issue) na GitHubie: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Pokaż ciemny",
   "themeToLight": "Pokaż jasny",

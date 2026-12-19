@@ -31,6 +31,12 @@ SORTEREN MET TWEE PANELEN
 VEILIG MET BESTANDEN VAN ANDEREN
 Schnellbild draait in de App Sandbox van Apple: geen netwerk, geen andere programma’s, alleen de mappen die je ervoor opent. Archieven worden alleen gelezen, en een “video” kan de app niet het internet op sturen.
 
-Licht of donker, jij kiest: Schnellbild volgt macOS, of blijft licht of donker via de instellingen.
+TOEGANKELIJKHEID
+• Elke actie heeft toetsen, en die werken waar de focus ook staat
+• F1 toont alle toetsen met een zoekveld, K een klikbaar minitoetsenbord
+• Eigen toetsen voor elke actie, in de instellingen
+• VoiceOver leest de miniaturen en lijstrijen, de plekken op de kaart, de tijdlijn en de videobediening voor
+• Minder beweging: niets glijdt. Meer contrast: sterkere tegels en markeringen
+• Licht of donker: Schnellbild volgt macOS, of blijft licht of donker via de instellingen
 
-Elke toets in één oogopslag met F1, een klikbaar minitoetsenbord met K. In 20 talen.
+In 20 talen.

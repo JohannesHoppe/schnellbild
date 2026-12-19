@@ -414,6 +414,17 @@ if let rights = app["contentRights"] as? String {
     say("Content rights: \(rights)")
 }
 
+// The accessibility URL: the link on the product page to what the app does for
+// accessibility (App Store Connect's App Accessibility; the API's `apps`
+// attribute `accessibilityUrl`, one for every language).
+if let accessibility = app["accessibilityUrl"] as? String {
+    let current = attributes(try await api("GET", "/v1/apps/\(appID)")["data"] as? JSON ?? [:])
+    if current["accessibilityUrl"] as? String != accessibility {
+        try await api("PATCH", "/v1/apps/\(appID)", ["data": ["type": "apps", "id": appID, "attributes": ["accessibilityUrl": accessibility]]])
+    }
+    say("Accessibility URL: \(accessibility)")
+}
+
 let territories: [String] = items(try await api("GET", query("/v1/territories", ["limit": "200"]))).map(id)
 
 // The license agreement (app.json eula, a Markdown file), for every territory.

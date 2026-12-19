@@ -1,6 +1,7 @@
 {
   "name": "Suomi",
   "privacySlug": "privacy",
+  "accessibilitySlug": "saavutettavuus",
   "alternativesSlug": "vaihtoehdot",
   "formatsSlug": "formaatit",
   "title": "Schnellbild: kuvankatselin ja videosoitin macOS:lle, eikä yhtään syvältä",
@@ -195,6 +196,7 @@
   "ctaTitle": "Kokeile.",
   "ctaText": "Ilmainen, ei tiliä.",
   "footerPrivacy": "Tietosuoja",
+  "footerAccessibility": "Saavutettavuus",
   "footerImprint": "Oikeudelliset tiedot (Impressum)",
   "footerEula": "Käyttöoikeussopimus",
   "footerAlternatives": "Vaihtoehdot",
@@ -274,6 +276,35 @@
     "rightsText": "EU:n yleisen tietosuoja-asetuksen (GDPR) mukaan sinulla on oikeus saada pääsy tietoihin, oikaista ja poistaa ne, rajoittaa niiden käsittelyä ja siirtää ne järjestelmästä toiseen sekä oikeus tehdä valitus tietosuojavalvontaviranomaiselle. <strong>Sinulla on oikeus vastustaa</strong> oikeutettuun etuumme perustuvaa käsittelyä erityiseen tilanteeseesi liittyvällä perusteella (tietosuoja-asetuksen 21 artikla). Koska ohjelma ja tämä verkkosivusto eivät säilytä omia henkilötietoja, meillä ei ole mitään tarkistettavaa tai poistettavaa. Vastaus tietopyyntöön on siksi lyhyt: emme tiedä sinusta mitään.",
     "contactTitle": "Yhteystiedot",
     "contactText": "Kaikissa Schnellbildiin liittyvissä asioissa (kysymykset, ideat, virheet ja myös tietojasi koskevat pyynnöt) ota meihin yhteyttä GitHubin kautta: avaa issue osoitteessa <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>. Siellä vastaamme nopeimmin, ja vastauksesta on hyötyä muillekin. Issue on julkinen; asioissa, joita et halua käsitellä julkisesti, muut yhteystavat löytyvät <a href=\"https://haushoppe-its.de/impressum/\">oikeudellisista tiedoista</a>."
+  },
+  "accessibility": {
+    "title": "Saavutettavuus",
+    "description": "Schnellbild, Macin kuvankatselin ja videosoitin, toimii pelkällä näppäimistöllä ja VoiceOverilla, noudattaa asetuksia ”Vähennä liikettä” ja ”Lisää kontrastia” ja on vaalea tai tumma.",
+    "intro": "Jokaisella Schnellbildin toiminnolla on näppäimet, ja appi noudattaa macOS:n asetuksia VoiceOver, ”Vähennä liikettä” ja ”Lisää kontrastia”.",
+    "keysTitle": "Näppäimistö ensin",
+    "keys": [
+      "Jokaisella toiminnolla on näppäimet, ja näppäimet toimivat, missä fokus sitten onkin.",
+      "<kbd>F1</kbd> avaa ”{help}”: kaikki näppäimet ja mitä ne tekevät, sekä hakukenttä, joka löytää näppäimen sen tehtävän tai itse näppäimen perusteella. Sen voi myös tulostaa yhdelle sivulle.",
+      "<kbd>K</kbd> näyttää ikkunan alla ”{miniKeyboard}”: näppäimet, jotka toimivat sille, mitä näytöllä juuri nyt on. Voit klikata sen näppäimiä painamisen sijaan.",
+      "Kohdassa Asetukset → {keyboard} jokainen toiminto voi saada muut näppäimet tai useamman. Esiasetus ”{phiewer}” antaa toiminnoille Phiewerin näppäimet."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver lukee:",
+    "voiceOver": [
+      "jokaisen ruudun ja luettelon rivin yhtenä elementtinä: nimen, tyypin, onko se merkitty, ja toiminnon ”{open}”",
+      "jokaisen paikan Kartaston kartalla",
+      "Kartaston aikajanan kahvat, joita voit siirtää VoiceOverilla",
+      "tilarivin polun valikon toimintoina",
+      "videon ohjainpalkin, joka pysyy näytöllä niin kauan kuin VoiceOver on päällä"
+    ],
+    "motionTitle": "Vähennä liikettä",
+    "motionText": "Kun ”Vähennä liikettä” on päällä (Järjestelmäasetukset → Käyttöapu → Näyttö), Schnellbildissa mikään ei liu’u eikä liu’u esiin: kartta ja maapallo hyppäävät lentämisen sijaan, ja Kartaston matka leikkaa paikasta toiseen. Tämä sivusto noudattaa asetusta myös.",
+    "contrastTitle": "Lisää kontrastia",
+    "contrastText": "Kun ”Lisää kontrastia” on päällä (samassa paikassa), ruutujen taustat, merkinnät ja himmennetyt kansiot ovat voimakkaampia.",
+    "themeTitle": "Vaalea tai tumma",
+    "themeText": "Schnellbild seuraa macOS:ää tai pysyy vaaleana tai tummana macOS:stä riippumatta: Asetukset → {general}, ”{sameAsSystem}”, ”{light}” tai ”{dark}”. Tämän sivuston yläreunan painike tekee saman sen sivuille.",
+    "contactTitle": "Eikö jokin toimi?",
+    "contactText": "Jos jokin Schnellbildissa ei toimi näppäimistöllä, VoiceOverilla tai näyttöasetuksillasi, kerro siitä issuessa GitHubissa: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Näytä tumma",
   "themeToLight": "Näytä vaalea",

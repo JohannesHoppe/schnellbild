@@ -1,6 +1,7 @@
 {
   "name": "Čeština",
   "privacySlug": "privacy",
+  "accessibilitySlug": "pristupnost",
   "alternativesSlug": "alternativy",
   "formatsSlug": "formaty",
   "title": "Schnellbild: prohlížeč obrázků a videí pro macOS, který prostě není na houby",
@@ -195,6 +196,7 @@
   "ctaTitle": "Vyzkoušejte ho.",
   "ctaText": "Zdarma, bez účtu.",
   "footerPrivacy": "Soukromí",
+  "footerAccessibility": "Přístupnost",
   "footerImprint": "Právní informace (Impressum)",
   "footerEula": "Licenční smlouva",
   "footerAlternatives": "Alternativy",
@@ -274,6 +276,35 @@
     "rightsText": "Podle obecného nařízení o ochraně osobních údajů (GDPR) máte právo na přístup, opravu, výmaz, omezení zpracování a přenositelnost údajů a dále právo podat stížnost u dozorového úřadu pro ochranu osobních údajů. <strong>Máte právo vznést námitku</strong> z důvodů týkajících se vaší konkrétní situace proti zpracování založenému na našem oprávněném zájmu (čl. 21 GDPR). Protože ani aplikace, ani tento web žádné vlastní osobní údaje neuchovávají, není u nás nic, co by se dalo vyhledat nebo smazat. Odpověď na žádost o přístup proto bude krátká: nevíme o vás nic.",
     "contactTitle": "Kontakt",
     "contactText": "Ve všech záležitostech týkajících se Schnellbild (dotazy, nápady, chyby i žádosti o vaše údaje) nás prosím kontaktujte přes GitHub: založte issue na <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>. Tam odpovídáme nejrychleji a odpověď pomůže i ostatním. Issue je veřejné; pro věci, které nechcete řešit veřejně, najdete další kontakty v <a href=\"https://haushoppe-its.de/impressum/\">právních informacích</a>."
+  },
+  "accessibility": {
+    "title": "Přístupnost",
+    "description": "Schnellbild, prohlížeč fotek a videí pro Mac, se dá ovládat jen klávesnicí i s VoiceOver, řídí se volbami „Omezit pohyb“ a „Zvýšit kontrast“ a má světlý i tmavý vzhled.",
+    "intro": "Každá akce v Schnellbildu má své klávesy a aplikace se řídí nastavením macOS pro VoiceOver, „Omezit pohyb“ a „Zvýšit kontrast“.",
+    "keysTitle": "Nejdřív klávesnice",
+    "keys": [
+      "Každá akce má klávesy a klávesy fungují, ať je fokus kdekoli.",
+      "<kbd>F1</kbd> otevře „{help}“: všechny klávesy s tím, co dělají, a vyhledávací pole, které najde klávesu podle toho, co dělá, nebo podle klávesy samotné. Dá se i vytisknout na jednu stránku.",
+      "<kbd>K</kbd> ukáže pod oknem „{miniKeyboard}“: klávesy, které právě fungují na to, co je na obrazovce. Na její klávesy můžete klikat místo psaní.",
+      "V Nastavení → {keyboard} může každá akce dostat jiné klávesy, nebo víc než jednu. Předvolba „{phiewer}“ dá akcím klávesy z Phiewer."
+    ],
+    "voiceOverTitle": "VoiceOver",
+    "voiceOverText": "VoiceOver přečte:",
+    "voiceOver": [
+      "každou dlaždici a každý řádek seznamu jako jeden prvek: název, druh, jestli je označený, a akci „{open}“",
+      "každé místo na mapě Atlasu",
+      "úchyty časové osy v Atlasu, které můžete posouvat pomocí VoiceOver",
+      "nabídku cesty ve stavovém řádku, jako akce",
+      "ovládací lištu videa, která zůstane na obrazovce, dokud je VoiceOver zapnutý"
+    ],
+    "motionTitle": "Omezit pohyb",
+    "motionText": "Se zapnutou volbou „Omezit pohyb“ (Nastavení systému → Zpřístupnění → Monitor) v Schnellbildu nic neklouže ani nevyjíždí: mapa a glóbus místo letu přeskočí a cesta v Atlasu přechází z místa na místo střihem. Tento web se tímto nastavením řídí také.",
+    "contrastTitle": "Zvýšit kontrast",
+    "contrastText": "Se zapnutou volbou „Zvýšit kontrast“ (na stejném místě) jsou pozadí dlaždic, označení a zašedlé složky výraznější.",
+    "themeTitle": "Světlý, nebo tmavý",
+    "themeText": "Schnellbild se řídí macOS, nebo zůstane světlý či tmavý bez ohledu na macOS: Nastavení → {general}, „{sameAsSystem}“, „{light}“ nebo „{dark}“. Přepínač nahoře na tomto webu dělá totéž pro jeho stránky.",
+    "contactTitle": "Něco nefunguje?",
+    "contactText": "Pokud v Schnellbildu něco nefunguje s klávesnicí, s VoiceOver nebo s vaším nastavením zobrazení, napište nám to prosím do issue na GitHubu: <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>."
   },
   "themeToDark": "Zobrazit tmavě",
   "themeToLight": "Zobrazit světle",

@@ -528,6 +528,9 @@ Schnellbild → Settings (<kbd>⌘</kbd> + <kbd>,</kbd>) has two tabs. Keyboard 
 - **Reduce motion** (System Settings → Accessibility → Display): nothing glides or slides in, the map and the globe jump instead of flying, and the tour cuts from place to place.
 - **Increase Contrast:** stronger tile backgrounds, marks and greyed-out folders.
 - **Keyboard first:** the actions have keys, the keys work wherever the focus is, and the mini keyboard can be clicked instead.
+- **Light or dark:** as the system, or always light or always dark (Settings → General).
+
+The website has this as a page of its own, in every language: [Accessibility](https://schnellbild.haushoppe-its.de/accessibility/).
 
 ### Supported file formats
 

@@ -31,6 +31,12 @@ TŘÍDĚNÍ VE DVOU PANELECH
 BEZPEČNĚ SE SOUBORY OD JINÝCH
 Schnellbild běží v App Sandboxu od Applu: žádná síť, žádné jiné programy, jen složky, které mu otevřete. Archivy se jen čtou a „video“ nemůže aplikaci poslat na internet.
 
-Světlý, nebo tmavý, jak chcete: Schnellbild se řídí macOS, nebo zůstane v nastavení světlý či tmavý.
+PŘÍSTUPNOST
+• Každá akce má klávesy a fungují, ať je fokus kdekoli
+• F1 ukáže všechny klávesy s vyhledávacím polem, K klikací mini klávesnici
+• Vlastní klávesy pro každou akci v nastavení
+• VoiceOver přečte náhledy a řádky seznamu, místa na mapě, časovou osu i ovládání videa
+• Omezit pohyb: nic neklouže. Zvýšit kontrast: výraznější dlaždice a označení
+• Světlý, nebo tmavý: Schnellbild se řídí macOS, nebo zůstane v nastavení světlý či tmavý
 
-Všechny klávesy přehledně pod F1, klikací mini klávesnice pod K. Ve 20 jazycích.
+Ve 20 jazycích.

@@ -1,6 +1,7 @@
 {
   "name": "简体中文",
   "privacySlug": "privacy",
+  "accessibilitySlug": "accessibility",
   "alternativesSlug": "alternatives",
   "formatsSlug": "formats",
   "title": "Schnellbild：一款用着不闹心的 Mac 图片和视频查看器",
@@ -195,6 +196,7 @@
   "ctaTitle": "试试看。",
   "ctaText": "免费，无需账户。",
   "footerPrivacy": "隐私",
+  "footerAccessibility": "无障碍",
   "footerImprint": "法律声明 (Impressum)",
   "footerEula": "许可协议",
   "footerAlternatives": "替代软件",
@@ -274,6 +276,35 @@
     "rightsText": "根据 GDPR，你享有访问、更正、删除、限制处理和数据可携带的权利，并有权向数据保护监管机构提出投诉。<strong>你有权基于与你的特殊情况相关的理由，反对基于我们合法利益进行的处理</strong>（GDPR 第 21 条）。由于 App 和本网站都不保存自己的个人数据，我们这边没有任何可查询或删除的内容。因此，对访问请求的答复会很简短：我们对你一无所知。",
     "contactTitle": "联系",
     "contactText": "关于 Schnellbild 的一切事宜，包括问题、想法、错误报告以及与你的数据有关的请求，请通过 GitHub 联系我们：在 <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a> 提交 issue。我们在那里回复最快，答复也能帮到其他人。issue 是公开的；不便公开讨论的事项，可通过<a href=\"https://haushoppe-its.de/impressum/\">法律声明</a>中的其他联系方式找到我们。"
+  },
+  "accessibility": {
+    "title": "无障碍",
+    "description": "Schnellbild 是一款 Mac 图片和视频查看器，只用键盘或借助旁白（VoiceOver）都能使用，遵循“减弱动态效果”和“增强对比度”，有浅色和深色。",
+    "intro": "Schnellbild 的每个操作都有按键，应用遵循 macOS 中旁白、“减弱动态效果”和“增强对比度”的设置。",
+    "keysTitle": "键盘优先",
+    "keys": [
+      "每个操作都有按键，无论焦点在哪里，按键都有效。",
+      "按 <kbd>F1</kbd> 打开“{help}”：列出所有按键及其作用，搜索栏可以按作用或按键本身找到按键。也可以打印在一页纸上。",
+      "按 <kbd>K</kbd> 在窗口下方显示“{miniKeyboard}”：列出对当前屏幕内容有效的按键，可以直接点按，不必敲键盘。",
+      "在“设置”→“{keyboard}”中，可以给每个操作换按键或加多个按键。预设“{phiewer}”为各操作使用 Phiewer 的按键。"
+    ],
+    "voiceOverTitle": "旁白（VoiceOver）",
+    "voiceOverText": "旁白会朗读：",
+    "voiceOver": [
+      "每个缩略图和列表中的每一行（作为一个元素：名称、类型、是否已标记，以及“{open}”操作）",
+      "地图集地图上的每个地点",
+      "地图集时间线的手柄（可以用旁白移动）",
+      "状态栏中路径的菜单（作为操作）",
+      "视频的控制栏（旁白打开时一直显示）"
+    ],
+    "motionTitle": "减弱动态效果",
+    "motionText": "打开“减弱动态效果”后（系统设置 → 无障碍 → 显示器），Schnellbild 中没有任何东西会滑动或滑入：地图和地球仪直接跳转而不是飞过去，地图集的旅程从一个地点直接切到下一个。本网站也遵循这项设置。",
+    "contrastTitle": "增强对比度",
+    "contrastText": "打开“增强对比度”后（在同一处），缩略图的背景、标记和变灰的文件夹会更醒目。",
+    "themeTitle": "浅色还是深色",
+    "themeText": "Schnellbild 跟随 macOS，也可以不管 macOS 固定为浅色或深色：“设置”→“{general}”中的“{sameAsSystem}”“{light}”或“{dark}”。本网站顶部的按钮对网站页面起同样的作用。",
+    "contactTitle": "有什么不好用？",
+    "contactText": "如果 Schnellbild 中有什么在键盘、旁白或你的显示设置下不好用，请在 GitHub 上提一个 issue 告诉我们：<a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">github.com/JohannesHoppe/schnellbild/issues</a>"
   },
   "themeToDark": "深色显示",
   "themeToLight": "浅色显示",

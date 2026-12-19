@@ -31,6 +31,12 @@ SORTER MED TO RUTER
 TRYGG MED FILER FRA ANDRE
 Schnellbild kjører i Apples App Sandbox: ikke noe nettverk, ingen andre programmer, bare mappene du åpner for den. Arkiver blir bare lest, og en «video» kan ikke sende appen ut på internett.
 
-Lyst eller mørkt, du velger: Schnellbild følger macOS, eller blir lyst eller mørkt i innstillingene.
+TILGJENGELIGHET
+• Hver handling har taster, og de virker uansett hvor fokuset er
+• F1 viser alle tastene med et søkefelt, K et klikkbart minitastatur
+• Egne taster for hvilken som helst handling i innstillingene
+• VoiceOver leser opp miniatyrene og radene i listen, stedene på kartet, tidslinjen og videokontrollene
+• Reduser bevegelse: ingenting glir. Øk kontrast: kraftigere fliser og merkinger
+• Lyst eller mørkt: Schnellbild følger macOS, eller blir lyst eller mørkt i innstillingene
 
-Oversikt over alle tastene med F1, et klikkbart minitastatur med K. På 20 språk.
+På 20 språk.

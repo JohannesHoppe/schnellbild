@@ -31,6 +31,12 @@ SORTERA MED TVÅ PANELER
 SÄKER MED FILER FRÅN ANDRA
 Schnellbild körs i Apples App Sandbox: inget nätverk, inga andra program, bara mapparna du öppnar för den. Arkiv läses bara, och en ”video” kan inte skicka ut appen på internet.
 
-Ljust eller mörkt, du väljer: Schnellbild följer macOS, eller förblir ljust eller mörkt i inställningarna.
+TILLGÄNGLIGHET
+• Varje åtgärd har tangenter, och de fungerar var fokus än är
+• F1 visar alla tangenter med ett sökfält, K ett klickbart minitangentbord
+• Egna tangenter för valfri åtgärd i inställningarna
+• VoiceOver läser upp miniatyrerna och listans rader, platserna på kartan, tidslinjen och videokontrollerna
+• Minska rörelse: ingenting glider. Öka kontrast: kraftigare rutor och markeringar
+• Ljust eller mörkt: Schnellbild följer macOS, eller förblir ljust eller mörkt i inställningarna
 
-Överblick över alla tangenter med F1, ett klickbart minitangentbord med K. På 20 språk.
+På 20 språk.
