@@ -27,6 +27,16 @@ final class VisualUITests: SchnellbildUITestCase {
     }
 
     /// Opens a fixture video, with VLC when `vlc`; returns the player view.
+    /// The pictures of the media in VLC's player that reached the screen,
+    /// from the player's label ("…, 12 of this media, …").
+    private func picturesOfMedia(_ label: String) -> Int {
+        let suffix = " of this media"
+        let part = label.components(separatedBy: ", ").first { $0.hasSuffix(suffix) }
+        return part.flatMap { Int($0.dropLast(suffix.count)) } ?? 0
+    }
+
+    /// Opens the video and, in VLC, waits until its first picture is on
+    /// screen: what is measured then is the video, not the black before it.
     private func openVideo(_ fixture: String, vlc: Bool, extra: [String] = []) throws -> XCUIElement {
         if !FileManager.default.fileExists(atPath: tempDir.appendingPathComponent(fixture).path) {
             try put(fixture, at: fixture)
@@ -38,6 +48,11 @@ final class VisualUITests: SchnellbildUITestCase {
             throw XCTSkip("no player")
         }
         waitForBadge(containing: fixture)
+        if vlc {
+            eventually("VLC's first picture on screen (\(text(of: video)))", timeout: 20) {
+                self.picturesOfMedia(text(of: video)) >= 1
+            }
+        }
         settle()
         print("player: \(text(of: video))")
         return video
@@ -349,11 +364,6 @@ final class VisualUITests: SchnellbildUITestCase {
     /// hardware-decoded pictures until then. Waits until pictures of the
     /// media in software have reached the screen.
     private func waitForSoftwarePictures(of video: XCUIElement) {
-        func picturesOfMedia(_ label: String) -> Int {
-            let suffix = " of this media"
-            let part = label.components(separatedBy: ", ").first { $0.hasSuffix(suffix) }
-            return part.flatMap { Int($0.dropLast(suffix.count)) } ?? 0
-        }
         eventually("pictures decoded in software on screen", timeout: 20) {
             let label = text(of: video)
             return label.contains("decoding software") && picturesOfMedia(label) >= 5
