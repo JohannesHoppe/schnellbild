@@ -119,8 +119,9 @@ enum WalkthroughChapters {
             WalkthroughStep(text: String(localized: "The sliders adjust the picture by hand."),
                             keys: [WalkthroughKey(.action(.adjust))], anchor: .id("adjustButton"),
                             check: .holds { $0.adjustments }, showMe: { $0.window.perform(.adjust) }),
+            // The panel shows only once H is pressed: until then the picture it measures
             WalkthroughStep(text: String(localized: "The histogram shows clipped highlights in red and crushed shadows in blue."),
-                            keys: [WalkthroughKey(.action(.histogram))], anchor: .id("histogram"),
+                            keys: [WalkthroughKey(.action(.histogram))], anchor: .ids(["histogram", "fullImage"]),
                             check: .holds { $0.histogram }, showMe: { context in
                                 context.model.showAdjustments = false
                                 context.window.perform(.histogram)
