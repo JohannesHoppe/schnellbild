@@ -15,7 +15,7 @@
   "lead": "En gratis app för bilderna och videorna i dina mappar. Öppna en mapp, se miniatyrerna, titta på en bild i stort format, bläddra med tangentbordet eller gallra en hel semester i bildspelet. Videor spelas direkt där, även MKV, AVI och WebM. Inget bibliotek att importera till, ingen väntan.",
   "download": "Ladda ner gratis",
   "store": "Mac App Store",
-  "storeSoon": "snart, för att stödja utvecklingen",
+  "storeNote": "för att stödja utvecklingen",
   "fineprint": "Båda versionerna är samma app med alla funktioner; den som köper den i App Store stöder utvecklingen. Tack så mycket! 🖤",
   "starText": "Gillar du Schnellbild?",
   "starLink": "Ge den en stjärna på GitHub",

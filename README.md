@@ -40,7 +40,7 @@ One free app for the pictures and videos in your folders. Open a folder, see thu
 
 **[Schnellbild.dmg](https://github.com/JohannesHoppe/schnellbild/releases/latest/download/Schnellbild.dmg)** (macOS 15+, Apple silicon only: Macs with an Intel processor aren't supported): open it and drag Schnellbild into Applications. Signed with a Developer ID, notarized by Apple, and running in Apple's App Sandbox ([why that matters](#safe-with-files-from-others)).
 
-**Mac App Store** (soon): the same app with every feature, for €0.99. Whoever buys it there supports its development; the DMG stays free.
+**[Mac App Store](https://apps.apple.com/app/id6834307395)**: the same app with every feature, for €0.99. Whoever buys it there supports its development; the DMG stays free.
 
 Schnellbild follows your Mac's language: English, Deutsch, Français, Español, Italiano, Português (Brasil), Nederlands, Polski, Svenska, Dansk, Norsk, Suomi, Čeština, Türkçe, Русский, Українська, 日本語, 한국어, 简体中文 and 繁體中文.
 

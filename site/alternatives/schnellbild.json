@@ -66,6 +66,6 @@
   "app_sandbox": {"value": "yes", "source": "README.md#safe-with-files-from-others"},
   "no_network": {"value": "yes", "source": "README.md#safe-with-files-from-others"},
   "notarized_attested": {"value": "yes", "source": "README.md#provably-built-from-this-source"},
-  "mac_app_store": {"value": "partial", "source": "README.md#provably-built-from-this-source"}
+  "mac_app_store": {"value": "yes", "source": "README.md#provably-built-from-this-source"}
  }
 }

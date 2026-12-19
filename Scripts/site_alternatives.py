@@ -137,7 +137,7 @@ class Citations:
 class Alternatives:
     def __init__(self, ctx):
         """ctx: what build_site.py shares (esc, head, topbar, footer, shot, home_path, folder,
-        json_ld, tr, LANGUAGES, SITE, DMG, VERSION, missing)."""
+        json_ld, tr, LANGUAGES, SITE, DMG, STORE, VERSION, missing)."""
         self.c = ctx
         self.rows = load_json(DATA / "rows.json")
         self.keys = [r["key"] for g in self.rows["groups"] for r in g["rows"]]
@@ -293,10 +293,10 @@ class Alternatives:
         return data
 
     def actions(self, code):
-        t, esc, dmg = self.c["tr"][code], self.c["esc"], self.c["DMG"]
+        t, esc, dmg, store = self.c["tr"][code], self.c["esc"], self.c["DMG"], self.c["STORE"]
         return f"""<div class="actions">
     <a class="button primary" href="{dmg}">{esc(t['download'])}<small>Schnellbild.dmg</small></a>
-    <span class="button soon">{esc(t['store'])}<small>{esc(t['storeSoon'])}</small></span>
+    <a class="button" href="{store}">{esc(t['store'])}<small>{esc(t['storeNote'])}</small></a>
   </div>"""
 
     def hero(self, code, h1, shot, crumbs=True):

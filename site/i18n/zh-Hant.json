@@ -15,7 +15,7 @@
   "lead": "一款免費 App，看遍檔案夾裡的照片和影片。打開檔案夾，縮圖一目了然；放大檢視單張照片，用鍵盤翻頁；整趟旅行的照片，也能用幻燈片秀快速篩選。影片也能直接播放，MKV、AVI 和 WebM 也不例外。不必匯入圖庫，不必等待。",
   "download": "免費下載",
   "store": "Mac App Store",
-  "storeSoon": "即將上架，用來支持開發",
+  "storeNote": "用來支持開發",
   "fineprint": "兩個版本是同一個 App，功能完全相同；在 App Store 購買就能支持它的開發。謝謝！🖤",
   "starText": "喜歡 Schnellbild？",
   "starLink": "在 GitHub 上給它一顆星",

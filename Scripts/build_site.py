@@ -42,6 +42,8 @@ DOCS = ROOT / "docs"
 SITE = "https://schnellbild.haushoppe-its.de"
 REPO = "https://github.com/JohannesHoppe/schnellbild"
 DMG = REPO + "/releases/latest/download/Schnellbild.dmg"
+# The app's page in the Mac App Store; Apple sends each visitor to the storefront of their country
+STORE = "https://apps.apple.com/app/id" + json.loads((ROOT / "AppStore" / "metadata" / "app.json").read_text(encoding="utf-8"))["appleId"]
 IMPRINT = "https://haushoppe-its.de/impressum/"
 VERSION = plistlib.loads((ROOT / "Resources" / "Info.plist").read_bytes())["CFBundleShortVersionString"]
 
@@ -544,7 +546,7 @@ def home(code, t):
         f'<a href="{home_path(c)}" hreflang="{c}" lang="{c}">{esc(tr[c]["name"])}</a>' for c in LANGUAGES)
     buttons = f"""<div class="actions">
     <a class="button primary" href="{DMG}">{esc(t['download'])}<small>Schnellbild.dmg</small></a>
-    <span class="button soon">{esc(t['store'])}<small>{esc(t['storeSoon'])}</small></span>
+    <a class="button" href="{STORE}">{esc(t['store'])}<small>{esc(t['storeNote'])}</small></a>
   </div>
     <p class="star-row"><a class="star" href="{REPO}">{STAR}<span>{esc(t['starText'])} <b>{esc(t['starLink'])}</b></span>{OCTOCAT}</a></p>"""
     return head(code, t, t["seoTitle"], t["seoDescription"], path_of, share_title=t["title"],
@@ -757,7 +759,7 @@ if re.search(unwanted("en"), (ROOT / "AppStore" / "EULA.md").read_text(encoding=
     problems.append("AppStore/EULA.md has a dash or a middle dot (see Working conventions)")
 alternatives = Alternatives({
     "esc": esc, "head": head, "topbar": topbar, "footer": footer, "shot": shot, "icon": icon, "home_path": home_path,
-    "ALT_HERO_SIZES": ALT_HERO_SIZES, "folder": folder, "json_ld": json_ld, "tr": tr, "LANGUAGES": LANGUAGES, "SITE": SITE, "DMG": DMG,
+    "ALT_HERO_SIZES": ALT_HERO_SIZES, "folder": folder, "json_ld": json_ld, "tr": tr, "LANGUAGES": LANGUAGES, "SITE": SITE, "DMG": DMG, "STORE": STORE,
     "missing": missing, "problems": problems})
 formats = Formats({
     "esc": esc, "head": head, "topbar": topbar, "footer": footer, "home_path": home_path, "folder": folder,

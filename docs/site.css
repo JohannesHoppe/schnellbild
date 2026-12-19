@@ -213,7 +213,7 @@ a.github { display: inline-flex; align-items: center; gap: 6px; }
 .button.primary { background: var(--ink); border-color: var(--ink); color: var(--ink-text); }
 .button.primary small { color: inherit; opacity: 0.7; }
 .button.primary:hover { transform: translateY(-2px); background: var(--ink-hover); border-color: var(--ink-hover); box-shadow: var(--lift); }
-.button.soon { cursor: default; }
+.button:not(.primary):hover { transform: translateY(-2px); box-shadow: var(--lift); }
 /* Under the buttons: a quiet link to the repository, a star to give on GitHub */
 .star-row { margin: 32px 0 0; }
 /* The version and its day under the buttons, linked to every release's notes */

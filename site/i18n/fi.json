@@ -15,7 +15,7 @@
   "lead": "Yksi ilmainen sovellus kansioidesi kuville ja videoille. Avaa kansio, katso miniatyyrit, tarkastele yhtä kuvaa isona, selaa näppäimistöllä tai käy koko lomamatkan kuvat läpi diaesityksenä. Myös videot toistuvat suoraan siinä, jopa MKV, AVI ja WebM. Ei kirjastoa, johon kuvat pitäisi tuoda, ei odottelua.",
   "download": "Lataa ilmaiseksi",
   "store": "Mac App Store",
-  "storeSoon": "pian, 0,99 € kehityksen tukemiseksi",
+  "storeNote": "0,99 € kehityksen tukemiseksi",
   "fineprint": "Molemmat versiot ovat sama ohjelma kaikkine ominaisuuksineen; App Storesta ostava tukee sen kehitystä. Kiitos! 🖤",
   "starText": "Pidätkö Schnellbildistä?",
   "starLink": "Anna sille tähti GitHubissa",
