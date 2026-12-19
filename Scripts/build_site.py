@@ -327,11 +327,12 @@ def json_ld(data):
 
 
 def actions(t):
-    """The two ways to get the app: the Mac App Store first and prominent (buying it there
-    supports the project), the free DMG beside it."""
+    """The two ways to get the app: the free DMG as the quiet button on the left, the Mac App
+    Store as the call to action on the right (the right button is the one to go on with;
+    buying in the Store supports the project)."""
     return f"""<div class="actions">
-    <a class="button primary" href="{STORE}">{esc(t['store'])}<small>{esc(t['storeNote'])}</small></a>
     <a class="button" href="{DMG}">{esc(t['download'])}<small>Schnellbild.dmg</small></a>
+    <a class="button primary" href="{STORE}">{esc(t['store'])}<small>{esc(t['storeNote'])}</small></a>
   </div>"""
 
 
