@@ -363,7 +363,7 @@ class Formats:
   <nav aria-label="{esc(w['jump'])}"><ul class="alt-links">{jump}</ul></nav>
   {self.table(code)}
   <p class="after">{esc(w['after'])}</p>
-  <div class="actions"><a class="button primary" href="{ctx['DMG']}">{esc(t['download'])}<small>Schnellbild.dmg</small></a></div>
+  {ctx['actions'](t)}
 </main>
 """ + ctx["footer"](code, t)
 

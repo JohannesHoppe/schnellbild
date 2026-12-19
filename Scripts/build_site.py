@@ -326,6 +326,15 @@ def json_ld(data):
     return '<script type="application/ld+json">\n' + text.replace("<", "\\u003c") + "\n</script>"
 
 
+def actions(t):
+    """The two ways to get the app: the Mac App Store first and prominent (buying it there
+    supports the project), the free DMG beside it."""
+    return f"""<div class="actions">
+    <a class="button primary" href="{STORE}">{esc(t['store'])}<small>{esc(t['storeNote'])}</small></a>
+    <a class="button" href="{DMG}">{esc(t['download'])}<small>Schnellbild.dmg</small></a>
+  </div>"""
+
+
 def app_data(code, t):
     """schema.org data of the home page: the app, the website, who makes it."""
     url = SITE + home_path(code)
@@ -544,10 +553,7 @@ def home(code, t):
     safe = "".join(f'<li data-reveal style="--i:{i}"><strong>{esc(a)}</strong> {esc(b)}</li>' for i, (a, b) in enumerate(t["safe"]))
     languages = ", ".join(
         f'<a href="{home_path(c)}" hreflang="{c}" lang="{c}">{esc(tr[c]["name"])}</a>' for c in LANGUAGES)
-    buttons = f"""<div class="actions">
-    <a class="button primary" href="{DMG}">{esc(t['download'])}<small>Schnellbild.dmg</small></a>
-    <a class="button" href="{STORE}">{esc(t['store'])}<small>{esc(t['storeNote'])}</small></a>
-  </div>
+    buttons = actions(t) + f"""
     <p class="star-row"><a class="star" href="{REPO}">{STAR}<span>{esc(t['starText'])} <b>{esc(t['starLink'])}</b></span>{OCTOCAT}</a></p>"""
     return head(code, t, t["seoTitle"], t["seoDescription"], path_of, share_title=t["title"],
                 keywords=t["keywords"], data=app_data(code, t)) + topbar(code, t, path_of) + f"""
@@ -759,12 +765,12 @@ if re.search(unwanted("en"), (ROOT / "AppStore" / "EULA.md").read_text(encoding=
     problems.append("AppStore/EULA.md has a dash or a middle dot (see Working conventions)")
 alternatives = Alternatives({
     "esc": esc, "head": head, "topbar": topbar, "footer": footer, "shot": shot, "icon": icon, "home_path": home_path,
-    "ALT_HERO_SIZES": ALT_HERO_SIZES, "folder": folder, "json_ld": json_ld, "tr": tr, "LANGUAGES": LANGUAGES, "SITE": SITE, "DMG": DMG, "STORE": STORE,
+    "ALT_HERO_SIZES": ALT_HERO_SIZES, "folder": folder, "json_ld": json_ld, "tr": tr, "LANGUAGES": LANGUAGES, "SITE": SITE, "DMG": DMG, "actions": actions,
     "missing": missing, "problems": problems})
 formats = Formats({
     "esc": esc, "head": head, "topbar": topbar, "footer": footer, "home_path": home_path, "folder": folder,
     "json_ld": json_ld, "breadcrumb_list": breadcrumb_list, "tr": tr, "LANGUAGES": LANGUAGES, "SITE": SITE,
-    "DMG": DMG, "DOCS": DOCS, "problems": problems})
+    "DMG": DMG, "actions": actions, "DOCS": DOCS, "problems": problems})
 alternative_pages = alternatives.pages()
 # The list of formats is what the app shows, and the README's tables name every one
 problems.extend(differences(formats.formats))
