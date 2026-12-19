@@ -174,7 +174,7 @@ final class WalkthroughController: ObservableObject {
     private func handle(_ move: WalkthroughProgress.Move) {
         switch move {
         case .none: break
-        case .step: enterStep()
+        case .step: enterWhenLoaded()
         case .chapter: runSetup()
         case .finished: end()
         }
@@ -202,6 +202,26 @@ final class WalkthroughController: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(50))
             }
             guard !Task.isCancelled, !self.ended else { return }
+            self.preparing = false
+            self.enterStep()
+        }
+    }
+
+    /// The next step begins once the active pane's folder is listed: a step
+    /// that went into or out of a folder or archive is done while the listing
+    /// still loads, and the next step's `enter` selects in that listing.
+    private func enterWhenLoaded() {
+        let model = window.active
+        guard model.isLoading else { enterStep(); return }
+        preparing = true
+        overlay?.update()
+        setupTask?.cancel()
+        setupTask = Task { [weak self] in
+            let deadline = Date().addingTimeInterval(10)
+            while Date() < deadline, !Task.isCancelled, model.isLoading {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard let self, !Task.isCancelled, !self.ended else { return }
             self.preparing = false
             self.enterStep()
         }

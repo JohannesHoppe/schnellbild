@@ -203,7 +203,7 @@ enum WalkthroughChapters {
                                 }
                             },
                             enter: { context in
-                                if !context.model.isLoading, context.model.folderURL.flatMap(ArchivePath.split) == nil {
+                                if context.model.folderURL.flatMap(ArchivePath.split) == nil {
                                     context.select(Sample.rar)
                                 }
                             }),
