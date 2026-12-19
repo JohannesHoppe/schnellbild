@@ -1,4 +1,5 @@
 import XCTest
+import AppKit
 
 /// The walkthrough end to end: the first launch's question (asked for with
 /// `--offer-walkthrough`; other UI tests never see it), the chapter
@@ -37,6 +38,23 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         app.typeKey(key, modifierFlags: modifiers)
     }
 
+    /// Asks the workflow's shell to photograph the screen as
+    /// `walkthrough-<name>-macos<n>.png` in `measurements-<runner>`, so the
+    /// question, the overview and the bubbles can be looked at (the test
+    /// runner may not record the screen); without it, nothing.
+    private func photograph(_ name: String) {
+        guard ProcessInfo.processInfo.environment["SCREEN_MEASURE"] == "1" else { return }
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        let shot = "walkthrough-\(name)-macos\(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)"
+        let screen = NSScreen.main?.frame ?? CGRect(x: 0, y: 0, width: 1024, height: 768)
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString("shot:\(shot):0,0,\(Int(screen.width)),\(Int(screen.height))", forType: .string)
+        eventually("\(shot) photographed", timeout: 30) {
+            pasteboard.string(forType: .string) == "shot-done:\(shot)"
+        }
+    }
+
     func testEveryChapterOnItsKeys() throws {
         launch(open: tempDir.path, extra: ["--offer-walkthrough"])
         XCTAssertTrue(app.staticTexts["a.jpg"].waitForExistence(timeout: 15), "the grid of the folder")
@@ -45,20 +63,24 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         let start = element("walkthrough.offer.start").firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 10), "the first launch asks")
         XCTAssertTrue(element("walkthrough.offer.decline").firstMatch.exists)
+        photograph("0-question")
         start.click()
         let all = element("walkthrough.startAll").firstMatch
         XCTAssertTrue(all.waitForExistence(timeout: 10), "the chapter overview")
         XCTAssertTrue(element("walkthrough.chapter.8").firstMatch.exists, "eight chapters")
+        photograph("0-chapters")
         all.click()
 
         // 1 Basics
         waitFor(1, 1)
         XCTAssertTrue(text(of: bubbleText).contains("anchor grid"), "the grid in the spotlight: \(text(of: bubbleText))")
+        photograph("1-1")
         continueOn()
         waitFor(1, 2)
         XCTAssertTrue(text(of: bubbleText).contains("try waiting"))
         key(" ")
         waitFor(1, 3)
+        photograph("1-3")
         app.typeKey(.rightArrow, modifierFlags: [])
         waitFor(1, 4)
         app.typeKey(.escape, modifierFlags: [])
@@ -76,6 +98,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(2, 3)
         app.typeKey(.rightArrow, modifierFlags: [])
         waitFor(2, 4)
+        photograph("2-4")
         app.typeKey(.downArrow, modifierFlags: [])
         waitFor(2, 5)
         continueOn()
@@ -86,6 +109,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(3, 2)
         key("p")
         waitFor(3, 3)
+        photograph("3-3")
         continueOn()
         waitFor(3, 4)
         app.typeKey(.escape, modifierFlags: [])   // the playlist
@@ -101,6 +125,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(4, 4)
         key("a")
         waitFor(4, 5)
+        photograph("4-5")
         key("a")   // the sliders away
         key("h")
 
@@ -125,6 +150,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(5, 4)
         key("z", .command)
         waitFor(5, 5)
+        photograph("5-5")
         key("d")
         waitFor(5, 6)
         app.typeKey(.F5, modifierFlags: [])
@@ -135,6 +161,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(6, 2)
         app.typeKey(.delete, modifierFlags: [])
         waitFor(6, 3)
+        photograph("6-3")
         key(" ")
         let password = app.secureTextFields["passwordField"]
         XCTAssertTrue(password.waitForExistence(timeout: 15), "asks for the password")
@@ -149,6 +176,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(7, 2)
         continueOn()
         waitFor(7, 3)
+        photograph("7-3")
         continueOn()
         waitFor(7, 4)
         key("t")
@@ -166,6 +194,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(8, 4)
         key("4", .command)
         waitFor(8, 5)
+        photograph("8-5")
         continueOn()   // Finish
 
         // Back where it was, the bubble gone
