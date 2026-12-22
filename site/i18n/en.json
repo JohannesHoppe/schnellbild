@@ -97,8 +97,9 @@
       "alt": "The slideshow with its playlist open"
     },
     {
-      "title": "Camera RAW, HEIC and JPEG XL",
-      "text": "<p>Schnellbild shows the RAW files of {raw} camera formats, from Canon, Nikon, Sony, Fujifilm and Leica to Phase One and old Kodak cameras. What macOS doesn't develop itself, Schnellbild develops with LibRaw. Plus {fmt:heif} from the iPhone, {fmt:jxl} and {fmt:avif} (<a href=\"{formats}\">all formats</a>).</p>"
+      "title": "Videos, also the ones macOS can't play",
+      "text": "<p>All of them play, HDR included: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} and more (<a href=\"{formats}#video\">all video formats</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> jump a tenth of the video, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> a hundredth</li><li><kbd>▲</kbd> / <kbd>▼</kbd> set the volume, for every video</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> to the next video and <kbd>⌘</kbd> + <kbd>◀</kbd> back: the first goes on where it was left</li><li>Subtitles inside the video (<kbd>V</kbd>) show from the start; switched on halfway, the line already running appears at once, and ASS subtitles keep their position, colours and fonts</li><li>Audio tracks, speed (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) and one control bar for every video, which stays wherever you drag it</li><li>Finder and Quick Look get thumbnails for .mkv, .webm, .wmv, .flv and .vob too</li></ul>",
+      "alt": "A video playing in Schnellbild"
     },
     {
       "title": "Look at it large, page with the keys",
@@ -106,24 +107,18 @@
       "alt": "A photo in the full view"
     },
     {
-      "title": "Your photos on the map and the globe",
-      "text": "<p>The Atlas shows the photos and videos of a folder and its subfolders where they were taken. Zoomed far out, the map is a globe in front of the stars, with day and night if you like and the cities lit on its night side; zoom in and it flattens into the map.</p><ul><li>The timeline lays the trip out by time: drag across it, and the map shows only that part</li><li>The globe tilts towards the horizon, the relief exaggerated if you like, so fjords and mountains stand out</li><li><kbd>T</kbd> plays the tour: the map glides from place to place, the photos show large, the videos play a few seconds</li><li>The map is inside the app: nothing goes online, no location leaves your Mac</li></ul>",
-      "alt": "The photos of a trip on the globe, in the Atlas view"
-    },
-    {
-      "title": "Videos, also the ones macOS can't play",
-      "text": "<p>All of them play, HDR included: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} and more (<a href=\"{formats}#video\">all video formats</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> jump a tenth of the video, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> a hundredth</li><li><kbd>▲</kbd> / <kbd>▼</kbd> set the volume, for every video</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> to the next video and <kbd>⌘</kbd> + <kbd>◀</kbd> back: the first goes on where it was left</li><li>Subtitles inside the video (<kbd>V</kbd>) show from the start; switched on halfway, the line already running appears at once, and ASS subtitles keep their position, colours and fonts</li><li>Audio tracks, speed (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) and one control bar for every video, which stays wherever you drag it</li><li>Finder and Quick Look get thumbnails for .mkv, .webm, .wmv, .flv and .vob too</li></ul>",
-      "alt": "A video playing in Schnellbild"
-    },
-    {
-      "title": "Archives open like folders",
-      "text": "<p>{fmt:zip}, {fmt:rar} and {fmt:7z}, comic books included: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Also in several parts; ZIP and RAR also with a password. Nothing is unpacked to disk, and videos play straight from the archive.</p>",
-      "alt": "Archives shown as folders with previews"
+      "title": "Camera RAW, HEIC and JPEG XL",
+      "text": "<p>Schnellbild shows the RAW files of {raw} camera formats, from Canon, Nikon, Sony, Fujifilm and Leica to Phase One and old Kodak cameras. What macOS doesn't develop itself, Schnellbild develops with LibRaw. Plus {fmt:heif} from the iPhone, {fmt:jxl} and {fmt:avif} (<a href=\"{formats}\">all formats</a>).</p>"
     },
     {
       "title": "Sort your holiday photos like in Norton Commander",
       "text": "<p><kbd>D</kbd> shows two folders side by side. Mark pictures, then <kbd>F5</kbd> copies and <kbd>F6</kbd> moves them to the other side, or drag them there.</p><p>Rename, new folder, trash, bookmarks, and undo for renaming, trashing, copying and moving.</p>",
       "alt": "Two folders side by side in the dual pane"
+    },
+    {
+      "title": "Archives open like folders",
+      "text": "<p>{fmt:zip}, {fmt:rar} and {fmt:7z}, comic books included: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Also in several parts; ZIP and RAR also with a password. Nothing is unpacked to disk, and videos play straight from the archive.</p>",
+      "alt": "Archives shown as folders with previews"
     },
     {
       "title": "Search through every subfolder",
@@ -139,6 +134,11 @@
       "title": "For photographers: histogram and clipping",
       "text": "<p><kbd>H</kbd> shows the histogram of a photo, with the red, green and blue channels and the brightness. Burned-out highlights, pure white with nothing left to recover, turn red on the picture, crushed shadows blue, as in Lightroom. The panel says how much of the picture is clipped. The figures come from the file itself: auto enhance and the sliders don't change it. In a 16-bit or HDR file only its own maximum counts as clipped. Videos have a histogram too: paused it shows the frame on screen, playing it follows the picture.</p>",
       "alt": "A photo in the full view with its histogram"
+    },
+    {
+      "title": "Your photos on the map and the globe",
+      "text": "<p>The Atlas shows the photos and videos of a folder and its subfolders where they were taken. Zoomed far out, the map is a globe in front of the stars, with day and night if you like and the cities lit on its night side; zoom in and it flattens into the map.</p><ul><li>The timeline lays the trip out by time: drag across it, and the map shows only that part</li><li>The globe tilts towards the horizon, the relief exaggerated if you like, so fjords and mountains stand out</li><li><kbd>T</kbd> plays the tour: the map glides from place to place, the photos show large, the videos play a few seconds</li><li>The map is inside the app: nothing goes online, no location leaves your Mac</li></ul>",
+      "alt": "The photos of a trip on the globe, in the Atlas view"
     },
     {
       "title": "What the file really is",

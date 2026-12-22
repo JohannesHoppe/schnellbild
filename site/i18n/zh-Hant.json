@@ -97,8 +97,9 @@
       "alt": "開啟播放列表的幻燈片秀"
     },
     {
-      "title": "相機 RAW、HEIC 和 JPEG XL",
-      "text": "<p>Schnellbild 能顯示 {raw} 種相機格式的 RAW 檔案，從佳能、尼康、索尼、富士和徠卡，到 Phase One 和老款柯達相機。macOS 本身不支援的，由 Schnellbild 用 LibRaw 解碼。此外還有 iPhone 的 {fmt:heif}、{fmt:jxl} 和 {fmt:avif}（<a href=\"{formats}\">全部格式</a>）。</p>"
+      "title": "影片播放器，連 macOS 播不了的也行",
+      "text": "<p>全都能播放，支援 HDR：{fmt:mp4}、{fmt:mov}、{fmt:avchd}、{fmt:mkv}、{fmt:webm}、{fmt:avi}、{fmt:wmv}、{fmt:flv}、{fmt:mpeg}、{fmt:vob}、{fmt:rm}、{fmt:mxf} 等（<a href=\"{formats}#video\">所有影片格式</a>）。</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> 跳轉影片的十分之一，<kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> 跳轉百分之一</li><li><kbd>▲</kbd> / <kbd>▼</kbd> 調整音量，對所有影片生效</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> 切到下一個影片，<kbd>⌘</kbd> + <kbd>◀</kbd> 返回：前一個影片從離開時的位置繼續播放</li><li>影片內的字幕（<kbd>V</kbd>）從一開始就顯示；播放到一半才打開，也會立刻顯示正在進行的那一句；ASS 字幕保留位置、顏色和字體</li><li>音軌、速度（<kbd>&lt;</kbd> / <kbd>&gt;</kbd>），所有影片共用一條控制列，拖到哪裡就停在哪裡</li><li>Finder 和快速查看也能顯示 .mkv、.webm、.wmv、.flv 和 .vob 的縮圖</li></ul>",
+      "alt": "在 Schnellbild 中播放的影片"
     },
     {
       "title": "放大檢視，按鍵翻頁",
@@ -106,24 +107,18 @@
       "alt": "以完整顯示呈現的照片"
     },
     {
-      "title": "照片在地圖和地球儀上",
-      "text": "<p>在地圖集裡，檔案夾及其子檔案夾裡的照片和影片會出現在拍攝地點。縮得很遠時，地圖變成星空前的地球儀；打開晝夜顯示，夜半球上還會亮起城市燈光。放大後，它會攤平成地圖。</p><ul><li>時間軸依時間排列整段旅程：在其中拖選一段，地圖就只顯示這一段</li><li>地球儀可向地平線傾斜，還可誇張地形起伏，讓峽灣和山脈凸顯出來</li><li>按 <kbd>T</kbd> 播放旅程：地圖從一個地點移到下一個，照片放大顯示，影片播放幾秒</li><li>地圖內建在 App 裡：不連網，任何位置資訊都不會離開你的 Mac</li></ul>",
-      "alt": "地圖集檢視中，一趟旅行的照片顯示在地球儀上"
-    },
-    {
-      "title": "影片播放器，連 macOS 播不了的也行",
-      "text": "<p>全都能播放，支援 HDR：{fmt:mp4}、{fmt:mov}、{fmt:avchd}、{fmt:mkv}、{fmt:webm}、{fmt:avi}、{fmt:wmv}、{fmt:flv}、{fmt:mpeg}、{fmt:vob}、{fmt:rm}、{fmt:mxf} 等（<a href=\"{formats}#video\">所有影片格式</a>）。</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> 跳轉影片的十分之一，<kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> 跳轉百分之一</li><li><kbd>▲</kbd> / <kbd>▼</kbd> 調整音量，對所有影片生效</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> 切到下一個影片，<kbd>⌘</kbd> + <kbd>◀</kbd> 返回：前一個影片從離開時的位置繼續播放</li><li>影片內的字幕（<kbd>V</kbd>）從一開始就顯示；播放到一半才打開，也會立刻顯示正在進行的那一句；ASS 字幕保留位置、顏色和字體</li><li>音軌、速度（<kbd>&lt;</kbd> / <kbd>&gt;</kbd>），所有影片共用一條控制列，拖到哪裡就停在哪裡</li><li>Finder 和快速查看也能顯示 .mkv、.webm、.wmv、.flv 和 .vob 的縮圖</li></ul>",
-      "alt": "在 Schnellbild 中播放的影片"
-    },
-    {
-      "title": "壓縮檔像檔案夾一樣打開",
-      "text": "<p>{fmt:zip}、{fmt:rar} 和 {fmt:7z} 壓縮檔，包括漫畫：{fmt:cbz}、{fmt:cbr}、{fmt:cb7}，分割成多個部分的也可以；ZIP 和 RAR 還支援密碼。不會在磁碟上解壓縮任何內容，影片直接從壓縮檔中播放。</p>",
-      "alt": "顯示為附預覽檔案夾的封存檔"
+      "title": "相機 RAW、HEIC 和 JPEG XL",
+      "text": "<p>Schnellbild 能顯示 {raw} 種相機格式的 RAW 檔案，從佳能、尼康、索尼、富士和徠卡，到 Phase One 和老款柯達相機。macOS 本身不支援的，由 Schnellbild 用 LibRaw 解碼。此外還有 iPhone 的 {fmt:heif}、{fmt:jxl} 和 {fmt:avif}（<a href=\"{formats}\">全部格式</a>）。</p>"
     },
     {
       "title": "像在 Norton Commander 裡一樣整理旅遊照片",
       "text": "<p>按 <kbd>D</kbd> 並排顯示兩個檔案夾。標記影像後，按 <kbd>F5</kbd> 拷貝到另一側，按 <kbd>F6</kbd> 搬過去，或者直接拖過去。</p><p>重新命名、新增檔案夾、垃圾桶、書籤，而且重新命名、丟到垃圾桶、拷貝和搬移都可以還原。</p>",
       "alt": "在雙窗格中並排顯示的兩個檔案夾"
+    },
+    {
+      "title": "壓縮檔像檔案夾一樣打開",
+      "text": "<p>{fmt:zip}、{fmt:rar} 和 {fmt:7z} 壓縮檔，包括漫畫：{fmt:cbz}、{fmt:cbr}、{fmt:cb7}，分割成多個部分的也可以；ZIP 和 RAR 還支援密碼。不會在磁碟上解壓縮任何內容，影片直接從壓縮檔中播放。</p>",
+      "alt": "顯示為附預覽檔案夾的封存檔"
     },
     {
       "title": "搜尋所有子檔案夾",
@@ -139,6 +134,11 @@
       "title": "給攝影師：直方圖和剪裁警告",
       "text": "<p>按 <kbd>H</kbd> 顯示照片的直方圖，包括紅、綠、藍色版和亮度。過曝的亮部（純白，已無細節可救）在照片上顯示為紅色，死黑的暗部顯示為藍色，與 Lightroom 相同。面板顯示照片有多少被剪裁，依檔案本身測量：自動增強和滑桿不會改變它。16 位元或 HDR 檔案只把它自己的最大值算作剪裁。影片也有直方圖：暫停時顯示螢幕上的這一格，播放時隨畫面變化。</p>",
       "alt": "帶直方圖的完整顯示照片"
+    },
+    {
+      "title": "照片在地圖和地球儀上",
+      "text": "<p>在地圖集裡，檔案夾及其子檔案夾裡的照片和影片會出現在拍攝地點。縮得很遠時，地圖變成星空前的地球儀；打開晝夜顯示，夜半球上還會亮起城市燈光。放大後，它會攤平成地圖。</p><ul><li>時間軸依時間排列整段旅程：在其中拖選一段，地圖就只顯示這一段</li><li>地球儀可向地平線傾斜，還可誇張地形起伏，讓峽灣和山脈凸顯出來</li><li>按 <kbd>T</kbd> 播放旅程：地圖從一個地點移到下一個，照片放大顯示，影片播放幾秒</li><li>地圖內建在 App 裡：不連網，任何位置資訊都不會離開你的 Mac</li></ul>",
+      "alt": "地圖集檢視中，一趟旅行的照片顯示在地球儀上"
     },
     {
       "title": "看清檔案的真面目",

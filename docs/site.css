@@ -237,10 +237,15 @@ a.github { display: inline-flex; align-items: center; gap: 6px; }
 }
 .fineprint { color: var(--muted); font-size: 13px; margin: 28px auto 0; max-width: 620px; }
 
-/* The hero's demo video lies tilted back and straightens up as the page scrolls */
+/* The hero's windows lie tilted back and straighten up as the page scrolls */
 .shot { margin: 56px auto 0; perspective: 1600px; }
-.shot video.demo { display: block; width: 100%; max-width: 1000px; height: auto; border-radius: 12px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22); background: var(--surface); }
-.shot img, .shot video.demo {
+/* The hero's two windows: the grid at the left, a video playing in front of its corner.
+   The pictures have the windows' shadows in them, so their boxes reach over the edges */
+.shot.duo { display: grid; }
+.shot.duo > picture, .shot.duo > .front { grid-area: 1 / 1; }
+.shot.duo > picture { width: 86%; margin-bottom: 11%; }
+.shot.duo > .front { width: 60%; align-self: end; justify-self: end; }
+.shot img {
   margin: 0 auto;
   transform-origin: 50% 0;
   transform: rotateX(calc((1 - var(--p)) * 20deg)) scale(calc(0.92 + var(--p) * 0.08));
@@ -384,7 +389,7 @@ footer.globe .wrap { position: relative; z-index: 1; }
   .js [data-reveal], .js .hero * { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }
   /* Every button stays in place under the pointer, not only the hero's */
   .button.primary:hover { transform: none; }
-  .shot img, .shot video.demo, .media [data-parallax] { transform: none !important; }
+  .shot img, .media [data-parallax] { transform: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
@@ -392,7 +397,7 @@ footer.globe .wrap { position: relative; z-index: 1; }
 /* Printed, everything shows as it stands */
 @media print {
   .js [data-reveal], .js .hero * { opacity: 1 !important; transform: none !important; animation: none !important; }
-  .shot img, .shot video.demo, .media [data-parallax] { transform: none !important; }
+  .shot img, .media [data-parallax] { transform: none !important; }
   .bar { position: static; }
   .lang, .theme { display: none !important; }
   dialog.lightbox { display: none; }
@@ -407,6 +412,7 @@ h1, h2, h3, .tagline, .lead, .intro { text-wrap: balance; }
 .zoomable { cursor: zoom-in; }
 .zoomable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
 .media img { max-height: 540px; width: auto; margin-inline: auto; }
+.media video.demo { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2); background: var(--surface); }
 /* The RAW feature's picture: the camera formats as tiles (build_site.py raw_formats) */
 .raw-formats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
 .raw-formats a {

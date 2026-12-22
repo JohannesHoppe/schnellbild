@@ -55,6 +55,8 @@ LANGUAGES = ["en", "de", "fr", "es", "it", "pt-BR", "nl", "pl", "sv", "da", "nb"
 # the hero fills .wrap.wide up to its own width; a feature's picture is the wider
 # column of .feature (one column up to 820 px, there at most 540 px high).
 HERO_SIZES = "(max-width: 1112px) calc(100vw - 40px), 1072px"
+# The video's window in front of the hero's grid (site.css .duo .front)
+HERO_FRONT_SIZES = "(max-width: 1112px) 62vw, 640px"
 FEATURE_SIZES = "(max-width: 820px) min(calc(100vw - 40px), 770px), (max-width: 1080px) calc(58.4vw - 56px), 574px"
 # An alternatives page's hero: the screenshot in the right one of two columns (1fr and
 # 1.15fr, 48 px apart) of .wrap, the whole width up to 820 px (site.css .alt-hero).
@@ -176,13 +178,14 @@ def own(name, code):
     return f"-{code}" if code != "en" and sized(f"{name}-light-{code}") else ""
 
 
-def shot(name, code, alt, extra="", first=False, sizes=None):
+def shot(name, code, alt, extra="", first=False, sizes=None, still=False):
     """A screenshot, light or dark as the page is (the media query of its dark
     source; site.js sets it when the visitor picked one): the language's own
     where there is one, else English. WebP variants as wide as the place needs
     (sizes: the hero's or a feature's unless given), the widest as the img's src,
     laid out at its size in points. The hero (or the picture a page shows `first`) loads first, the
-    others (also a picture given its own sizes) when they come near."""
+    others (also a picture given its own sizes) when they come near. The video's
+    picture plays (motion) unless it is to stay `still`."""
     tag = own(name, code)
     light, dark = f"{name}-light{tag}", f"{name}-dark{tag}"
     path, (width, height) = widest(light)
@@ -195,7 +198,7 @@ def shot(name, code, alt, extra="", first=False, sizes=None):
         sources.append(f'<source type="image/webp" media="(prefers-color-scheme: dark)" srcset="{srcset(dark)}" sizes="{sizes}">')
     sources.append(f'<source type="image/webp" srcset="{srcset(light)}" sizes="{sizes}">')
     picture = "<picture>" + "".join(sources) + img + "</picture>"
-    moving = motion(name)
+    moving = "" if still else motion(name)
     return f'<span class="playing">{picture}{moving}</span>' if moving else picture
 
 
@@ -263,15 +266,16 @@ def theme_loop(name, code, alt):
 
 
 DEMO = DOCS / "demo"
-# The home page's hero shows the demo's short cut (Scripts/make_demo_video.py), the
+# The Atlas feature shows the demo's short cut (Scripts/make_demo_video.py), the
 # same for every language, recorded in light and in dark: 960 px wide on phones,
 # 1280 elsewhere.
+DEMO_FEATURE = "atlas-globe"
 DEMO_PHONE = "(max-width: 640px)"
 DEMO_DARK = "(prefers-color-scheme: dark)"
 
 
 def demo(label):
-    """The short demo video in the hero: AV1 in WebM,
+    """The short demo video in the place of a feature's screenshot: AV1 in WebM,
     H.264 in MP4 for browsers without AV1, its first frame as the poster. The dark
     recording's sources come first with the system's dark mode in their media, the
     light ones after them for everything else; site.js follows a theme picked on
@@ -295,7 +299,7 @@ def demo(label):
         for ext, codec in (("webm", f'; codecs=av01.0.{level}M.08'), ("mp4", "; codecs=avc1.64001f")))
     return (f'<video class="demo" width="1280" height="720" poster="/demo/demo-poster-1280.webp" '
             f'data-poster-light="/demo/demo-poster-1280.webp" data-poster-dark="/demo/demo-poster-dark-1280.webp" '
-            f'muted loop playsinline controls preload="metadata" aria-label="{esc(label)}">{sources}</video>')
+            f'muted loop playsinline controls preload="none" aria-label="{esc(label)}">{sources}</video>')
 
 
 # The RAW feature's picture: the camera formats of site/formats.json as tiles, each
@@ -523,6 +527,14 @@ def views(code, t):
     return f'<ul class="views">{items}</ul>'
 
 
+def hero_windows(code, t):
+    """What the app is for, at first glance: the grid of a folder's photos, in front of
+    it a window playing a video (the video feature's words describe it)."""
+    video = t["features"][FEATURE_SHOTS.index("video")]["alt"]
+    return (shot(HERO_SHOT, code, t["shotAlt"])
+            + f'<div class="front">{shot("video", code, video, sizes=HERO_FRONT_SIZES, still=True)}</div>')
+
+
 def home(code, t):
     path_of = home_path
     stats = "".join(
@@ -550,7 +562,8 @@ def home(code, t):
     <div class="feature text-only">
       {text}
     </div>"""
-        picture = (theme_loop(name, code, f['alt']) if name == THEME_LOOP else shot(name, code, f['alt']))
+        picture = (demo(t["demoLabel"]) if name == DEMO_FEATURE
+                   else theme_loop(name, code, f['alt']) if name == THEME_LOOP else shot(name, code, f['alt']))
         return f"""
     <div class="feature">
       {text}
@@ -575,7 +588,7 @@ def home(code, t):
     {buttons}
     <p class="fineprint">{fineprint(t['fineprint'])}</p>
   </div>
-  <div class="wrap wide"><div class="shot">{demo(t["demoLabel"])}</div></div>
+  <div class="wrap wide"><div class="shot duo">{hero_windows(code, t)}</div></div>
 </div>
 
 <div class="wrap stats">{stats}</div>

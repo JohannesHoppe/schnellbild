@@ -97,8 +97,9 @@
       "alt": "De diavoorstelling met de afspeellijst open"
     },
     {
-      "title": "Camera-RAW, HEIC en JPEG XL",
-      "text": "<p>Schnellbild toont de RAW-bestanden van {raw} cameraformaten, van Canon, Nikon, Sony, Fujifilm en Leica tot Phase One en oude Kodak-camera’s. Wat macOS niet zelf ontwikkelt, ontwikkelt Schnellbild met LibRaw. Daarnaast {fmt:heif} van de iPhone, {fmt:jxl} en {fmt:avif} (<a href=\"{formats}\">alle formaten</a>).</p>"
+      "title": "Video’s, ook MKV en alles wat macOS niet afspeelt",
+      "text": "<p>Ze spelen allemaal af, ook in HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} en meer (<a href=\"{formats}#video\">alle videoformaten</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> springen een tiende van de video, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> een honderdste</li><li><kbd>▲</kbd> / <kbd>▼</kbd> regelen het volume, voor elke video</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> naar de volgende video en <kbd>⌘</kbd> + <kbd>◀</kbd> terug: de eerste gaat verder waar hij was</li><li>Ondertitels in de video (<kbd>V</kbd>) staan er vanaf het begin; halverwege aangezet staat de lopende regel er meteen, en ASS-ondertitels houden hun positie, kleuren en lettertypen</li><li>Audiotracks, snelheid (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) en één bedieningsbalk voor elke video, die blijft waar je hem neerzet</li><li>Finder en Snelle weergave krijgen ook miniaturen voor .mkv, .webm, .wmv, .flv en .vob</li></ul>",
+      "alt": "Een video die afspeelt in Schnellbild"
     },
     {
       "title": "Groot bekijken, bladeren met de toetsen",
@@ -106,24 +107,18 @@
       "alt": "Een foto in de volledige weergave"
     },
     {
-      "title": "Je foto’s op de kaart en de wereldbol",
-      "text": "<p>De atlas toont de foto’s en video’s van een map en de submappen op de plek waar ze gemaakt zijn. Ver uitgezoomd is de kaart een wereldbol voor de sterrenhemel, desgewenst met dag en nacht en de verlichte steden op de nachtkant; bij inzoomen wordt hij de platte kaart.</p><ul><li>De tijdlijn zet de reis op volgorde van tijd: sleep over een stuk en de kaart toont alleen dat deel</li><li>De wereldbol kantelt naar de horizon, als je wilt met overdreven reliëf, zodat fjorden en bergen eruit springen</li><li><kbd>T</kbd> speelt de reis af: de kaart glijdt van plek naar plek, de foto’s verschijnen groot, de video’s spelen een paar seconden</li><li>De kaart zit in de app: er gaat niets online, geen locatie verlaat je Mac</li></ul>",
-      "alt": "De foto’s van een reis op de wereldbol, in de atlasweergave"
-    },
-    {
-      "title": "Video’s, ook MKV en alles wat macOS niet afspeelt",
-      "text": "<p>Ze spelen allemaal af, ook in HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} en meer (<a href=\"{formats}#video\">alle videoformaten</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> springen een tiende van de video, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> een honderdste</li><li><kbd>▲</kbd> / <kbd>▼</kbd> regelen het volume, voor elke video</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> naar de volgende video en <kbd>⌘</kbd> + <kbd>◀</kbd> terug: de eerste gaat verder waar hij was</li><li>Ondertitels in de video (<kbd>V</kbd>) staan er vanaf het begin; halverwege aangezet staat de lopende regel er meteen, en ASS-ondertitels houden hun positie, kleuren en lettertypen</li><li>Audiotracks, snelheid (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) en één bedieningsbalk voor elke video, die blijft waar je hem neerzet</li><li>Finder en Snelle weergave krijgen ook miniaturen voor .mkv, .webm, .wmv, .flv en .vob</li></ul>",
-      "alt": "Een video die afspeelt in Schnellbild"
-    },
-    {
-      "title": "Archieven openen als mappen",
-      "text": "<p>{fmt:zip}, {fmt:rar} en {fmt:7z}, ook als strips: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Ook in meerdere delen; ZIP en RAR ook met wachtwoord. Er wordt niets naar de schijf uitgepakt, en video’s spelen direct vanuit het archief.</p>",
-      "alt": "Archieven als mappen met voorvertoningen"
+      "title": "Camera-RAW, HEIC en JPEG XL",
+      "text": "<p>Schnellbild toont de RAW-bestanden van {raw} cameraformaten, van Canon, Nikon, Sony, Fujifilm en Leica tot Phase One en oude Kodak-camera’s. Wat macOS niet zelf ontwikkelt, ontwikkelt Schnellbild met LibRaw. Daarnaast {fmt:heif} van de iPhone, {fmt:jxl} en {fmt:avif} (<a href=\"{formats}\">alle formaten</a>).</p>"
     },
     {
       "title": "Sorteer je vakantiefoto’s zoals in Norton Commander",
       "text": "<p><kbd>D</kbd> toont twee mappen naast elkaar. Markeer afbeeldingen: <kbd>F5</kbd> kopieert ze en <kbd>F6</kbd> verplaatst ze naar de andere kant. Of sleep ze erheen.</p><p>Naam wijzigen, nieuwe map, prullenmand, bladwijzers, en ongedaan maken voor naam wijzigen, weggooien, kopiëren en verplaatsen.</p>",
       "alt": "Twee mappen naast elkaar in twee panelen"
+    },
+    {
+      "title": "Archieven openen als mappen",
+      "text": "<p>{fmt:zip}, {fmt:rar} en {fmt:7z}, ook als strips: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Ook in meerdere delen; ZIP en RAR ook met wachtwoord. Er wordt niets naar de schijf uitgepakt, en video’s spelen direct vanuit het archief.</p>",
+      "alt": "Archieven als mappen met voorvertoningen"
     },
     {
       "title": "Zoek in alle submappen",
@@ -139,6 +134,11 @@
       "title": "Voor fotografen: histogram en clipping",
       "text": "<p><kbd>H</kbd> toont het histogram van een foto, met de kanalen rood, groen en blauw en de helderheid. Uitgebeten hooglichten, zuiver wit zonder iets om terug te halen, worden rood op de foto, dichtgelopen schaduwen blauw, zoals in Lightroom. Het paneel zegt hoeveel van de foto geclipt is, gemeten aan het bestand zelf: automatisch verbeteren en de schuifregelaars veranderen dat niet. In een 16-bit- of HDR-bestand telt alleen het eigen maximum als geclipt. Video’s hebben ook een histogram: gepauzeerd toont het het beeld op het scherm, tijdens het afspelen volgt het het beeld.</p>",
       "alt": "Een foto in de volledige weergave met het histogram"
+    },
+    {
+      "title": "Je foto’s op de kaart en de wereldbol",
+      "text": "<p>De atlas toont de foto’s en video’s van een map en de submappen op de plek waar ze gemaakt zijn. Ver uitgezoomd is de kaart een wereldbol voor de sterrenhemel, desgewenst met dag en nacht en de verlichte steden op de nachtkant; bij inzoomen wordt hij de platte kaart.</p><ul><li>De tijdlijn zet de reis op volgorde van tijd: sleep over een stuk en de kaart toont alleen dat deel</li><li>De wereldbol kantelt naar de horizon, als je wilt met overdreven reliëf, zodat fjorden en bergen eruit springen</li><li><kbd>T</kbd> speelt de reis af: de kaart glijdt van plek naar plek, de foto’s verschijnen groot, de video’s spelen een paar seconden</li><li>De kaart zit in de app: er gaat niets online, geen locatie verlaat je Mac</li></ul>",
+      "alt": "De foto’s van een reis op de wereldbol, in de atlasweergave"
     },
     {
       "title": "Wat het bestand echt is",

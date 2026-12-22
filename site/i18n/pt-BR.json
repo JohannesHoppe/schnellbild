@@ -97,8 +97,9 @@
       "alt": "A apresentação com a playlist aberta"
     },
     {
-      "title": "RAW de câmera, HEIC e JPEG XL",
-      "text": "<p>O Schnellbild mostra os arquivos RAW de {raw} formatos de câmera, da Canon, Nikon, Sony, Fujifilm e Leica até a Phase One e as antigas câmeras Kodak. O que o macOS não revela sozinho, o Schnellbild revela com a LibRaw. Além disso, {fmt:heif} do iPhone, {fmt:jxl} e {fmt:avif} (<a href=\"{formats}\">todos os formatos</a>).</p>"
+      "title": "Vídeos, até MKV e AVI, que o macOS não reproduz",
+      "text": "<p>Todos tocam, inclusive em HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} e mais (<a href=\"{formats}#video\">todos os formatos de vídeo</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> pulam um décimo do vídeo, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> um centésimo</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ajustam o volume, para todos os vídeos</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> para o próximo vídeo e <kbd>⌘</kbd> + <kbd>◀</kbd> de volta: o primeiro continua de onde parou</li><li>As legendas do vídeo (<kbd>V</kbd>) aparecem desde o início; ligadas no meio, a linha em curso aparece na hora, e legendas ASS mantêm posição, cores e fontes</li><li>Faixas de áudio, velocidade (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) e uma só barra de controles para todo vídeo, que fica onde você a arrastar</li><li>O Finder e a Visualização Rápida também ganham miniaturas de .mkv, .webm, .wmv, .flv e .vob</li></ul>",
+      "alt": "Um vídeo sendo reproduzido no Schnellbild"
     },
     {
       "title": "Veja em tamanho grande, navegue pelas teclas",
@@ -106,24 +107,18 @@
       "alt": "Uma foto na visualização completa"
     },
     {
-      "title": "Suas fotos no mapa e no globo",
-      "text": "<p>O atlas mostra as fotos e os vídeos de uma pasta e das subpastas no lugar onde foram feitos. Bem de longe, o mapa é um globo diante do céu estrelado, com dia e noite se você quiser e as cidades iluminadas no lado noturno; ao aproximar, ele se achata no mapa.</p><ul><li>A linha do tempo organiza a viagem por data: arraste sobre um trecho e o mapa mostra só essa parte</li><li>O globo se inclina para o horizonte, com o relevo exagerado se você quiser: fiordes e montanhas se destacam</li><li><kbd>T</kbd> reproduz a viagem: o mapa desliza de um lugar a outro, as fotos aparecem grandes, os vídeos tocam alguns segundos</li><li>O mapa fica dentro do app: nada vai para a internet, nenhuma localização sai do seu Mac</li></ul>",
-      "alt": "As fotos de uma viagem no globo, na visualização Atlas"
-    },
-    {
-      "title": "Vídeos, até MKV e AVI, que o macOS não reproduz",
-      "text": "<p>Todos tocam, inclusive em HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} e mais (<a href=\"{formats}#video\">todos os formatos de vídeo</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> pulam um décimo do vídeo, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> um centésimo</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ajustam o volume, para todos os vídeos</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> para o próximo vídeo e <kbd>⌘</kbd> + <kbd>◀</kbd> de volta: o primeiro continua de onde parou</li><li>As legendas do vídeo (<kbd>V</kbd>) aparecem desde o início; ligadas no meio, a linha em curso aparece na hora, e legendas ASS mantêm posição, cores e fontes</li><li>Faixas de áudio, velocidade (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) e uma só barra de controles para todo vídeo, que fica onde você a arrastar</li><li>O Finder e a Visualização Rápida também ganham miniaturas de .mkv, .webm, .wmv, .flv e .vob</li></ul>",
-      "alt": "Um vídeo sendo reproduzido no Schnellbild"
-    },
-    {
-      "title": "Arquivos compactados e quadrinhos abrem como pastas",
-      "text": "<p>{fmt:zip}, {fmt:rar} e {fmt:7z}, incluindo quadrinhos: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Também divididos em várias partes; ZIP e RAR também com senha. Nada é extraído para o disco, e os vídeos tocam direto do arquivo compactado.</p>",
-      "alt": "Arquivos compactados exibidos como pastas com pré-visualizações"
+      "title": "RAW de câmera, HEIC e JPEG XL",
+      "text": "<p>O Schnellbild mostra os arquivos RAW de {raw} formatos de câmera, da Canon, Nikon, Sony, Fujifilm e Leica até a Phase One e as antigas câmeras Kodak. O que o macOS não revela sozinho, o Schnellbild revela com a LibRaw. Além disso, {fmt:heif} do iPhone, {fmt:jxl} e {fmt:avif} (<a href=\"{formats}\">todos os formatos</a>).</p>"
     },
     {
       "title": "Organize as fotos das férias como no Norton Commander",
       "text": "<p><kbd>D</kbd> mostra duas pastas lado a lado. Marque as imagens: <kbd>F5</kbd> as copia e <kbd>F6</kbd> as move para o outro lado. Ou arraste-as até lá.</p><p>Renomear, nova pasta, Lixo, favoritos, e dá para desfazer renomear, mover para o Lixo, copiar e mover.</p>",
       "alt": "Duas pastas lado a lado no painel duplo"
+    },
+    {
+      "title": "Arquivos compactados e quadrinhos abrem como pastas",
+      "text": "<p>{fmt:zip}, {fmt:rar} e {fmt:7z}, incluindo quadrinhos: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Também divididos em várias partes; ZIP e RAR também com senha. Nada é extraído para o disco, e os vídeos tocam direto do arquivo compactado.</p>",
+      "alt": "Arquivos compactados exibidos como pastas com pré-visualizações"
     },
     {
       "title": "Busque em todas as subpastas",
@@ -139,6 +134,11 @@
       "title": "Para fotógrafos: histograma e recorte",
       "text": "<p><kbd>H</kbd> mostra o histograma de uma foto, com os canais vermelho, verde e azul e o brilho. Realces estourados, branco puro sem nada a recuperar, ficam vermelhos na imagem, sombras empastadas ficam azuis, como no Lightroom. O painel diz quanto da imagem está cortado, medido no próprio arquivo: a melhoria automática e os controles não mudam isso. Num arquivo de 16 bits ou HDR, só o seu próprio máximo conta como cortado. Os vídeos também têm histograma: pausado, ele mostra o quadro na tela; tocando, acompanha a imagem.</p>",
       "alt": "Uma foto na visualização completa com o histograma"
+    },
+    {
+      "title": "Suas fotos no mapa e no globo",
+      "text": "<p>O atlas mostra as fotos e os vídeos de uma pasta e das subpastas no lugar onde foram feitos. Bem de longe, o mapa é um globo diante do céu estrelado, com dia e noite se você quiser e as cidades iluminadas no lado noturno; ao aproximar, ele se achata no mapa.</p><ul><li>A linha do tempo organiza a viagem por data: arraste sobre um trecho e o mapa mostra só essa parte</li><li>O globo se inclina para o horizonte, com o relevo exagerado se você quiser: fiordes e montanhas se destacam</li><li><kbd>T</kbd> reproduz a viagem: o mapa desliza de um lugar a outro, as fotos aparecem grandes, os vídeos tocam alguns segundos</li><li>O mapa fica dentro do app: nada vai para a internet, nenhuma localização sai do seu Mac</li></ul>",
+      "alt": "As fotos de uma viagem no globo, na visualização Atlas"
     },
     {
       "title": "O que o arquivo realmente é",

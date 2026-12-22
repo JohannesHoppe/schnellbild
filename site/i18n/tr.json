@@ -97,8 +97,9 @@
       "alt": "Oynatma listesi açık slayt gösterisi"
     },
     {
-      "title": "Kamera RAW, HEIC ve JPEG XL",
-      "text": "<p>Schnellbild; Canon, Nikon, Sony, Fujifilm ve Leica’dan Phase One’a ve eski Kodak kameralara kadar {raw} kamera biçiminin RAW dosyalarını gösterir. macOS’un kendisinin işlemediklerini Schnellbild LibRaw ile işler. Ayrıca iPhone’dan {fmt:heif}, {fmt:jxl} ve {fmt:avif} (<a href=\"{formats}\">tüm biçimler</a>).</p>"
+      "title": "Videolar, macOS’in oynatamadığı MKV ve AVI de",
+      "text": "<p>Hepsi oynar, HDR dahil: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} ve daha fazlası (<a href=\"{formats}#video\">tüm video formatları</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> videonun onda biri kadar, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> yüzde biri kadar atlar</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ses düzeyini ayarlar, tüm videolar için</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> ile sonraki videoya, <kbd>⌘</kbd> + <kbd>◀</kbd> ile geri: ilk video kaldığı yerden devam eder</li><li>Videodaki altyazılar (<kbd>V</kbd>) baştan görünür; ortada açıldığında o an akan satır hemen belirir, ASS altyazıları da konumunu, renklerini ve yazı tiplerini korur</li><li>Ses parçaları, hız (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) ve her video için tek bir kontrol çubuğu; onu nereye sürüklersen orada kalır</li><li>Finder ve Göz At, .mkv, .webm, .wmv, .flv ve .vob için de küçük resim alır</li></ul>",
+      "alt": "Schnellbild’de oynayan bir video"
     },
     {
       "title": "Büyük görüntüleyin, tuşlarla gezinin",
@@ -106,24 +107,18 @@
       "alt": "Büyük görünümde bir fotoğraf"
     },
     {
-      "title": "Fotoğraflarınız haritada ve küre üzerinde",
-      "text": "<p>Atlas, bir klasörün ve alt klasörlerinin fotoğraflarını ve videolarını çekildikleri yerde gösterir. Çok uzaktan bakınca harita, yıldızlı gökyüzünün önünde bir küredir; isterseniz gece ve gündüzüyle, gece tarafında şehirlerin ışıklarıyla. Yaklaştıkça düz haritaya dönüşür.</p><ul><li>Zaman çizelgesi geziyi zamana göre dizer: bir bölümün üzerinden sürükleyin, harita yalnızca o kısmı göstersin</li><li>Küre ufka doğru eğilir, istersen kabartma abartılı gösterilir: fiyortlar ve dağlar öne çıkar</li><li><kbd>T</kbd> geziyi oynatır: harita yerden yere kayar, fotoğraflar büyük görünür, videolar birkaç saniye oynar</li><li>Harita uygulamanın içindedir: hiçbir şey internete çıkmaz, hiçbir konum Mac’inizden ayrılmaz</li></ul>",
-      "alt": "Bir gezinin fotoğrafları küre üzerinde, Atlas görünümünde"
-    },
-    {
-      "title": "Videolar, macOS’in oynatamadığı MKV ve AVI de",
-      "text": "<p>Hepsi oynar, HDR dahil: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} ve daha fazlası (<a href=\"{formats}#video\">tüm video formatları</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> videonun onda biri kadar, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> yüzde biri kadar atlar</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ses düzeyini ayarlar, tüm videolar için</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> ile sonraki videoya, <kbd>⌘</kbd> + <kbd>◀</kbd> ile geri: ilk video kaldığı yerden devam eder</li><li>Videodaki altyazılar (<kbd>V</kbd>) baştan görünür; ortada açıldığında o an akan satır hemen belirir, ASS altyazıları da konumunu, renklerini ve yazı tiplerini korur</li><li>Ses parçaları, hız (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) ve her video için tek bir kontrol çubuğu; onu nereye sürüklersen orada kalır</li><li>Finder ve Göz At, .mkv, .webm, .wmv, .flv ve .vob için de küçük resim alır</li></ul>",
-      "alt": "Schnellbild’de oynayan bir video"
-    },
-    {
-      "title": "Arşivler ve çizgi romanlar klasör gibi açılır",
-      "text": "<p>{fmt:zip}, {fmt:rar} ve {fmt:7z}, çizgi romanlar da dahil: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Çok parçalı olanlar da; ZIP ve RAR parolalı olsa bile. Diske hiçbir şey açılmaz, videolar doğrudan arşivden oynar.</p>",
-      "alt": "Önizlemeli klasörler olarak gösterilen arşivler"
+      "title": "Kamera RAW, HEIC ve JPEG XL",
+      "text": "<p>Schnellbild; Canon, Nikon, Sony, Fujifilm ve Leica’dan Phase One’a ve eski Kodak kameralara kadar {raw} kamera biçiminin RAW dosyalarını gösterir. macOS’un kendisinin işlemediklerini Schnellbild LibRaw ile işler. Ayrıca iPhone’dan {fmt:heif}, {fmt:jxl} ve {fmt:avif} (<a href=\"{formats}\">tüm biçimler</a>).</p>"
     },
     {
       "title": "Tatil fotoğraflarınızı Norton Commander’daki gibi ayıklayın",
       "text": "<p><kbd>D</kbd> iki klasörü yan yana gösterir. Resimleri işaretleyin, ardından <kbd>F5</kbd> kopyalar, <kbd>F6</kbd> diğer tarafa taşır; ya da onları oraya sürükleyin.</p><p>Yeniden adlandırma, yeni klasör, Çöp Sepeti, yer işaretleri; yeniden adlandırma, Çöp Sepeti’ne taşıma, kopyalama ve taşıma için de geri alma.</p>",
       "alt": "Çift bölmede yan yana iki klasör"
+    },
+    {
+      "title": "Arşivler ve çizgi romanlar klasör gibi açılır",
+      "text": "<p>{fmt:zip}, {fmt:rar} ve {fmt:7z}, çizgi romanlar da dahil: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Çok parçalı olanlar da; ZIP ve RAR parolalı olsa bile. Diske hiçbir şey açılmaz, videolar doğrudan arşivden oynar.</p>",
+      "alt": "Önizlemeli klasörler olarak gösterilen arşivler"
     },
     {
       "title": "Tüm alt klasörlerde arayın",
@@ -139,6 +134,11 @@
       "title": "Fotoğrafçılar için: histogram ve kırpılma",
       "text": "<p><kbd>H</kbd> bir fotoğrafın histogramını kırmızı, yeşil ve mavi kanallarla ve parlaklıkla gösterir. Patlamış parlak alanlar, kurtarılacak hiçbir şey kalmamış saf beyaz, görüntüde kırmızı olur, kapanmış gölgeler mavi, Lightroom’daki gibi. Panel, görüntünün ne kadarının kırpıldığını dosyanın kendisi üzerinden ölçerek gösterir: otomatik iyileştirme ve kaydırıcılar bunu değiştirmez. 16 bit veya HDR bir dosyada yalnızca kendi en yüksek değeri kırpılmış sayılır. Videoların da histogramı var: duraklatıldığında ekrandaki kareyi gösterir, oynatılırken görüntüyü izler.</p>",
       "alt": "Büyük görünümde histogramıyla bir fotoğraf"
+    },
+    {
+      "title": "Fotoğraflarınız haritada ve küre üzerinde",
+      "text": "<p>Atlas, bir klasörün ve alt klasörlerinin fotoğraflarını ve videolarını çekildikleri yerde gösterir. Çok uzaktan bakınca harita, yıldızlı gökyüzünün önünde bir küredir; isterseniz gece ve gündüzüyle, gece tarafında şehirlerin ışıklarıyla. Yaklaştıkça düz haritaya dönüşür.</p><ul><li>Zaman çizelgesi geziyi zamana göre dizer: bir bölümün üzerinden sürükleyin, harita yalnızca o kısmı göstersin</li><li>Küre ufka doğru eğilir, istersen kabartma abartılı gösterilir: fiyortlar ve dağlar öne çıkar</li><li><kbd>T</kbd> geziyi oynatır: harita yerden yere kayar, fotoğraflar büyük görünür, videolar birkaç saniye oynar</li><li>Harita uygulamanın içindedir: hiçbir şey internete çıkmaz, hiçbir konum Mac’inizden ayrılmaz</li></ul>",
+      "alt": "Bir gezinin fotoğrafları küre üzerinde, Atlas görünümünde"
     },
     {
       "title": "Dosya aslında ne",

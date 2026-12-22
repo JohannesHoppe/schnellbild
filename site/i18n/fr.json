@@ -97,8 +97,9 @@
       "alt": "Le diaporama avec sa liste de lecture ouverte"
     },
     {
-      "title": "RAW des appareils photo, HEIC et JPEG XL",
-      "text": "<p>Schnellbild affiche les fichiers RAW de {raw} formats d’appareils photo, de Canon, Nikon, Sony, Fujifilm et Leica jusqu’à Phase One et aux anciens appareils Kodak. Ce que macOS ne développe pas lui-même, Schnellbild le développe avec LibRaw. S’y ajoutent {fmt:heif} de l’iPhone, {fmt:jxl} et {fmt:avif} (<a href=\"{formats}\">tous les formats</a>).</p>"
+      "title": "Les vidéos aussi, même les MKV et AVI que macOS ne lit pas",
+      "text": "<p>Toutes se lisent, HDR compris : {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} et plus (<a href=\"{formats}#video\">tous les formats vidéo</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> avancent ou reculent d’un dixième de la vidéo, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> d’un centième</li><li><kbd>▲</kbd> / <kbd>▼</kbd> règlent le volume, pour toutes les vidéos</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> vers la vidéo suivante et <kbd>⌘</kbd> + <kbd>◀</kbd> retour : la première reprend là où elle s’était arrêtée</li><li>Les sous-titres de la vidéo (<kbd>V</kbd>) s’affichent dès le début ; activés en cours de lecture, la ligne en cours apparaît aussitôt, et les sous-titres ASS gardent leur position, leurs couleurs et leurs polices</li><li>Pistes audio, vitesse (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) et une même barre de commandes pour chaque vidéo, qui reste là où vous la faites glisser</li><li>Le Finder et Coup d’œil obtiennent aussi des vignettes pour .mkv, .webm, .wmv, .flv et .vob</li></ul>",
+      "alt": "Une vidéo en lecture dans Schnellbild"
     },
     {
       "title": "En grand, au clavier",
@@ -106,24 +107,18 @@
       "alt": "Une photo en affichage complet"
     },
     {
-      "title": "Vos photos sur la carte et le globe",
-      "text": "<p>L’atlas place les photos et vidéos d’un dossier et de ses sous-dossiers là où elles ont été prises. De très loin, la carte est un globe devant le ciel étoilé, avec le jour et la nuit si vous le voulez et les villes éclairées sur sa face nocturne ; en zoomant, il s’aplatit en carte.</p><ul><li>La frise chronologique range le voyage dans le temps : faites glisser sur une période, la carte ne montre plus que celle-ci</li><li>Le globe s'incline vers l'horizon, le relief accentué si vous le souhaitez : fjords et montagnes ressortent</li><li><kbd>T</kbd> lance le voyage : la carte glisse d’un lieu à l’autre, les photos s’affichent en grand, les vidéos jouent quelques secondes</li><li>La carte est dans l’app : rien ne passe par Internet, aucun lieu ne quitte votre Mac</li></ul>",
-      "alt": "Les photos d’un voyage sur le globe, dans la vue Atlas"
-    },
-    {
-      "title": "Les vidéos aussi, même les MKV et AVI que macOS ne lit pas",
-      "text": "<p>Toutes se lisent, HDR compris : {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} et plus (<a href=\"{formats}#video\">tous les formats vidéo</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> avancent ou reculent d’un dixième de la vidéo, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> d’un centième</li><li><kbd>▲</kbd> / <kbd>▼</kbd> règlent le volume, pour toutes les vidéos</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> vers la vidéo suivante et <kbd>⌘</kbd> + <kbd>◀</kbd> retour : la première reprend là où elle s’était arrêtée</li><li>Les sous-titres de la vidéo (<kbd>V</kbd>) s’affichent dès le début ; activés en cours de lecture, la ligne en cours apparaît aussitôt, et les sous-titres ASS gardent leur position, leurs couleurs et leurs polices</li><li>Pistes audio, vitesse (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) et une même barre de commandes pour chaque vidéo, qui reste là où vous la faites glisser</li><li>Le Finder et Coup d’œil obtiennent aussi des vignettes pour .mkv, .webm, .wmv, .flv et .vob</li></ul>",
-      "alt": "Une vidéo en lecture dans Schnellbild"
-    },
-    {
-      "title": "Archives et BD s’ouvrent comme des dossiers",
-      "text": "<p>{fmt:zip}, {fmt:rar} et {fmt:7z}, bandes dessinées comprises : {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Même en plusieurs parties ; ZIP et RAR aussi protégés par mot de passe. Rien n’est décompressé sur le disque, et les vidéos se lisent directement depuis l’archive.</p>",
-      "alt": "Des archives affichées comme des dossiers, avec aperçus"
+      "title": "RAW des appareils photo, HEIC et JPEG XL",
+      "text": "<p>Schnellbild affiche les fichiers RAW de {raw} formats d’appareils photo, de Canon, Nikon, Sony, Fujifilm et Leica jusqu’à Phase One et aux anciens appareils Kodak. Ce que macOS ne développe pas lui-même, Schnellbild le développe avec LibRaw. S’y ajoutent {fmt:heif} de l’iPhone, {fmt:jxl} et {fmt:avif} (<a href=\"{formats}\">tous les formats</a>).</p>"
     },
     {
       "title": "Triez vos photos de vacances comme dans Norton Commander",
       "text": "<p><kbd>D</kbd> affiche deux dossiers côte à côte. Marquez des images, puis <kbd>F5</kbd> les copie et <kbd>F6</kbd> les déplace de l’autre côté. Ou faites-les glisser.</p><p>Renommer, nouveau dossier, corbeille, signets, et on peut annuler un renommage, une mise à la corbeille, une copie ou un déplacement.</p>",
       "alt": "Deux dossiers côte à côte dans le double panneau"
+    },
+    {
+      "title": "Archives et BD s’ouvrent comme des dossiers",
+      "text": "<p>{fmt:zip}, {fmt:rar} et {fmt:7z}, bandes dessinées comprises : {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Même en plusieurs parties ; ZIP et RAR aussi protégés par mot de passe. Rien n’est décompressé sur le disque, et les vidéos se lisent directement depuis l’archive.</p>",
+      "alt": "Des archives affichées comme des dossiers, avec aperçus"
     },
     {
       "title": "Cherchez dans tous les sous-dossiers",
@@ -139,6 +134,11 @@
       "title": "Pour les photographes : histogramme et écrêtage",
       "text": "<p><kbd>H</kbd> affiche l’histogramme d’une photo, avec les canaux rouge, vert et bleu et la luminosité. Les hautes lumières brûlées, d’un blanc pur sans plus aucun détail, passent en rouge sur l’image, les ombres bouchées en bleu, comme dans Lightroom. Le panneau indique la part de l’image écrêtée, mesurée sur le fichier lui-même : l’amélioration auto et les curseurs n’y changent rien. Dans un fichier 16 bits ou HDR, seul son propre maximum compte comme écrêté. Les vidéos ont aussi un histogramme : en pause, il montre l’image à l’écran, en lecture, il suit l’image.</p>",
       "alt": "Une photo en affichage complet avec son histogramme"
+    },
+    {
+      "title": "Vos photos sur la carte et le globe",
+      "text": "<p>L’atlas place les photos et vidéos d’un dossier et de ses sous-dossiers là où elles ont été prises. De très loin, la carte est un globe devant le ciel étoilé, avec le jour et la nuit si vous le voulez et les villes éclairées sur sa face nocturne ; en zoomant, il s’aplatit en carte.</p><ul><li>La frise chronologique range le voyage dans le temps : faites glisser sur une période, la carte ne montre plus que celle-ci</li><li>Le globe s'incline vers l'horizon, le relief accentué si vous le souhaitez : fjords et montagnes ressortent</li><li><kbd>T</kbd> lance le voyage : la carte glisse d’un lieu à l’autre, les photos s’affichent en grand, les vidéos jouent quelques secondes</li><li>La carte est dans l’app : rien ne passe par Internet, aucun lieu ne quitte votre Mac</li></ul>",
+      "alt": "Les photos d’un voyage sur le globe, dans la vue Atlas"
     },
     {
       "title": "Ce qu’est vraiment le fichier",

@@ -83,8 +83,8 @@ VIEW_SHOTS = ["grid", "list", "atlas", "atlas-globe-near"]
 # The website's feature pictures, in the order of the features (site/i18n); "raw" is
 # drawn by the page (build_site.py raw_formats), a feature whose picture has no
 # master in docs/screenshots yet is shown as text alone
-FEATURE_SHOTS = ["playlist", "raw", "full", "atlas-globe", "video", "archives", "dualpane", "search", "adjust", "histogram",
-                 "inspector", "help", "settings-theme"]
+FEATURE_SHOTS = ["playlist", "video", "full", "raw", "dualpane", "archives", "search", "adjust", "histogram",
+                 "atlas-globe", "inspector", "help", "settings-theme"]
 OG_SIZE = (1200, 630)
 OG_LIMIT = 300_000
 PORT = 8917

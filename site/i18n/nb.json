@@ -97,8 +97,9 @@
       "alt": "Lysbildefremvisningen med spillelisten åpen"
     },
     {
-      "title": "Kamera-RAW, HEIC og JPEG XL",
-      "text": "<p>Schnellbild viser RAW-filer i {raw} kameraformater, fra Canon, Nikon, Sony, Fujifilm og Leica til Phase One og gamle Kodak-kameraer. Det macOS ikke fremkaller selv, fremkaller Schnellbild med LibRaw. I tillegg {fmt:heif} fra iPhone, {fmt:jxl} og {fmt:avif} (<a href=\"{formats}\">alle formater</a>).</p>"
+      "title": "Videoer, også MKV og andre som macOS ikke kan spille av",
+      "text": "<p>Alle spilles av, også i HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} med flere (<a href=\"{formats}#video\">alle videoformater</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> hopper en tidel av videoen, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> en hundredel</li><li><kbd>▲</kbd> / <kbd>▼</kbd> stiller volumet, for alle videoer</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> til neste video og <kbd>⌘</kbd> + <kbd>◀</kbd> tilbake: den første fortsetter der den slapp</li><li>Undertekster i videoen (<kbd>V</kbd>) vises fra starten; slår du dem på midt i, står linjen som går, der med en gang, og ASS-undertekster beholder plassering, farger og skrifter</li><li>Lydspor, hastighet (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) og én kontrollinje for alle videoer, som blir der du drar den</li><li>Finder og Hurtigvisning får miniatyrer også for .mkv, .webm, .wmv, .flv og .vob</li></ul>",
+      "alt": "En video som spilles av i Schnellbild"
     },
     {
       "title": "Se bildet stort, bla med tastene",
@@ -106,24 +107,18 @@
       "alt": "Et bilde i full visning"
     },
     {
-      "title": "Bildene dine på kartet og globusen",
-      "text": "<p>Atlaset viser bilder og videoer fra en mappe og undermappene der de ble tatt. Langt ute er kartet en globus foran stjernehimmelen, om du vil med dag og natt og byenes lys på nattsiden; zoomer du inn, flates den ut til kartet.</p><ul><li>Tidslinjen ordner turen etter tid: dra over en del, så viser kartet bare den</li><li>Globusen vippes mot horisonten, med forsterket relieff om du vil, så fjorder og fjell trer fram</li><li><kbd>T</kbd> spiller av turen: kartet glir fra sted til sted, bildene vises stort, videoene spiller noen sekunder</li><li>Kartet ligger i appen: ingenting går på nett, ingen posisjon forlater Macen din</li></ul>",
-      "alt": "Bildene fra en tur på globusen, i atlasvisningen"
-    },
-    {
-      "title": "Videoer, også MKV og andre som macOS ikke kan spille av",
-      "text": "<p>Alle spilles av, også i HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} med flere (<a href=\"{formats}#video\">alle videoformater</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> hopper en tidel av videoen, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> en hundredel</li><li><kbd>▲</kbd> / <kbd>▼</kbd> stiller volumet, for alle videoer</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> til neste video og <kbd>⌘</kbd> + <kbd>◀</kbd> tilbake: den første fortsetter der den slapp</li><li>Undertekster i videoen (<kbd>V</kbd>) vises fra starten; slår du dem på midt i, står linjen som går, der med en gang, og ASS-undertekster beholder plassering, farger og skrifter</li><li>Lydspor, hastighet (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) og én kontrollinje for alle videoer, som blir der du drar den</li><li>Finder og Hurtigvisning får miniatyrer også for .mkv, .webm, .wmv, .flv og .vob</li></ul>",
-      "alt": "En video som spilles av i Schnellbild"
-    },
-    {
-      "title": "Arkiver åpnes som mapper",
-      "text": "<p>{fmt:zip}, {fmt:rar} og {fmt:7z}, også som tegneserier: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Også i flere deler; ZIP og RAR også med passord. Ingenting pakkes ut på disken, og videoer spilles av rett fra arkivet.</p>",
-      "alt": "Arkiver vist som mapper med forhåndsvisninger"
+      "title": "Kamera-RAW, HEIC og JPEG XL",
+      "text": "<p>Schnellbild viser RAW-filer i {raw} kameraformater, fra Canon, Nikon, Sony, Fujifilm og Leica til Phase One og gamle Kodak-kameraer. Det macOS ikke fremkaller selv, fremkaller Schnellbild med LibRaw. I tillegg {fmt:heif} fra iPhone, {fmt:jxl} og {fmt:avif} (<a href=\"{formats}\">alle formater</a>).</p>"
     },
     {
       "title": "Sorter feriebildene som i Norton Commander",
       "text": "<p><kbd>D</kbd> viser to mapper side om side. Marker bilder, så kopierer <kbd>F5</kbd> og flytter <kbd>F6</kbd> dem til den andre siden, eller dra dem dit.</p><p>Gi nytt navn, ny mappe, papirkurv og bokmerker. Du kan angre nytt navn, papirkurv, kopiering og flytting.</p>",
       "alt": "To mapper side om side i To paneler"
+    },
+    {
+      "title": "Arkiver åpnes som mapper",
+      "text": "<p>{fmt:zip}, {fmt:rar} og {fmt:7z}, også som tegneserier: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Også i flere deler; ZIP og RAR også med passord. Ingenting pakkes ut på disken, og videoer spilles av rett fra arkivet.</p>",
+      "alt": "Arkiver vist som mapper med forhåndsvisninger"
     },
     {
       "title": "Søk gjennom alle undermapper",
@@ -139,6 +134,11 @@
       "title": "For fotografer: histogram og klipping",
       "text": "<p><kbd>H</kbd> viser histogrammet for et bilde, med kanalene rød, grønn og blå og lysstyrken. Utbrente høylys, rent hvitt uten noe å hente tilbake, blir røde på bildet, tette skygger blå, som i Lightroom. Panelet viser hvor mye av bildet som er klippet, målt på selve filen: autoforbedring og glidebryterne endrer ikke det. I en 16-biters- eller HDR-fil teller bare dens egen maksimumsverdi som klippet. Videoer har også et histogram: på pause viser det bildet på skjermen, under avspilling følger det bildet.</p>",
       "alt": "Et bilde i full visning med histogrammet"
+    },
+    {
+      "title": "Bildene dine på kartet og globusen",
+      "text": "<p>Atlaset viser bilder og videoer fra en mappe og undermappene der de ble tatt. Langt ute er kartet en globus foran stjernehimmelen, om du vil med dag og natt og byenes lys på nattsiden; zoomer du inn, flates den ut til kartet.</p><ul><li>Tidslinjen ordner turen etter tid: dra over en del, så viser kartet bare den</li><li>Globusen vippes mot horisonten, med forsterket relieff om du vil, så fjorder og fjell trer fram</li><li><kbd>T</kbd> spiller av turen: kartet glir fra sted til sted, bildene vises stort, videoene spiller noen sekunder</li><li>Kartet ligger i appen: ingenting går på nett, ingen posisjon forlater Macen din</li></ul>",
+      "alt": "Bildene fra en tur på globusen, i atlasvisningen"
     },
     {
       "title": "Hva filen egentlig er",

@@ -97,8 +97,9 @@
       "alt": "Diaesitys, soittolista auki"
     },
     {
-      "title": "Kameran RAW, HEIC ja JPEG XL",
-      "text": "<p>Schnellbild näyttää {raw} kameramuodon RAW-tiedostot Canonista, Nikonista, Sonysta, Fujifilmistä ja Leicasta Phase Oneen ja vanhoihin Kodakin kameroihin. Minkä macOS jättää kehittämättä, sen Schnellbild kehittää LibRaw’lla. Lisäksi {fmt:heif} iPhonesta, {fmt:jxl} ja {fmt:avif} (<a href=\"{formats}\">kaikki muodot</a>).</p>"
+      "title": "Videot, myös MKV ja muut, joita macOS ei osaa toistaa",
+      "text": "<p>Kaikki toistuvat, myös HDR-muodossa: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} ja muita (<a href=\"{formats}#video\">kaikki videoformaatit</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> hyppäävät kymmenesosan videosta, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> sadasosan</li><li><kbd>▲</kbd> / <kbd>▼</kbd> säätävät äänenvoimakkuutta, kaikille videoille</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> seuraavaan videoon ja <kbd>⌘</kbd> + <kbd>◀</kbd> takaisin: ensimmäinen jatkuu siitä, mihin se jäi</li><li>Videon tekstitykset (<kbd>V</kbd>) näkyvät alusta asti; kesken päälle kytkettynä käynnissä oleva rivi näkyy heti, ja ASS-tekstitykset säilyttävät sijaintinsa, värinsä ja fonttinsa</li><li>Ääniraidat, nopeus (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) ja sama ohjauspalkki jokaiselle videolle, ja se pysyy siellä, minne sen vedät</li><li>Finder ja Pikakatselu saavat miniatyyrit myös tiedostoille .mkv, .webm, .wmv, .flv ja .vob</li></ul>",
+      "alt": "Video toistumassa Schnellbildissä"
     },
     {
       "title": "Katso isona, selaa näppäimillä",
@@ -106,24 +107,18 @@
       "alt": "Kuva koko näkymässä"
     },
     {
-      "title": "Kuvasi kartalla ja maapallolla",
-      "text": "<p>Kartasto näyttää kansion ja sen alikansioiden kuvat ja videot siellä, missä ne on otettu. Kaukaa katsottuna kartta on maapallo tähtitaivasta vasten, halutessasi päivän ja yön kanssa, kaupunkien valot yöpuolella; lähemmäs zoomatessa se litistyy kartaksi.</p><ul><li>Aikajana järjestää matkan ajan mukaan: vedä jakson yli, niin kartta näyttää vain sen osan</li><li>Karttapallo kallistuu kohti horisonttia, halutessasi korostetulla korkokuvalla, niin vuonot ja vuoret erottuvat</li><li><kbd>T</kbd> toistaa matkan: kartta liukuu paikasta toiseen, kuvat näkyvät suurina, videot pyörivät muutaman sekunnin</li><li>Kartta on sovelluksessa: mitään ei haeta verkosta, eikä mikään sijainti lähde Macistasi</li></ul>",
-      "alt": "Matkan kuvat maapallolla atlasnäkymässä"
-    },
-    {
-      "title": "Videot, myös MKV ja muut, joita macOS ei osaa toistaa",
-      "text": "<p>Kaikki toistuvat, myös HDR-muodossa: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} ja muita (<a href=\"{formats}#video\">kaikki videoformaatit</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> hyppäävät kymmenesosan videosta, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> sadasosan</li><li><kbd>▲</kbd> / <kbd>▼</kbd> säätävät äänenvoimakkuutta, kaikille videoille</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> seuraavaan videoon ja <kbd>⌘</kbd> + <kbd>◀</kbd> takaisin: ensimmäinen jatkuu siitä, mihin se jäi</li><li>Videon tekstitykset (<kbd>V</kbd>) näkyvät alusta asti; kesken päälle kytkettynä käynnissä oleva rivi näkyy heti, ja ASS-tekstitykset säilyttävät sijaintinsa, värinsä ja fonttinsa</li><li>Ääniraidat, nopeus (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) ja sama ohjauspalkki jokaiselle videolle, ja se pysyy siellä, minne sen vedät</li><li>Finder ja Pikakatselu saavat miniatyyrit myös tiedostoille .mkv, .webm, .wmv, .flv ja .vob</li></ul>",
-      "alt": "Video toistumassa Schnellbildissä"
-    },
-    {
-      "title": "Arkistot aukeavat kuin kansiot",
-      "text": "<p>{fmt:zip}, {fmt:rar} ja {fmt:7z}, myös sarjakuvina: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Myös useaan osaan jaetut; ZIP ja RAR myös salasanalla suojattuina. Mitään ei pureta levylle, ja videot toistuvat suoraan arkistosta.</p>",
-      "alt": "Arkistot kansioina esikatseluineen"
+      "title": "Kameran RAW, HEIC ja JPEG XL",
+      "text": "<p>Schnellbild näyttää {raw} kameramuodon RAW-tiedostot Canonista, Nikonista, Sonysta, Fujifilmistä ja Leicasta Phase Oneen ja vanhoihin Kodakin kameroihin. Minkä macOS jättää kehittämättä, sen Schnellbild kehittää LibRaw’lla. Lisäksi {fmt:heif} iPhonesta, {fmt:jxl} ja {fmt:avif} (<a href=\"{formats}\">kaikki muodot</a>).</p>"
     },
     {
       "title": "Lajittele lomakuvat kuin Norton Commanderissa",
       "text": "<p><kbd>D</kbd> näyttää kaksi kansiota rinnakkain. Merkitse kuvat, sitten <kbd>F5</kbd> kopioi ja <kbd>F6</kbd> siirtää ne toiselle puolelle, tai vedä ne sinne.</p><p>Uudelleennimeäminen, uusi kansio, roskakori ja kirjanmerkit. Uudelleennimeämisen, roskakoriin siirron, kopioinnin ja siirron voi myös kumota.</p>",
       "alt": "Kaksi kansiota rinnakkain kahden paneelin näkymässä"
+    },
+    {
+      "title": "Arkistot aukeavat kuin kansiot",
+      "text": "<p>{fmt:zip}, {fmt:rar} ja {fmt:7z}, myös sarjakuvina: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Myös useaan osaan jaetut; ZIP ja RAR myös salasanalla suojattuina. Mitään ei pureta levylle, ja videot toistuvat suoraan arkistosta.</p>",
+      "alt": "Arkistot kansioina esikatseluineen"
     },
     {
       "title": "Hae kaikista alikansioista",
@@ -139,6 +134,11 @@
       "title": "Valokuvaajille: histogrammi ja leikkautuminen",
       "text": "<p><kbd>H</kbd> näyttää kuvan histogrammin: punaisen, vihreän ja sinisen kanavan sekä kirkkauden. Puhki palaneet kohokohdat, puhdasta valkoista ilman mitään pelastettavaa, näkyvät kuvassa punaisina, tukkeutuneet varjot sinisinä, kuten Lightroomissa. Paneeli kertoo, kuinka suuri osa kuvasta on leikkautunut, mitattuna itse tiedostosta: automaattinen parannus ja liukusäätimet eivät muuta sitä. 16-bittisessä tai HDR-tiedostossa vain sen oma enimmäisarvo lasketaan leikkautuneeksi. Myös videoilla on histogrammi: pysäytettynä se näyttää ruudulla olevan kuvan, toistettaessa se seuraa kuvaa.</p>",
       "alt": "Kuva koko näkymässä histogrammin kanssa"
+    },
+    {
+      "title": "Kuvasi kartalla ja maapallolla",
+      "text": "<p>Kartasto näyttää kansion ja sen alikansioiden kuvat ja videot siellä, missä ne on otettu. Kaukaa katsottuna kartta on maapallo tähtitaivasta vasten, halutessasi päivän ja yön kanssa, kaupunkien valot yöpuolella; lähemmäs zoomatessa se litistyy kartaksi.</p><ul><li>Aikajana järjestää matkan ajan mukaan: vedä jakson yli, niin kartta näyttää vain sen osan</li><li>Karttapallo kallistuu kohti horisonttia, halutessasi korostetulla korkokuvalla, niin vuonot ja vuoret erottuvat</li><li><kbd>T</kbd> toistaa matkan: kartta liukuu paikasta toiseen, kuvat näkyvät suurina, videot pyörivät muutaman sekunnin</li><li>Kartta on sovelluksessa: mitään ei haeta verkosta, eikä mikään sijainti lähde Macistasi</li></ul>",
+      "alt": "Matkan kuvat maapallolla atlasnäkymässä"
     },
     {
       "title": "Mikä tiedosto oikeasti on",

@@ -9,15 +9,7 @@
   "privacyPolicyUrl": "https://schnellbild.haushoppe-its.de/privacy/",
   "accessibilityUrl": "https://schnellbild.haushoppe-its.de/accessibility/",
   "screenshots": {
-    "shots": [
-      "archive-inside",
-      "atlas",
-      "dualpane",
-      "full",
-      "grid",
-      "inspector",
-      "video"
-    ],
+    "shots": ["grid+video", "full", "video", "dualpane", "archive-inside", "inspector", "atlas"],
     "languages": {
       "cs": "cs",
       "da": "da",
@@ -46,10 +38,6 @@
       "zh-Hans": "zh-Hans",
       "zh-Hant": "zh-Hant"
     }
-  },
-  "preview": {
-    "file": "AppStore/preview/app-preview.mp4",
-    "frame": "00:00:13:00"
   },
   "contentRights": "USES_THIRD_PARTY_CONTENT",
   "eula": "AppStore/EULA.md",

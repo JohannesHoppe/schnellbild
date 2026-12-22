@@ -485,7 +485,8 @@ let versionLocalizations = items(try await api("GET", "/v1/appStoreVersions/\(ve
 // light originals build/screenshots/<lang>/<motif>-light[-<lang>].png
 // (Scripts/fetch_screenshots.sh); the PNGs App Store Connect takes are made from
 // them here (Scripts/make_store_screenshots.swift), once per language, in a
-// temporary folder.
+// temporary folder. They show in app.json's order, the first one first; "a+b" is
+// one picture of two windows.
 let screenshotPlan = app["screenshots"] as? [String: Any] ?? [:]
 let storeShots = screenshotPlan["shots"] as? [String] ?? []
 let shotLanguages = screenshotPlan["languages"] as? [String: String] ?? [:]
@@ -502,11 +503,11 @@ func storeScreenshots(_ language: String) throws -> URL {
     if let folder = madeStoreShots[language] { return folder }
     let folder = storeShotsFolder.appendingPathComponent(language)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let originals = storeShots.map { root.appendingPathComponent("build/screenshots/\(language)/\($0)-light\(language == "en" ? "" : "-\(language)").png").path }
-    for original in originals where !FileManager.default.fileExists(atPath: original) { fail("\(original) is missing (Scripts/fetch_screenshots.sh)") }
+    let originals = storeShots.map { $0.split(separator: "+").map { root.appendingPathComponent("build/screenshots/\(language)/\($0)-light\(language == "en" ? "" : "-\(language)").png").path } }
+    for original in originals.joined() where !FileManager.default.fileExists(atPath: original) { fail("\(original) is missing (Scripts/fetch_screenshots.sh)") }
     let make = Process()
     make.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    make.arguments = ["swift", root.appendingPathComponent("Scripts/make_store_screenshots.swift").path, folder.path] + originals
+    make.arguments = ["swift", root.appendingPathComponent("Scripts/make_store_screenshots.swift").path, folder.path] + originals.map { $0.joined(separator: "+") }
     make.standardOutput = FileHandle.nullDevice
     try make.run()
     make.waitUntilExit()
@@ -530,6 +531,8 @@ for locale in locales {
     }
     if let preview = previewFile {
         try await appPreview(for: id(localization), file: preview, locale: locale)
+    } else {
+        try await removeAppPreviews(of: id(localization), locale: locale)
     }
 }
 
@@ -603,6 +606,17 @@ func upload(_ type: String, file: URL, data: Data, checksum: String, attributes 
 /// The processing state of an uploaded screenshot or preview (assetDeliveryState.state).
 func deliveryState(_ asset: JSON) -> String { (attributes(asset)["assetDeliveryState"] as? JSON)?["state"] as? String ?? "" }
 func failedProcessing(_ asset: JSON) -> Bool { deliveryState(asset) == "FAILED" }
+
+/// Without a "preview" in app.json the Store shows none (a video would stand before
+/// the first screenshot): a new version takes over the last one's.
+func removeAppPreviews(of localizationID: String, locale: String) async throws {
+    for set in items(try await api("GET", "/v1/appStoreVersionLocalizations/\(localizationID)/appPreviewSets")) {
+        for preview in items(try await api("GET", "/v1/appPreviewSets/\(id(set))/appPreviews")) {
+            try await api("DELETE", "/v1/appPreviews/\(id(preview))", missingOK: true)
+            say("  \(locale): app preview removed")
+        }
+    }
+}
 
 /// Makes the Mac app preview of a localization the video given, only if it differs
 /// (by checksum) or its poster frame changed.

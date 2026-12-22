@@ -97,8 +97,9 @@
       "alt": "La presentazione con la playlist aperta"
     },
     {
-      "title": "RAW della fotocamera, HEIC e JPEG XL",
-      "text": "<p>Schnellbild mostra i file RAW di {raw} formati di fotocamere, da Canon, Nikon, Sony, Fujifilm e Leica fino a Phase One e alle vecchie fotocamere Kodak. Ciò che macOS non sviluppa da sé, Schnellbild lo sviluppa con LibRaw. In più {fmt:heif} dell’iPhone, {fmt:jxl} e {fmt:avif} (<a href=\"{formats}\">tutti i formati</a>).</p>"
+      "title": "Video, anche MKV e AVI che macOS non riproduce",
+      "text": "<p>Si riproducono tutti, anche in HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} e altri (<a href=\"{formats}#video\">tutti i formati video</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> saltano di un decimo del video, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> di un centesimo</li><li><kbd>▲</kbd> / <kbd>▼</kbd> regolano il volume, per tutti i video</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> al video successivo e <kbd>⌘</kbd> + <kbd>◀</kbd> indietro: il primo riprende da dove era rimasto</li><li>I sottotitoli del video (<kbd>V</kbd>) compaiono fin dall’inizio; attivati a metà, la riga in corso appare subito, e i sottotitoli ASS mantengono posizione, colori e caratteri</li><li>Tracce audio, velocità (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) e una sola barra dei controlli per ogni video, che resta dove la trascini</li><li>Anche il Finder e la Visualizzazione rapida ottengono le miniature di .mkv, .webm, .wmv, .flv e .vob</li></ul>",
+      "alt": "Un video in riproduzione in Schnellbild"
     },
     {
       "title": "Guarda in grande, sfoglia con i tasti",
@@ -106,24 +107,18 @@
       "alt": "Una foto nella vista completa"
     },
     {
-      "title": "Le tue foto sulla mappa e sul globo",
-      "text": "<p>L’atlante mostra le foto e i video di una cartella e delle sue sottocartelle nel luogo in cui sono stati scattati. Da molto lontano la mappa è un globo davanti al cielo stellato, se vuoi con il giorno e la notte e le città illuminate sul lato notturno; avvicinandoti diventa la mappa piana.</p><ul><li>La linea del tempo ordina il viaggio per data: trascina su un tratto e la mappa mostra solo quella parte</li><li>Il globo si inclina verso l'orizzonte, con il rilievo accentuato se vuoi: fiordi e montagne risaltano</li><li><kbd>T</kbd> riproduce il viaggio: la mappa scorre da un luogo all’altro, le foto appaiono grandi, i video girano per qualche secondo</li><li>La mappa è dentro l’app: nulla va online, nessun luogo lascia il tuo Mac</li></ul>",
-      "alt": "Le foto di un viaggio sul globo, nella vista Atlante"
-    },
-    {
-      "title": "Video, anche MKV e AVI che macOS non riproduce",
-      "text": "<p>Si riproducono tutti, anche in HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} e altri (<a href=\"{formats}#video\">tutti i formati video</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> saltano di un decimo del video, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> di un centesimo</li><li><kbd>▲</kbd> / <kbd>▼</kbd> regolano il volume, per tutti i video</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> al video successivo e <kbd>⌘</kbd> + <kbd>◀</kbd> indietro: il primo riprende da dove era rimasto</li><li>I sottotitoli del video (<kbd>V</kbd>) compaiono fin dall’inizio; attivati a metà, la riga in corso appare subito, e i sottotitoli ASS mantengono posizione, colori e caratteri</li><li>Tracce audio, velocità (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) e una sola barra dei controlli per ogni video, che resta dove la trascini</li><li>Anche il Finder e la Visualizzazione rapida ottengono le miniature di .mkv, .webm, .wmv, .flv e .vob</li></ul>",
-      "alt": "Un video in riproduzione in Schnellbild"
-    },
-    {
-      "title": "Archivi e fumetti si aprono come cartelle",
-      "text": "<p>{fmt:zip}, {fmt:rar} e {fmt:7z}, anche come fumetti: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Anche divisi in più parti; ZIP e RAR anche protetti da password. Nulla viene estratto sul disco, e i video si riproducono direttamente dall’archivio.</p>",
-      "alt": "Archivi mostrati come cartelle con anteprime"
+      "title": "RAW della fotocamera, HEIC e JPEG XL",
+      "text": "<p>Schnellbild mostra i file RAW di {raw} formati di fotocamere, da Canon, Nikon, Sony, Fujifilm e Leica fino a Phase One e alle vecchie fotocamere Kodak. Ciò che macOS non sviluppa da sé, Schnellbild lo sviluppa con LibRaw. In più {fmt:heif} dell’iPhone, {fmt:jxl} e {fmt:avif} (<a href=\"{formats}\">tutti i formati</a>).</p>"
     },
     {
       "title": "Riordina le foto delle vacanze come in Norton Commander",
       "text": "<p><kbd>D</kbd> mostra due cartelle affiancate. Contrassegna le immagini, poi <kbd>F5</kbd> le copia e <kbd>F6</kbd> le sposta dall’altra parte. Oppure trascinale.</p><p>Rinomina, nuova cartella, Cestino, segnalibri, e puoi annullare rinomina, spostamento nel Cestino, copia e spostamento.</p>",
       "alt": "Due cartelle affiancate nel doppio pannello"
+    },
+    {
+      "title": "Archivi e fumetti si aprono come cartelle",
+      "text": "<p>{fmt:zip}, {fmt:rar} e {fmt:7z}, anche come fumetti: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Anche divisi in più parti; ZIP e RAR anche protetti da password. Nulla viene estratto sul disco, e i video si riproducono direttamente dall’archivio.</p>",
+      "alt": "Archivi mostrati come cartelle con anteprime"
     },
     {
       "title": "Cerca in tutte le sottocartelle",
@@ -139,6 +134,11 @@
       "title": "Per i fotografi: istogramma e clipping",
       "text": "<p><kbd>H</kbd> mostra l’istogramma di una foto, con i canali rosso, verde e blu e la luminosità. Le luci bruciate, bianco puro senza più nulla da recuperare, diventano rosse sull’immagine, le ombre chiuse blu, come in Lightroom. Il pannello indica quanta parte dell’immagine è tagliata, misurata sul file stesso: il miglioramento automatico e i cursori non la cambiano. In un file a 16 bit o HDR conta come tagliato solo il suo massimo. Anche i video hanno l’istogramma: in pausa mostra il fotogramma sullo schermo, in riproduzione segue l’immagine.</p>",
       "alt": "Una foto nella vista completa con il suo istogramma"
+    },
+    {
+      "title": "Le tue foto sulla mappa e sul globo",
+      "text": "<p>L’atlante mostra le foto e i video di una cartella e delle sue sottocartelle nel luogo in cui sono stati scattati. Da molto lontano la mappa è un globo davanti al cielo stellato, se vuoi con il giorno e la notte e le città illuminate sul lato notturno; avvicinandoti diventa la mappa piana.</p><ul><li>La linea del tempo ordina il viaggio per data: trascina su un tratto e la mappa mostra solo quella parte</li><li>Il globo si inclina verso l'orizzonte, con il rilievo accentuato se vuoi: fiordi e montagne risaltano</li><li><kbd>T</kbd> riproduce il viaggio: la mappa scorre da un luogo all’altro, le foto appaiono grandi, i video girano per qualche secondo</li><li>La mappa è dentro l’app: nulla va online, nessun luogo lascia il tuo Mac</li></ul>",
+      "alt": "Le foto di un viaggio sul globo, nella vista Atlante"
     },
     {
       "title": "Cos’è davvero il file",

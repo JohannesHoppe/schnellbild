@@ -97,8 +97,9 @@
       "alt": "Die Diashow mit offener Playlist"
     },
     {
-      "title": "Kamera-RAW, HEIC und JPEG XL",
-      "text": "<p>Schnellbild zeigt die RAW-Dateien von {raw} Kameraformaten, von Canon, Nikon, Sony, Fujifilm und Leica bis zu Phase One und alten Kodak-Kameras. Was macOS nicht selbst entwickelt, entwickelt Schnellbild mit LibRaw. Dazu {fmt:heif} vom iPhone, {fmt:jxl} und {fmt:avif} (<a href=\"{formats}\">alle Formate</a>).</p>"
+      "title": "Videos, auch die, die macOS nicht abspielt",
+      "text": "<p>Sie laufen alle, auch in HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} und mehr (<a href=\"{formats}#video\">alle Videoformate</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> springen ein Zehntel des Videos, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> ein Hundertstel</li><li><kbd>▲</kbd> / <kbd>▼</kbd> stellen die Lautstärke ein, für alle Videos</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> zum nächsten Video und <kbd>⌘</kbd> + <kbd>◀</kbd> zurück: Das erste läuft dort weiter, wo es stand</li><li>Untertitel im Video (<kbd>V</kbd>) erscheinen von Anfang an; mittendrin eingeschaltet, steht die gerade laufende Zeile sofort da, und ASS-Untertitel behalten Position, Farben und Schriften</li><li>Tonspuren, Geschwindigkeit (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) und eine Steuerleiste für jedes Video, die bleibt, wohin du sie ziehst</li><li>Finder und Übersicht bekommen Vorschaubilder auch für .mkv, .webm, .wmv, .flv und .vob</li></ul>",
+      "alt": "Ein Video in Schnellbild"
     },
     {
       "title": "Groß ansehen, mit den Tasten blättern",
@@ -106,24 +107,18 @@
       "alt": "Ein Foto in der Vollansicht"
     },
     {
-      "title": "Deine Fotos auf der Karte und dem Globus",
-      "text": "<p>Der Atlas zeigt die Fotos und Videos eines Ordners und seiner Unterordner dort, wo sie aufgenommen wurden. Weit herausgezoomt ist die Karte ein Globus vor dem Sternenhimmel, auf Wunsch mit Tag und Nacht und den Lichtern der Städte auf der Nachtseite; beim Hineinzoomen wird er zur flachen Karte.</p><ul><li>Die Zeitleiste ordnet die Reise nach der Zeit: Zieh über einen Abschnitt, und die Karte zeigt nur diesen Teil</li><li>Der Globus neigt sich zum Horizont, auf Wunsch mit überhöhtem Relief, sodass Fjorde und Berge hervortreten</li><li><kbd>T</kbd> spielt die Reise ab: Die Karte gleitet von Ort zu Ort, die Fotos erscheinen groß, die Videos laufen ein paar Sekunden</li><li>Die Karte steckt in der App: Nichts geht online, kein Ort verlässt deinen Mac</li></ul>",
-      "alt": "Die Fotos einer Reise auf dem Globus, in der Atlas-Ansicht"
-    },
-    {
-      "title": "Videos, auch die, die macOS nicht abspielt",
-      "text": "<p>Sie laufen alle, auch in HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} und mehr (<a href=\"{formats}#video\">alle Videoformate</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> springen ein Zehntel des Videos, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> ein Hundertstel</li><li><kbd>▲</kbd> / <kbd>▼</kbd> stellen die Lautstärke ein, für alle Videos</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> zum nächsten Video und <kbd>⌘</kbd> + <kbd>◀</kbd> zurück: Das erste läuft dort weiter, wo es stand</li><li>Untertitel im Video (<kbd>V</kbd>) erscheinen von Anfang an; mittendrin eingeschaltet, steht die gerade laufende Zeile sofort da, und ASS-Untertitel behalten Position, Farben und Schriften</li><li>Tonspuren, Geschwindigkeit (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) und eine Steuerleiste für jedes Video, die bleibt, wohin du sie ziehst</li><li>Finder und Übersicht bekommen Vorschaubilder auch für .mkv, .webm, .wmv, .flv und .vob</li></ul>",
-      "alt": "Ein Video in Schnellbild"
-    },
-    {
-      "title": "Archive öffnen sich wie Ordner",
-      "text": "<p>{fmt:zip}, {fmt:rar} und {fmt:7z}, auch als Comics: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Auch in mehreren Teilen; ZIP und RAR auch mit Passwort. Nichts wird auf die Festplatte entpackt, und Videos spielen direkt aus dem Archiv.</p>",
-      "alt": "Archive als Ordner mit Vorschau"
+      "title": "Kamera-RAW, HEIC und JPEG XL",
+      "text": "<p>Schnellbild zeigt die RAW-Dateien von {raw} Kameraformaten, von Canon, Nikon, Sony, Fujifilm und Leica bis zu Phase One und alten Kodak-Kameras. Was macOS nicht selbst entwickelt, entwickelt Schnellbild mit LibRaw. Dazu {fmt:heif} vom iPhone, {fmt:jxl} und {fmt:avif} (<a href=\"{formats}\">alle Formate</a>).</p>"
     },
     {
       "title": "Urlaubsfotos sortieren wie im Norton Commander",
       "text": "<p><kbd>D</kbd> zeigt zwei Ordner nebeneinander. Bilder markieren, dann kopiert <kbd>F5</kbd> und verschiebt <kbd>F6</kbd> sie in den anderen Bereich, oder sie hinüberziehen.</p><p>Umbenennen, neuer Ordner, Papierkorb, Lesezeichen, und Rückgängig für Umbenennen, Papierkorb, Kopieren und Verschieben.</p>",
       "alt": "Zwei Ordner nebeneinander in zwei Bereichen"
+    },
+    {
+      "title": "Archive öffnen sich wie Ordner",
+      "text": "<p>{fmt:zip}, {fmt:rar} und {fmt:7z}, auch als Comics: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Auch in mehreren Teilen; ZIP und RAR auch mit Passwort. Nichts wird auf die Festplatte entpackt, und Videos spielen direkt aus dem Archiv.</p>",
+      "alt": "Archive als Ordner mit Vorschau"
     },
     {
       "title": "Suche durch alle Unterordner",
@@ -139,6 +134,11 @@
       "title": "Für Fotografen: Histogramm und Clipping",
       "text": "<p><kbd>H</kbd> zeigt das Histogramm eines Fotos, mit den Kanälen Rot, Grün und Blau und der Helligkeit. Ausgefressene Lichter, reines Weiß ohne jede Zeichnung, werden im Bild rot, abgesoffene Schatten blau, wie in Lightroom. Das Feld nennt, wie viel des Bildes beschnitten ist. Die Werte stammen aus der Datei selbst: Automatisch verbessern und die Regler ändern daran nichts. In einer 16-Bit- oder HDR-Datei zählt nur ihr eigenes Maximum als beschnitten. Auch Videos haben ein Histogramm: angehalten zeigt es das Bild auf dem Schirm, beim Abspielen folgt es dem Bild.</p>",
       "alt": "Ein Foto in der Vollansicht mit seinem Histogramm"
+    },
+    {
+      "title": "Deine Fotos auf der Karte und dem Globus",
+      "text": "<p>Der Atlas zeigt die Fotos und Videos eines Ordners und seiner Unterordner dort, wo sie aufgenommen wurden. Weit herausgezoomt ist die Karte ein Globus vor dem Sternenhimmel, auf Wunsch mit Tag und Nacht und den Lichtern der Städte auf der Nachtseite; beim Hineinzoomen wird er zur flachen Karte.</p><ul><li>Die Zeitleiste ordnet die Reise nach der Zeit: Zieh über einen Abschnitt, und die Karte zeigt nur diesen Teil</li><li>Der Globus neigt sich zum Horizont, auf Wunsch mit überhöhtem Relief, sodass Fjorde und Berge hervortreten</li><li><kbd>T</kbd> spielt die Reise ab: Die Karte gleitet von Ort zu Ort, die Fotos erscheinen groß, die Videos laufen ein paar Sekunden</li><li>Die Karte steckt in der App: Nichts geht online, kein Ort verlässt deinen Mac</li></ul>",
+      "alt": "Die Fotos einer Reise auf dem Globus, in der Atlas-Ansicht"
     },
     {
       "title": "Was die Datei wirklich ist",

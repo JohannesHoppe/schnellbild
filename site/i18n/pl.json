@@ -97,8 +97,9 @@
       "alt": "Pokaz slajdów z otwartą playlistą"
     },
     {
-      "title": "RAW z aparatów, HEIC i JPEG XL",
-      "text": "<p>Schnellbild pokazuje pliki RAW w {raw} formatach aparatów, od Canona, Nikona, Sony, Fujifilmu i Leiki po Phase One i stare aparaty Kodaka. To, czego macOS sam nie wywołuje, Schnellbild wywołuje za pomocą LibRaw. Do tego {fmt:heif} z iPhone’a, {fmt:jxl} i {fmt:avif} (<a href=\"{formats}\">wszystkie formaty</a>).</p>"
+      "title": "Filmy, także MKV i inne, których macOS nie odtworzy",
+      "text": "<p>Odtwarza je wszystkie, także w HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} i inne (<a href=\"{formats}#video\">wszystkie formaty wideo</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> przeskakują o jedną dziesiątą filmu, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> o jedną setną</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ustawiają głośność, dla każdego filmu</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> do następnego filmu i <kbd>⌘</kbd> + <kbd>◀</kbd> z powrotem: pierwszy gra dalej od miejsca, w którym został</li><li>Napisy w filmie (<kbd>V</kbd>) widać od początku; włączone w trakcie od razu pokazują bieżącą linię, a napisy ASS zachowują położenie, kolory i czcionki</li><li>Ścieżki dźwiękowe, prędkość (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) i jeden pasek sterowania dla każdego filmu, który zostaje tam, gdzie go przeciągniesz</li><li>Finder i Szybki przegląd dostają miniatury także dla .mkv, .webm, .wmv, .flv i .vob</li></ul>",
+      "alt": "Film odtwarzany w Schnellbild"
     },
     {
       "title": "Duży podgląd, przewijanie klawiszami",
@@ -106,24 +107,18 @@
       "alt": "Zdjęcie w pełnym widoku"
     },
     {
-      "title": "Twoje zdjęcia na mapie i na globusie",
-      "text": "<p>Atlas pokazuje zdjęcia i filmy z folderu i jego podfolderów w miejscach, w których powstały. Przy dużym oddaleniu mapa jest globusem na tle gwiazd, jeśli chcesz z dniem i nocą oraz światłami miast po nocnej stronie; po przybliżeniu spłaszcza się w mapę.</p><ul><li>Oś czasu układa podróż według czasu: przeciągnij po fragmencie, a mapa pokaże tylko tę część</li><li>Globus pochyla się ku horyzontowi, z przewyższoną rzeźbą terenu, jeśli chcesz: fiordy i góry się wyróżniają</li><li><kbd>T</kbd> odtwarza podróż: mapa płynie od miejsca do miejsca, zdjęcia pojawiają się w dużym rozmiarze, filmy grają kilka sekund</li><li>Mapa jest w aplikacji: nic nie trafia do internetu, żadna lokalizacja nie opuszcza Twojego Maca</li></ul>",
-      "alt": "Zdjęcia z podróży na globusie, w widoku atlasu"
-    },
-    {
-      "title": "Filmy, także MKV i inne, których macOS nie odtworzy",
-      "text": "<p>Odtwarza je wszystkie, także w HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} i inne (<a href=\"{formats}#video\">wszystkie formaty wideo</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> przeskakują o jedną dziesiątą filmu, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> o jedną setną</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ustawiają głośność, dla każdego filmu</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> do następnego filmu i <kbd>⌘</kbd> + <kbd>◀</kbd> z powrotem: pierwszy gra dalej od miejsca, w którym został</li><li>Napisy w filmie (<kbd>V</kbd>) widać od początku; włączone w trakcie od razu pokazują bieżącą linię, a napisy ASS zachowują położenie, kolory i czcionki</li><li>Ścieżki dźwiękowe, prędkość (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) i jeden pasek sterowania dla każdego filmu, który zostaje tam, gdzie go przeciągniesz</li><li>Finder i Szybki przegląd dostają miniatury także dla .mkv, .webm, .wmv, .flv i .vob</li></ul>",
-      "alt": "Film odtwarzany w Schnellbild"
-    },
-    {
-      "title": "Archiwa otwierają się jak foldery",
-      "text": "<p>{fmt:zip}, {fmt:rar} i {fmt:7z}, w tym komiksy: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Także podzielone na części; ZIP i RAR również z hasłem. Nic nie jest rozpakowywane na dysk, a filmy odtwarzają się prosto z archiwum.</p>",
-      "alt": "Archiwa wyświetlane jak foldery z podglądami"
+      "title": "RAW z aparatów, HEIC i JPEG XL",
+      "text": "<p>Schnellbild pokazuje pliki RAW w {raw} formatach aparatów, od Canona, Nikona, Sony, Fujifilmu i Leiki po Phase One i stare aparaty Kodaka. To, czego macOS sam nie wywołuje, Schnellbild wywołuje za pomocą LibRaw. Do tego {fmt:heif} z iPhone’a, {fmt:jxl} i {fmt:avif} (<a href=\"{formats}\">wszystkie formaty</a>).</p>"
     },
     {
       "title": "Porządkuj zdjęcia z wakacji jak w Norton Commanderze",
       "text": "<p><kbd>D</kbd> pokazuje dwa foldery obok siebie. Zaznacz obrazy: <kbd>F5</kbd> je kopiuje, a <kbd>F6</kbd> przenosi na drugą stronę. Możesz je też przeciągnąć.</p><p>Zmiana nazwy, nowy folder, kosz i zakładki. Zmianę nazwy, przeniesienie do kosza, kopiowanie i przenoszenie da się też cofnąć.</p>",
       "alt": "Dwa foldery obok siebie w dwóch panelach"
+    },
+    {
+      "title": "Archiwa otwierają się jak foldery",
+      "text": "<p>{fmt:zip}, {fmt:rar} i {fmt:7z}, w tym komiksy: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Także podzielone na części; ZIP i RAR również z hasłem. Nic nie jest rozpakowywane na dysk, a filmy odtwarzają się prosto z archiwum.</p>",
+      "alt": "Archiwa wyświetlane jak foldery z podglądami"
     },
     {
       "title": "Szukaj we wszystkich podfolderach",
@@ -139,6 +134,11 @@
       "title": "Dla fotografów: histogram i przycięcia",
       "text": "<p><kbd>H</kbd> pokazuje histogram zdjęcia, z kanałami czerwonym, zielonym i niebieskim oraz jasnością. Przepalone światła, czysta biel bez niczego do odzyskania, stają się na zdjęciu czerwone, zablokowane cienie niebieskie, jak w Lightroomie. Panel podaje, jaka część zdjęcia jest przycięta, mierzona na samym pliku: automatyczna poprawa i suwaki tego nie zmieniają. W pliku 16-bitowym lub HDR za przycięte liczy się tylko jego własne maksimum. Filmy też mają histogram: po zatrzymaniu pokazuje klatkę na ekranie, podczas odtwarzania podąża za obrazem.</p>",
       "alt": "Zdjęcie w pełnym widoku z histogramem"
+    },
+    {
+      "title": "Twoje zdjęcia na mapie i na globusie",
+      "text": "<p>Atlas pokazuje zdjęcia i filmy z folderu i jego podfolderów w miejscach, w których powstały. Przy dużym oddaleniu mapa jest globusem na tle gwiazd, jeśli chcesz z dniem i nocą oraz światłami miast po nocnej stronie; po przybliżeniu spłaszcza się w mapę.</p><ul><li>Oś czasu układa podróż według czasu: przeciągnij po fragmencie, a mapa pokaże tylko tę część</li><li>Globus pochyla się ku horyzontowi, z przewyższoną rzeźbą terenu, jeśli chcesz: fiordy i góry się wyróżniają</li><li><kbd>T</kbd> odtwarza podróż: mapa płynie od miejsca do miejsca, zdjęcia pojawiają się w dużym rozmiarze, filmy grają kilka sekund</li><li>Mapa jest w aplikacji: nic nie trafia do internetu, żadna lokalizacja nie opuszcza Twojego Maca</li></ul>",
+      "alt": "Zdjęcia z podróży na globusie, w widoku atlasu"
     },
     {
       "title": "Czym naprawdę jest plik",
