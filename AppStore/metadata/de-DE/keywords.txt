@@ -1,1 +1,1 @@
-bildbetrachter,fotobetrachter,bilder,fotos,videoplayer,mkv,abspielen,diashow,ordner,tastatur,comics
+bildbetrachter,fotobetrachter,bilder,viewer,videoplayer,mkv,abspielen,diashow,ordner,tastatur

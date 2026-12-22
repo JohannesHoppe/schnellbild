@@ -1,1 +1,1 @@
-mkv,player,image,photo,viewer,diavoorstelling,afspelen,video,avi,webm,strip,cbz,cbr,rar
+fotoviewer,videospeler,mkv,player,image,viewer,diavoorstelling,afspelen,avi,webm,strip,cbz,cbr,rar

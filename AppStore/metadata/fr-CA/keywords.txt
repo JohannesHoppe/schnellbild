@@ -1,1 +1,1 @@
-lecteur,mkv,player,viewer,image,diaporama,lire,avi,webm,manga,cbz,cbr,rar,zip,raw,heic
+visionneuse,lecteur,mkv,player,viewer,image,diaporama,lire,avi,webm,manga,cbz,cbr,rar,zip,raw,heic

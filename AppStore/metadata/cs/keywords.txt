@@ -1,1 +1,1 @@
-mkv,player,přehrávač,viewer,image,photo,obrázků,videa,avi,webm,prezentace,komiks,cbz,rar,zip
+prohlížeč,mkv,player,přehrávač,viewer,image,photo,obrázků,avi,webm,prezentace,komiks,cbz,rar

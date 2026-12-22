@@ -1,1 +1,1 @@
-mkv,player,movie,mp4,photo,picture,slideshow,avi,media,raw,heic,rar,zip,cbz,cbr,comic,reader
+mkv,player,viewer,image,movie,mp4,picture,slideshow,avi,raw,heic,rar,zip,cbz,cbr,comic,reader

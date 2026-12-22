@@ -1,1 +1,1 @@
-mkv,player,afspiller,videoafspiller,viewer,image,photo,diasshow,avi,webm,tegneserie,cbz,rar
+billedfremviser,mkv,player,afspiller,videoafspiller,viewer,image,photo,diasshow,avi,webm,cbz,rar

@@ -1,1 +1,1 @@
-resim,oynatıcı,mkv,avi,webm,slayt,gösterisi,çizgi,roman,cbz,cbr,rar,zip,klasör
+görüntüleyici,resim,oynatıcı,mkv,avi,webm,slayt,gösterisi,çizgi,roman,cbz,cbr,rar,zip,klasör

@@ -1,1 +1,1 @@
-mkv,player,soitin,viewer,image,photo,valokuva,video,diaesitys,sarjakuva,avi,webm,cbz,rar
+kuvankatselin,videosoitin,mkv,player,viewer,image,photo,valokuva,diaesitys,sarjakuva,avi,webm,cbz

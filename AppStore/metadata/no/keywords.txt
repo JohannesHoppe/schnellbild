@@ -1,1 +1,1 @@
-lysbildefremvisning,bildefremvisning,mkv,player,spiller,viewer,image,photo,avi,webm,cbz
+bildefremviser,videospiller,lysbildefremvisning,mkv,player,viewer,image,photo,avi,webm,cbz

@@ -1,1 +1,1 @@
-imagens,player,mkv,vídeo,reprodutor,avi,slides,webm,quadrinhos,mangá,cbz,cbr,rar,zip,heic
+visualizador,imagens,player,mkv,reprodutor,avi,slides,webm,quadrinhos,mangá,cbz,cbr,rar,zip,heic

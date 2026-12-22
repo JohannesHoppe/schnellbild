@@ -1,1 +1,1 @@
-bildspel,mkv,player,spelare,viewer,image,photo,bilder,video,avi,webm,serier,cbz,cbr,rar
+bildvisare,videospelare,bildspel,mkv,player,viewer,image,photo,bilder,avi,webm,serier,cbz,cbr,rar
