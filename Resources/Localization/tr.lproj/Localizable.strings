@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "Resmi döndürün. Buradaki her şey gibi bu da görünümü değiştirir, dosyayı asla.";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "Otomatik iyileştirme her resim için pozlama, kontrast, doygunluk ve keskinliği ayarlar.";
 "The sliders adjust the picture by hand." = "Sürgülerle resmi elle ayarlarsınız.";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "Bir sürgüyü sürükleyin: resim hemen değişir. “Orijinale sıfırla” hepsini geri alır.";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "Histogram, kırpılan parlak alanları kırmızıyla, kırpılan gölgeleri maviyle gösterir.";
 "Organizing" = "Düzenleme";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "Yeniden adlandırma, yeni klasör, Çöp Sepeti ve Geri Al, çift bölme";

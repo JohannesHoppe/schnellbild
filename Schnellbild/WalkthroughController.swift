@@ -37,6 +37,8 @@ final class WalkthroughController: ObservableObject {
         let right: BrowserModel.PlaceKept?
         let miniKeyboard: Bool
         let enhance: Bool
+        /// The sliders set by hand.
+        let manualLook: Look
         let histogram: Bool
         let inspector: Bool
         /// The sample archive's password was saved before (else it goes again).
@@ -50,7 +52,8 @@ final class WalkthroughController: ObservableObject {
         let left = window.left
         kept = Kept(dual: window.dual, rightActive: window.active !== window.left,
                     left: left.keepPlace(), right: window.right?.keepPlace(),
-                    miniKeyboard: left.showMiniKeyboard, enhance: left.enhance, histogram: left.showHistogram,
+                    miniKeyboard: left.showMiniKeyboard, enhance: left.enhance,
+                    manualLook: left.manualLook, histogram: left.showHistogram,
                     inspector: left.showInspector,
                     hadPassword: ArchiveStore.shared.passwords.all.contains(WalkthroughChapters.Sample.rarPassword))
     }
@@ -135,7 +138,7 @@ final class WalkthroughController: ObservableObject {
         if kept.dual, kept.rightActive, let right = window.right { window.activate(right) }
         left.returnTo(kept.left)
         left.showMiniKeyboard = kept.miniKeyboard
-        left.enhance = kept.enhance
+        if kept.enhance { left.enhance = true } else { left.adjust(kept.manualLook) }
         left.showHistogram = kept.histogram
         left.showInspector = kept.inspector
         left.undoHistory.forget(inside: root)
@@ -298,7 +301,7 @@ final class WalkthroughController: ObservableObject {
             model.passwordRequest = nil
             model.distanceOriginRequested = false
             model.showAdjustments = false
-            model.enhance = false
+            model.resetLook()
             model.showHistogram = false
             model.showInspector = false
             model.showMiniKeyboard = false

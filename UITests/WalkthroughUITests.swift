@@ -125,8 +125,15 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(4, 4)
         key("a")
         waitFor(4, 5)
+        let exposure = element("slider.exposure").firstMatch
+        XCTAssertTrue(exposure.waitForExistence(timeout: 10), "the sliders stay open to try")
+        exposure.adjust(toNormalizedSliderPosition: 0.8)
+        waitForBadge(containing: "Adjusted")
         photograph("4-5")
-        key("a")   // the sliders away
+        continueOn()
+        waitFor(4, 6)
+        eventually("the sliders close for the histogram") { !exposure.exists }
+        photograph("4-6")
         key("h")
 
         // 5 Organizing, in the sample folder's copy

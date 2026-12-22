@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "이미지를 돌려 보세요. 여기의 모든 기능처럼 보기만 바뀌고 파일은 바뀌지 않습니다.";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "자동 향상은 이미지마다 노출, 대비, 채도, 선명도를 맞춥니다.";
 "The sliders adjust the picture by hand." = "슬라이더로 이미지를 직접 조절합니다.";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "슬라이더를 드래그하면 이미지가 바로 바뀝니다. ‘원본으로 재설정’을 누르면 모두 되돌아갑니다.";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "히스토그램은 날아간 하이라이트를 빨간색으로, 뭉개진 그림자를 파란색으로 보여 줍니다.";
 "Organizing" = "정리";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "이름 변경, 새로운 폴더, 휴지통과 실행 취소, 이중 패널";

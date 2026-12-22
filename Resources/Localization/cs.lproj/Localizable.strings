@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "Otočte obrázek. Jako všechno tady to mění zobrazení, nikdy soubor.";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "Automatické vylepšení nastaví expozici, kontrast, sytost a ostrost pro každý obrázek zvlášť.";
 "The sliders adjust the picture by hand." = "Posuvníky upravíte obrázek ručně.";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "Posuňte některý posuvník: obrázek se hned změní. „Obnovit originál“ vrátí vše zpět.";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "Histogram ukazuje oříznutá světla červeně a oříznuté stíny modře.";
 "Organizing" = "Uspořádání";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "Přejmenování, nová složka, koš a Odvolat, dva panely";

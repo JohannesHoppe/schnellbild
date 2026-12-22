@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "Поверните изображение. Как и всё здесь, это меняет только вид, но никогда не файл.";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "Автоулучшение подбирает экспозицию, контраст, насыщенность и резкость для каждого изображения.";
 "The sliders adjust the picture by hand." = "Ползунки настраивают изображение вручную.";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "Потяните ползунок: изображение сразу изменится. «Сбросить до оригинала» вернёт всё назад.";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "Гистограмма показывает пересветы красным, а провалы в тенях синим.";
 "Organizing" = "Упорядочивание";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "Переименование, новая папка, Корзина и отмена, две панели";

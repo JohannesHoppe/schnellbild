@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "Drei bildet. Som alt annet her endrer det visningen, aldri filen.";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "Autoforbedring stiller inn eksponering, kontrast, metning og skarphet for hvert bilde.";
 "The sliders adjust the picture by hand." = "Med skyveknappene justerer du bildet for hånd.";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "Dra i en skyveknapp: Bildet endrer seg med en gang. «Tilbakestill til original» angrer alt.";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "Histogrammet viser klippede høylys i rødt og klippede skygger i blått.";
 "Organizing" = "Organisering";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "Gi nytt navn, ny mappe, papirkurven og Angre, to paneler";

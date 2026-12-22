@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "画像を回転します。ここでの操作はどれも表示を変えるだけで、ファイルは変わりません。";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "自動補正は、画像ごとに露出、コントラスト、彩度、シャープネスを設定します。";
 "The sliders adjust the picture by hand." = "スライダーで画像を手動で調整します。";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "スライダーをドラッグすると、画像がすぐに変わります。“オリジナルに戻す”ですべて元に戻ります。";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "ヒストグラムは白飛びを赤、黒つぶれを青で示します。";
 "Organizing" = "整理";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "名前の変更、新規フォルダ、ゴミ箱と取り消し、デュアルペイン";

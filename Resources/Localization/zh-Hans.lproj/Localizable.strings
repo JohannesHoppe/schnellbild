@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "旋转图像。和这里的所有操作一样，它只改变显示，不会改动文件。";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "自动增强会为每张图像设置曝光、对比度、饱和度和锐度。";
 "The sliders adjust the picture by hand." = "滑块用于手动调整图像。";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "拖动滑块，图像会立即变化。点按“重置为原始”可全部还原。";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "直方图用红色显示过曝的高光，用蓝色显示死黑的阴影。";
 "Organizing" = "整理";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "重新命名、新建文件夹、废纸篓与撤销、双窗格";

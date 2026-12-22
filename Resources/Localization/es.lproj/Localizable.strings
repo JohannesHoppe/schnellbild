@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "Gira la imagen. Como todo aquí, cambia la vista, nunca el archivo.";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "La mejora automática ajusta exposición, contraste, saturación y nitidez para cada imagen.";
 "The sliders adjust the picture by hand." = "Los reguladores ajustan la imagen a mano.";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "Arrastra un regulador: la imagen cambia al momento. «Restablecer el original» lo deshace todo.";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "El histograma muestra en rojo las luces recortadas y en azul las sombras empastadas.";
 "Organizing" = "Organizar";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "Renombrar, una carpeta nueva, la papelera y Deshacer, el doble panel";

@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "Turn the picture. Like everything here, it changes the view, never the file.";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "Auto enhance sets exposure, contrast, saturation and sharpness for each picture.";
 "The sliders adjust the picture by hand." = "The sliders adjust the picture by hand.";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "Drag a slider: the picture changes at once. “Reset to original” takes it all back.";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "The histogram shows clipped highlights in red and crushed shadows in blue.";
 "Organizing" = "Organizing";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "Rename, a new folder, the Trash and Undo, the dual pane";

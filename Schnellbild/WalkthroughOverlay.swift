@@ -115,7 +115,10 @@ final class WalkthroughOverlay {
         size.width = Self.bubbleWidth
         let origin = Self.place(size, beside: dims ? anchor : nil, in: frame, sheet: state.sheet || state.adjustments)
         let target = NSRect(origin: origin, size: size)
-        if bubble.frame != target { bubble.setFrame(target, display: true, animate: false) }
+        // Never moved from under a click: pressing the mouse on it closes the
+        // sliders' popover, which changes its place before the button is let go
+        let pressed = NSEvent.pressedMouseButtons != 0 && bubble.frame.contains(NSEvent.mouseLocation)
+        if bubble.frame != target, !pressed { bubble.setFrame(target, display: true, animate: false) }
     }
 
     /// Where the bubble goes (screen coordinates, bottom left): under the

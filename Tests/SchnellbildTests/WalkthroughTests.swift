@@ -361,7 +361,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertEqual(window.left.shownMediaEntry?.name, Sample.lagoon)
         for index in 0..<viewing.steps.count {
             XCTAssertEqual(controller.progress.stepIndex, index)
-            controller.showMe()
+            if viewing.steps[index].kind == .show { controller.next() } else { controller.showMe() }
             await waitUntil { controller.tick(); return controller.progress.stepIndex != index || controller.progress.finished }
         }
         XCTAssertTrue(controller.progress.finished)
@@ -394,6 +394,38 @@ final class WalkthroughTests: XCTestCase {
         window.left.holdVideoBar = true
         controller.end()
         XCTAssertFalse(window.left.holdVideoBar, "the bar as the mouse has it again")
+    }
+
+    /// The sliders stay open for the step that tries them and close for the
+    /// histogram; what was set by hand in the walkthrough goes with it, and
+    /// what was set before is back.
+    func testTheSlidersAreTriedAndClosedAndTheLookIsKept() async throws {
+        let base = try temporaryFolder()
+        let root = base.appendingPathComponent(WalkthroughFolder.name, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try writePictures([WalkthroughChapters.Sample.lagoon], in: root)
+        let window = makeWindow()
+        let model = window.left
+        let before = Look(exposure: 0.25)
+        model.adjust(before)
+        let viewing = try XCTUnwrap(WalkthroughChapters.all().first { $0.number == 4 })
+        let controller = WalkthroughController.begin(in: window, root: root, chapters: [viewing])
+        await waitUntil { !controller.preparing }
+        XCTAssertTrue(model.manualLook.isNeutral, "the samples as they are")
+        for _ in 0..<3 { controller.next() }
+        XCTAssertEqual(controller.progress.stepIndex, 3)
+        model.showAdjustments = true
+        controller.tick()
+        XCTAssertEqual(controller.progress.stepIndex, 4, "on to trying them")
+        controller.tick()
+        XCTAssertEqual(controller.progress.stepIndex, 4, "no hurry")
+        XCTAssertTrue(model.showAdjustments, "the sliders open to try")
+        model.adjust(Look(exposure: -0.5))
+        controller.next()
+        XCTAssertEqual(controller.progress.stepIndex, 5)
+        XCTAssertFalse(model.showAdjustments, "closed for the histogram")
+        controller.end()
+        XCTAssertEqual(model.manualLook, before, "the look as it was")
     }
 
     /// The sheets and the bubble draw (their bodies laid out).

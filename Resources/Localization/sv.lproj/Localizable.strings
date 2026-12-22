@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "Vrid bilden. Som allt här ändrar det visningen, aldrig filen.";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "Autoförbättra ställer in exponering, kontrast, mättnad och skärpa för varje bild.";
 "The sliders adjust the picture by hand." = "Med reglagen justerar du bilden för hand.";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "Dra i ett reglage: bilden ändras direkt. ”Återställ till original” tar tillbaka allt.";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "Histogrammet visar klippta högdagrar i rött och klippta skuggor i blått.";
 "Organizing" = "Organisera";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "Byt namn, ny mapp, papperskorgen och Ångra, två paneler";

@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "Käännä kuvaa. Kuten kaikki täällä, se muuttaa näkymää, ei koskaan tiedostoa.";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "Automaattinen parannus säätää jokaiselle kuvalle valotuksen, kontrastin, kylläisyyden ja terävyyden.";
 "The sliders adjust the picture by hand." = "Liukusäätimillä säädät kuvaa käsin.";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "Vedä liukusäädintä: kuva muuttuu heti. ”Palauta alkuperäiseksi” kumoaa kaiken.";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "Histogrammi näyttää leikkautuneet vaaleat kohdat punaisella ja leikkautuneet varjot sinisellä.";
 "Organizing" = "Järjestäminen";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "Uudelleennimeäminen, uusi kansio, roskakori ja Kumoa, kaksi paneelia";

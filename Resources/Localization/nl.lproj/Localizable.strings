@@ -795,6 +795,7 @@
 "Turn the picture. Like everything here, it changes the view, never the file." = "Draai de afbeelding. Zoals alles hier verandert dat de weergave, nooit het bestand.";
 "Auto enhance sets exposure, contrast, saturation and sharpness for each picture." = "Automatisch verbeteren stelt belichting, contrast, verzadiging en scherpte per afbeelding in.";
 "The sliders adjust the picture by hand." = "Met de schuifknoppen pas je de afbeelding met de hand aan.";
+"Drag a slider: the picture changes at once. “Reset to original” takes it all back." = "Versleep een schuifknop: de afbeelding verandert meteen. ‘Herstel naar origineel’ maakt alles ongedaan.";
 "The histogram shows clipped highlights in red and crushed shadows in blue." = "Het histogram toont uitgebeten hooglichten in rood en dichtgelopen schaduwen in blauw.";
 "Organizing" = "Ordenen";
 "Rename, a new folder, the Trash and Undo, the dual pane" = "Naam wijzigen, een nieuwe map, de prullenmand en Herstel, twee panelen";
