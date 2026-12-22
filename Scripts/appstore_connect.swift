@@ -1,9 +1,11 @@
 // Puts the App Store texts (AppStore/metadata) and screenshots into App Store Connect through its API, for the version in Resources/Info.plist,
 // with --build picks the uploaded build for that version, and with --submit sends
 // the version to App Review (once App Privacy is answered in App Store Connect,
-// which the API can't set). `prices` handles the Mac App Store price per country.
+// which the API can't set). With --withdraw an older version still waiting for its
+// review is taken back first: App Store Connect prepares one version at a time, and
+// the new one takes its place. `prices` handles the Mac App Store price per country.
 //
-//   swift Scripts/appstore_connect.swift metadata [--build] [--submit]
+//   swift Scripts/appstore_connect.swift metadata [--build] [--submit] [--withdraw]
 //   swift Scripts/appstore_connect.swift check [<metadata folder>]   # the texts against Apple's limits, offline
 //   swift Scripts/appstore_connect.swift prices list <out.json>   # what Apple offers per country
 //   swift Scripts/appstore_connect.swift prices apply             # sets AppStore/metadata/prices.json
@@ -39,7 +41,7 @@ let pricesMode = arguments.count >= 3 && arguments[1] == "prices" ? arguments[2]
 let checkOnly = arguments.count >= 2 && arguments[1] == "check"
 guard arguments.count >= 2 && arguments[1] == "metadata" || checkOnly && arguments.count <= 3
         || pricesMode == "list" && arguments.count == 4 || pricesMode == "apply" else {
-    fail("usage: swift Scripts/appstore_connect.swift metadata [--build] [--submit] | check [<metadata folder>] | prices list <out.json> | prices apply")
+    fail("usage: swift Scripts/appstore_connect.swift metadata [--build] [--submit] [--withdraw] | check [<metadata folder>] | prices list <out.json> | prices apply")
 }
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 let metadata = checkOnly && arguments.count == 3 ? URL(fileURLWithPath: arguments[2])
@@ -97,6 +99,7 @@ if checkOnly || arguments[1] == "metadata" {
 
 let pickBuild = CommandLine.arguments.contains("--build")
 let submit = CommandLine.arguments.contains("--submit")
+let withdraw = CommandLine.arguments.contains("--withdraw")
 guard let keyID = env["ASC_KEY_ID"], let issuer = env["ASC_ISSUER_ID"], let keyPath = env["ASC_KEY_PATH"] else {
     fail("ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH are needed")
 }
@@ -354,8 +357,32 @@ let primaryLocale = attributes(try await api("GET", "/v1/apps/\(appID)")["data"]
 say("Primary language: \(primaryLocale)")
 
 // The version: the one being prepared gets this version string, or a new one is made.
-let versions = items(try await api("GET", query("/v1/apps/\(appID)/appStoreVersions", ["filter[platform]": "MAC_OS", "limit": "50"])))
+func readVersions() async throws -> [JSON] {
+    items(try await api("GET", query("/v1/apps/\(appID)/appStoreVersions", ["filter[platform]": "MAC_OS", "limit": "50"])))
+}
+var versions = try await readVersions()
 func state(_ version: JSON) -> String { attributes(version)["appStoreState"] as? String ?? attributes(version)["appVersionState"] as? String ?? "" }
+if withdraw, let waiting = versions.first(where: { state($0) == "WAITING_FOR_REVIEW" }) {
+    let old = attributes(waiting)["versionString"] as? String ?? ""
+    guard old != versionString else { fail("\(old) itself waits for its review; raise the version first (Scripts/release.sh)") }
+    let waitingSubmissions = items(try await api("GET", query("/v1/reviewSubmissions", [
+        "filter[app]": appID, "filter[platform]": "MAC_OS", "filter[state]": "WAITING_FOR_REVIEW",
+    ])))
+    guard waitingSubmissions.count == 1 else { fail("\(waitingSubmissions.count) submissions wait for review, not one; take \(old) back in App Store Connect") }
+    let submissionID = id(waitingSubmissions[0])
+    try await api("PATCH", "/v1/reviewSubmissions/\(submissionID)",
+                  ["data": ["type": "reviewSubmissions", "id": submissionID, "attributes": ["canceled": true]]])
+    // Editable once App Store Connect has carried it out
+    for _ in 0..<30 {
+        versions = try await readVersions()
+        if versions.contains(where: { id($0) == id(waiting) && editableStates.contains(state($0)) }) { break }
+        try await Task.sleep(nanoseconds: 10_000_000_000)
+    }
+    guard versions.contains(where: { id($0) == id(waiting) && editableStates.contains(state($0)) }) else {
+        fail("\(old) was taken back, but App Store Connect doesn't let it be edited yet; run this again later")
+    }
+    say("Version \(old) taken back from the review; \(versionString) takes its place")
+}
 let firstInStore = versions.allSatisfy { editableStates.contains(state($0)) }
 let version = try await upsert("appStoreVersions",
     existing: versions.first { editableStates.contains(state($0)) },

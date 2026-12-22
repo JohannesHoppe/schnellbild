@@ -28,6 +28,11 @@ on:
         type: boolean
         default: false
 
+      withdraw:
+        description: "With metadata: take an older version still waiting for review back first, the new one takes its place"
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
@@ -149,12 +154,14 @@ jobs:
           # The build of Resources/Info.plist's version, uploaded in this run or an earlier one
           PICK_BUILD: ${{ inputs.upload || inputs.submit }}
           SUBMIT: ${{ inputs.submit }}
+          WITHDRAW: ${{ inputs.withdraw }}
         run: |
           export ASC_KEY_PATH="$RUNNER_TEMP/asc.p8"
           (umask 077; printf '%s\n' "$P8" > "$ASC_KEY_PATH")
           flags=()
           [ "$PICK_BUILD" = true ] && flags+=(--build)
           [ "$SUBMIT" = true ] && flags+=(--submit)
+          [ "$WITHDRAW" = true ] && flags+=(--withdraw)
           swift Scripts/appstore_connect.swift metadata "${flags[@]}"
 
       - name: Remove the API key
