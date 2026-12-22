@@ -241,9 +241,9 @@ final class WalkthroughTests: XCTestCase {
 
     // MARK: In a window
 
-    private func makeWindow() -> WindowModel {
+    private func makeWindow(spy: FileActionsSpy? = nil) -> WindowModel {
         let defaults = makeTestDefaults()
-        let spy = FileActionsSpy()
+        let spy = spy ?? FileActionsSpy()
         let left = BrowserModel(defaults: defaults, fileActions: spy.actions)
         left.searchDebounce = .zero
         left.setFullScreen = { _ in false }
@@ -426,6 +426,104 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(model.showAdjustments, "closed for the histogram")
         controller.end()
         XCTAssertEqual(model.manualLook, before, "the look as it was")
+    }
+
+    /// A walkthrough's chapter in `window`, on a sample folder at `base`.
+    private func begin(_ number: Int, in window: WindowModel, base: URL) async throws -> WalkthroughController {
+        let root = base.appendingPathComponent(WalkthroughFolder.name, isDirectory: true)
+        typealias Sample = WalkthroughChapters.Sample
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try writePictures([Sample.blueHour, Sample.fjord, Sample.lagoon, Sample.goldenValley], in: root)
+        let chapter = try XCTUnwrap(WalkthroughChapters.all().first { $0.number == number })
+        let controller = WalkthroughController.begin(in: window, root: root, chapters: [chapter])
+        await waitUntil { !controller.preparing }
+        return controller
+    }
+
+    /// The sample folder goes at the end: a file of the user's moved there
+    /// goes as a copy, by F6 and by a drag; among the samples a move is one.
+    func testTheUsersFilesOnlyGoIntoTheSampleFolderAsCopies() async throws {
+        let base = try temporaryFolder()
+        let home = base.appendingPathComponent("Home", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try writePictures(["mine.jpg"], in: home)
+        let mine = home.appendingPathComponent("mine.jpg")
+        let window = makeWindow()
+        let controller = try await begin(5, in: window, base: base)
+        defer { controller.end() }
+        let sample = controller.root.appendingPathComponent(WalkthroughChapters.Sample.fjord)
+        let inner = controller.root.appendingPathComponent("Inner", isDirectory: true)
+        XCTAssertTrue(WalkthroughController.takesOnlyCopies(controller.root, of: [mine]))
+        XCTAssertTrue(WalkthroughController.takesOnlyCopies(inner, of: [sample, mine]))
+        XCTAssertFalse(WalkthroughController.takesOnlyCopies(inner, of: [sample]))
+        XCTAssertFalse(WalkthroughController.takesOnlyCopies(home, of: [sample]), "out of the samples as asked")
+        XCTAssertTrue(WalkthroughController.takesOnlyCopies(WalkthroughFolder.copy, of: [mine]))
+        for how in [BrowserModel.Transfer.move, .asFinder] {
+            let spy = FileActionsSpy()
+            let other = makeWindow(spy: spy).left
+            await openAndWait(other, home)
+            XCTAssertTrue(other.move([mine], into: controller.root, how: how))
+            await waitUntil { !spy.copied.isEmpty || !spy.moved.isEmpty }
+            XCTAssertEqual(spy.copied.map(\.0.lastPathComponent), ["mine.jpg"])
+            XCTAssertTrue(spy.moved.isEmpty, "the original stays")
+        }
+    }
+
+    /// Show Me never acts in a folder of the user's: it goes back to the
+    /// samples first; Undo never takes back the user's own action.
+    func testShowMeLeavesTheUsersFilesAlone() async throws {
+        let base = try temporaryFolder()
+        let home = base.appendingPathComponent("Home", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try writePictures(["mine.jpg"], in: home)
+        let spy = FileActionsSpy()
+        let window = makeWindow(spy: spy)
+        let model = window.left
+        let old = UndoStep(kind: .rename, parts: [.moved(home.appendingPathComponent("before.jpg"),
+                                                        to: home.appendingPathComponent("mine.jpg"), identity: nil)])
+        model.undoHistory.record(old)
+        let controller = try await begin(5, in: window, base: base)
+        await openAndWait(model, home)
+        controller.showMe()
+        await waitUntil { !controller.preparing && model.isAt(controller.root) }
+        XCTAssertTrue(spy.moved.isEmpty, "nothing renamed in the user's folder")
+        XCTAssertEqual(controller.progress.stepIndex, 0, "the step again")
+        XCTAssertFalse(model.undoHistory.nextUndoStays(inside: controller.root))
+        for _ in 0..<3 { controller.next() }
+        XCTAssertEqual(controller.progress.stepIndex, 3, "Undo")
+        controller.showMe()
+        XCTAssertEqual(model.undoHistory.undoSteps.count, 1, "the user's own step stays")
+        XCTAssertTrue(spy.moved.isEmpty)
+        controller.end()
+    }
+
+    /// The window closed (or the app quit) in the middle: what it remembers
+    /// is as before, also the volume; a right pane made meanwhile goes.
+    func testAWindowClosedInTheMiddleIsAsBefore() async throws {
+        let base = try temporaryFolder()
+        let home = base.appendingPathComponent("Home", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try writePictures(["mine.jpg"], in: home)
+        let window = makeWindow()
+        let model = window.left
+        await openAndWait(model, home)
+        model.restoreSort(.size, ascending: false)
+        model.viewMode = .list
+        model.setVolume(0.7)
+        let controller = try await begin(5, in: window, base: base)
+        XCTAssertEqual(model.viewMode, .grid)
+        window.setDual(true)
+        model.setVolume(0.2)
+        window.windowClosed()
+        controller.tick()
+        XCTAssertNil(WalkthroughController.running)
+        XCTAssertEqual(model.sortKey, .size)
+        XCTAssertFalse(model.sortAscending)
+        XCTAssertEqual(model.viewMode, .list)
+        XCTAssertEqual(model.volume, 0.7)
+        XCTAssertFalse(window.dual)
+        XCTAssertNil(window.right)
+        await waitUntil { model.isAt(home) }
     }
 
     /// The sheets and the bubble draw (their bodies laid out).

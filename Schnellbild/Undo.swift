@@ -156,6 +156,21 @@ final class FileHistory: ObservableObject {
         redoSteps.removeAll(where: touches)
     }
 
+    /// Whether everything the next Undo touches lies in `folder`.
+    func nextUndoStays(inside folder: URL) -> Bool {
+        let root = BrowserModel.canonicalPath(folder)
+        guard let step = undoSteps.last else { return false }
+        return step.parts.allSatisfy { part in
+            let places: [URL]
+            switch part {
+            case .moved(let from, let to, _), .copied(let from, let to, _): places = [from, to]
+            case .trashed(let from, _, _): places = [from]
+            case .created(let url, _): places = [url]
+            }
+            return places.allSatisfy { BrowserModel.isSameOrInside(BrowserModel.canonicalPath($0), root) }
+        }
+    }
+
     fileprivate func popUndo() -> UndoStep? { undoSteps.popLast() }
     fileprivate func popRedo() -> UndoStep? { redoSteps.popLast() }
     fileprivate func pushUndo(_ step: UndoStep) { undoSteps.append(step) }

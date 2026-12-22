@@ -6325,6 +6325,8 @@ final class BrowserModel: ObservableObject {
             }
             return true
         }
+        // The walkthrough's sample folder is removed at its end: the user's own files only go in as copies
+        let how = WalkthroughController.takesOnlyCopies(folder, of: sources) ? .copy : how
         let target = Self.canonicalPath(folder)
         let shown = folderPath
         // By their paths alone (no file system): what can go at all

@@ -156,7 +156,8 @@ final class WindowModel: ObservableObject {
             if first.closed { first.reopen() }
             return first
         }
-        let opener = current?.active.folderURL
+        // (not the walkthrough's sample folder, gone once it ends)
+        let opener = current?.active.folderURL.flatMap { WalkthroughFolder.contains($0) ? nil : $0 }
         let taken = Set(all.filter(\.claimed).map(\.number))
         let number = (2...).first { !taken.contains($0) }!
         let prefix = Self.prefix(number)
@@ -351,6 +352,14 @@ final class WindowModel: ObservableObject {
         dual = on
         if !on { rightIsActive = false }
         defaults.set(on, forKey: settingsPrefix + Self.dualKey)
+    }
+
+    /// The right pane goes, hidden first: the next `setDual(true)` makes it
+    /// anew, where it was last (the walkthrough's end, for one it made).
+    func dropRight() {
+        setDual(false)
+        right?.leaveWindow()
+        right = nil
     }
 
     func activate(_ pane: BrowserModel) {

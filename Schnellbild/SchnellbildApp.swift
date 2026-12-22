@@ -46,8 +46,7 @@ struct SchnellbildApp: App {
         let defaults = BrowserModel.makeDefaults()
         self.defaults = defaults
         // A walkthrough the app quit in the middle of left its sample folder's copy
-        let walkthroughCopy = WalkthroughFolder.copy
-        DispatchQueue.global(qos: .utility).async { WalkthroughFolder.remove(walkthroughCopy) }
+        WalkthroughController.removeCopy(WalkthroughFolder.copy)
         AppAppearance.defaults = defaults
         // The folders opened to the app before (App Sandbox), before any is read
         FolderAccess.shared.defaults = defaults
@@ -312,6 +311,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        // Quit in the middle of a walkthrough: the views, sort and dual pane as they were
+        MainActor.assumeIsolated { WalkthroughController.running?.end() }
         BrowserModel.confirmRestore(in: BrowserModel.makeDefaults())
     }
 

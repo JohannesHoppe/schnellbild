@@ -33,16 +33,38 @@ final class WalkthroughController: ObservableObject {
     private struct Kept {
         let dual: Bool
         let rightActive: Bool
-        let left: BrowserModel.PlaceKept
-        let right: BrowserModel.PlaceKept?
+        let left: PaneKept
+        let right: PaneKept?
         let miniKeyboard: Bool
+        let volume: Double
+        /// The sample archive's password was saved before (else it goes again).
+        let hadPassword: Bool
+    }
+
+    /// One pane: where it is and what it shows of a picture.
+    @MainActor
+    private struct PaneKept {
+        let place: BrowserModel.PlaceKept
         let enhance: Bool
         /// The sliders set by hand.
         let manualLook: Look
         let histogram: Bool
         let inspector: Bool
-        /// The sample archive's password was saved before (else it goes again).
-        let hadPassword: Bool
+
+        init(_ pane: BrowserModel) {
+            place = pane.keepPlace()
+            enhance = pane.enhance
+            manualLook = pane.manualLook
+            histogram = pane.showHistogram
+            inspector = pane.showInspector
+        }
+
+        func putBack(_ pane: BrowserModel) {
+            pane.returnTo(place)
+            if enhance { pane.enhance = true } else { pane.adjust(manualLook) }
+            pane.showHistogram = histogram
+            pane.showInspector = inspector
+        }
     }
 
     private init(window: WindowModel, root: URL, chapters: [WalkthroughChapter]) {
@@ -51,10 +73,8 @@ final class WalkthroughController: ObservableObject {
         progress = WalkthroughProgress(chapters: chapters, chapterCount: WalkthroughChapters.count)
         let left = window.left
         kept = Kept(dual: window.dual, rightActive: window.active !== window.left,
-                    left: left.keepPlace(), right: window.right?.keepPlace(),
-                    miniKeyboard: left.showMiniKeyboard, enhance: left.enhance,
-                    manualLook: left.manualLook, histogram: left.showHistogram,
-                    inspector: left.showInspector,
+                    left: PaneKept(left), right: window.right.map(PaneKept.init),
+                    miniKeyboard: left.showMiniKeyboard, volume: left.volume,
                     hadPassword: ArchiveStore.shared.passwords.all.contains(WalkthroughChapters.Sample.rarPassword))
     }
 
@@ -64,6 +84,7 @@ final class WalkthroughController: ObservableObject {
     /// (its number, 1 … 8), or that one alone (`only`). One running
     /// elsewhere ends first.
     static func start(in window: WindowModel, from chapter: Int = 1, only: Bool = false) {
+        guard !starting else { return }
         running?.end()
         let all = WalkthroughChapters.all()
         let chosen = only ? all.filter { $0.number == chapter } : all.filter { $0.number >= chapter }
@@ -74,7 +95,11 @@ final class WalkthroughController: ObservableObject {
             return
         }
         let target = WalkthroughFolder.copy
+        starting = true
         Task {
+            defer { starting = false }
+            // The copy of the one before goes first
+            await removal?.value
             let copied = await Blocking.run { () -> String? in
                 do { try WalkthroughFolder.prepare(from: source, to: target); return nil } catch { return error.localizedDescription }
             }
@@ -115,7 +140,9 @@ final class WalkthroughController: ObservableObject {
     }
 
     /// Ends the walkthrough (End Walkthrough, Finish, the window closing,
-    /// another walkthrough starting): the window as it was, the copy removed.
+    /// another walkthrough starting, the app quitting): the window as it was
+    /// (a closed one too: what it remembers for its next opening), the copy
+    /// removed.
     func end() {
         guard !ended else { return }
         ended = true
@@ -126,31 +153,45 @@ final class WalkthroughController: ObservableObject {
         overlay?.close()
         overlay = nil
         if Self.running === self { Self.running = nil }
-        guard !window.closed else { removeCopy(); return }
         resetTransient()
         let left = window.left
         // The right pane back where it was; one made during the walkthrough
-        // where the left one goes (it would show the copy, removed below)
+        // goes (it would show the copy, removed below)
         if let right = window.right {
-            right.returnTo(kept.right ?? kept.left)
+            if let place = kept.right { place.putBack(right) } else { window.dropRight() }
         }
         window.setDual(kept.dual)
         if kept.dual, kept.rightActive, let right = window.right { window.activate(right) }
-        left.returnTo(kept.left)
+        kept.left.putBack(left)
         left.showMiniKeyboard = kept.miniKeyboard
-        if kept.enhance { left.enhance = true } else { left.adjust(kept.manualLook) }
-        left.showHistogram = kept.histogram
-        left.showInspector = kept.inspector
+        if left.volume != kept.volume { left.setVolume(kept.volume) }
         left.undoHistory.forget(inside: root)
         if !kept.hadPassword { ArchiveStore.shared.passwords.forget(WalkthroughChapters.Sample.rarPassword) }
-        removeCopy()
+        Self.removeCopy(root)
     }
 
-    private func removeCopy() {
-        let root = root
-        Task {
+    /// A walkthrough is being started: a second start meanwhile is ignored.
+    private static var starting = false
+    /// The last copy being removed: the next one is made after it.
+    private static var removal: Task<Void, Never>?
+
+    /// Removes the copy at `root`, also one a quit left behind (at launch).
+    static func removeCopy(_ root: URL) {
+        let before = removal
+        removal = Task {
+            await before?.value
             await Blocking.run { WalkthroughFolder.remove(root) }
             FolderAccess.shared.forgetOwn(root)
+        }
+    }
+
+    /// `folder` lies in the sample folder and one of `sources` doesn't: a
+    /// file of the user's, which must not be moved there, as the copy is
+    /// removed at the end.
+    static func takesOnlyCopies(_ folder: URL, of sources: [URL]) -> Bool {
+        let roots = [WalkthroughFolder.copy] + (running.map { [$0.root] } ?? [])
+        return roots.contains { root in
+            WalkthroughFolder.contains(folder, copy: root) && sources.contains { !WalkthroughFolder.contains($0, copy: root) }
         }
     }
 
@@ -163,6 +204,12 @@ final class WalkthroughController: ObservableObject {
     /// Show me: the step's action done for the user; Next goes on.
     func showMe() {
         guard !preparing, let action = progress.step.showMe else { return }
+        // The user went to a folder of their own: back to the samples first,
+        // the action never on their files
+        guard window.panes.allSatisfy({ pane in pane.folderURL.map { WalkthroughFolder.contains($0, copy: root) } == true }) else {
+            runSetup()
+            return
+        }
         BrowserModel.testLog("walkthrough: show me, chapter \(progress.chapter.number) step \(progress.stepIndex + 1)")
         action(context)
         progress.didShow()

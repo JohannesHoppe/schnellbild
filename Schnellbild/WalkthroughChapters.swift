@@ -161,7 +161,11 @@ enum WalkthroughChapters {
                             enter: { $0.select(Sample.goldenValley) }),
             WalkthroughStep(text: String(localized: "Changed your mind? Undo brings it back. It also takes back a rename, a move, a copy or a new folder."),
                             keys: [WalkthroughKey(.fixed([KeyChord(.char("z"), command: true)]), label: String(localized: "Undo"))],
-                            check: .shrinks(\.undoDepth), showMe: { $0.model.undo() }),
+                            check: .shrinks(\.undoDepth), showMe: { context in
+                                // Never one of the user's own actions from before
+                                guard context.model.undoHistory.nextUndoStays(inside: context.root) else { return }
+                                context.model.undo()
+                            }),
             WalkthroughStep(text: String(localized: "The dual pane shows two folders side by side."),
                             keys: [WalkthroughKey(.action(.toggleDual))], anchor: .id("dualPaneButton"),
                             check: .holds { $0.dual }, showMe: { $0.window.perform(.toggleDual) }),
@@ -171,6 +175,7 @@ enum WalkthroughChapters {
                             check: .grows(\.undoDepth), showMe: { _ = $0.window.sendToOtherPane(how: .copy) },
                             enter: { context in
                                 // The other pane in the sample folder too, the picture selected on the left
+                                if !context.window.dual { context.window.setDual(true) }
                                 guard let right = context.window.right else { return }
                                 right.open(folder: context.root.appendingPathComponent(Sample.slideshowFolder, isDirectory: true))
                                 context.window.activate(context.window.left)
