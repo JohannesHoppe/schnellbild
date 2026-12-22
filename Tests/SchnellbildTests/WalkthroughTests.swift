@@ -559,6 +559,39 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertNil(WalkthroughController.running)
     }
 
+    /// A click on the bubble closes the sliders' popover, which gives the
+    /// bubble another place: it stays under the click until its release is
+    /// handled, however long the mouse button itself is up by then.
+    func testTheBubbleStaysUnderAClick() async throws {
+        let window = makeWindow()
+        let nsWindow = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 1000, height: 600), styleMask: [.titled, .resizable],
+                                backing: .buffered, defer: false)
+        nsWindow.isReleasedWhenClosed = false
+        window.nsWindow = nsWindow
+        let controller = try await begin(4, in: window, base: try temporaryFolder())
+        defer { controller.end() }
+        for _ in 0..<3 { controller.next() }
+        window.left.showAdjustments = true
+        controller.tick()
+        controller.tick()
+        XCTAssertEqual(controller.progress.stepIndex, 4)
+        let bubble = try XCTUnwrap((nsWindow.childWindows ?? []).compactMap { $0 as? OverlayPanel }.first { !$0.ignoresMouseEvents })
+        let place = bubble.frame.origin
+        func mouse(_ type: NSEvent.EventType) throws {
+            bubble.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: NSPoint(x: 4, y: 4), modifierFlags: [],
+                                                              timestamp: ProcessInfo.processInfo.systemUptime,
+                                                              windowNumber: bubble.windowNumber, context: nil,
+                                                              eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try mouse(.leftMouseDown)
+        window.left.showAdjustments = false
+        controller.tick()
+        controller.tick()
+        XCTAssertEqual(bubble.frame.origin, place, "under the click until it is over")
+        try mouse(.leftMouseUp)
+        XCTAssertNotEqual(bubble.frame.origin, place, "then to its new place")
+    }
+
     /// The bubble's windows over a browser window: they follow it and never
     /// take the keys.
     func testTheOverlayFollowsItsWindow() async throws {

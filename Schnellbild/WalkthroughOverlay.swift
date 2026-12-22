@@ -40,6 +40,7 @@ final class WalkthroughOverlay {
         dim.contentView = NSHostingView(rootView: WalkthroughDimView(spotlight: spotlight))
         bubble.hasShadow = true
         bubble.contentView = bubbleHost
+        bubble.onRelease = { [weak self] in self?.layout() }
         attach(to: controller.window.nsWindow)
         update()
     }
@@ -117,8 +118,7 @@ final class WalkthroughOverlay {
         let target = NSRect(origin: origin, size: size)
         // Never moved from under a click: pressing the mouse on it closes the
         // sliders' popover, which changes its place before the button is let go
-        let pressed = NSEvent.pressedMouseButtons != 0 && bubble.frame.contains(NSEvent.mouseLocation)
-        if bubble.frame != target, !pressed { bubble.setFrame(target, display: true, animate: false) }
+        if bubble.frame != target, !bubble.isPressed { bubble.setFrame(target, display: true, animate: false) }
     }
 
     /// Where the bubble goes (screen coordinates, bottom left): under the
@@ -173,6 +173,29 @@ final class WalkthroughOverlay {
 final class OverlayPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    /// Called once a click on the window is over.
+    var onRelease: (() -> Void)?
+    private var pressed = false
+
+    /// Whether a click on the window is under way, by the events it was given:
+    /// in a busy app the mouse button itself (`NSEvent.pressedMouseButtons`)
+    /// is long up when its release is handled. From the event on, before the
+    /// window has it: a popover closes on it first.
+    var isPressed: Bool {
+        if pressed { return true }
+        guard let event = NSApp.currentEvent else { return false }
+        return event.type == .leftMouseDown && event.windowNumber == windowNumber
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown { pressed = true }
+        super.sendEvent(event)
+        // A button may follow the mouse in its own loop, which takes the release
+        guard pressed, event.type == .leftMouseUp || NSApp.currentEvent?.type == .leftMouseUp else { return }
+        pressed = false
+        onRelease?()
+    }
 
     static func make() -> OverlayPanel {
         let panel = OverlayPanel(contentRect: NSRect(x: 0, y: 0, width: 10, height: 10),
