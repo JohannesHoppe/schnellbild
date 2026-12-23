@@ -321,8 +321,11 @@ final class FolderNames: @unchecked Sendable {
 /// GPX files read, by path and date (a folder's tracks serve all its
 /// photos). A file being parsed is parsed once: other callers wait for it.
 /// One that gave no track (unreadable a moment on a share, or no track in
-/// it) is read again once `retry` has passed. Blocks: call it off Swift's
-/// threads.
+/// it) is read again once `retry` has passed. The oldest go when the tracks
+/// hold more than `largestPoints` points together or are more than
+/// `largestFiles`; the one read last always stays. Parsed for every caller,
+/// so within `CaptureReader.budget` but not cancelled with one of them.
+/// Blocks: call it off Swift's threads.
 final class TrackFiles: @unchecked Sendable {
     static let shared = TrackFiles()
 
@@ -331,19 +334,31 @@ final class TrackFiles: @unchecked Sendable {
         var track: GPXTrack?
         /// When it was read without a track (set under the lock).
         var failed: Date?
+        /// The track's points (set under the lock).
+        var points = 0
         /// Left once `track` is set.
         let parsed = DispatchGroup()
         init(modified: Date?) { self.modified = modified; parsed.enter() }
     }
 
     private var known: [String: Entry] = [:]
+    /// The paths of `known`, the oldest first.
+    private var order: [String] = []
     private let lock = NSLock()
     private let read: (URL) -> GPXTrack?
     private let retry: TimeInterval
+    private let largestFiles: Int
+    private let largestPoints: Int
 
-    init(retry: TimeInterval = 30,
-         read: @escaping (URL) -> GPXTrack? = { SidecarFile.read($0, limit: GPXTrack.largest).flatMap(GPXTrack.read) }) {
+    /// `largestPoints`: about 320 MB of them, the tracks of a folder of
+    /// thousands of hours at a point a second.
+    init(retry: TimeInterval = 30, largestFiles: Int = 64, largestPoints: Int = 8_000_000,
+         read: @escaping (URL) -> GPXTrack? = { url in
+             SidecarFile.read(url, limit: GPXTrack.largest).flatMap { GPXTrack.read($0, over: CaptureReader.limit()) }
+         }) {
         self.retry = retry
+        self.largestFiles = largestFiles
+        self.largestPoints = largestPoints
         self.read = read
     }
 
@@ -357,13 +372,26 @@ final class TrackFiles: @unchecked Sendable {
             return entry.track
         }
         let entry = Entry(modified: file.modified)
-        if known.count >= 64 { known.removeAll() }
         known[path] = entry
+        order.removeAll { $0 == path }
+        order.append(path)
+        dropOldest()
         lock.unlock()
         entry.track = read(file.url)
-        if entry.track == nil { lock.withLock { entry.failed = Date() } }
+        lock.withLock {
+            if let track = entry.track { entry.points = track.pointCount } else { entry.failed = Date() }
+            dropOldest()
+        }
         entry.parsed.leave()
         return entry.track
+    }
+
+    /// Down to the limits (under the lock).
+    private func dropOldest() {
+        var points = known.values.reduce(0) { $0 + $1.points }
+        while order.count > 1, order.count > largestFiles || points > largestPoints {
+            points -= known.removeValue(forKey: order.removeFirst())?.points ?? 0
+        }
     }
 }
 
@@ -392,6 +420,35 @@ enum CaptureReader {
     /// samples: the wrong first gap is off by 1.36 to 1.47 s (`hero8.mp4`,
     /// `max-heromode.mp4`), the later ones by less than 0.07 s.
     static let gpsuAgreement: TimeInterval = 0.25
+    /// Telemetry bytes parsed of one file: payloads hold some 10 KB each,
+    /// but a crafted table can name one large range as every payload.
+    static let largestTelemetry = 64 << 20
+    /// CPU seconds the files beside a video, its boxes and its telemetry may
+    /// take to read, and a GPX track: several times what the largest whole
+    /// files allowed take on a slow core, so only a crafted file is cut.
+    static let budget: Double = 30
+
+    /// The check the readers ask on their way, for work on this thread:
+    /// true once `cancelled` says so or the thread has spent `budget`
+    /// seconds of CPU time from now (waiting for a slow disk isn't counted).
+    static func limit(_ budget: Double = budget, cancelled: @escaping () -> Bool = { false }) -> () -> Bool {
+        func spent() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9 }
+        let end = spent() + budget
+        return { cancelled() || spent() > end }
+    }
+
+    /// `Blocking.run` with the check that ends the reading (`limit`): the
+    /// facts read until then are the answer. A cancelled task's facts are
+    /// kept nowhere (`LocationCache`).
+    static func reading<T: Sendable>(budget: Double = budget,
+                                     _ work: @escaping @Sendable (_ over: @escaping () -> Bool) -> T) async -> T {
+        let cancelled = ManagedFlag()
+        return await withTaskCancellationHandler {
+            await Blocking.run(.utility) { work(limit(budget) { cancelled.isSet }) }
+        } onCancel: {
+            cancelled.set()
+        }
+    }
 
     /// `track`: a GoPro's route read too (hundreds of reads spread over the
     /// video); sorting needs only the time and the place.
@@ -399,14 +456,14 @@ enum CaptureReader {
         guard !ArchivePath.isInside(url) else { return CaptureFacts() }
         // The folder and the files beside it: off Swift's threads, they wait on the disk
         let given = companions
-        let around = await Blocking.run(.utility) { () -> (Companions, (String, XMPMetadata.Facts)?)? in
+        let around = await reading { over -> (Companions, (String, XMPMetadata.Facts)?)? in
             // Only a regular file (`RegularFile`): ImageIO and AVFoundation
             // would wait for ever (uncancellable) for the writer of a FIFO
             // named like a picture or video
             guard RegularFile.canRead(url) else { return nil }
             let companions = given ?? Companions.of(url)
             let sidecar = companions.xmp.lazy.compactMap { file in
-                SidecarFile.read(file.url, limit: XMPMetadata.largest).flatMap(XMPMetadata.read).map { (file.name, $0) }
+                SidecarFile.read(file.url, limit: XMPMetadata.largest).flatMap { XMPMetadata.read($0, over: over) }.map { (file.name, $0) }
             }.first
             return (companions, sidecar)
         }
@@ -433,15 +490,18 @@ enum CaptureReader {
         }
         var facts = CaptureFacts(time: times.lazy.compactMap { $0 }.first, place: places.lazy.compactMap { $0 }.first, track: track)
         if facts.place == nil, let time = facts.time {
-            facts.place = await Blocking.run(.utility) { placeOnTracks(at: time.date, companions.tracks) }
+            // (each track read within a budget of its own, `TrackFiles`)
+            facts.place = await reading(budget: .infinity) { over in placeOnTracks(at: time.date, companions.tracks, over: over) }
         }
         return facts
     }
 
     /// The best place on the folder's GPX tracks at `date`.
-    static func placeOnTracks(at date: Date, _ files: [Companions.File], tracks: TrackFiles = .shared) -> CapturePlace? {
+    static func placeOnTracks(at date: Date, _ files: [Companions.File], tracks: TrackFiles = .shared,
+                              over: () -> Bool = { false }) -> CapturePlace? {
         var best: (place: CapturePlace, gap: TimeInterval)?
         for file in files {
+            if over() { break }
             guard let track = tracks.track(file), let found = track.place(at: date) else { continue }
             if best == nil || found.gap < best!.gap {
                 best = (CapturePlace(location: MediaLocation(point: found.point, altitude: found.altitude),
@@ -529,14 +589,17 @@ enum CaptureReader {
         }
         let ownPlace = await MediaLocation.video(items).map { CapturePlace(location: $0, source: .file) }
         // The boxes, the telemetry and the files beside it: off the main thread, they wait on the disk
-        let rest = await Blocking.run(.utility) { () -> (movie: MP4Boxes.Movie?, goPro: (fix: GPMF.Fix?, time: Date?, track: [GeoTrack.Point])?,
-                                                       dji: DJIFlightLog.Log?, clip: SonyClipXML.Facts?, xmp: XMPMetadata.Facts?) in
+        let rest = await reading { over -> (movie: MP4Boxes.Movie?, goPro: (fix: GPMF.Fix?, time: Date?, track: [GeoTrack.Point])?,
+                                           dji: DJIFlightLog.Log?, clip: SonyClipXML.Facts?, xmp: XMPMetadata.Facts?) in
             let file = FileBytes(url)
-            let movie = file.flatMap(MP4Boxes.read)
-            let goPro = file.flatMap { file in movie.flatMap { telemetry(file, $0.telemetry, starts: $0.telemetryStarts, track: wantsTrack) } }
-            let dji = companions.flightLog.flatMap { SidecarFile.read($0.url, limit: DJIFlightLog.largest) }.flatMap(DJIFlightLog.read)
+            let movie = file.flatMap { MP4Boxes.read($0, over: over) }
+            let goPro = file.flatMap { file in
+                movie.flatMap { telemetry(file, $0.telemetry, starts: $0.telemetryStarts, track: wantsTrack, over: over) }
+            }
+            let dji = companions.flightLog.flatMap { SidecarFile.read($0.url, limit: DJIFlightLog.largest) }
+                .flatMap { DJIFlightLog.read($0, over: over) }
             let clip = companions.clipXML.flatMap { SidecarFile.read($0.url, limit: SonyClipXML.largest) }.flatMap(SonyClipXML.read)
-            let xmp = movie?.xmp.flatMap { XMPMetadata.read(Data($0)) }
+            let xmp = movie?.xmp.flatMap { XMPMetadata.read(Data($0), over: over) }
             return (movie, goPro, dji, clip, xmp)
         }
         // A date AVFoundation reports that is the movie header's own moment
@@ -598,12 +661,17 @@ enum CaptureReader {
     /// the last one read), and a track of one
     /// fix per payload read, at most `trackSamples` payloads spread over the
     /// video (none without `track`). Nil when the telemetry has no GPS.
+    /// Ends early at `over` or `largestTelemetry` bytes, with what was found.
     static func telemetry(_ file: ByteSource, _ samples: [Range<UInt64>], starts: [Double] = [],
-                          track wantsTrack: Bool = true) -> (fix: GPMF.Fix?, time: Date?, track: [GeoTrack.Point])? {
+                          track wantsTrack: Bool = true,
+                          over: () -> Bool = { false }) -> (fix: GPMF.Fix?, time: Date?, track: [GeoTrack.Point])? {
         guard !samples.isEmpty else { return nil }
+        var bytesLeft = largestTelemetry
         func fixes(_ index: Int) -> [GPMF.Fix] {
             let range = samples[index]
-            guard range.count <= MP4Boxes.largestSample, let bytes = file.read(at: range.lowerBound, count: Int(range.count)) else { return [] }
+            guard range.count <= min(MP4Boxes.largestSample, bytesLeft),
+                  let bytes = file.read(at: range.lowerBound, count: Int(range.count)) else { return [] }
+            bytesLeft -= bytes.count
             return GPMF.fixes(in: bytes)
         }
         // The first good fix; failing that (a dilution never under 5), the first locked one
@@ -613,6 +681,7 @@ enum CaptureReader {
         // The start a payload's GPSU gives, waiting for the next timed payload to agree
         var candidate: Date?
         for index in 0..<min(samples.count, fixSamples) {
+            if over() { break }
             let found = fixes(index).filter(\.isLocked)
             if locked == nil { locked = found.first }
             if first == nil { first = found.first(where: \.isGood) }
@@ -648,6 +717,7 @@ enum CaptureReader {
         // Rounded up: at most `trackSamples` payloads read
         let step = max(1, (samples.count + trackSamples - 1) / trackSamples)
         for index in stride(from: 0, to: wantsTrack ? samples.count : 0, by: step) {
+            if over() { break }
             if let fix = fixes(index).first(where: \.isLocked) {
                 track.append(GeoTrack.Point(point: fix.point, altitude: fix.altitude, time: fix.time))
             }

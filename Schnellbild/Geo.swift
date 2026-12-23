@@ -471,7 +471,7 @@ struct MediaLocation: Equatable, Sendable {
         // A camera without a fix writes zeros
         guard !(lat == 0 && lon == 0), let point = GeoPoint(latitude: lat, longitude: lon) else { return nil }
         var location = MediaLocation(point: point)
-        if let altitude = number(kCGImagePropertyGPSAltitude), altitude.isFinite {
+        if let altitude = number(kCGImagePropertyGPSAltitude), altitude.isFinite, abs(altitude) < 100_000 {
             let below = (gps[kCGImagePropertyGPSAltitudeRef] as? NSNumber)?.intValue == 1
             location.altitude = below ? -abs(altitude) : altitude
         }

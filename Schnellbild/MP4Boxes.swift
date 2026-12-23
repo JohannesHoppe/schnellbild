@@ -92,6 +92,7 @@ enum MP4Boxes {
     static let largestBoxCount = 100_000
     /// Telemetry samples (GPMF payloads) larger than this are skipped.
     static let largestSample = 4 << 20
+    /// Samples read of one file, all its telemetry tracks together.
     static let largestSampleCount = 1_000_000
     /// The boxes a movie may start with (Apple's QuickTime File Format:
     /// `ftyp` when present comes first, "preceding the movie atom (and any
@@ -266,7 +267,8 @@ enum MP4Boxes {
     /// top-level box is looked at (an XMP `uuid` box can come after the
     /// movie's data), except the fragments of a fragmented movie between
     /// its first and its last, which its `mfra` lets the walk jump over.
-    static func read(_ source: ByteSource) -> Movie? {
+    /// `over` ends the reading early: what came before it counts.
+    static func read(_ source: ByteSource, over: () -> Bool = { false }) -> Movie? {
         var at: UInt64 = 0
         var movieIndex: Range<UInt64>?
         var xmpBox: Range<UInt64>?
@@ -274,7 +276,7 @@ enum MP4Boxes {
         var sawFileType = false
         var quickTime = false
         var fragmentsSkipped = false
-        walk: while at < source.size, count < largestBoxCount {
+        walk: while at < source.size, count < largestBoxCount, !over() {
             count += 1
             guard let head = source.read(at: at, count: min(32, Int(source.size - at))), head.count >= 8,
                   let size32 = head.u32(0), let type = head.fourCC(4) else { break }
@@ -313,7 +315,7 @@ enum MP4Boxes {
         }
         if let movieIndex, movieIndex.count <= largestIndex,
            let bytes = source.read(at: movieIndex.lowerBound, count: Int(movieIndex.count)) {
-            readIndex(bytes, into: &movie, fileSize: source.size)
+            readIndex(bytes, into: &movie, fileSize: source.size, over: over)
         }
         // XMP Part 3: QuickTime keeps XMP in moov/udta/XMP_ (1.2.4.1), MPEG-4 in the
         // top-level uuid box (1.2.7.1). Adobe's XMP Toolkit (MPEG4_Handler.cpp)
@@ -333,8 +335,10 @@ enum MP4Boxes {
     }
 
     /// The `moov` box's payload.
-    static func readIndex(_ bytes: [UInt8], into movie: inout Movie, fileSize: UInt64) {
+    static func readIndex(_ bytes: [UInt8], into movie: inout Movie, fileSize: UInt64, over: () -> Bool = { false }) {
+        var samplesLeft = largestSampleCount
         for box in boxes(in: bytes, 0..<bytes.count) {
+            if over() { return }
             switch box.type {
             case "mvhd":
                 movie.created = creationTime(bytes, box)
@@ -344,7 +348,7 @@ enum MP4Boxes {
                     if item.type == "XMP_", movie.xmp == nil, !item.payload.isEmpty, item.payload.count <= largestXMP { movie.xmp = Array(bytes[item.payload]) }
                 }
             case "trak":
-                if movie.telemetry.isEmpty, let samples = telemetrySamples(bytes, track: box, fileSize: fileSize) {
+                if movie.telemetry.isEmpty, let samples = telemetrySamples(bytes, track: box, fileSize: fileSize, left: &samplesLeft) {
                     movie.telemetry = samples
                     let starts = sampleStarts(bytes, track: box)
                     movie.telemetryStarts = starts.count >= samples.count ? Array(starts.prefix(samples.count)) : []
@@ -446,12 +450,12 @@ enum MP4Boxes {
     }
 
     /// The file ranges of a GPMF track's samples (`hdlr` "meta", sample
-    /// description "gpmd"); nil for any other track.
-    static func telemetrySamples(_ bytes: [UInt8], track: Box, fileSize: UInt64) -> [Range<UInt64>]? {
+    /// description "gpmd"); nil for any other track. `left`: as `sampleRanges`.
+    static func telemetrySamples(_ bytes: [UInt8], track: Box, fileSize: UInt64, left: inout Int) -> [Range<UInt64>]? {
         guard let media = child("mdia", of: track, in: bytes),
               let handler = child("hdlr", of: media, in: bytes),
               bytes.fourCC(handler.payload.lowerBound + 8) == "meta" else { return nil }
-        return sampleRanges(bytes, track: track, format: "gpmd", fileSize: fileSize)
+        return sampleRanges(bytes, track: track, format: "gpmd", fileSize: fileSize, left: &left)
     }
 
     /// The 1-based numbers of the sample descriptions (`stsd` entries)
@@ -469,6 +473,15 @@ enum MP4Boxes {
     /// as empty ranges, so each sample keeps its place (its time in `stts`);
     /// nil when none is `format` or the table doesn't add up.
     static func sampleRanges(_ bytes: [UInt8], track: Box, format: String, fileSize: UInt64) -> [Range<UInt64>]? {
+        var left = largestSampleCount
+        return sampleRanges(bytes, track: track, format: format, fileSize: fileSize, left: &left)
+    }
+
+    /// The same with the samples the file's tracks may still have: a table
+    /// of a few bytes states a million of one size, and a file holds many
+    /// tracks. Each track looked through takes its own from `left`, a track
+    /// of more than that is nil.
+    static func sampleRanges(_ bytes: [UInt8], track: Box, format: String, fileSize: UInt64, left: inout Int) -> [Range<UInt64>]? {
         guard let media = child("mdia", of: track, in: bytes),
               let table = descend(["minf", "stbl"], from: media, in: bytes),
               let description = child("stsd", of: table, in: bytes) else { return nil }
@@ -480,7 +493,8 @@ enum MP4Boxes {
               let fixedSize = bytes.u32(stsz.payload.lowerBound + 4),
               let sampleCount32 = bytes.u32(stsz.payload.lowerBound + 8) else { return nil }
         let sampleCount = Int(sampleCount32)
-        guard sampleCount > 0, sampleCount <= largestSampleCount else { return nil }
+        guard sampleCount > 0, sampleCount <= left else { return nil }
+        left -= sampleCount
         var sizes: [UInt64] = []
         if fixedSize > 0 {
             sizes = Array(repeating: UInt64(fixedSize), count: sampleCount)

@@ -1137,6 +1137,168 @@ final class MetadataSourceTests: XCTestCase {
         XCTAssertEqual(Companions.of(photo, names: names).xmp.map(\.name), ["a.xmp"], "listed at the next look")
     }
 
+    // MARK: Limits
+
+    /// An element's text is held by its bytes, however many pieces it comes
+    /// in (each `&#x3000;`, a blank of three bytes, is one).
+    func testTextsAreHeldByTheirBytes() throws {
+        func altitude(blanks: Int) throws -> Double? {
+            let gpx = "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"2\"><ele>\(String(repeating: "&#x3000;", count: blanks))12</ele>"
+                + "<time>2024-06-18T20:31:09Z</time></trkpt></trkseg></trk></gpx>"
+            return try XCTUnwrap(GPXTrack.read(Data(gpx.utf8))).segments.first?.first?.altitude
+        }
+        XCTAssertEqual(try altitude(blanks: 50), 12)
+        XCTAssertNil(try altitude(blanks: 200), "600 bytes in 200 characters")
+        func time(blanks: Int) -> ClockReading? {
+            XMPMetadata.read(Data("""
+                <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/"><exif:DateTimeOriginal>\(String(repeating: "&#x3000;", count: blanks))2024-06-18T22:31:09</exif:DateTimeOriginal></rdf:Description>
+                </rdf:RDF></x:xmpmeta>
+                """.utf8))?.time
+        }
+        XCTAssertNotNil(time(blanks: 1_000))
+        XCTAssertNil(time(blanks: 2_000), "6000 bytes in 2000 characters")
+    }
+
+    /// Told to stop, every reader ends with what it has read.
+    func testReadersStopWithWhatTheyHave() throws {
+        let points = (0..<1_000).map { i in (48.0, 11.0 + Double(i) / 1e4, String(format: "2024-06-18T20:%02d:%02dZ", i / 60, i % 60)) }
+        let gpx = "<gpx><trk><trkseg>" + points.map { "<trkpt lat=\"\($0.0)\" lon=\"\($0.1)\"><time>\($0.2)</time></trkpt>" }.joined()
+            + "</trkseg></trk></gpx>"
+        XCTAssertEqual(GPXTrack.read(Data(gpx.utf8))?.pointCount, 1_000)
+        let cut = try XCTUnwrap(GPXTrack.read(Data(gpx.utf8), over: { true })).pointCount
+        XCTAssertTrue((1..<500).contains(cut), "\(cut) points")
+
+        let xmp = Data("""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/" xmlns:exif="http://ns.adobe.com/exif/1.0/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description exif:DateTimeOriginal="2024-06-18T22:31:09"/>\(String(repeating: "<exif:Other/>", count: 1_000))
+            <rdf:Description exif:GPSLatitude="48,30N" exif:GPSLongitude="11,30E"/></rdf:RDF></x:xmpmeta>
+            """.utf8)
+        XCTAssertNotNil(XMPMetadata.read(xmp)?.location)
+        let facts = try XCTUnwrap(XMPMetadata.read(xmp, over: { true }))
+        XCTAssertNotNil(facts.time)
+        XCTAssertNil(facts.location)
+
+        let block = "2022-08-07 13:40:40,774,808\n[latitude: 41.420000] [longitude: 2.230000] [altitude: 1.0]\n\n"
+        let log = try XCTUnwrap(DJIFlightLog.read(Data(String(repeating: block, count: 400).utf8), over: { true }))
+        XCTAssertNotNil(log.first)
+        XCTAssertEqual(log.track.count, 1)
+
+        let movie = MemoryBytes(try bytes("gopro-gps5.mp4"))
+        XCTAssertNil(MP4Boxes.read(movie, over: { true }))
+        let samples = try XCTUnwrap(MP4Boxes.read(movie)).telemetry
+        XCTAssertNotNil(CaptureReader.telemetry(movie, samples))
+        XCTAssertNil(CaptureReader.telemetry(movie, samples, over: { true }))
+    }
+
+    /// The check the readers ask says so once their task is cancelled, and
+    /// once their thread has spent its budget.
+    func testReadingEndsWithItsTaskAndItsBudget() async {
+        let task = Task {
+            await CaptureReader.reading(budget: .infinity) { over -> Bool in
+                let deadline = Date().addingTimeInterval(60)
+                while !over(), Date() < deadline { usleep(1_000) }
+                return over()
+            }
+        }
+        task.cancel()
+        let cancelled = await task.value
+        XCTAssertTrue(cancelled)
+        let spent = await CaptureReader.reading(budget: 0.001) { over -> Bool in
+            let deadline = Date().addingTimeInterval(60)
+            while !over(), Date() < deadline {}
+            return over()
+        }
+        XCTAssertTrue(spent)
+    }
+
+    /// The samples a file's tracks state count together: a track after
+    /// others that claim most of them isn't read.
+    func testTheTracksOfAFileShareTheirSamples() {
+        func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
+            withUnsafeBytes(of: UInt32(8 + payload.count).bigEndian, Array.init) + Array(type.utf8) + payload
+        }
+        func be32(_ values: UInt32...) -> [UInt8] { values.flatMap { withUnsafeBytes(of: $0.bigEndian, Array.init) } }
+        // Every sample one byte, all in one chunk of the given sample description
+        func track(samples: UInt32, description: UInt32) -> [UInt8] {
+            let table = box("stsd", be32(0, 1) + box("gpmd", be32(0, 0))) + box("stsz", be32(0, 1, samples))
+                + box("stco", be32(0, 1, 0)) + box("stsc", be32(0, 1, 1, samples, description))
+            let hdlr = box("hdlr", be32(0) + Array("mhlrmeta".utf8) + be32(0, 0, 0))
+            return box("trak", box("mdia", hdlr + box("minf", box("stbl", table))))
+        }
+        func telemetry(_ index: [UInt8]) -> Int {
+            var movie = MP4Boxes.Movie()
+            MP4Boxes.readIndex(index, into: &movie, fileSize: 1 << 30)
+            return movie.telemetry.count
+        }
+        let good = track(samples: 600_000, description: 1)
+        XCTAssertEqual(telemetry(track(samples: 300_000, description: 2) + good), 600_000)
+        XCTAssertEqual(telemetry(track(samples: 600_000, description: 2) + good), 0)
+    }
+
+    /// Payloads that name the same large range over and over are read up to
+    /// `largestTelemetry` bytes in all.
+    func testTelemetryIsReadUpToItsLimit() {
+        final class Counting: ByteSource {
+            let size: UInt64 = 1 << 30
+            var bytes = 0
+            func read(at offset: UInt64, count: Int) -> [UInt8]? {
+                bytes += count
+                return [UInt8](repeating: 0, count: count)
+            }
+        }
+        let source = Counting()
+        let samples = [Range<UInt64>](repeating: 0..<UInt64(MP4Boxes.largestSample), count: 400)
+        XCTAssertNil(CaptureReader.telemetry(source, samples))
+        XCTAssertEqual(source.bytes, CaptureReader.largestTelemetry)
+    }
+
+    /// Blocks are what lies between empty lines, those of blanks only left out.
+    func testAFlightLogsBlocks() {
+        XCTAssertEqual(DJIFlightLog.blocks("\r\n\r\na\r\nb\r\n\r\n\n\n \n\nc\n\n\nd\n"), ["a\nb", "c", "\nd\n"])
+        XCTAssertEqual(DJIFlightLog.blocks(String(repeating: "\n", count: 100_001)), [])
+    }
+
+    /// Thousands of blanks inside `GPS(…)` without its end are walked once,
+    /// not in every split between two runs of them.
+    func testBlanksInAFlightLogAreWalkedOnce() {
+        let block = "GPS(2.1, 41.4, 17" + String(repeating: " ", count: 8_000)
+        TimeBudget.check("a GPS(…) of blanks", under: 0.05) {
+            XCTAssertNil(DJIFlightLog.parse(block).point)
+        }
+    }
+
+    /// Past the limits the oldest tracks go, not all of them.
+    func testTheOldestTracksGoFirst() throws {
+        let four = try track((0..<4).map { (48, 11, "2024-06-18T20:31:0\($0)Z") })
+        func file(_ name: String) -> Companions.File {
+            Companions.File(url: URL(fileURLWithPath: "/tmp/\(name).gpx"), modified: Date(timeIntervalSince1970: 5))
+        }
+        let byPoints = Labels(), byFiles = Labels()
+        for (tracks, parses) in [(TrackFiles(largestPoints: 10, read: { byPoints.add($0.lastPathComponent); return four }), byPoints),
+                                 (TrackFiles(largestFiles: 2, read: { byFiles.add($0.lastPathComponent); return four }), byFiles)] {
+            for name in ["a", "b", "c", "b", "c", "a"] { XCTAssertEqual(tracks.track(file(name)), four) }
+            XCTAssertEqual(parses.all, ["a.gpx", "b.gpx", "c.gpx", "a.gpx"])
+        }
+        // One larger than the limit alone stays
+        let alone = Labels()
+        let tracks = TrackFiles(largestPoints: 3, read: { alone.add($0.lastPathComponent); return four })
+        _ = tracks.track(file("a"))
+        _ = tracks.track(file("a"))
+        XCTAssertEqual(alone.all.count, 1)
+    }
+
+    /// A picture's altitude is held to 100 km like every other source's.
+    func testAPicturesAltitudeOutOfRangeIsNone() {
+        func altitude(_ metres: Double) -> Double? {
+            MediaLocation.picture([kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 48.0, kCGImagePropertyGPSLongitude: 11.0,
+                                                                   kCGImagePropertyGPSAltitude: metres] as [CFString: Any]])?.altitude
+        }
+        XCTAssertEqual(altitude(8_848), 8_848)
+        XCTAssertNil(altitude(4_294_967_295))
+        XCTAssertNil(altitude(.infinity))
+    }
+
     /// A GPX file that gave no track (unreadable a moment) is read again
     /// once the time to retry has passed.
     func testATrackThatFailedIsReadAgain() {

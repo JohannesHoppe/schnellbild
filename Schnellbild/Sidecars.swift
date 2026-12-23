@@ -165,6 +165,20 @@ enum SidecarFile {
     }
 }
 
+/// Counts an XML parser's events and ends the parsing once `over` says so,
+/// asked at every 256th event (it reads a clock).
+private struct ParseLimit {
+    let over: () -> Bool
+    private var events = 0
+
+    init(_ over: @escaping () -> Bool) { self.over = over }
+
+    mutating func step(_ parser: XMLParser) {
+        events += 1
+        if events % 256 == 0, over() { parser.abortParsing() }
+    }
+}
+
 // MARK: - XMP (sidecars, and XMP inside a file)
 
 /// Time and place from an XMP packet (Adobe's XMP Specification; the EXIF
@@ -190,9 +204,10 @@ enum XMPMetadata {
         var accuracy: Double?
     }
 
-    static func read(_ data: Data) -> Facts? {
+    /// `over` ends the reading early: what came before it counts.
+    static func read(_ data: Data, over: @escaping () -> Bool = { false }) -> Facts? {
         guard let parser = SafeXML.parser(for: data, limit: largest) else { return nil }
-        let collector = PropertyCollector(wanted: [
+        let collector = PropertyCollector(over: over, wanted: [
             exif: ["GPSLatitude", "GPSLongitude", "GPSAltitude", "GPSAltitudeRef", "GPSHPositioningError", "DateTimeOriginal",
                    "GPSTimeStamp", "GPSStatus"],
             xmp: ["CreateDate"], photoshop: ["DateCreated"],
@@ -264,11 +279,17 @@ private final class PropertyCollector: NSObject, XMLParserDelegate {
     var values: [String: String] = [:]
     private var prefixes: [String: [String]] = [:]
     /// The elements open (whether each is a resource, whether it hands its
-    /// text to the element around it), and the text gathered for the innermost.
-    private var open: [(key: String?, text: String, resource: Bool, passesText: Bool)] = []
+    /// text to the element around it), and the text gathered for the
+    /// innermost with its bytes: counting a text's characters walks all of
+    /// it, and a text comes in many pieces.
+    private var open: [(key: String?, text: String, bytes: Int, resource: Bool, passesText: Bool)] = []
+    private var limit: ParseLimit
     private static let rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 
-    init(wanted: [String: Set<String>]) { self.wanted = wanted }
+    init(over: @escaping () -> Bool, wanted: [String: Set<String>]) {
+        self.wanted = wanted
+        limit = ParseLimit(over)
+    }
 
     private func key(_ namespace: String?, _ name: String) -> String? {
         guard let namespace, wanted[namespace]?.contains(name) == true else { return nil }
@@ -285,6 +306,7 @@ private final class PropertyCollector: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
                 qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
+        limit.step(parser)
         func resolved(_ name: String) -> (uri: String, local: String)? {
             let parts = name.split(separator: ":", maxSplits: 1)
             guard parts.count == 2, let uri = prefixes[String(parts[0])]?.last else { return nil }
@@ -309,14 +331,16 @@ private final class PropertyCollector: NSObject, XMLParserDelegate {
         // property they are the value of); any other element inside a
         // property is a resource of its own, whose text isn't the property's
         let passesText = !resource && namespaceURI == Self.rdf && ["li", "Alt", "Seq", "Bag"].contains(elementName)
-        open.append((own ? key(namespaceURI, elementName) : nil, "", resource, passesText))
+        open.append((own ? key(namespaceURI, elementName) : nil, "", 0, resource, passesText))
         guard open.count < 64 else { parser.abortParsing(); return }
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
+        limit.step(parser)
         guard !open.isEmpty, open.contains(where: { $0.key != nil }), !open[open.count - 1].resource,
-              open[open.count - 1].text.count < 4_096 else { return }
+              open[open.count - 1].bytes < 4_096 else { return }
         open[open.count - 1].text += string
+        open[open.count - 1].bytes += string.utf8.count
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
@@ -327,6 +351,7 @@ private final class PropertyCollector: NSObject, XMLParserDelegate {
         } else if element.passesText, !open.isEmpty, open[open.count - 1].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             // An rdf:li's text goes to the property around it (the first item)
             open[open.count - 1].text = text
+            open[open.count - 1].bytes = text.utf8.count
         }
     }
 }
@@ -449,6 +474,8 @@ enum DJIFlightLog {
     static let largest = 128 << 20
     /// Blocks read for the track; the first fix is searched from the start.
     static let trackBlocks = 500
+    /// More blocks than this aren't looked at (nine hours at 60 a second).
+    static let largestBlocks = 2_000_000
 
     struct Record: Equatable, Sendable {
         var point: GeoPoint?
@@ -466,14 +493,38 @@ enum DJIFlightLog {
         var track: [Record]
     }
 
-    static func read(_ data: Data) -> Log? {
+    /// The log's blocks, between empty lines; those of blanks only are left
+    /// out on the way, so a file of empty lines takes no memory.
+    static func blocks(_ text: String) -> [String] {
+        var text = text.replacingOccurrences(of: "\r\n", with: "\n")
+        return text.withUTF8 { bytes in
+            var found: [String] = []
+            var start = 0, at = 0
+            var blank = true
+            while at < bytes.count, found.count < largestBlocks {
+                if bytes[at] == 0x0A, at + 1 < bytes.count, bytes[at + 1] == 0x0A {
+                    if !blank { found.append(String(decoding: bytes[start..<at], as: UTF8.self)) }
+                    at += 2
+                    start = at
+                    blank = true
+                } else {
+                    if bytes[at] > 0x20 { blank = false }
+                    at += 1
+                }
+            }
+            if !blank { found.append(String(decoding: bytes[start..<at], as: UTF8.self)) }
+            return found
+        }
+    }
+
+    /// `over` ends the reading early: what came before it counts.
+    static func read(_ data: Data, over: @escaping () -> Bool = { false }) -> Log? {
         guard !data.isEmpty, data.count <= largest else { return nil }
         let text = String(decoding: data, as: UTF8.self)
-        let blocks = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n\n")
-            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let blocks = blocks(text)
         guard !blocks.isEmpty else { return nil }
         let fpv = isFPV(String(text.prefix(65_536)))
-        let radians = seemsRadians(blocks)
+        let radians = seemsRadians(blocks, over: over)
         func parse(_ block: String) -> Record { Self.parse(block, fpv: fpv, radians: radians) }
         var log = Log(first: nil, start: nil, track: [])
         // The first fix and clock, from the start
@@ -481,7 +532,7 @@ enum DJIFlightLog {
             let record = parse(block)
             if log.start == nil, let clock = record.clock { log.start = clock }
             if log.first == nil, record.point != nil { log.first = record }
-            if log.start != nil, log.first != nil { break }
+            if log.start != nil && log.first != nil || over() { break }
         }
         // Rounded up: at most `trackBlocks` read
         let stride = max(1, (blocks.count + trackBlocks - 1) / trackBlocks)
@@ -493,6 +544,7 @@ enum DJIFlightLog {
                 log.track.append(record)
                 if firstTracked == nil { firstTracked = index }
             }
+            if over() { break }
             index += stride
         }
         // A fix found only later (GPS locked after the blocks searched from
@@ -500,7 +552,7 @@ enum DJIFlightLog {
         // and the block looked at before it
         if log.first == nil, let tracked = firstTracked {
             let from = max(min(2_000, blocks.count), tracked - stride + 1)
-            log.first = blocks[from..<tracked].lazy.map(parse).first { $0.point != nil } ?? log.track.first
+            log.first = blocks[from..<tracked].lazy.prefix { _ in !over() }.map(parse).first { $0.point != nil } ?? log.track.first
         }
         return log.first == nil && log.start == nil ? nil : log
     }
@@ -512,9 +564,11 @@ enum DJIFlightLog {
         let sources = [
             "date": #"(\d{4})[-.](\d{1,2})[-.](\d{1,2}) (\d{1,2}):(\d\d):(\d\d)(?:[.,](\d{1,3}))?"#,
             "isoDate": #"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?Z"#,
-            "gps": #"GPS\s*\(\s*"# + n + #"\s*,\s*"# + n + #"\s*(?:,\s*(-?[\d.]+)\s*([Mm])?\s*)?\)"#,
+            // The blanks after "M" belong to it: two runs of blanks side by side
+            // would be tried in every split
+            "gps": #"GPS\s*\(\s*"# + n + #"\s*,\s*"# + n + #"\s*(?:,\s*(-?[\d.]+)\s*(?:([Mm])\s*)?)?\)"#,
             "gpsName": #"GPS\s*\("#,
-            "rtk": #"RTK\s*\(\s*"# + n + #"\s*,\s*"# + n + #"\s*(?:,\s*(-?[\d.]+)\s*([Mm])?\s*)?\)"#,
+            "rtk": #"RTK\s*\(\s*"# + n + #"\s*,\s*"# + n + #"\s*(?:,\s*(-?[\d.]+)\s*(?:([Mm])\s*)?)?\)"#,
             "latitude": #"\[\s*(latitude)\s*:\s*"# + n,
             "longitude": #"\[\s*(longt?itude)\s*:\s*"# + n,
             "altitude": #"\[\s*altitude\s*:\s*"# + n,
@@ -539,10 +593,11 @@ enum DJIFlightLog {
     /// is the misspelt one) give latitudes whose largest lies within ±π/2,
     /// longitudes whose largest lies within ±π, and each spans at most 0.001.
     /// None such: degrees.
-    static func seemsRadians(_ blocks: [String]) -> Bool {
+    static func seemsRadians(_ blocks: [String], over: () -> Bool = { false }) -> Bool {
         var latitudes = (low: Double.infinity, high: -Double.infinity)
         var longitudes = (low: Double.infinity, high: -Double.infinity)
         for block in blocks where block.contains("longtitude") {
+            if over() { break }
             let text = String(block.prefix(8_192))
             guard let pair = bracketPair(text), pair.misspelt, pair.latitudeKey, let lat = pair.latitude, let lon = pair.longitude,
                   lat != 0, lon != 0 else { continue }
@@ -656,10 +711,12 @@ struct GPXTrack: Equatable, Sendable {
     static let gapLimit: TimeInterval = 300
 
     var isEmpty: Bool { segments.allSatisfy(\.isEmpty) }
+    var pointCount: Int { segments.reduce(0) { $0 + $1.count } }
 
-    static func read(_ data: Data) -> GPXTrack? {
+    /// `over` ends the reading early: the points before it are the track.
+    static func read(_ data: Data, over: @escaping () -> Bool = { false }) -> GPXTrack? {
         guard let parser = SafeXML.parser(for: data, limit: largest) else { return nil }
-        let collector = TrackCollector()
+        let collector = TrackCollector(over: over)
         parser.delegate = collector
         parser.shouldProcessNamespaces = true
         _ = parser.parse()
@@ -710,14 +767,21 @@ private final class TrackCollector: NSObject, XMLParserDelegate {
     private var altitude: Double?
     private var time: Date?
     private var text = ""
+    /// The text's bytes: counting its characters walks all of it, and it comes in many pieces.
+    private var bytes = 0
     private var depth = 0
+    private var limit: ParseLimit
+
+    init(over: @escaping () -> Bool) { limit = ParseLimit(over) }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
                 qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
+        limit.step(parser)
         depth += 1
         guard depth < 64 else { parser.abortParsing(); return }
         if depth == 1 { isGPX = elementName == "gpx" }
         text = ""
+        bytes = 0
         switch elementName {
         case "trkseg":
             segments.append([])
@@ -734,7 +798,10 @@ private final class TrackCollector: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        if text.count < 256 { text += string }
+        limit.step(parser)
+        guard bytes < 256 else { return }
+        text += string
+        bytes += string.utf8.count
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
@@ -757,5 +824,6 @@ private final class TrackCollector: NSObject, XMLParserDelegate {
         default: break
         }
         text = ""
+        bytes = 0
     }
 }
