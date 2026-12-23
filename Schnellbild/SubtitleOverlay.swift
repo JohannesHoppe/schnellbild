@@ -73,15 +73,22 @@ import CoreImage
 /// by libass for a font without a bold face, right-to-left reordering, the
 /// Effect field (scrolling).
 enum SubtitleOverlay {
+    /// The lines drawn at once and the characters of each (a break counts as
+    /// one), at most: a sign made of an event per letter and layer runs some
+    /// hundred at once, and no picture has room for more characters.
+    static let largestRunning = 1_000
+    static let largestText = 10_000
+
     /// The running lines drawn into a transparent picture of `width` ×
     /// `height` pixels (nil: nothing to draw). `decoded`: the size VLC
     /// proposed for the pictures (its decoder's, with padding); `stored`:
     /// the track's visible size before its pixels are made square (nil:
-    /// the picture's own).
+    /// the picture's own). Nil once its task is cancelled, looked at between
+    /// the lines: an abandoned drawing leaves Swift's threads at once.
     static func image(_ running: [SubtitleLine], kind: SubtitleTrackLines.Kind, width: Int, height: Int,
                       decoded: (width: Int, height: Int)?, stored: (width: Int, height: Int)? = nil) -> CIImage? {
-        let texts = running.flatMap(\.text).filter { !$0.isEmpty }
-        guard !texts.isEmpty, width > 0, height > 0,
+        let running = Array(running.prefix(largestRunning))
+        guard running.contains(where: { $0.text.contains { !$0.isEmpty } }), width > 0, height > 0,
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
@@ -93,8 +100,27 @@ enum SubtitleOverlay {
         case .ass(let styles):
             drawASS(running, styles, width: width, height: height, storage: stored, in: context)
         }
-        guard let image = context.makeImage() else { return nil }
+        guard !Task.isCancelled, let image = context.makeImage() else { return nil }
         return CIImage(cgImage: image)
+    }
+
+    /// The first `largestText` characters of a line's rows of runs.
+    static func drawable<Run>(_ rows: [[Run]], _ text: WritableKeyPath<Run, String>) -> [[Run]] {
+        var left = largestText
+        var kept: [[Run]] = []
+        for row in rows {
+            guard left > 0 else { break }
+            left -= 1
+            var runs: [Run] = []
+            for var run in row {
+                guard left > 0 else { break }
+                run[keyPath: text] = String(run[keyPath: text].prefix(left))
+                left -= run[keyPath: text].count
+                runs.append(run)
+            }
+            kept.append(runs)
+        }
+        return kept
     }
 
     // MARK: Text subtitles (VLC's freetype renderer)
@@ -240,7 +266,8 @@ enum SubtitleOverlay {
         let ordered = running.enumerated().sorted { ($0.element.start, $0.offset) < ($1.element.start, $1.offset) }.map(\.element)
         var placed: [CGRect] = []
         for subtitle in ordered {
-            let runs = subtitle.runs ?? subtitle.text.map { [TextRun(text: $0)] }
+            if Task.isCancelled { return }
+            let runs = drawable(subtitle.runs ?? subtitle.text.map { [TextRun(text: $0)] }, \.text)
             let laid = runs.map { (line: line(of: $0, look), text: $0.map(\.text).joined()) }
                 .filter { CTLineGetGlyphCount($0.line) > 0 }
             guard !laid.isEmpty else { continue }
@@ -516,7 +543,8 @@ enum SubtitleOverlay {
         var rect: CGRect
     }
 
-    /// An event laid out as libass does before collisions.
+    /// An event laid out as libass does before collisions; nil also once the
+    /// task is cancelled.
     static func layOut(_ event: SubtitleLine, _ styles: ASSStyles, width: Int, height: Int,
                        storage: (width: Int, height: Int)? = nil) -> LaidEvent? {
         let w = CGFloat(width), h = CGFloat(height)
@@ -544,9 +572,11 @@ enum SubtitleOverlay {
         let available = w - marginR - marginL
         var runStyles: [ASSText.RunStyle] = []
         var laid: [LaidLine] = []
-        for (k, runs) in parsed.lines.enumerated() {
+        for (k, runs) in drawable(parsed.lines, \.text).enumerated() {
             let text = NSMutableAttributedString()
             for run in runs where run.style.size != 0 {
+                // (a font looked up for the first time takes a while)
+                if Task.isCancelled { return nil }
                 runStyles.append(run.style)
                 text.append(NSAttributedString(string: run.text, attributes: [
                     NSAttributedString.Key(kCTFontAttributeName as String): font(run.style).font,
@@ -691,14 +721,16 @@ enum SubtitleOverlay {
         context.setLineCap(.round)
         let borderScale = self.borderScale(styles, height: height, storage: storage)
         let events = running.compactMap { event in
-            layOut(event, styles, width: width, height: height, storage: storage).map {
+            Task.isCancelled ? nil : layOut(event, styles, width: width, height: height, storage: storage).map {
                 (start: event.start, readOrder: event.ass?.readOrder ?? 0, layer: event.ass?.layer ?? 0, laid: $0)
             }
         }
+        if Task.isCancelled { return }
         let shifts = collisionShifts(events)
         // Drawn by layer, then ReadOrder (libass's image order)
         let order = events.indices.sorted { (events[$0].layer, events[$0].readOrder, $0) < (events[$1].layer, events[$1].readOrder, $1) }
         for index in order {
+            if Task.isCancelled { return }
             let laid = events[index].laid
             var baseline = laid.baseline + shifts[index]
             // Every run's outline as a path, with its style

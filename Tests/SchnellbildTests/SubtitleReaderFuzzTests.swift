@@ -64,13 +64,14 @@ final class SubtitleReaderFuzzTests: XCTestCase {
     /// A Matroska file: track 1 subtitles (`codec`), track 2 video,
     /// optionally a SeekHead and Cues, then the clusters (of unknown size,
     /// as a live recording writes them, with `unknownSizes`).
-    private func matroska(codec: String = "S_TEXT/UTF8", codecPrivate: String? = nil,
+    private func matroska(codec: String = "S_TEXT/UTF8", codecPrivate: String? = nil, encodings: [UInt8]? = nil,
                           seekHead: [UInt8]? = nil, cues: [UInt8]? = nil, clusters: [Cluster],
                           unknownSizes: Bool = false) -> [UInt8] {
         let header = element(0x1A45DFA3, number(0x4282, 0))
         let info = element(0x1549A966, number(0x2AD7B1, 1_000_000))
         var subtitle = number(0xD7, 1) + number(0x83, 0x11) + element(0x86, Array(codec.utf8))
         if let codecPrivate { subtitle += element(0x63A2, Array(codecPrivate.utf8)) }
+        if let encodings { subtitle += element(0x6D80, encodings) }
         let video = number(0xD7, 2) + number(0x83, 1) + element(0x86, Array("V_MPEG4/ISO/AVC".utf8))
         let tracks = element(0x1654AE6B, element(0xAE, subtitle) + element(0xAE, video))
         var body = info + tracks
@@ -264,5 +265,169 @@ final class SubtitleReaderFuzzTests: XCTestCase {
             return SubtitleReader.lines(in: MemoryBytes(file), subtitleIndex: 0, from: 1.5, to: 5)
         }.value
         XCTAssertNil(cancelled, "cancelled: none")
+    }
+
+    // MARK: Small files that unpack to much
+
+    /// A ContentEncoding of the blocks that puts `prefix` before each.
+    private func stripping(_ prefix: [UInt8]) -> [UInt8] {
+        element(0x6240, element(0x5034, number(0x4254, 3) + element(0x4255, prefix)))
+    }
+
+    /// Bytes as a zlib stream of one stored block.
+    private func zlib(_ bytes: [UInt8]) -> [UInt8] {
+        let count = UInt16(bytes.count)
+        return [0x78, 0x01, 0x01, UInt8(count & 0xFF), UInt8(count >> 8), UInt8(~count & 0xFF), UInt8(~count >> 8)] + bytes + [0, 0, 0, 0]
+    }
+
+    private func read(_ file: [UInt8], limits: SubtitleReader.Limits = .init(), over: () -> Bool = { false }) -> SubtitleTrackLines? {
+        MatroskaSubtitles.lines(MemoryBytes(file), subtitleIndex: 0, from: 0, to: 60, limits: limits, over: over)
+    }
+
+    func testATrackWithTooMuchStrippedOrTooManyEncodingsIsNotRead() {
+        let a = UInt8(ascii: "A")
+        XCTAssertEqual(read(matroska(encodings: stripping([UInt8](repeating: a, count: 1024)), clusters: twoLines))?.lines.first?.text,
+                       [String(repeating: "A", count: 1024) + "ONE"])
+        XCTAssertNil(read(matroska(encodings: stripping([UInt8](repeating: a, count: 1025)), clusters: twoLines)))
+        let four = (0..<4).flatMap { _ in stripping([a]) }
+        XCTAssertEqual(read(matroska(encodings: four, clusters: twoLines))?.lines.first?.text, ["AAAAONE"])
+        XCTAssertNil(read(matroska(encodings: four + stripping([a]), clusters: twoLines)))
+    }
+
+    /// A block larger than the limit, stored or unpacked, is left out, the others stay.
+    func testABlockLargerThanTheLimitIsLeftOut() throws {
+        var limits = SubtitleReader.Limits()
+        limits.block = 200
+        let lines: [(Int16, UInt64, String)] = [(1000, 1000, "ONE"), (2000, 1000, String(repeating: "x", count: 300)), (3000, 1000, "TWO")]
+        XCTAssertEqual(read(matroska(clusters: [Cluster(time: 0, lines: lines)]), limits: limits)?.lines.map(\.text), [["ONE"], ["TWO"]])
+        let encoding = stripping([UInt8](repeating: UInt8(ascii: "A"), count: 190))
+        let long: [(Int16, UInt64, String)] = [(1000, 1000, "ONE"), (2000, 1000, "TOO LONG TO KEEP")]
+        XCTAssertEqual(read(matroska(encodings: encoding, clusters: [Cluster(time: 0, lines: long)]), limits: limits)?.lines.count, 1)
+        // zlib: one byte more than the limit is no text
+        var track = MatroskaSubtitles.Track()
+        track.encodings = [.init(algorithm: 0)]
+        let packed = Data(zlib([UInt8](repeating: 0x41, count: 300)))
+        XCTAssertEqual(MatroskaSubtitles.decode(packed, scope: 1, track: track, limit: 300)?.count, 300)
+        XCTAssertNil(MatroskaSubtitles.decode(packed, scope: 1, track: track, limit: 299))
+    }
+
+    /// The texts of all lines together are capped, also what ASS events are
+    /// split into: the lines read before that stay.
+    func testTheTextKeptIsCapped() throws {
+        var limits = SubtitleReader.Limits()
+        limits.total = 1_000
+        let text = (0..<100).map { (Int16($0 * 100), UInt64(100), "LINE") }
+        let some = try XCTUnwrap(read(matroska(clusters: [Cluster(time: 0, lines: text)]), limits: limits))
+        XCTAssertEqual(some.lines.count, 50, "20 a line")
+        let events = (0..<10).map { (Int16($0 * 100), UInt64(100), "\($0),0,Default,,0,0,0,,a\\Nb\\Nc\\Nd\\Ne\\Nf") }
+        let file = matroska(codec: "S_TEXT/ASS", codecPrivate: "[Script Info]\n", clusters: [Cluster(time: 0, lines: events)])
+        XCTAssertEqual(read(file)?.lines.count, 10)
+        XCTAssertEqual(read(file, limits: limits)?.lines.count, 8, "118 an event with its rows")
+    }
+
+    /// `over` is asked wherever a file decides how much work there is: a
+    /// read that is over after `asked` questions gives no lines, though the
+    /// file is asked about more often than that.
+    func testEveryLongWalkAsksWhetherItIsOver() {
+        func assertEnds(_ file: [UInt8], after asked: Int, _ what: String, line: UInt = #line) {
+            XCTAssertNotNil(read(file), what, line: line)
+            var questions = 0
+            XCTAssertNil(read(file, over: { questions += 1; return questions > asked }), what, line: line)
+        }
+        let empty = (0..<400).flatMap { _ in element(0x1F43B675, []) }
+        assertEnds(matroska(seekHead: empty, clusters: twoLines), after: 200, "empty clusters")
+        let tags = (0..<300).map { "<t\($0)>" }.joined()
+        assertEnds(matroska(clusters: [Cluster(time: 0, lines: [(0, 1000, tags)])]), after: 200, "unknown tags")
+        let styles = "[V4+ Styles]\n" + (0..<300).map { "Style: s\($0)\n" }.joined()
+        let event: (Int16, UInt64, String) = (0, 1000, "0,0,s1,,0,0,0,,TEXT")
+        assertEnds(matroska(codec: "S_TEXT/ASS", codecPrivate: styles, clusters: [Cluster(time: 0, lines: [event])]), after: 200, "styles")
+        let events = [(Int16, UInt64, String)](repeating: event, count: 200)
+        assertEnds(matroska(codec: "S_TEXT/ASS", codecPrivate: "", clusters: [Cluster(time: 0, lines: events)]), after: 300, "events")
+    }
+
+    /// The track on at opening is looked for within the budget too: the video waits for it.
+    func testTheDefaultTrackIsLookedForWithinTheBudget() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mkv")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data(matroska(clusters: twoLines)).write(to: url)
+        XCTAssertEqual(SubtitleReader.defaultSubtitleIndex(of: url), 0)
+        XCTAssertNil(SubtitleReader.defaultSubtitleIndex(of: url, budget: -1))
+    }
+
+    func testStylesAreFoundByNameAndCapped() {
+        let header = "[V4+ Styles]\nFormat: Name, Fontsize\n"
+        let styles = ASSStyles.parse(header + "Style: a,1\nStyle: Default,2\nStyle: a,3\n")
+        XCTAssertEqual(styles.style("a").size, 3, "the last of a name")
+        XCTAssertEqual(styles.style("*default").size, 2)
+        XCTAssertEqual(styles.style("none").size, 2)
+        XCTAssertNil(styles.strict("none"))
+        let many = ASSStyles.parse(header + (0..<ASSStyles.largestStyles + 5).map { "Style: s\($0),\($0)\n" }.joined())
+        XCTAssertEqual(many.styles.count, ASSStyles.largestStyles)
+        XCTAssertEqual(many.style("s7").size, 7)
+    }
+
+    /// Unknown tags of one name, hidden as often as they are closed.
+    func testUnknownTagsAreHiddenAsOftenAsTheyAreClosed() {
+        XCTAssertEqual(SubtitleReader.subRipText("<x></x><x></x>a</x>"), ["a</x>"])
+    }
+
+    // MARK: Lines running
+
+    func testTheTimesOfTheLinesAsTheyRun() {
+        let lines = [(1.0, 3.0), (2, 4), (2, 6)].map { SubtitleLine(start: $0.0, end: $0.1, text: ["x"]) }
+        let times = SubtitleTimes(lines)
+        XCTAssertEqual(times.over, 6)
+        XCTAssertEqual(SubtitleTimes().over, 0)
+        for (now, running, next) in [(0.5, [], 1), (1, [0], 2), (2, [0, 1, 2], 3), (3, [1, 2], 4), (6, [], nil)] as [(Double, [Int], Double?)] {
+            let look = times.look(at: now, most: 10)
+            XCTAssertEqual(look.running, running, "\(now)")
+            XCTAssertEqual(look.next, next, "\(now)")
+        }
+        XCTAssertEqual(times.look(at: 2, most: 2).running, [0, 1])
+    }
+
+    /// Lines beyond `largestRunning` aren't drawn, nor an event's text
+    /// beyond `largestText`; a cancelled drawing gives nothing.
+    func testADrawingHasItsLimits() async throws {
+        func event(_ text: String) -> SubtitleLine {
+            SubtitleLine(start: 0, end: 1, text: [text], style: nil, ass: ASSEvent(text: "{\\pos(10,10)}" + text))
+        }
+        let styles = ASSStyles()
+        // Events that draw no ink, then one that does
+        let blank = [SubtitleLine](repeating: event("\\h"), count: SubtitleOverlay.largestRunning)
+        func ink(_ lines: [SubtitleLine]) throws -> Bool {
+            let image = try XCTUnwrap(SubtitleOverlay.image(lines, kind: .ass(styles), width: 64, height: 36, decoded: nil))
+            return try B3Contracts.pixels(image).contains { $0 != 0 }
+        }
+        XCTAssertTrue(try ink(blank.dropLast() + [event("X")]))
+        XCTAssertFalse(try ink(blank + [event("X")]))
+
+        let rows = SubtitleOverlay.drawable([[TextRun(text: String(repeating: "a", count: 9_000))], [TextRun(text: String(repeating: "b", count: 9_000))],
+                                             [TextRun(text: "c")]], \.text)
+        XCTAssertEqual(rows.map { $0.map(\.text.count) }, [[9_000], [998]])
+        let broken = SubtitleOverlay.layOut(event("a" + String(repeating: "\\N", count: 12_000) + "a"), styles, width: 64, height: 36)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(broken).lines.count, SubtitleOverlay.largestText)
+
+        for kind in [SubtitleTrackLines.Kind.text, .ass(styles)] {
+            let running = [event("X")]
+            XCTAssertNotNil(SubtitleOverlay.image(running, kind: kind, width: 64, height: 36, decoded: nil))
+            let cancelled = await Task.detached { () -> Bool in
+                withUnsafeCurrentTask { $0?.cancel() }
+                return SubtitleOverlay.image(running, kind: kind, width: 64, height: 36, decoded: nil) == nil
+            }.value
+            XCTAssertTrue(cancelled)
+        }
+    }
+
+    // MARK: VLC's output
+
+    /// A picture whose side doesn't fit 32 bits (or `largestSide`) opens no output.
+    func testAnOutputOfAnImpossibleSizeIsRefused() {
+        for side in [UInt32.max, UInt32(VLCFrameOutput.largestSide) + 1] {
+            var chroma = Array("I420".utf8).map { CChar(bitPattern: $0) }
+            var width = side, height: UInt32 = 2
+            var pitches = [UInt32](repeating: 0, count: 3), lines = [UInt32](repeating: 0, count: 3)
+            XCTAssertEqual(VLCFrameOutput().setUp(chroma: &chroma, width: &width, height: &height, pitches: &pitches, lines: &lines), 0)
+        }
     }
 }

@@ -317,7 +317,8 @@ enum B4Contracts {
             try expect(text(encoding(order: 0, scope: 1, type: 1, [])), [], "type 1 (encryption) can't be read")
             let track = MatroskaSubtitles.parseTracks(Data(B4.el(0xAE, B4.uint(0xD7, 1) + B4.uint(0x83, 0x11) + B4.el(0x63A2, Array("Info".utf8))
                                                                  + B4.el(0x6D80, encoding(order: 0, scope: 2, B4.uint(0x4254, 3) + B4.el(0x4255, Array("[Script ".utf8)))))))
-            try expect(track.first?.privateData, Data("[Script Info".utf8), "scope 2: CodecPrivate decoded")
+            let header = track.first.flatMap { MatroskaSubtitles.decode($0.privateData, scope: 2, track: $0, limit: 100) }
+            try expect(header, Data("[Script Info".utf8), "scope 2: CodecPrivate decoded")
         })
         rows.append(Contract("B4-24", variants: ["app"]) { _ in
             // RFC 1950: CMF (CM 8), FLG with FCHECK; FDICT set needs a dictionary Matroska doesn't give
