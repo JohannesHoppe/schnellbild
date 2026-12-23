@@ -453,8 +453,8 @@ enum VideoMetadata {
             if type == .video, !videoDone {
                 videoDone = true
                 let shown = size.applying(transform)
-                if shown.width != 0, shown.height != 0 {
-                    rows.append(InfoRow(label: String(localized: "Resolution"), value: "\(Int(abs(shown.width))) × \(Int(abs(shown.height))) px"))
+                if let text = MediaInfo.sizeText(CGSize(width: abs(shown.width), height: abs(shown.height))) {
+                    rows.append(InfoRow(label: String(localized: "Resolution"), value: text))
                 }
                 let codec = CMFormatDescriptionGetMediaSubType(description)
                 rows.append(InfoRow(label: String(localized: "Video"),

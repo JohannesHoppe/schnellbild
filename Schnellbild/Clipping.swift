@@ -169,7 +169,8 @@ final class PictureClipping: @unchecked Sendable {
         let scale = Float(bins) / white
         func bin(_ v: Float) -> Int {
             guard v > 0 else { return 0 }   // (NaN too)
-            return min(Int(v * scale), bins - 1)
+            let at = v * scale
+            return at < Float(bins) ? Int(at) : bins - 1   // (infinity: Int() would trap)
         }
         for y in 0..<height {
             if y % 64 == 0, Task.isCancelled { return nil }

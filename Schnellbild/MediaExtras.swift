@@ -48,6 +48,13 @@ enum MediaInfo {
         return (5...8).contains(orientation) ? CGSize(width: h, height: w) : CGSize(width: w, height: h)
     }
 
+    /// "1920 × 1080 px", as the Inspector writes a video's size; nil for a
+    /// size without a width or height, or with an endless one.
+    static func sizeText(_ size: CGSize) -> String? {
+        guard size.width > 0, size.height > 0, size.width.isFinite, size.height.isFinite else { return nil }
+        return "\(Int(min(size.width, 1e15))) × \(Int(min(size.height, 1e15))) px"
+    }
+
     /// Pixel dimensions, also of a picture inside an archive; for an SVG or
     /// PDF its own size.
     static func pixelSize(ofAnywhere url: URL) async -> CGSize? {
@@ -84,6 +91,7 @@ enum MediaInfo {
     static func bitmap(for size: CGSize, longestSide: Int) -> CGContext? {
         guard size.width > 0, size.height > 0, size.width.isFinite, size.height.isFinite else { return nil }
         let scale = CGFloat(max(longestSide, 1)) / max(size.width, size.height)
+        guard scale.isFinite else { return nil }   // (a size next to nothing)
         return CGContext(data: nil, width: max(Int((size.width * scale).rounded()), 1), height: max(Int((size.height * scale).rounded()), 1),
                          bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)

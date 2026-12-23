@@ -130,6 +130,25 @@ final class ClippingTests: XCTestCase {
         XCTAssertEqual(measured.pixels, 100)
     }
 
+    /// An infinite sample counts in the last bin and as clipped; the white
+    /// is the largest finite one.
+    func testInfiniteSamplesCountAsTheBrightest() throws {
+        let image = try floatPicture(width: 10, height: 10) { x, _ in
+            switch x {
+            case 0: return [.infinity, .infinity, .infinity, 1]
+            case 1: return [.infinity, 0.5, 0.5, 1]
+            case 2: return [-.infinity, 0, 0, 1]
+            default: return [0.5, 0.5, 0.5, 1]
+            }
+        }
+        let measured = try XCTUnwrap(PictureClipping.measure(image))
+        XCTAssertEqual(measured.red[255], 20)
+        XCTAssertEqual(measured.red[0], 10)
+        XCTAssertEqual(measured.red[128], 70)
+        XCTAssertEqual(measured.highlights, 10)
+        XCTAssertEqual(measured.shadows, 10)
+    }
+
     func testGreyPictures() throws {
         let grey = CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!
         for bits in [8, 16] {

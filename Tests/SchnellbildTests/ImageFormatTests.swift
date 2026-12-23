@@ -314,6 +314,37 @@ final class ImageFormatTests: XCTestCase {
         XCTAssertEqual(Gzip.unpack(empty + data)?.data, first.data)
     }
 
+    /// Members are read up to `Gzip.largestMembers`, and none after the
+    /// first once the task is cancelled.
+    func testGzipMembersEndAtTheirLimitAndWithTheirTask() async throws {
+        let empty = Data([0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        let last = try Data(contentsOf: try svgz("last"))
+        func file(_ members: Int) -> Data { Data((0..<members - 1).map { _ in empty }.joined()) + last }
+        let whole = try XCTUnwrap(Gzip.unpack(file(Gzip.largestMembers)))
+        XCTAssertEqual(whole.integrity, .intact)
+        XCTAssertFalse(whole.data.isEmpty)
+        XCTAssertEqual(Gzip.unpack(file(Gzip.largestMembers + 1)), Gzip.Unpacked(data: Data(), integrity: .truncated))
+        let two = file(2)
+        let cancelled = await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return Gzip.unpack(two)
+        }.value
+        XCTAssertEqual(cancelled, Gzip.Unpacked(data: Data(), integrity: .truncated))
+    }
+
+    /// Sizes a bitmap or a text can't have give none.
+    func testSizesOutOfRangeGiveNoBitmapAndNoText() {
+        XCTAssertEqual(MediaInfo.bitmap(for: CGSize(width: 200, height: 100), longestSide: 50)?.height, 25)
+        for size in [CGSize(width: 1e-307, height: 1e-307), CGSize(width: CGFloat.infinity, height: 1), CGSize(width: CGFloat.nan, height: 1), .zero] {
+            XCTAssertNil(MediaInfo.bitmap(for: size, longestSide: 50), "\(size)")
+        }
+        XCTAssertEqual(MediaInfo.sizeText(CGSize(width: 1920, height: 1080)), "1920 × 1080 px")
+        XCTAssertNotNil(MediaInfo.sizeText(CGSize(width: 1e300, height: 1)))
+        for size in [CGSize(width: CGFloat.infinity, height: 1), CGSize(width: 1, height: CGFloat.nan), .zero] {
+            XCTAssertNil(MediaInfo.sizeText(size), "\(size)")
+        }
+    }
+
     /// Not gzip at all: nothing.
     func testBytesThatArentGzipUnpackToNothing() {
         XCTAssertNil(Gzip.unpack(Data("<svg/>".utf8)))

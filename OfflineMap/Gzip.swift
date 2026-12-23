@@ -27,6 +27,12 @@ public enum Gzip {
     /// unpacked).
     static let largestOutput = 64 << 20
 
+    /// Members `unpack` reads of one file; it is cut there. Each starts a
+    /// decoder (some 10 µs), and a file can hold millions of empty ones.
+    /// (Tools that write a member per block, as bgzip does, put up to 64 KB
+    /// in each: some 1000 to `largestOutput`.)
+    static let largestMembers = 100_000
+
     /// What the frame says about the data unpacked.
     public enum Integrity: Equatable, Sendable {
         /// The deflate stream ended, and its CRC32 and ISIZE match.
@@ -88,7 +94,9 @@ public enum Gzip {
     }
 
     /// As much as the members unpack to, with the integrity of the last one
-    /// read; nil only when the bytes don't start as gzip.
+    /// read; nil only when the bytes don't start as gzip. Between members it
+    /// ends when its task is cancelled. Cut there or at a limit it counts as
+    /// `truncated`.
     public static func unpack(_ data: Data) -> Unpacked? {
         data.withUnsafeBytes { unpack($0) }
     }
@@ -99,7 +107,9 @@ public enum Gzip {
         // same (the picture shows as far as it decodes) and flagged damaged
         var reserved = hasReservedFlags(bytes)
         var data = Data()
+        var members = 0
         while true {
+            members += 1
             let member = unpackMember(UnsafeRawBufferPointer(rebasing: bytes[p...]), limit: largestOutput - data.count)
             data.append(member.data)
             // After a whole member, gzip(1) unpacks a member that follows
@@ -109,6 +119,7 @@ public enum Gzip {
             guard member.integrity == .intact, let next = member.next, let rest, let start = dataStart(rest) else {
                 return Unpacked(data: data, integrity: reserved && member.integrity == .intact ? .damaged : member.integrity)
             }
+            guard members < largestMembers, !Task.isCancelled else { return Unpacked(data: data, integrity: .truncated) }
             reserved = reserved || hasReservedFlags(rest)
             p += next + start
         }

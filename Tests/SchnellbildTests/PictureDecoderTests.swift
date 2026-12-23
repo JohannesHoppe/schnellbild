@@ -476,6 +476,31 @@ final class PictureDecoderTests: XCTestCase {
         sb_raw_free(&picture)
     }
 
+    /// A RAW with more pixels than allowed is developed at half size, which
+    /// LibRaw does of mosaic data only: any other (here three samples a
+    /// pixel) is refused before the work, not after it.
+    func testARawWithoutAMosaicKeepsToThePixelLimit() {
+        func develop(_ data: Data, maxPixels: Int64) -> (status: Int32, width: Int32) {
+            var picture = SBRawPicture()
+            let limits = SBRawLimits(max_raw_memory_mb: 1024, max_pixels: maxPixels)
+            let status = data.withUnsafeBytes { sb_raw_develop($0.baseAddress, $0.count, limits, 0, nil, &picture, nil) }
+            defer { sb_raw_free(&picture) }
+            return (Int32(status), Int32(picture.width))
+        }
+        let side = 64
+        var linear = DecoderFixtures.TIFFWriter()
+        linear.add(ifd: [.long(254, [0]), .long(256, [side]), .long(257, [side]), .short(258, [16, 16, 16]), .short(259, [1]), .short(262, [34892]),
+                         .short(277, [3]), .long(278, [side]), .short(284, [1]), .bytes(50706, [1, 4, 0, 0]), .ascii(271, "Schnellbild"),
+                         .ascii(272, "Test Camera"), .ascii(50708, "Schnellbild Test Camera")],
+                   strip: Data(repeating: 0x40, count: side * side * 6), subIFDs: [])
+        XCTAssertEqual(develop(linear.data, maxPixels: 4096).status, 0)
+        XCTAssertEqual(develop(linear.data, maxPixels: 2048).status, Int32(-100_012))
+        let reference = DecoderFixtures.reference()
+        let mosaic = develop(DecoderFixtures.dng(reference, preview: false), maxPixels: Int64(reference.width * reference.height * 2))
+        XCTAssertEqual(mosaic.status, 0)
+        XCTAssertEqual(mosaic.width, Int32(reference.width), "at half size")
+    }
+
     /// LibRaw's numbers as a crafted file can have them (∞, NaN, far beyond
     /// Int's range): left out of the properties, never a trap; the GPS
     /// position only within the Earth's degrees.

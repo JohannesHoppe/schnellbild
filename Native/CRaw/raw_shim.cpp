@@ -200,10 +200,13 @@ extern "C" int sb_raw_develop(const void *bytes, size_t size, SBRawLimits limits
         int status = open(*raw, bytes, size, limits);
         if (status == LIBRAW_SUCCESS) {
             if (facts) fill(*raw, facts);
-            // More pixels than allowed at full size: half size
+            // More pixels than allowed at full size: half size, which LibRaw
+            // makes only of mosaic data (`filters`); any other is developed
+            // at full size whatever is asked, so refused before the work
             const libraw_image_sizes_t &s = raw->imgdata.sizes;
+            const bool mosaic = raw->imgdata.idata.filters != 0;
             if (int64_t(s.width) * s.height > limits.max_pixels) half = 1;
-            int64_t pixels = int64_t(s.width) * s.height / (half ? 4 : 1);
+            int64_t pixels = int64_t(s.width) * s.height / (half && mosaic ? 4 : 1);
             if (pixels > limits.max_pixels) status = LIBRAW_TOO_BIG;
         }
         if (status == LIBRAW_SUCCESS) {

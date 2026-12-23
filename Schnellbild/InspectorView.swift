@@ -472,9 +472,7 @@ struct InspectorView: View {
         guard entry.kind == .video else { return }
         for _ in 0..<40 {
             if model.activePlayerURL == entry.url, let player = model.activePlayer {
-                if playerSize == nil, let size = player.videoSize, size.width > 0, size.height > 0 {
-                    playerSize = "\(Int(size.width)) × \(Int(size.height)) px"
-                }
+                if playerSize == nil { playerSize = player.videoSize.flatMap(MediaInfo.sizeText) }
                 if streams == nil, let found = await player.streamFacts(), !found.isEmpty {
                     guard !Task.isCancelled else { return }
                     streams = found
