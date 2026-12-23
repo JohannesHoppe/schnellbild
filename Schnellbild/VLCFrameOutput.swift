@@ -128,6 +128,11 @@ final class VLCFrameOutput: @unchecked Sendable {   // state behind `lock`; the 
         })
     }
 
+    /// The longest side of a picture: 16384, twice 8K's, widened four times
+    /// by its pixels' shape (`LibVLCVideo.shownSize`). Sizes and row lengths
+    /// go to VLC as 32-bit numbers, which hold everything up to it.
+    static let largestSide = 1 << 16
+
     /// VLC tells the decoder's picture format and size and takes the one
     /// asked for here: NV12 (two planes), P010 for a source of more than 8
     /// bits, at the size to show. VLC's size is
@@ -135,10 +140,11 @@ final class VLCFrameOutput: @unchecked Sendable {   // state behind `lock`; the 
     /// 1152), and VLC scales its visible part to whatever size is set here;
     /// so the buffers get the track's visible size with its pixels made
     /// square (a 720 × 576 PAL video at 16:9 is shown 1024 × 576), and VLC
-    /// scales only for such non-square pixels.
-    private func setUp(chroma: UnsafeMutablePointer<CChar>, width: UnsafeMutablePointer<UInt32>,
-                       height: UnsafeMutablePointer<UInt32>, pitches: UnsafeMutablePointer<UInt32>,
-                       lines: UnsafeMutablePointer<UInt32>) -> UInt32 {
+    /// scales only for such non-square pixels. 0 (no output) for a side
+    /// beyond `largestSide`.
+    func setUp(chroma: UnsafeMutablePointer<CChar>, width: UnsafeMutablePointer<UInt32>,
+               height: UnsafeMutablePointer<UInt32>, pitches: UnsafeMutablePointer<UInt32>,
+               lines: UnsafeMutablePointer<UInt32>) -> UInt32 {
         // JPEG-style chromas (J420, J422 …) use the full 0-255 range; VLC
         // converts them to NV12 without changing the values
         let fullRange = chroma[0] == CChar(bitPattern: UInt8(ascii: "J"))
@@ -155,6 +161,7 @@ final class VLCFrameOutput: @unchecked Sendable {   // state behind `lock`; the 
         let proposed = (width: Int(width.pointee), height: Int(height.pointee))
         let shown = LibVLCVideo.shownSize(track: media.flatMap(LibVLCVideo.visibleTrack(of:)), decoded: proposed)
         let w = shown.width, h = shown.height
+        guard max(w, h) <= Self.largestSide else { return 0 }
         width.pointee = UInt32(w)
         height.pointee = UInt32(h)
         let format = deep
@@ -191,7 +198,8 @@ final class VLCFrameOutput: @unchecked Sendable {   // state behind `lock`; the 
         storedSize = (shown.visibleWidth, shown.visibleHeight)
         hardwareSource = source.hasPrefix("CVP")
         formatPending = false
-        // VLC's earlier output has closed: nothing draws into the old scratch
+        // VLC's earlier output has closed (VLCKit 3.7.5 starts the next one
+        // in the thread that closed it): nothing draws into the old scratch
         let oldScratch = scratch
         scratch = newScratch
         scratchColour = newScratch + lumaBytes

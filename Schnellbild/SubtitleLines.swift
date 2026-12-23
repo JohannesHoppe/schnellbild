@@ -18,6 +18,13 @@ struct SubtitleLine: Equatable {
     /// style (the sample description's colour, the sample's `styl`
     /// records); nil: every run in VLC's own style.
     var runs: [[TextRun]]? = nil
+
+    /// About what its texts take in memory, for `SubtitleReader.Limits.total`:
+    /// their bytes, and each string by itself.
+    var weight: Int {
+        let texts = text.reduce(ass?.text.utf8.count ?? 0) { $0 + $1.utf8.count + 16 }
+        return (runs ?? []).joined().reduce(texts) { $0 + $1.text.utf8.count + 32 }
+    }
 }
 
 /// A stretch of a text subtitle's line in its own colour and style, as VLC's
@@ -79,6 +86,33 @@ struct SubtitleTrackLines: Equatable {
     var lines: [SubtitleLine]
 }
 
+/// When the lines of a track start and end, side by side in memory: looked
+/// at on the main thread as often as every few milliseconds
+/// (`VLCPlaybackControl.followHandover`), for a track of any length.
+struct SubtitleTimes {
+    private let times: [(start: Double, end: Double)]
+    /// When the last of them ends (0: there are none).
+    let over: Double
+
+    init(_ lines: [SubtitleLine] = []) {
+        times = lines.map { ($0.start, $0.end) }
+        over = times.map(\.end).max() ?? 0
+    }
+
+    /// The places of the lines running at `now`, the first `most` of them,
+    /// and when the next line starts or ends (nil: none after `now`).
+    func look(at now: Double, most: Int) -> (running: [Int], next: Double?) {
+        var running: [Int] = []
+        var next = Double.infinity
+        for (i, time) in times.enumerated() {
+            if time.start > now { next = min(next, time.start) }
+            if time.end > now { next = min(next, time.end) }
+            if time.start <= now, now < time.end, running.count < most { running.append(i) }
+        }
+        return (running, next < .infinity ? next : nil)
+    }
+}
+
 enum SubtitleReader {
     /// How far back a line may have begun and still run (and how far ahead
     /// lines are read).
@@ -86,6 +120,18 @@ enum SubtitleReader {
     /// How long a read may take (a file on a share that answers slowly):
     /// past it there are no lines, and VLC takes the track at once.
     static let budget: Double = 2
+
+    /// What a read keeps at most: far more than subtitles need (a sign
+    /// traced as a drawing takes some hundred KB, the busiest minute of a
+    /// typeset script a few ten MB), so a small file whose text unpacks to
+    /// gigabytes can't fill memory.
+    struct Limits {
+        /// One block's bytes, as stored and unpacked: a larger one is left out.
+        var block = 1 << 20
+        /// All lines' texts (`SubtitleLine.weight`): the lines from there on
+        /// are left out.
+        var total = 64 << 20
+    }
 
     /// The lines of the `index`-th subtitle track (in the file's order, as
     /// VLC lists them) that run in `from ... to`; nil when the file or the
@@ -100,8 +146,7 @@ enum SubtitleReader {
     static func lines(in bytes: ByteSource, subtitleIndex index: Int, from: Double, to: Double,
                       budget: Double = budget, cancelled: @escaping () -> Bool = { Task.isCancelled }) -> SubtitleTrackLines? {
         guard let head = bytes.read(at: 0, count: Int(min(400, bytes.size))) else { return nil }
-        let deadline = Date().addingTimeInterval(budget)
-        let over = { cancelled() || Date() > deadline }
+        let over = isOver(after: budget, cancelled: cancelled)
         switch VLCSafety.container(in: Data(head))?.demux {
         case "mkv": return MatroskaSubtitles.lines(bytes, subtitleIndex: index, from: from, to: to, over: over)
         case "mp4": return MP4Subtitles.lines(bytes, subtitleIndex: index, from: from, to: to, over: over)
@@ -113,11 +158,20 @@ enum SubtitleReader {
     /// (its place among the subtitle tracks, as `lines` counts them): in
     /// Matroska a forced track, else the first one flagged default (a flag
     /// left out means default); nil when none is or the file isn't
-    /// Matroska. Reads only the file's head.
-    static func defaultSubtitleIndex(of url: URL) -> Int? {
+    /// Matroska or the read takes longer than `budget` seconds (the video
+    /// waits for it). Reads only the file's head.
+    static func defaultSubtitleIndex(of url: URL, budget: Double = budget) -> Int? {
+        let over = isOver(after: budget, cancelled: { Task.isCancelled })
         guard let bytes = FileBytes(url), let head = bytes.read(at: 0, count: Int(min(400, bytes.size))),
               VLCSafety.container(in: Data(head))?.demux == "mkv" else { return nil }
-        return MatroskaSubtitles.defaultSubtitleIndex(bytes)
+        return MatroskaSubtitles.defaultSubtitleIndex(bytes, over: over)
+    }
+
+    /// Whether a read that begins now is to end: `budget` seconds from now
+    /// on, or once `cancelled` says so.
+    private static func isOver(after budget: Double, cancelled: @escaping () -> Bool) -> () -> Bool {
+        let deadline = Date().addingTimeInterval(budget)
+        return { cancelled() || Date() > deadline }
     }
 
     /// A time in a file's units, held in UInt64's range (none before 0).
@@ -133,8 +187,10 @@ enum SubtitleReader {
     /// otherwise, ASS's override blocks (`{\an8}`, while a `}` follows)
     /// and MicroDVD's `{y:i}`-style blocks taken out; `\n` and `\N` (in
     /// any case) break the line and `\h` / `\H` is a space that doesn't. A
-    /// `<` that opens no tag (`I <3 you`) is text.
-    static func subRipText(_ text: String) -> [String] {
+    /// `<` that opens no tag (`I <3 you`) is text. Each unknown tag's name is
+    /// looked for through the text: `over` is asked each time, no lines once
+    /// it says so.
+    static func subRipText(_ text: String, over: () -> Bool = { false }) -> [String] {
         let c = Array(text.unicodeScalars)
         let n = c.count
         let braces = nextIndices(of: "}", in: c)
@@ -178,7 +234,7 @@ enum SubtitleReader {
             while at(before) == " ", before > from { before -= 1 }
             return at(before) == "/" && at(before - 1) == "<"
         }
-        var unknown: [String] = []   // unknown tags hidden: their closing tags are hidden too
+        var unknown: [String: Int] = [:]   // unknown tags hidden, by name: as many closing tags are hidden too
         var out = String.UnicodeScalarView()
         var i = 0
         while i < n {
@@ -188,7 +244,8 @@ enum SubtitleReader {
                     let known = ["br", "b", "i", "u", "s", "font"].contains(name.lowercased())
                     if name.lowercased() == "br" { out.append("\n") }
                     if !known {
-                        if isClosed(name, after: i) { unknown.append(name.lowercased()) }
+                        if over() { return [] }
+                        if isClosed(name, after: i) { unknown[name.lowercased(), default: 0] += 1 }
                         else { out.append(contentsOf: "<\(name)>".unicodeScalars) }
                     }
                     // the tag's attributes and its end
@@ -202,7 +259,7 @@ enum SubtitleReader {
                     }
                     i = end
                     if !["b", "i", "u", "s", "font"].contains(name.lowercased()) {
-                        if let k = unknown.firstIndex(of: name.lowercased()) { unknown.remove(at: k) }
+                        if let open = unknown[name.lowercased()], open > 0 { unknown[name.lowercased()] = open - 1 }
                         else { out.append(contentsOf: "</\(name)>".unicodeScalars) }
                     }
                     while at(i) == " " { i += 1 }
@@ -462,10 +519,21 @@ struct ASSStyles: Equatable {
     /// takes it for a Crunchyroll script.
     var scaledBorderAndShadow = false
     /// The styles in the script's order after libass's own "Default".
-    var styles: [(name: String, style: Style)] = [("Default", .builtIn)]
+    private(set) var styles: [(name: String, style: Style)] = [("Default", .builtIn)]
+    /// Where the last style of each name lies in `styles`: every event and
+    /// every `\r` looks one up.
+    private var places = ["Default": 0]
     /// The style an event of an undefined style gets: the last one named
     /// exactly "Default", else libass's own.
-    var defaultIndex = 0
+    var defaultIndex: Int { places["Default"] ?? 0 }
+    /// Styles read at most (a typeset script has some hundred).
+    static let largestStyles = 10_000
+
+    private mutating func add(_ name: String, _ style: Style) {
+        guard styles.count < Self.largestStyles else { return }
+        places[name] = styles.count
+        styles.append((name, style))
+    }
 
     static func == (a: ASSStyles, b: ASSStyles) -> Bool {
         a.playResX == b.playResX && a.playResY == b.playResY && a.layoutResX == b.layoutResX && a.layoutResY == b.layoutResY
@@ -482,13 +550,13 @@ struct ASSStyles: Equatable {
         var name = Substring(name ?? "")
         while name.first == "*" { name.removeFirst() }
         let wanted = name.caseInsensitiveCompare("Default") == .orderedSame ? "Default" : String(name)
-        return styles.last { $0.name == wanted }?.style ?? styles[defaultIndex].style
+        return strict(wanted) ?? styles[defaultIndex].style
     }
 
     /// The style `\r` names, as libass's `lookup_style_strict`: the name
     /// exactly, nothing left out or normalised; nil when there is none.
     func strict(_ name: String) -> Style? {
-        styles.last { $0.name == name }?.style
+        places[name].map { styles[$0].style }
     }
 
     /// The standard Format lines; a script with others gets
@@ -500,8 +568,8 @@ struct ASSStyles: Equatable {
     static let ssaEventFormat = "Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
 
     /// From a script's header (Matroska's CodecPrivate), line by line as
-    /// libass's `process_line` reads it.
-    static func parse(_ header: String) -> ASSStyles {
+    /// libass's `process_line` reads it, up to where `over` says so.
+    static func parse(_ header: String, over: () -> Bool = { false }) -> ASSStyles {
         enum TrackType { case unknown, ass, ssa }
         var result = ASSStyles()
         var type = TrackType.unknown
@@ -516,6 +584,7 @@ struct ASSStyles: Equatable {
         }
         let lines = header.split(omittingEmptySubsequences: true) { $0 == "\r" || $0 == "\n" || $0 == "\r\n" }
         for raw in lines {
+            if over() { break }
             var line = Substring(raw)
             if line.hasPrefix("\u{FEFF}") { line = line.dropFirst() }
             line = line.drop { $0 == " " || $0 == "\t" }
@@ -562,8 +631,7 @@ struct ASSStyles: Equatable {
                     let format = styleFormat ?? (type == .ssa ? ssaStyleFormat : assStyleFormat)
                     let (name, style) = parseStyle(String(v.drop { $0 == " " || $0 == "\t" }), format: format,
                                                    ass: type == .ass, ssa: type == .ssa)
-                    result.styles.append((name, style))
-                    if name == "Default" { result.defaultIndex = result.styles.count - 1 }
+                    result.add(name, style)
                 }
             case "events":
                 if let v = value(after: "Format:") {
@@ -1112,6 +1180,11 @@ struct ASSText: Equatable {
 enum MatroskaSubtitles {
     static let largestElement = 16 << 20
     static let largestBlocks = 200_000
+    /// ContentEncodings a track may have (muxers write one, an encrypted
+    /// track two) and the bytes header stripping may take off each block (a
+    /// few in practice): a track with more isn't read.
+    static let largestEncodings = 4
+    static let largestStripped = 1 << 10
 
     /// The ids that end a cluster of unknown size (RFC 8794 §6.2: an
     /// element that isn't one of its descendants but shares its parent, a
@@ -1138,11 +1211,12 @@ enum MatroskaSubtitles {
         var number: UInt64 = 0
         var type: UInt64 = 0
         var codec = ""
+        /// CodecPrivate as stored (`decode` undoes its encodings).
         var privateData = Data()
         /// Its ContentEncodings, the highest ContentEncodingOrder first:
         /// the order in which they are undone (RFC 9559 §5.1.4.1.31.2).
         var encodings: [Encoding] = []
-        /// An encoding of CodecPrivate that couldn't be undone.
+        /// More encodings, or more bytes stripped, than any file needs.
         var unreadable = false
         /// FlagDefault (1 when the file leaves it out or empty) and FlagForced.
         var isDefault = true
@@ -1159,7 +1233,7 @@ enum MatroskaSubtitles {
 
     /// See `SubtitleReader.defaultSubtitleIndex`: the segment's top level
     /// up to its first cluster, for the Tracks.
-    static func defaultSubtitleIndex(_ source: ByteSource) -> Int? {
+    static func defaultSubtitleIndex(_ source: ByteSource, over: () -> Bool = { false }) -> Int? {
         let reader = EBMLFile(source: WindowedBytes(source))
         guard let ebml = reader.header(at: 0), ebml.id == 0x1A45DFA3, let ebmlSize = ebml.size,
               let segment = reader.header(at: ebml.dataStart + ebmlSize), segment.id == 0x18538067 else { return nil }
@@ -1168,9 +1242,11 @@ enum MatroskaSubtitles {
         var seen = 0
         while at < segmentEnd, seen < 10_000, let element = reader.header(at: at), element.id != 0x1F43B675 {
             seen += 1
+            if over() { return nil }
             if element.id == 0x1654AE6B {
                 guard let data = reader.body(element) else { return nil }
-                let subtitles = parseTracks(data).filter { $0.type == 0x11 }
+                let subtitles = parseTracks(data, over: over).filter { $0.type == 0x11 }
+                if over() { return nil }
                 return subtitles.firstIndex(where: \.isForced) ?? subtitles.firstIndex(where: \.isDefault)
             }
             guard let size = element.size else { return nil }
@@ -1180,7 +1256,7 @@ enum MatroskaSubtitles {
     }
 
     static func lines(_ source: ByteSource, subtitleIndex index: Int, from: Double, to: Double,
-                      over: () -> Bool = { false }) -> SubtitleTrackLines? {
+                      limits: SubtitleReader.Limits = .init(), over: () -> Bool = { false }) -> SubtitleTrackLines? {
         var reader = EBMLFile(source: WindowedBytes(source))
         guard let ebml = reader.header(at: 0), ebml.id == 0x1A45DFA3, let ebmlSize = ebml.size,
               let segment = reader.header(at: ebml.dataStart + ebmlSize), segment.id == 0x18538067 else { return nil }
@@ -1203,11 +1279,12 @@ enum MatroskaSubtitles {
         var seen = 0
         while at < segmentEnd, seen < 10_000, let element = reader.header(at: at) {
             seen += 1
+            if over() { return nil }
             switch element.id {
             case 0x1549A966:
                 if let data = reader.body(element) { scale = parseInfo(data) ?? scale }
             case 0x1654AE6B:
-                if let data = reader.body(element) { tracks = parseTracks(data) }
+                if let data = reader.body(element) { tracks = parseTracks(data, over: over) }
             case 0x114D9B74:   // SeekHead: where the Cues are, or another SeekHead (RFC 9559: at most two)
                 if let data = reader.body(element) {
                     let seek = seekPositions(data)
@@ -1238,7 +1315,8 @@ enum MatroskaSubtitles {
         guard index >= 0, index < subtitleTracks.count, let firstCluster, !over() else { return nil }
         let track = subtitleTracks[index]
         let ass = ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(track.codec)
-        guard ass || track.codec == "S_TEXT/UTF8", !track.unreadable else { return nil }
+        guard ass || track.codec == "S_TEXT/UTF8", !track.unreadable,
+              let header = decode(track.privateData, scope: 2, track: track, limit: largestElement) else { return nil }
         let unitsPerSecond = 1e9 / Double(max(scale, 1))
         // Where to begin: the last cue at or before `from - reach`, then the
         // last cluster from there that begins by then
@@ -1250,8 +1328,10 @@ enum MatroskaSubtitles {
         let stopTime = to * unitsPerSecond
         var lines: [SubtitleLine] = []
         var blocks = 0
+        var kept = 0
         // Cluster by cluster, block by block
         clusters: while clusterAt < segmentEnd, let cluster = reader.header(at: clusterAt) {
+            if over() { return nil }
             guard cluster.id == 0x1F43B675 else {
                 // Another element of the segment between clusters (Cues, Tags …): passed over
                 guard clusterEnders.contains(cluster.id), cluster.id != 0x18538067, cluster.id != 0x1A45DFA3,
@@ -1269,22 +1349,26 @@ enum MatroskaSubtitles {
                 if cluster.size == nil, clusterEnders.contains(element.id) { next = child; break }
                 blocks += 1
                 if blocks > largestBlocks { break clusters }
-                if blocks % 256 == 0, over() { return nil }
+                // Asked for every block: one alone may unpack to `limits.block`
+                if over() { return nil }
                 guard let size = element.size, element.dataStart + size <= end else { break clusters }
+                var line: SubtitleLine?
                 switch element.id {
                 case 0xE7:
                     if let data = reader.body(element) { clusterTime = data.unsignedValue }
                     if Double(clusterTime) > stopTime { break clusters }
                 case 0xA0:   // BlockGroup: Block + BlockDuration
-                    if let line = blockGroup(&reader, element, track: track, clusterTime: clusterTime, unitsPerSecond: unitsPerSecond, ass: ass) {
-                        lines.append(line)
-                    }
+                    line = blockGroup(&reader, element, track: track, clusterTime: clusterTime, unitsPerSecond: unitsPerSecond,
+                                      ass: ass, limit: limits.block, over: over)
                 case 0xA3:   // SimpleBlock: no duration, it runs to the next line
-                    if let line = block(&reader, at: element.dataStart, size: size, track: track, clusterTime: clusterTime,
-                                        duration: nil, unitsPerSecond: unitsPerSecond, ass: ass) {
-                        lines.append(line)
-                    }
+                    line = block(&reader, at: element.dataStart, size: size, track: track, clusterTime: clusterTime,
+                                 duration: nil, unitsPerSecond: unitsPerSecond, ass: ass, limit: limits.block, over: over)
                 default: break
+                }
+                if let line {
+                    kept += line.weight
+                    if kept > limits.total { break clusters }
+                    lines.append(line)
                 }
                 child = element.dataStart + size
             }
@@ -1305,15 +1389,23 @@ enum MatroskaSubtitles {
             if lines[i].end <= lines[i].start { lines[i].end = nextStart ?? lines[i].start + 5 }
             if nextStart.map({ lines[i].start < $0 }) ?? true { nextStart = lines[i].start }
         }
-        let kind: SubtitleTrackLines.Kind = ass ? .ass(ASSStyles.parse(String(decoding: track.privateData, as: UTF8.self))) : .text
+        let kind: SubtitleTrackLines.Kind = ass ? .ass(ASSStyles.parse(String(decoding: header, as: UTF8.self), over: over)) : .text
         lines = lines.filter { $0.end > from && $0.start <= to }
         if case .ass(let styles) = kind {
             // An event's text as `SubtitleOverlay` draws it (one parser for both)
+            kept = 0
             for i in lines.indices {
+                if over() { return nil }
                 guard let event = lines[i].ass else { continue }
                 lines[i].text = ASSText.parse(event.text, style: lines[i].style, in: styles).text
+                kept += lines[i].weight
+                if kept > limits.total {
+                    lines.removeSubrange(i...)
+                    break
+                }
             }
         }
+        if over() { return nil }
         return SubtitleTrackLines(kind: kind, lines: lines)
     }
 
@@ -1353,13 +1445,13 @@ enum MatroskaSubtitles {
     }
 
     private static func blockGroup(_ reader: inout EBMLFile, _ group: EBMLFile.Header, track: Track, clusterTime: UInt64,
-                                   unitsPerSecond: Double, ass: Bool) -> SubtitleLine? {
+                                   unitsPerSecond: Double, ass: Bool, limit: Int, over: () -> Bool) -> SubtitleLine? {
         // Its Block's track number first (a video frame isn't read whole)
         guard let size = group.size, let head = reader.source.read(at: group.dataStart, count: Int(min(size, 24))) else { return nil }
         var peek = EBMLData(data: Data(head))
         if let first = peek.element(checkingSize: false), first.id == 0xA1,
            let (number, _) = EBMLData.vint(peek.data, peek.position), number != track.number { return nil }
-        guard size <= UInt64(largestElement), let data = reader.body(group) else { return nil }
+        guard size <= UInt64(limit), let data = reader.body(group) else { return nil }
         var memory = EBMLData(data: data)
         var block: Data?
         var duration: UInt64?
@@ -1371,26 +1463,28 @@ enum MatroskaSubtitles {
             }
         }
         guard let block else { return nil }
-        return line(fromBlock: block, track: track, clusterTime: clusterTime, duration: duration, unitsPerSecond: unitsPerSecond, ass: ass)
+        return line(fromBlock: block, track: track, clusterTime: clusterTime, duration: duration, unitsPerSecond: unitsPerSecond,
+                    ass: ass, limit: limit, over: over)
     }
 
     private static func block(_ reader: inout EBMLFile, at start: UInt64, size: UInt64, track: Track, clusterTime: UInt64,
-                              duration: UInt64?, unitsPerSecond: Double, ass: Bool) -> SubtitleLine? {
+                              duration: UInt64?, unitsPerSecond: Double, ass: Bool, limit: Int, over: () -> Bool) -> SubtitleLine? {
         // The track number first: only the subtitle track's blocks are read whole
         guard let head = reader.source.read(at: start, count: Int(min(size, 8))), let (number, _) = EBMLData.vint(head, 0),
-              number == track.number, size <= UInt64(largestElement),
+              number == track.number, size <= UInt64(limit),
               let data = reader.source.read(at: start, count: Int(size)) else { return nil }
-        return line(fromBlock: Data(data), track: track, clusterTime: clusterTime, duration: duration, unitsPerSecond: unitsPerSecond, ass: ass)
+        return line(fromBlock: Data(data), track: track, clusterTime: clusterTime, duration: duration, unitsPerSecond: unitsPerSecond,
+                    ass: ass, limit: limit, over: over)
     }
 
     private static func line(fromBlock block: Data, track: Track, clusterTime: UInt64, duration: UInt64?,
-                             unitsPerSecond: Double, ass: Bool) -> SubtitleLine? {
+                             unitsPerSecond: Double, ass: Bool, limit: Int, over: () -> Bool) -> SubtitleLine? {
         let bytes = [UInt8](block)
         guard let (number, length) = EBMLData.vint(bytes, 0), number == track.number, bytes.count >= length + 3 else { return nil }
         let relative = Int16(bitPattern: bytes.u16(length) ?? 0)
         let flags = bytes[length + 2]
         guard flags & 0x06 == 0 else { return nil }   // laced: not for subtitles
-        guard let payload = decode(Data(bytes[(length + 3)...]), scope: 1, track: track) else { return nil }
+        guard let payload = decode(Data(bytes[(length + 3)...]), scope: 1, track: track, limit: limit) else { return nil }
         // RFC 9559 §11.2: (Cluster\Timestamp + block timestamp × TrackTimestampScale) × TimestampScale − CodecDelay
         let time = (Double(clusterTime) + Double(relative) * track.timestampScale) / unitsPerSecond - Double(track.codecDelay) / 1e9
         let end: Double
@@ -1407,22 +1501,24 @@ enum MatroskaSubtitles {
             // (its text comes from the event as drawn, once the styles are read)
             return SubtitleLine(start: time, end: end, text: [], style: style, ass: event)
         }
-        return SubtitleLine(start: time, end: end, text: SubtitleReader.subRipText(text), style: nil,
+        return SubtitleLine(start: time, end: end, text: SubtitleReader.subRipText(text, over: over), style: nil,
                             alignment: SubtitleReader.subRipAlignment(text))
     }
 
     /// Undoes a track's encodings of `scope` (1 a block, 2 CodecPrivate),
     /// the highest order first; nil when one can't be undone (encryption,
-    /// a compression other than zlib or header stripping, or none given).
-    static func decode(_ data: Data, scope: UInt64, track: Track) -> Data? {
+    /// a compression other than zlib or header stripping, or none given) or
+    /// gives more than `limit` bytes.
+    static func decode(_ data: Data, scope: UInt64, track: Track, limit: Int) -> Data? {
         var data = data
         for encoding in track.encodings where encoding.scope & scope != 0 {
             guard encoding.type == 0, !encoding.encrypted else { return nil }
             switch encoding.algorithm {
-            case 0?: guard let inflated = inflate(data) else { return nil }; data = inflated
+            case 0?: guard let inflated = inflate(data, limit: limit) else { return nil }; data = inflated
             case 3?: data = encoding.stripped + data
             default: return nil
             }
+            guard data.count <= limit else { return nil }
         }
         return data
     }
@@ -1430,13 +1526,14 @@ enum MatroskaSubtitles {
     /// zlib (RFC 1950): its two-byte header (CMF, FLG), then deflate. Only
     /// a stream of deflate (CM 8) whose header checks (FCHECK) and that
     /// needs no preset dictionary (FDICT, which Matroska gives none for).
-    static func inflate(_ data: Data) -> Data? {
+    /// More than `limit` bytes come as one more than it.
+    static func inflate(_ data: Data, limit: Int = largestElement) -> Data? {
         guard data.count > 2 else { return nil }
         let cmf = data[data.startIndex], flg = data[data.startIndex + 1]
         let check: UInt16 = UInt16(cmf) << 8 | UInt16(flg)
         guard cmf & 0x0F == 8, check % 31 == 0, flg & 0x20 == 0 else { return nil }
         let deflated = data.dropFirst(2)
-        let out = RawDeflate.decode(deflated, capacity: min(max(deflated.count * 8, 4096), 4 << 20))
+        let out = RawDeflate.decode(deflated, capacity: min(max(deflated.count * 8, 4096), limit + 1))
         return out.isEmpty ? nil : out
     }
 
@@ -1460,10 +1557,11 @@ enum MatroskaSubtitles {
         }
     }
 
-    static func parseTracks(_ data: Data) -> [Track] {
+    /// The tracks, up to where `over` says so.
+    static func parseTracks(_ data: Data, over: () -> Bool = { false }) -> [Track] {
         var tracks: [Track] = []
         var reader = EBMLData(data: data)
-        while let entry = reader.element() {
+        while !over(), let entry = reader.element() {
             guard let body = reader.bytes(entry) else { break }
             guard entry.id == 0xAE else { continue }
             var track = Track()
@@ -1488,9 +1586,6 @@ enum MatroskaSubtitles {
                 default: break
                 }
             }
-            if track.encodings.contains(where: { $0.scope & 2 != 0 }) {
-                if let decoded = decode(track.privateData, scope: 2, track: track) { track.privateData = decoded } else { track.unreadable = true }
-            }
             tracks.append(track)
         }
         return tracks
@@ -1504,6 +1599,7 @@ enum MatroskaSubtitles {
         var encodings = EBMLData(data: data)
         while let element = encodings.element() {
             guard let body = encodings.bytes(element), element.id == 0x6240 else { continue }
+            guard track.encodings.count < largestEncodings else { track.unreadable = true; break }
             var encoding = Encoding()
             var fields = EBMLData(data: body)
             while let field = fields.element() {
@@ -1524,6 +1620,7 @@ enum MatroskaSubtitles {
                 default: break
                 }
             }
+            if encoding.stripped.count > largestStripped { track.unreadable = true }
             track.encodings.append(encoding)
         }
         // Undone from the highest ContentEncodingOrder down
@@ -1683,7 +1780,7 @@ struct EBMLData {
 
 enum MP4Subtitles {
     static func lines(_ source: ByteSource, subtitleIndex index: Int, from: Double, to: Double,
-                      over: () -> Bool = { false }) -> SubtitleTrackLines? {
+                      limits: SubtitleReader.Limits = .init(), over: () -> Bool = { false }) -> SubtitleTrackLines? {
         guard let movie = MP4Boxes.movieIndex(source) else { return nil }
         let bytes = movie
         let tracks = subtitleTracks(bytes)
@@ -1694,14 +1791,18 @@ enum MP4Subtitles {
         let length = MP4Boxes.mediaLength(bytes, track: tracks[index])
         let colour = TimedText.fontColour(bytes, track: tracks[index])
         var lines: [SubtitleLine] = []
+        var kept = 0
         for (i, range) in samples.enumerated() {
-            if i % 256 == 0, over() { return nil }
+            if over() { return nil }
             let start = starts[i]
             let end = i + 1 < starts.count ? starts[i + 1] : (length ?? start + 5)
             guard end > from - SubtitleReader.reach, start <= to else { continue }
             guard range.count >= 2, range.count <= 64 << 10, let sample = source.read(at: range.lowerBound, count: Int(range.count)),
                   let line = TimedText.line(sample, colour: colour) else { continue }
-            lines.append(SubtitleLine(start: start, end: end, text: line.text, style: nil, runs: line.runs))
+            let subtitle = SubtitleLine(start: start, end: end, text: line.text, style: nil, runs: line.runs)
+            kept += subtitle.weight
+            if kept > limits.total { break }
+            lines.append(subtitle)
         }
         return SubtitleTrackLines(kind: .text, lines: lines.filter { $0.end > from && $0.start <= to })
     }

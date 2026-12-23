@@ -97,6 +97,10 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     enum Source {
         /// A file and its first bytes (which reader VLC may use, `VLCSafety`)
         case file(URL, head: Data?)
+        /// VLCKit's stream media holds for one opening: its close callback
+        /// gives up the only reference the media took on its reader. So no
+        /// such media is parsed first, played twice or opened again
+        /// (`makeMedia` for each opening)
         case stream(URL, () -> InputStream)
     }
     private var source: Source
@@ -736,11 +740,15 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
     /// it on VLC's, none twice, none missing.
     private struct Handover {
         var track: Int
+        /// The app's lines: those that begin before `firstOfVLC`.
         var lines: SubtitleTrackLines
+        var times = SubtitleTimes()
         var firstOfVLC: Double
         var selectAt: Double
         var selected = false
-        /// The texts drawn now (redrawn only when they change).
+        /// The lines running now (their places in `lines`) and the texts
+        /// drawn (redrawn only when they change).
+        var running: [Int] = []
         var shown: [String] = []
         /// The time switched at: a media opened again reports 0 until it has
         /// played a moment.
@@ -806,8 +814,9 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
                 previous = line.start
             }
             let selectAt = max(time, firstOfVLC - Self.readAhead)
-            self.handover = Handover(track: track, lines: read, firstOfVLC: firstOfVLC, selectAt: selectAt, from: time)
             let ours = read.lines.filter { $0.start < firstOfVLC }
+            self.handover = Handover(track: track, lines: SubtitleTrackLines(kind: read.kind, lines: ours), times: SubtitleTimes(ours),
+                                     firstOfVLC: firstOfVLC, selectAt: selectAt, from: time)
             BrowserModel.testLog("vlc: handing over subtitles \(track) at \(String(format: "%.3f", time)) s: \(ours.count) lines drawn by the app, "
                 + "VLC's from \(String(format: "%.3f", firstOfVLC)) s, chosen at \(String(format: "%.3f", selectAt)) s | \(BrowserModel.testClock) ms")
             var wait = self.followHandover()
@@ -834,12 +843,14 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             player.currentVideoSubTitleIndex = Int32(handover.track)
             BrowserModel.testLog("vlc: subtitles \(handover.track) to VLC at \(String(format: "%.3f", now)) s | \(BrowserModel.testClock) ms")
         }
-        let running = handover.lines.lines.filter { $0.start < handover.firstOfVLC && $0.start <= now && now < $0.end }
-        let texts = running.flatMap(\.text)
+        let look = handover.times.look(at: now, most: SubtitleOverlay.largestRunning)
         // Drawn at the size VLC lays its lines out in, once its output is open
         // for this media; held pictures show from then on
         // (VLC may keep its output for a media of the same format: half a second at most)
         guard output.hasFormat || Date().timeIntervalSince(handover.began) > 0.5 else { self.handover = handover; return soon }
+        let running = look.running.map { handover.lines.lines[$0] }
+        let texts = look.running == handover.running ? handover.shown : running.flatMap(\.text)
+        handover.running = look.running
         if texts != handover.shown {
             handover.shown = texts
             BrowserModel.testLog("vlc: the app draws \(texts) at \(String(format: "%.3f", now)) s | \(BrowserModel.testClock) ms")
@@ -864,8 +875,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         }
         // Held pictures show from here on, with the line over them
         if overlayTask == nil { output.hold(false) }
-        let ours = handover.lines.lines.filter { $0.start < handover.firstOfVLC }
-        if handover.selected, now >= (ours.map(\.end).max() ?? 0) {
+        if handover.selected, now >= handover.times.over {
             self.handover = nil
             overlayTask?.cancel()
             overlayTask = nil
@@ -877,8 +887,9 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         let longest = 0.25
         let rate = Double(player.rate)
         guard isPlaying, rate > 0 else { return .milliseconds(Int(longest * 1000)) }
-        let changes = (handover.selected ? [] : [handover.selectAt]) + ours.flatMap { [$0.start, $0.end] }
-        let next = changes.filter { $0 > now }.min().map { ($0 - now) / rate } ?? longest
+        // (not selected: `selectAt` is still to come)
+        let change = min(look.next ?? .infinity, handover.selected ? .infinity : handover.selectAt)
+        let next = change < .infinity ? (change - now) / rate : longest
         return .milliseconds(Int((min(max(next, 0.01), longest) * 1000).rounded(.up)))
     }
 

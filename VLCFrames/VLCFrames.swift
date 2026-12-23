@@ -504,8 +504,11 @@ public enum VLCSafety {
     /// (held to that one format, so FFmpeg can't pick a playlist reader
     /// either); nil: VLC opens nothing. `head`: the file's first bytes.
     public static func reader(for url: URL, head: Data? = nil) -> Reader? {
-        // What the content shows wins: none of these readers follows a
-        // playlist or an address
+        // What the content shows wins: none of these readers opens an
+        // address. VLC's MP4 reader lists the addresses a reference movie
+        // names as the media's subitems ("detected playlist mov file");
+        // neither the app nor the extension plays subitems, and neither has
+        // a network entitlement: that keeps them from being opened
         if let shown = head.flatMap(container(in:)) { return shown }
         return reader(forExtension: DownloadName.finalExtension(of: url))
     }
