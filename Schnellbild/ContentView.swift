@@ -1020,7 +1020,7 @@ struct EmptyStateView: View {
                 }
                 if let skipped = model.skippedRestore {
                     let name = (skipped as NSString).lastPathComponent
-                    Text("Schnellbild quit unexpectedly last time while showing “\(name)”, so it wasn't opened again.")
+                    Text("Schnellbild quit unexpectedly while showing “\(name)”, so it isn't opened by itself.")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("skippedRestore")

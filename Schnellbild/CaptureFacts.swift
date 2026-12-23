@@ -518,7 +518,7 @@ enum CaptureReader {
     /// (`RawDecoder.properties`). Waits on the disk.
     static func picture(_ url: URL) -> (time: CaptureTime?, place: CapturePlace?) {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        if let source = CGImageSourceCreateWithURL(url as CFURL, options),
+        if let source = RegularFile.imageSource(url, options: [kCGImageSourceShouldCache: false]),
            let props = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any] {
             return picture(props)
         }

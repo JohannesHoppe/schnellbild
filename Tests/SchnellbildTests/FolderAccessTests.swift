@@ -1,4 +1,5 @@
 import XCTest
+import AppKit
 @testable import Schnellbild
 
 /// The App Sandbox's grants, against a stand-in for the system's bookmarks

@@ -221,7 +221,7 @@
 "Forget all saved archive passwords?" = "Glemme alle lagrede arkivpassord?";
 "Forget Passwords" = "Glem passord";
 "Archives that need a password ask for it again." = "Arkiver som trenger passord, spør igjen.";
-"Schnellbild quit unexpectedly last time while showing “%@”, so it wasn't opened again." = "Schnellbild ble uventet avsluttet sist mens «%@» ble vist, så det ble ikke åpnet igjen.";
+"Schnellbild quit unexpectedly while showing “%@”, so it isn't opened by itself." = "Schnellbild ble uventet avsluttet mens «%@» ble vist, så det åpnes ikke av seg selv.";
 "Print…" = "Skriv ut…";
 "Ignore case" = "Ignorer store/små bokstaver";
 "Match case" = "Skill mellom store/små bokstaver";

@@ -221,7 +221,7 @@
 "Forget all saved archive passwords?" = "Alle gespeicherten Archiv-Passwörter vergessen?";
 "Forget Passwords" = "Passwörter vergessen";
 "Archives that need a password ask for it again." = "Archive, die ein Passwort brauchen, fragen wieder danach.";
-"Schnellbild quit unexpectedly last time while showing “%@”, so it wasn't opened again." = "Schnellbild wurde letztes Mal unerwartet beendet, während „%@“ offen war, deshalb wurde es nicht wieder geöffnet.";
+"Schnellbild quit unexpectedly while showing “%@”, so it isn't opened by itself." = "Schnellbild wurde unerwartet beendet, während „%@“ offen war. Deshalb wird es nicht von selbst wieder geöffnet.";
 "Print…" = "Drucken …";
 "Ignore case" = "Groß-/Kleinschreibung ignorieren";
 "Match case" = "Groß-/Kleinschreibung beachten";

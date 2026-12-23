@@ -5225,7 +5225,7 @@ final class MoveToAnotherVolumeTests: XCTestCase {
         LiveFiles.sameVolume = { _, _ in false }
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         LiveFiles.copyItem = copyItem
         LiveFiles.sameVolume = sameVolume
     }

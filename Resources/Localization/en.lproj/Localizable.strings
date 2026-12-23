@@ -221,7 +221,7 @@
 "Forget all saved archive passwords?" = "Forget all saved archive passwords?";
 "Forget Passwords" = "Forget Passwords";
 "Archives that need a password ask for it again." = "Archives that need a password ask for it again.";
-"Schnellbild quit unexpectedly last time while showing “%@”, so it wasn't opened again." = "Schnellbild quit unexpectedly last time while showing “%@”, so it wasn't opened again.";
+"Schnellbild quit unexpectedly while showing “%@”, so it isn't opened by itself." = "Schnellbild quit unexpectedly while showing “%@”, so it isn't opened by itself.";
 "Print…" = "Print…";
 "Ignore case" = "Ignore case";
 "Match case" = "Match case";

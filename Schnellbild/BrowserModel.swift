@@ -2779,9 +2779,9 @@ final class BrowserModel: ObservableObject {
     /// The last folder is being checked (`restoreLastFolder`).
     private(set) var restoringLastFolder = false
 
-    /// The last folder wasn't opened again: the app quit unexpectedly last
-    /// time soon after opening it (a file there may crash it; reopening it
-    /// at every launch would crash every launch).
+    /// The last folder stays closed: the app quit unexpectedly soon after
+    /// opening it (a file there may crash it; reopening it at every launch
+    /// would crash every launch).
     @Published private(set) var skippedRestore: String?
     /// The last folder wasn't there at launch (a share or disk not
     /// connected): said instead of a bare "No folder open"; it opens when
