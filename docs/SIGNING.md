@@ -15,7 +15,7 @@ Everything Apple needs to sign Schnellbild, where it lives, when it runs out, an
 
 Optional, for `appstore.yml -f metadata=true`: `APPSTORE_API_KEY_P8` / `APPSTORE_API_KEY_ID` (an API key with the role App Manager, if the notarization key's role can't change the App Store texts; same issuer), `APPSTORE_REVIEW_CONTACT` (JSON `{"firstName":…,"lastName":…,"phone":…,"email":…}`, the contact for Apple's review; kept out of the public repository).
 
-All secrets are in the GitHub environment `release` (only `main` and tags `v*` get them). Team ID `87884AP46G`. The App IDs (developer.apple.com → Identifiers) don't run out.
+All secrets are in the GitHub environment `release` (only `main` and tags `v[0-9]*.[0-9]*.[0-9]*` get them). Team ID `87884AP46G`. The App IDs (developer.apple.com → Identifiers) don't run out.
 
 A profile contains the certificate it was made for. **A new certificate always needs new profiles**, made with that certificate.
 
@@ -50,9 +50,11 @@ In the browser (developer.apple.com) and Keychain Access, macOS in English.
 ## Making the Developer ID files again (before 2027-02-01)
 
 1. One new signing request (as above) → developer.apple.com → Certificates → "+" → "Developer ID Application" (the "G2 Sub-CA" one) → Download → double-click → export from My Certificates as `developer_id.p12`.
-2. Profiles → the format reader's Developer ID profile (`art.haushoppe.schnellbild.formatreader`, type "Developer ID") → Edit → the new certificate → Save → Download. (Without it the DMG ships the format reader unsigned for its entitlement, and macOS won't run it.)
+2. Profiles → the format reader's Developer ID profile (`art.haushoppe.schnellbild.formatreader`, type "Developer ID") → Edit → the new certificate → Save → Download. (Without it macOS wouldn't run the format reader, so `release.yml` builds no signed app.)
 3. `Scripts/set_signing_secrets.sh developer-id developer_id.p12 <formatreader-developer-id>.provisionprofile`
 4. The next release signs with it. Check the release run's log ("Signing with: Developer ID Application: …") and that `mac-release.yml` attaches the notarized DMG.
+
+`mac-release.yml` attests the stapled DMG in a run of its own, so that attestation names the commit `main` was at then. The commit the DMG was built from is named by `release.yml`'s attestation, which covers the app's executable (the same in the stapled DMG) and the DMG as submitted to Apple.
 
 The notarization key (`NOTARY_KEY_*`) doesn't run out. If it is ever revoked: App Store Connect → Users and Access → Integrations → App Store Connect API → a new "Developer" key, then `gh secret set NOTARY_KEY_P8 --env release -R JohannesHoppe/schnellbild < AuthKey_<ID>.p8` and the same for `NOTARY_KEY_ID` (`--body <ID>`) and `NOTARY_ISSUER_ID` (the issuer ID shown on that page).
 

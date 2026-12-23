@@ -1,20 +1,39 @@
 #!/bin/bash
-# The app under test is the app that ships: it and its extensions are signed
-# with exactly the entitlements of Sandbox/ (FormatReader/ for the media
-# extension) without what only a profile allows (Scripts/entitlements.sh),
-# the update check's XPC service included (the DMG build: the app under test),
-# nothing more and nothing less, so the UI tests meet the App Sandbox a user
-# meets. Fails on any difference, a missing App Sandbox or a temporary
-# exception. Looser rights belong to the test runner only, never to the app.
+# The app is signed with exactly the entitlements of Sandbox/ (FormatReader/
+# for the media extension), nothing more and nothing less. Fails on any
+# difference, a missing App Sandbox or a temporary exception. The variants
+# sign_app.sh makes:
+#   (none)          ad hoc: without what only a profile allows
+#                   (Scripts/entitlements.sh), the update check's XPC service
+#                   included. The app under test, so the UI tests meet the App
+#                   Sandbox a user meets; looser rights belong to the test
+#                   runner only, never to the app
+#   --developer-id  the DMG (release.yml): as ad hoc, but the media extension
+#                   with all of its file, which its profile allows
+#   --store         the Mac App Store (appstore.yml): every part with all of
+#                   its file, no update service
+#   --store-dry-run the Store variant signed ad hoc: without what only a
+#                   profile allows, no update service
 #
-#   Scripts/check_entitlements.sh <Schnellbild.app>
+#   Scripts/check_entitlements.sh [<variant>] <Schnellbild.app>
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP="${1:?usage: check_entitlements.sh <Schnellbild.app>}"
+USAGE="usage: check_entitlements.sh [--developer-id|--store|--store-dry-run] <Schnellbild.app>"
+VARIANT=""
+case "${1:-}" in
+  --developer-id|--store|--store-dry-run) VARIANT="$1"; shift ;;
+  -*) echo "$USAGE" >&2; exit 2 ;;
+esac
+APP="${1:?$USAGE}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"; [ -n "${finished:-}" ] || exit 1' EXIT
 
 "$ROOT/Scripts/entitlements.sh" --all "$TMP/want"
+case "$VARIANT" in --developer-id|--store) cp "$ROOT/FormatReader/FormatReader.entitlements" "$TMP/want/formats.entitlements" ;; esac
+if [ "$VARIANT" = --store ]; then
+  cp "$ROOT/Sandbox/Schnellbild.entitlements" "$TMP/want/app.entitlements"
+  cp "$ROOT/Sandbox/SchnellbildThumbnails.entitlements" "$TMP/want/thumbnails.entitlements"
+fi
 
 # check <bundle> <expected entitlements>
 failed=0
@@ -49,11 +68,20 @@ check "$APP" "$TMP/want/app.entitlements"
 check "$APP/Contents/PlugIns/SchnellbildThumbnails.appex" "$TMP/want/thumbnails.entitlements"
 # The media extension: in the bundle build_app.sh makes, not in the Xcode build
 FORMATS="$APP/Contents/Extensions/SchnellbildFormats.appex"
-if [ -d "$FORMATS" ]; then check "$FORMATS" "$TMP/want/formats.entitlements"; fi
-# The update service: the only part that may go online (network.client and
-# the App Sandbox, nothing else), in the bundle build_app.sh makes
-UPDATES="$APP/Contents/XPCServices/SchnellbildUpdates.xpc"
 if [ -d "$FORMATS" ]; then
+  check "$FORMATS" "$TMP/want/formats.entitlements"
+elif [ -n "$VARIANT" ]; then
+  echo "!! $APP: no media extension ($FORMATS)" >&2; failed=1
+fi
+# The update service: the only part that may go online (network.client and
+# the App Sandbox, nothing else), in the bundle build_app.sh makes but for the
+# App Store
+UPDATES="$APP/Contents/XPCServices/SchnellbildUpdates.xpc"
+if [[ "$VARIANT" == --store* ]]; then
+  if [ -e "$APP/Contents/XPCServices" ]; then
+    echo "!! $APP: the App Store build carries the update service" >&2; failed=1
+  fi
+elif [ -d "$FORMATS" ]; then
   if [ -d "$UPDATES" ]; then
     check "$UPDATES" "$TMP/want/updates.entitlements"
   else
@@ -66,6 +94,6 @@ for part in "$APP" "$APP/Contents/PlugIns/SchnellbildThumbnails.appex" "$FORMATS
     echo "!! $part may go online" >&2; failed=1
   fi
 done
-[ "$failed" = 0 ] || { echo "!! the app under test isn't signed as it ships" >&2; exit 1; }
+[ "$failed" = 0 ] || { echo "!! $APP isn't signed as it ships" >&2; exit 1; }
 echo "==> Signed as it ships, in the App Sandbox"
 finished=1

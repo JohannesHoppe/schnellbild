@@ -17,5 +17,13 @@ build/
 Resources/icon_1024.png
 .claude/worktrees/
 
+# Signing material (docs/SIGNING.md): keys, certificates, requests, profiles
+*.p12
+*.p8
+*.pem
+*.cer
+*.certSigningRequest
+*.provisionprofile
+
 # Python byte code (scripts that import one another: the pipeline, build_site.py and site_alternatives.py)
 __pycache__/
