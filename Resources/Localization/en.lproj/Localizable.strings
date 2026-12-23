@@ -165,6 +165,7 @@
 "Keep Both" = "Keep Both";
 "Skip" = "Skip";
 "The marked items will be moved to the Trash, folders with everything in them." = "The marked items will be moved to the Trash, folders with everything in them.";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts.";
 "Dual pane and marking" = "Dual pane and marking";
 "Dual pane on / off: two folders side by side" = "Dual pane on / off: two folders side by side";
 "Switch to the other pane" = "Switch to the other pane";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied.";
 "Apply to all" = "Apply to all";
 "Copied, but the original couldn't be removed: %@" = "Copied, but the original couldn't be removed: %@";
+"“%@” changed while it was being copied." = "“%@” changed while it was being copied.";
 "Copied, but only part of the original could be removed: %@" = "Copied, but only part of the original could be removed: %@";
 "Not everything was moved or copied." = "Not everything was moved or copied.";
 "“%@”: %@" = "“%@”: %@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "“%@” is no longer the item Schnellbild put there, so it stays as it is.";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "“%@” was replaced by another item while Schnellbild asked, so it stays as it is.";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "“%@” has changed since it was copied, so it isn't moved to the Trash.";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions.";
 "Keep" = "Keep";

@@ -165,6 +165,7 @@
 "Keep Both" = "Оставить оба";
 "Skip" = "Пропустить";
 "The marked items will be moved to the Trash, folders with everything in them." = "Отмеченные объекты будут перемещены в Корзину, папки вместе со всем содержимым.";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "Отмеченные объекты будут перемещены в Корзину, папки вместе со всем содержимым, многотомные архивы со всеми частями.";
 "Dual pane and marking" = "Две панели и отметка";
 "Dual pane on / off: two folders side by side" = "Две панели вкл. / выкл.: две папки рядом";
 "Switch to the other pane" = "Перейти в другую панель";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "Оставить оба: новый объект получит номер. Пропустить: он останется на месте. Отменить: ничего не будет перемещено или скопировано.";
 "Apply to all" = "Применить ко всем";
 "Copied, but the original couldn't be removed: %@" = "Скопировано, но оригинал не удалось удалить: %@";
+"“%@” changed while it was being copied." = "«%@» изменился во время копирования.";
 "Copied, but only part of the original could be removed: %@" = "Скопировано, но оригинал удалось удалить лишь частично: %@";
 "Not everything was moved or copied." = "Не все объекты были перемещены или скопированы.";
 "“%@”: %@" = "«%@»: %@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "«%@» уже не тот объект, который туда поместил Schnellbild, поэтому он остается как есть.";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "«%@»: пока Schnellbild спрашивал, на этом месте появился другой объект, поэтому он остается как есть.";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "«%@» изменился после копирования, поэтому он не перемещается в Корзину.";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "Оставить: повторить позже, перед более ранними действиями. Забыть: перейти к более ранним действиям.";
 "Keep" = "Оставить";

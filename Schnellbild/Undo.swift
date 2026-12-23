@@ -21,30 +21,49 @@ struct UndoStep {
 }
 
 /// Which item lies at a place: its volume and file number (the same item
-/// keeps them through renames and moves on its volume). For a copied
-/// folder also what it holds, so undoing the copy never trashes what was
-/// put into it later.
+/// keeps them through renames and moves on its volume). For a copy also
+/// what it holds, so undoing the copy never trashes what was edited or put
+/// into it later, and a move to another volume removes only what it copied.
 struct ItemIdentity: Sendable, Equatable {
     let device: UInt64
     let inode: UInt64
     var contents: Int?
 
-    /// The item at `url` (a link as the link); with `withContents` a
-    /// folder's whole contents too (by their relative paths).
+    /// The item at `url` (a link as the link); with `withContents` what it
+    /// holds too: a file's size and modification date, for a folder those
+    /// of every file in it by its relative path.
     static func of(_ url: URL, withContents: Bool = false) -> ItemIdentity? {
         var info = stat()
         guard lstat(url.path, &info) == 0 else { return nil }
         var identity = ItemIdentity(device: UInt64(UInt32(bitPattern: info.st_dev)), inode: UInt64(info.st_ino))
-        if withContents, (info.st_mode & S_IFMT) == S_IFDIR {
-            identity.contents = contentsHash(url)
+        if withContents {
+            var hasher = Hasher()
+            if (info.st_mode & S_IFMT) == S_IFDIR { combineContents(of: url, into: &hasher) } else { combine(info, into: &hasher) }
+            identity.contents = hasher.finalize()
         }
         return identity
     }
 
-    private static func contentsHash(_ folder: URL) -> Int {
+    /// Whether the item called `name` in an opened folder is this one.
+    func isItem(_ name: String, in folder: Int32) -> Bool {
+        var info = stat()
+        return fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0
+            && device == UInt64(UInt32(bitPattern: info.st_dev)) && inode == UInt64(info.st_ino)
+    }
+
+    /// A file's size and modification date. The date in whole seconds: a
+    /// share may keep it coarser than the Mac that has just set it.
+    private static func combine(_ info: stat, into hasher: inout Hasher) {
+        hasher.combine(info.st_size)
+        hasher.combine(info.st_mtimespec.tv_sec)
+    }
+
+    private static func combineContents(of folder: URL, into hasher: inout Hasher) {
         // Every item by its path inside the folder, AppleDouble files ("._x")
-        // too, one `readdir` per folder (links not followed)
+        // too (links not followed). A folder's own date doesn't count: the
+        // Finder writing its view settings changes it.
         var paths: [String] = []
+        var files: [String: stat] = [:]
         let base = folder.standardizedFileURL.path
         var folders = [""]
         while let inner = folders.popLast() {
@@ -59,13 +78,16 @@ struct ItemIdentity: Sendable, Equatable {
                 if item.name == ".DS_Store" { continue }
                 let path = inner.isEmpty ? item.name : inner + "/" + item.name
                 paths.append(path)
-                if item.isFolder { folders.append(path) }
+                if item.isFolder { folders.append(path); continue }
+                var info = stat()
+                if lstat(base + "/" + path, &info) == 0 { files[path] = info }
             }
         }
-        var hasher = Hasher()
-        for path in paths.sorted() { hasher.combine(path) }
+        for path in paths.sorted() {
+            hasher.combine(path)
+            if let info = files[path] { combine(info, into: &hasher) }
+        }
         hasher.combine(paths.count)
-        return hasher.finalize()
     }
 
     /// Whether the item now at the place is the one recorded (`self`).
@@ -79,7 +101,7 @@ struct ItemIdentity: Sendable, Equatable {
 enum UndoError: LocalizedError {
     /// Another item lies where the action put it.
     case notTheSame(String)
-    /// A copied folder holds other things now.
+    /// A copied file was edited, or a copied folder holds other things now.
     case changed(String)
     /// A folder the app made isn't empty any more.
     case filled(String)
@@ -222,9 +244,10 @@ extension BrowserModel {
             /// Copies made by a move to another volume whose original couldn't
             /// be removed (`TransferError`): shown, and a whole one can be undone
             var copies: [UndoStep.Part] = []
-            /// The item at `url` must be the one the step recorded.
+            /// The item at `url` must be the one the step recorded; one it
+            /// couldn't record can't be told from another, so it stays.
             func check(_ url: URL, _ identity: ItemIdentity?) throws {
-                guard let identity else { return }
+                guard let identity else { throw UndoError.notTheSame(url.lastPathComponent) }
                 let current = ItemIdentity.of(url, withContents: identity.contents != nil)
                 if identity.matches(current) { return }
                 if let current, current.device == identity.device, current.inode == identity.inode {
@@ -266,8 +289,8 @@ extension BrowserModel {
                     case (.copied(let source, let copy, let identity), true):
                         try check(copy, identity)
                         _ = try trash(copy)
-                        // (Redo copies that very source again, not another item that took its name)
-                        changes.append(.removed(copy)); done.append(.copied(source, to: copy, identity: ItemIdentity.of(source, withContents: true)))
+                        // (Redo copies that very source again, as it is then, not another item that took its name)
+                        changes.append(.removed(copy)); done.append(.copied(source, to: copy, identity: ItemIdentity.of(source)))
                     case (.copied(let source, let copy, let identity), false):
                         try check(source, identity)
                         if let spy { try MainActor.assumeIsolated { try spy.copy(source, copy) } } else { try LiveFiles.copy(source, copy) }

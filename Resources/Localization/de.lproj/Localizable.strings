@@ -165,6 +165,7 @@
 "Keep Both" = "Beide behalten";
 "Skip" = "Überspringen";
 "The marked items will be moved to the Trash, folders with everything in them." = "Die markierten Objekte werden in den Papierkorb gelegt, Ordner mit allem darin.";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "Die markierten Objekte werden in den Papierkorb gelegt, Ordner mit allem darin, geteilte Archive mit allen Teilen.";
 "Dual pane and marking" = "Zwei Bereiche und Markieren";
 "Dual pane on / off: two folders side by side" = "Zwei Bereiche ein / aus: zwei Ordner nebeneinander";
 "Switch to the other pane" = "Zum anderen Bereich wechseln";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "Beide behalten: Das neue Objekt bekommt eine Nummer. Überspringen: Es bleibt, wo es ist. Abbrechen: Nichts wird bewegt oder kopiert.";
 "Apply to all" = "Für alle übernehmen";
 "Copied, but the original couldn't be removed: %@" = "Kopiert, aber das Original konnte nicht entfernt werden: %@";
+"“%@” changed while it was being copied." = "„%@“ hat sich während des Kopierens verändert.";
 "Copied, but only part of the original could be removed: %@" = "Kopiert, aber das Original konnte nur zum Teil entfernt werden: %@";
 "Not everything was moved or copied." = "Nicht alles wurde bewegt oder kopiert.";
 "“%@”: %@" = "„%@“: %@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "„%@“ ist nicht mehr das Objekt, das Schnellbild dort abgelegt hat, und bleibt daher, wie es ist.";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "„%@“ wurde während der Rückfrage durch ein anderes Objekt ersetzt und bleibt daher, wie es ist.";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "„%@“ hat sich seit dem Kopieren verändert und wird daher nicht in den Papierkorb gelegt.";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "Behalten: Später noch einmal versuchen, vor den früheren Aktionen. Vergessen: Mit den früheren Aktionen weitermachen.";
 "Keep" = "Behalten";

@@ -165,6 +165,7 @@
 "Keep Both" = "保留兩者";
 "Skip" = "略過";
 "The marked items will be moved to the Trash, folders with everything in them." = "標記的項目將被丟到垃圾桶，檔案夾連同其中的所有內容。";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "標記的項目將被丟到垃圾桶，檔案夾連同其中的所有內容，分割的封存檔連同其所有部分。";
 "Dual pane and marking" = "雙窗格與標記";
 "Dual pane on / off: two folders side by side" = "開啟 / 關閉雙窗格：兩個檔案夾並排顯示";
 "Switch to the other pane" = "切換到另一個窗格";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "保留兩者：新項目會加上編號。略過：它留在原處。取消：不搬移也不拷貝任何內容。";
 "Apply to all" = "全部套用";
 "Copied, but the original couldn't be removed: %@" = "已拷貝，但無法移除原件：%@";
+"“%@” changed while it was being copied." = "「%@」在拷貝過程中已更改。";
 "Copied, but only part of the original could be removed: %@" = "已拷貝，但原件只移除了一部分：%@";
 "Not everything was moved or copied." = "並非所有項目都已搬移或拷貝。";
 "“%@”: %@" = "「%@」：%@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "「%@」已不是 Schnellbild 放在那裡的項目，因此保持不變。";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "在 Schnellbild 詢問期間，「%@」已被其他項目取代，因此保持不變。";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "「%@」在拷貝後已更改，因此不會丟到垃圾桶。";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "保留：稍後再試，先於更早的動作。忘記：繼續處理更早的動作。";
 "Keep" = "保留";

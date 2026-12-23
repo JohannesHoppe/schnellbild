@@ -165,6 +165,7 @@
 "Keep Both" = "Behåll båda";
 "Skip" = "Hoppa över";
 "The marked items will be moved to the Trash, folders with everything in them." = "De markerade objekten flyttas till papperskorgen, mappar med allt innehåll.";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "De markerade objekten flyttas till papperskorgen, mappar med allt innehåll, delade arkiv med alla delar.";
 "Dual pane and marking" = "Två paneler och markering";
 "Dual pane on / off: two folders side by side" = "Två paneler på / av: två mappar sida vid sida";
 "Switch to the other pane" = "Växla till den andra panelen";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "Behåll båda: den nya får ett nummer. Hoppa över: den stannar där den är. Avbryt: ingenting flyttas eller kopieras.";
 "Apply to all" = "Använd för alla";
 "Copied, but the original couldn't be removed: %@" = "Kopierad, men originalet kunde inte tas bort: %@";
+"“%@” changed while it was being copied." = "”%@” ändrades under kopieringen.";
 "Copied, but only part of the original could be removed: %@" = "Kopierad, men bara en del av originalet kunde tas bort: %@";
 "Not everything was moved or copied." = "Allt flyttades eller kopierades inte.";
 "“%@”: %@" = "”%@”: %@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "”%@” är inte längre objektet som Schnellbild lade där, så det lämnas som det är.";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "”%@” ersattes av ett annat objekt medan Schnellbild frågade, så det lämnas som det är.";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "”%@” har ändrats sedan det kopierades, så det flyttas inte till papperskorgen.";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "Behåll: försök igen senare, före de tidigare åtgärderna. Glöm: fortsätt med de tidigare åtgärderna.";
 "Keep" = "Behåll";

@@ -825,10 +825,14 @@ final class OpenFolderTests: XCTestCase {
         XCTAssertEqual(next.skippedRestore.map { URL(fileURLWithPath: $0).lastPathComponent }, tree.root.lastPathComponent)
 
         let after = BrowserModel(defaults: defaults)
-        after.restoreLastFolder()
-        await waitUntil { after.isAt(tree.root) }   // once only
-
         BrowserModel.confirmRestore(in: defaults)   // a normal quit
+        after.restoreLastFolder()
+        XCTAssertNil(after.folderURL, "not at the launches after it either")
+        XCTAssertEqual(after.skippedRestore, next.skippedRestore)
+
+        // The user opens it: reopened from then on
+        await openAndWait(after, tree.root)
+        BrowserModel.confirmRestore(in: defaults)
         let again = BrowserModel(defaults: defaults)
         again.restoreLastFolder()
         await waitUntil { again.isAt(tree.root) }
@@ -4588,17 +4592,26 @@ final class SafeTransferTests: XCTestCase {
                        "too long to carry the name")
         let leftover = try tree.folder(name)
         try tree.file(name + "/a.jpg")
-        XCTAssertNil(LiveFiles.restoreIfLeftOver(leftover), "just changed: another Mac may be renaming it")
+        XCTAssertNil(LiveFiles.restoreIfLeftOver(leftover, settled: 0), "not written by the app: it keeps its name")
+        // Begun by the app in a launch that ended during the rename
+        let earlier = PartialCopies(defaults: .standard)
+        earlier.begin(leftover)
+        XCTAssertNil(LiveFiles.restoreIfLeftOver(leftover), "just changed")
         let restored = try XCTUnwrap(LiveFiles.restoreIfLeftOver(leftover, settled: 0))
         XCTAssertEqual(restored.lastPathComponent, "Photos")
+        XCTAssertFalse(PartialCopies.shared.isLeftOver(leftover), "no longer recorded")
         XCTAssertTrue(FileManager.default.fileExists(atPath: restored.appendingPathComponent("a.jpg").path))
         let again = try tree.folder(LiveFiles.renameTemporaryName(for: "Photos"))
+        earlier.begin(again)
+        defer { earlier.end(again) }
         XCTAssertNil(LiveFiles.restoreIfLeftOver(again, settled: 0), "never over a name taken")
         // A file onto a file: the system's plain rename would replace it
         let notes = tree.root.appendingPathComponent("notes.txt")
         try Data("kept".utf8).write(to: notes)
         let leftoverFile = tree.root.appendingPathComponent(LiveFiles.renameTemporaryName(for: "notes.txt"))
         try Data("leftover".utf8).write(to: leftoverFile)
+        earlier.begin(leftoverFile)
+        defer { earlier.end(leftoverFile) }
         XCTAssertNil(LiveFiles.restoreIfLeftOver(leftoverFile, settled: 0), "never over a file taken")
         XCTAssertEqual(try Data(contentsOf: notes), Data("kept".utf8))
         XCTAssertEqual(try Data(contentsOf: leftoverFile), Data("leftover".utf8))
@@ -4957,7 +4970,13 @@ final class LinkTests: XCTestCase {
         try "#!/bin/sh\necho hi\n".write(to: script, atomically: true, encoding: .utf8)
         let binary = tree.root.appendingPathComponent("photo2.jpg")
         try Data([0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0]).write(to: binary)
-        for url in [script, binary] {
+        let magics: [[UInt8]] = [[0xca, 0xfe, 0xba, 0xbe], [0xbe, 0xba, 0xfe, 0xca], [0xca, 0xfe, 0xba, 0xbf], [0xbf, 0xba, 0xfe, 0xca]]
+        let universal = try magics.enumerated().map { number, magic in
+            let url = tree.root.appendingPathComponent("universal\(number).jpg")
+            try Data(magic + [0, 0, 0, 2]).write(to: url)
+            return url
+        }
+        for url in [script, binary] + universal {
             XCTAssertTrue(LiveFiles.holdsProgram(url), url.lastPathComponent)
             XCTAssertNil(LiveFiles.app(for: url), url.lastPathComponent)
         }
@@ -5191,6 +5210,282 @@ final class TileDragTests: XCTestCase {
         try await Task.sleep(nanoseconds: 200_000_000)
         XCTAssertEqual(taken, [[a]])
         XCTAssertNil(TileDrag.current)
+    }
+}
+
+/// A move to another volume removes its original only when that is what
+/// was copied; `LiveFiles.sameVolume` stands in the second volume.
+final class MoveToAnotherVolumeTests: XCTestCase {
+    private var tree: TempTree!
+    private let copyItem = LiveFiles.copyItem
+    private let sameVolume = LiveFiles.sameVolume
+
+    override func setUpWithError() throws {
+        tree = try TempTree(self)
+        LiveFiles.sameVolume = { _, _ in false }
+    }
+
+    override func tearDown() {
+        LiveFiles.copyItem = copyItem
+        LiveFiles.sameVolume = sameVolume
+    }
+
+    private func path(_ name: String) -> String { tree.root.appendingPathComponent(name).path }
+    private func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: path(name)) }
+
+    /// Moves `source` into "Target", `meanwhile` happening once its copy is
+    /// written; the original has to stay, for the reason a change gives.
+    private func moveIsKept(_ source: URL, file: StaticString = #filePath, line: UInt = #line, _ meanwhile: @escaping () throws -> Void) throws {
+        try tree.folder("Target")
+        LiveFiles.copyItem = { [copyItem] from, to in
+            try copyItem(from, to)
+            try meanwhile()
+        }
+        let name = source.lastPathComponent
+        XCTAssertThrowsError(try LiveFiles.move(source, tree.root.appendingPathComponent("Target/\(name)")), file: file, line: line) { error in
+            guard case .originalKept(let reason)? = error as? TransferError else { return XCTFail("\(error)", file: file, line: line) }
+            XCTAssertEqual(reason, String(localized: "“\(name)” changed while it was being copied."), file: file, line: line)
+        }
+        XCTAssertTrue(exists("Target/\(name)"), "the copy is there", file: file, line: line)
+    }
+
+    /// The normal move: a file, a folder with everything in it, a link (not
+    /// what it points to). The Finder writing its view settings into the
+    /// folder and a file read meanwhile are no change.
+    func testTheOriginalGoesOnceItIsCopied() throws {
+        try tree.folder("Target")
+        let photo = try tree.file("src/a.jpg", bytes: 10)
+        let trip = try tree.folder("src/Trip")
+        try tree.file("src/Trip/Day 1/._b.jpg", bytes: 3)
+        let inner = try tree.file("src/Trip/Day 1/b.jpg", bytes: 20)
+        try tree.file("Elsewhere/c.jpg", bytes: 30)
+        let elsewhere = tree.root.appendingPathComponent("Elsewhere")
+        try FileManager.default.createSymbolicLink(at: trip.appendingPathComponent("inside"), withDestinationURL: elsewhere)
+        let link = tree.root.appendingPathComponent("src/link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: elsewhere)
+        LiveFiles.copyItem = { [copyItem] from, to in
+            try copyItem(from, to)
+            guard from.lastPathComponent == "Trip" else { return }
+            try Data(count: 5).write(to: from.appendingPathComponent(".DS_Store"))
+            _ = try Data(contentsOf: inner)
+        }
+        for source in [photo, trip, link] {
+            try LiveFiles.move(source, tree.root.appendingPathComponent("Target/\(source.lastPathComponent)"))
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: path("src")), [])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: path("Target")).sorted(), ["Trip", "a.jpg", "link"])
+        XCTAssertTrue(exists("Target/Trip/Day 1/b.jpg"))
+        XCTAssertTrue(exists("Elsewhere/c.jpg"), "no link is followed")
+    }
+
+    func testAFileAddedToTheFolderMeanwhileStays() throws {
+        try tree.file("src/Trip/a.jpg", bytes: 10)
+        try moveIsKept(tree.root.appendingPathComponent("src/Trip")) { [tree] in try tree!.file("src/Trip/new.jpg", bytes: 5) }
+        XCTAssertTrue(exists("src/Trip/new.jpg"))
+        XCTAssertTrue(exists("src/Trip/a.jpg"))
+    }
+
+    /// Changed in size, or only in its date, alone or inside a folder.
+    func testAFileChangedMeanwhileStays() throws {
+        let photo = try tree.file("src/a.jpg", bytes: 10)
+        try moveIsKept(photo) {
+            let handle = try FileHandle(forWritingTo: photo)
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data(count: 4))
+            try handle.close()
+        }
+        XCTAssertEqual(try Data(contentsOf: photo).count, 14)
+        let inner = try tree.file("src/Trip/Day 1/b.jpg", bytes: 10)
+        try moveIsKept(tree.root.appendingPathComponent("src/Trip")) {
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000_000)], ofItemAtPath: inner.path)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: inner.path))
+    }
+
+    /// Another file under the original's name.
+    func testAFileReplacedMeanwhileStays() throws {
+        let photo = try tree.file("src/a.jpg", bytes: 10)
+        try moveIsKept(photo) { [self] in
+            try FileManager.default.moveItem(at: photo, to: tree.root.appendingPathComponent("src/old.jpg"))
+            try tree.file("src/a.jpg", bytes: 10)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: photo.path))
+    }
+
+    /// The folder holding the original gives way to a link to another
+    /// folder with an item of that name: nothing is removed there or here.
+    func testALinkInPlaceOfTheFolderLeadsNoRemovalElsewhere() throws {
+        try tree.file("mine/Trip/a.jpg", bytes: 10)
+        try tree.file("shared/Trip/a.jpg", bytes: 10)
+        let shared = tree.root.appendingPathComponent("shared")
+        try moveIsKept(shared.appendingPathComponent("Trip")) { [self] in
+            try FileManager.default.moveItem(at: shared, to: tree.root.appendingPathComponent("away"))
+            try FileManager.default.createSymbolicLink(at: shared, withDestinationURL: tree.root.appendingPathComponent("mine"))
+        }
+        XCTAssertTrue(exists("mine/Trip/a.jpg"), "what the link leads to")
+        XCTAssertTrue(exists("away/Trip/a.jpg"), "the original")
+    }
+
+    /// An original that can't be removed: kept whole, or only in part, is
+    /// told apart, and the item that stopped it is named.
+    func testAnOriginalThatCannotBeRemoved() throws {
+        try tree.folder("Target")
+        let locked = try tree.file("src/Trip/Day 1/a.jpg", bytes: 10)
+        XCTAssertEqual(chflags(locked.path, UInt32(UF_IMMUTABLE)), 0)
+        // (the copy carries the flag too)
+        let target = tree.root.appendingPathComponent("Target/Trip")
+        addTeardownBlock { for folder in [locked, target.appendingPathComponent("Day 1/a.jpg")] { chflags(folder.path, 0) } }
+        let trip = tree.root.appendingPathComponent("src/Trip")
+        XCTAssertThrowsError(try LiveFiles.move(trip, target)) { error in
+            guard case .originalKept(let reason)? = error as? TransferError else { return XCTFail("\(error)") }
+            XCTAssertTrue(reason.contains("a.jpg"), reason)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: locked.path))
+    }
+
+    /// Undo of such a move goes the same way: what changed at the new place
+    /// while it is copied back stays there.
+    @MainActor
+    func testUndoOfTheMoveKeepsWhatChangedMeanwhile() async throws {
+        let photo = try tree.file("src/a.jpg", bytes: 10)
+        let target = try tree.folder("Target")
+        let moved = target.appendingPathComponent("a.jpg")
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root.appendingPathComponent("src"))
+        m.move([photo], into: target, how: .move)
+        await waitUntil { m.transfersRunning == 0 && !m.undoHistory.undoSteps.isEmpty }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: photo.path))
+        LiveFiles.copyItem = { [copyItem] from, to in
+            try copyItem(from, to)
+            try Data(count: 30).write(to: moved)
+        }
+        m.undo()
+        await waitUntil { !m.undoHistory.running && !spy.reported.isEmpty }
+        guard case .originalKept? = spy.reported.first as? TransferError else { return XCTFail("\(spy.reported)") }
+        XCTAssertEqual(try Data(contentsOf: moved).count, 30)
+        XCTAssertEqual(try Data(contentsOf: photo).count, 10)
+    }
+}
+
+/// What the user says yes to goes to the Trash, and nothing that came
+/// after the question was asked.
+@MainActor
+final class TrashConsentTests: XCTestCase {
+    func testAnItemReplacedDuringTheQuestionStays() async throws {
+        let tree = try TempTree(self)
+        let a = try tree.file("a.jpg", bytes: 10), b = try tree.file("b.jpg", bytes: 10)
+        let notes = try tree.file("notes.txt", bytes: 10)
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root)
+        var replaced = a
+        spy.whileAsking = {
+            // (the old one kept elsewhere, so its file number isn't used again)
+            try? FileManager.default.moveItem(at: replaced, to: tree.root.appendingPathComponent("old-\(UUID().uuidString)"))
+            try? Data(count: 20).write(to: replaced)
+        }
+        func check(_ url: URL, trashed: [String], line: UInt = #line) async {
+            await waitUntil { !spy.reported.isEmpty }
+            XCTAssertEqual((spy.reported.first as? TrashError)?.errorDescription, TrashError.replaced(url.lastPathComponent).errorDescription, line: line)
+            XCTAssertEqual(try? Data(contentsOf: url).count, 20, "the new one stays", line: line)
+            XCTAssertEqual(spy.trashed.map(\.lastPathComponent), trashed, line: line)
+            spy.reported = []
+        }
+        m.selectEntry(named: "a.jpg")
+        m.moveSelectionToTrash()
+        await check(a, trashed: [])
+        replaced = notes
+        m.moveToTrash(try XCTUnwrap(m.otherFiles.first { $0.name == "notes.txt" }))
+        await check(notes, trashed: [])
+        // Marked: the others go
+        replaced = b
+        for name in ["a.jpg", "b.jpg"] { m.click(try XCTUnwrap(m.entries.first { $0.name == name }), command: true, shift: false) }
+        if m.marked.count < 2 { m.click(try XCTUnwrap(m.entries.first { $0.name == "a.jpg" }), command: true, shift: false) }
+        m.moveSelectionToTrash()
+        await check(b, trashed: ["a.jpg"])
+    }
+
+    /// Marked split archives: the question says all their parts go; a
+    /// volume that arrives while it is up stays.
+    func testThePartsAskedAboutGo() async throws {
+        let tree = try TempTree(self)
+        for name in ["x.part1.rar", "x.part2.rar", "a.jpg"] { try tree.file(name, bytes: 10) }
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root)
+        m.selectEntry(named: "a.jpg")
+        m.click(try XCTUnwrap(m.entries.first { $0.name == "x.part1.rar" }), command: true, shift: false)
+        XCTAssertEqual(m.marked.count, 2)
+        spy.whileAsking = { _ = try? tree.file("x.part3.rar", bytes: 10) }
+        m.moveSelectionToTrash()
+        await waitUntil { spy.trashed.count >= 3 }
+        XCTAssertEqual(spy.confirmDetails, [String(localized: "The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts.")])
+        XCTAssertEqual(Set(spy.trashed.map(\.lastPathComponent)), ["x.part1.rar", "x.part2.rar", "a.jpg"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: tree.root.appendingPathComponent("x.part3.rar").path))
+        XCTAssertTrue(spy.reported.isEmpty)
+    }
+}
+
+/// Undo and Redo act only on what their step recorded.
+@MainActor
+final class UndoIdentityTests: XCTestCase {
+    /// A copied file edited since, or one inside a copied folder, stays.
+    func testUndoCopyLeavesAnEditedCopy() async throws {
+        let tree = try TempTree(self)
+        try tree.file("src/a.jpg", bytes: 10)
+        try tree.file("src/trip/x.jpg", bytes: 10)
+        let sorted = try tree.folder("Sorted")
+        for (item, edited) in [("a.jpg", "a.jpg"), ("trip", "trip/x.jpg")] {
+            let spy = FileActionsSpy()
+            let m = makeModel(spy)
+            await openAndWait(m, tree.root.appendingPathComponent("src"))
+            m.move([tree.root.appendingPathComponent("src/\(item)")], into: sorted, how: .copy)
+            await waitUntil { m.transfersRunning == 0 && !m.undoHistory.undoSteps.isEmpty }
+            let handle = try FileHandle(forWritingTo: sorted.appendingPathComponent(edited))
+            try handle.write(contentsOf: Data(count: 25))
+            try handle.close()
+            m.undo()
+            await waitUntil { !spy.reported.isEmpty }
+            XCTAssertEqual((spy.reported.first as? UndoError)?.errorDescription, UndoError.changed(item).errorDescription)
+            XCTAssertTrue(spy.trashed.isEmpty)
+        }
+    }
+
+    /// Redo Copy after the source was edited copies it as it is now.
+    func testRedoCopyTakesAnEditedSource() async throws {
+        let tree = try TempTree(self)
+        let a = try tree.file("a.jpg", bytes: 10)
+        let copy = try tree.folder("Sorted").appendingPathComponent("a.jpg")
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root)
+        m.move([a], into: copy.deletingLastPathComponent(), how: .copy)
+        await waitUntil { m.transfersRunning == 0 && !m.undoHistory.undoSteps.isEmpty }
+        m.undo()
+        await waitUntil { !m.undoHistory.running && !m.undoHistory.redoSteps.isEmpty }
+        let handle = try FileHandle(forWritingTo: a)
+        try handle.write(contentsOf: Data(count: 25))
+        try handle.close()
+        m.redo()
+        await waitUntil { !m.undoHistory.running }
+        XCTAssertEqual(try Data(contentsOf: copy).count, 25)
+        XCTAssertTrue(spy.reported.isEmpty, "\(spy.reported)")
+    }
+
+    /// A part whose item couldn't be recorded can't be told from another one.
+    func testAPartWithoutAnIdentityIsRefused() async throws {
+        let tree = try TempTree(self)
+        let b = try tree.file("b.jpg")
+        let spy = FileActionsSpy()
+        let m = makeModel(spy)
+        await openAndWait(m, tree.root)
+        m.undoHistory.record(UndoStep(kind: .rename, parts: [.moved(tree.root.appendingPathComponent("a.jpg"), to: b, identity: nil)]))
+        m.undo()
+        await waitUntil { !spy.reported.isEmpty }
+        XCTAssertEqual((spy.reported.first as? UndoError)?.errorDescription, UndoError.notTheSame("b.jpg").errorDescription)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: b.path))
+        XCTAssertTrue(spy.moved.isEmpty)
     }
 }
 

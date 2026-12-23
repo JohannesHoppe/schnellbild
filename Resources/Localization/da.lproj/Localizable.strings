@@ -165,6 +165,7 @@
 "Keep Both" = "Behold begge";
 "Skip" = "Spring over";
 "The marked items will be moved to the Trash, folders with everything in them." = "De markerede emner flyttes til papirkurven, mapper med alt indhold.";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "De markerede emner flyttes til papirkurven, mapper med alt indhold, opdelte arkiver med alle dele.";
 "Dual pane and marking" = "To paneler og markering";
 "Dual pane on / off: two folders side by side" = "To paneler til / fra: to mapper side om side";
 "Switch to the other pane" = "Skift til det andet panel";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "Behold begge: det nye får et nummer. Spring over: det bliver, hvor det er. Annuller: intet flyttes eller kopieres.";
 "Apply to all" = "Anvend på alle";
 "Copied, but the original couldn't be removed: %@" = "Kopieret, men originalen kunne ikke fjernes: %@";
+"“%@” changed while it was being copied." = "“%@” blev ændret under kopieringen.";
 "Copied, but only part of the original could be removed: %@" = "Kopieret, men kun en del af originalen kunne fjernes: %@";
 "Not everything was moved or copied." = "Ikke alt blev flyttet eller kopieret.";
 "“%@”: %@" = "“%@”: %@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "“%@” er ikke længere det emne, Schnellbild lagde der, så det bliver, som det er.";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "“%@” blev erstattet af et andet emne, mens Schnellbild spurgte, så det bliver, som det er.";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "“%@” er ændret, siden det blev kopieret, så det flyttes ikke til papirkurven.";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "Behold: prøv igen senere, før de tidligere handlinger. Glem: fortsæt med de tidligere handlinger.";
 "Keep" = "Behold";

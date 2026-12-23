@@ -165,6 +165,7 @@
 "Keep Both" = "Залишити обидва";
 "Skip" = "Пропустити";
 "The marked items will be moved to the Trash, folders with everything in them." = "Позначені об’єкти буде переміщено в Смітник, папки разом з усім вмістом.";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "Позначені об’єкти буде переміщено в Смітник, папки разом з усім вмістом, багатотомні архіви з усіма частинами.";
 "Dual pane and marking" = "Дві панелі та позначення";
 "Dual pane on / off: two folders side by side" = "Дві панелі увімк. / вимк.: дві папки поруч";
 "Switch to the other pane" = "Перейти до іншої панелі";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "Залишити обидва: новий об’єкт отримає номер. Пропустити: він залишиться на місці. Скасувати: нічого не буде переміщено чи скопійовано.";
 "Apply to all" = "Застосувати до всіх";
 "Copied, but the original couldn't be removed: %@" = "Скопійовано, але оригінал не вдалося вилучити: %@";
+"“%@” changed while it was being copied." = "«%@» змінився під час копіювання.";
 "Copied, but only part of the original could be removed: %@" = "Скопійовано, але оригінал вдалося вилучити лише частково: %@";
 "Not everything was moved or copied." = "Не все було переміщено чи скопійовано.";
 "“%@”: %@" = "«%@»: %@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "«%@» уже не той об’єкт, який туди поклав Schnellbild, тому він залишається як є.";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "«%@»: поки Schnellbild запитував, на цьому місці з’явився інший об’єкт, тому він залишається як є.";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "«%@» змінився після копіювання, тому його не переміщено в Смітник.";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "Залишити: спробувати пізніше, перед попередніми діями. Забути: перейти до попередніх дій.";
 "Keep" = "Залишити";
