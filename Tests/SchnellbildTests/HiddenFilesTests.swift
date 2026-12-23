@@ -101,6 +101,8 @@ final class HiddenFilesTests: XCTestCase {
         XCTAssertFalse(HiddenFiles.lists(archivePath: "Day 1/Icon\r", shown: false))
         XCTAssertTrue(HiddenFiles.lists(archivePath: "__MACOSX/Day 1/._a.jpg", shown: true), "shown: every entry")
         XCTAssertTrue(HiddenFiles.lists(archivePath: "Day 1/.DS_Store", shown: true))
+        XCTAssertFalse(HiddenFiles.lists(archivePath: "__MACOSX/\u{200D}a.jpg", shown: false),
+                       "a name starting with a joiner is still a name of its own")
     }
 
     func testTheFirstHiddenFolderOnTheWay() throws {

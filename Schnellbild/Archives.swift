@@ -236,6 +236,33 @@ enum ArchivePath {
         return nil
     }
 
+    private static let slash = UInt8(ascii: "/")
+
+    /// The parts of a path, empty ones left out. Split at the bytes: as
+    /// `Character`s a "/" and a combining mark or joiner after it are one,
+    /// and no separator, while the file system and URLs part names there.
+    static func parts(_ path: String) -> [Substring] {
+        path.utf8.split(separator: slash).map { Substring($0) }
+    }
+
+    /// The folder a path inside an archive lies in, "" for its top (parted
+    /// as `parts` does).
+    static func parent(_ path: String) -> String {
+        path.utf8.lastIndex(of: slash).map { String(path[..<$0]) } ?? ""
+    }
+
+    /// What of a path inside an archive lies below `folder` ("": all of
+    /// it), nil when it lies elsewhere (parted as `parts` does).
+    static func remainder(of path: String, below folder: String) -> String? {
+        guard !folder.isEmpty else { return path }
+        var left = folder.utf8.reduce(1) { $1 == slash ? $0 + 1 : $0 }
+        guard let end = path.utf8.firstIndex(where: { byte in
+            if byte == slash { left -= 1 }
+            return left == 0
+        }), path[..<end] == folder else { return nil }
+        return String(path[path.utf8.index(after: end)...])
+    }
+
     private static let foldersLock = NSLock()
     nonisolated(unsafe) private static var folders: Set<String> = []
 
@@ -478,7 +505,7 @@ struct RarReader: ArchiveReader {
     /// A path inside the archive: no empty, "." or ".." parts (an entry
     /// named "../x.jpg" stays inside the archive, as "x.jpg").
     static func clean(_ path: String) -> String {
-        path.split(separator: "/").filter { !$0.isEmpty && $0 != "." && $0 != ".." }.joined(separator: "/")
+        ArchivePath.parts(path).filter { $0 != "." && $0 != ".." }.joined(separator: "/")
     }
 
     static func error(_ code: Int32, passwordAsked: Bool) -> ArchiveError {
@@ -880,6 +907,11 @@ final class ArchiveStore: @unchecked Sendable {
         /// the paths included.
         let children: [String: [ArchiveItem]]
         let byPath: [String: ArchiveItem]
+        /// About what it takes in memory (`ArchiveStore.keptIndexBytes`):
+        /// its paths, and `entryBytes` an entry for the rest.
+        let bytes: Int
+        /// An entry in both dictionaries, with the heads of its strings.
+        private static let entryBytes = 256
 
         init(items: [ArchiveItem], complete: Bool, password: String?, bytesKey: String) {
             self.password = password
@@ -890,9 +922,6 @@ final class ArchiveStore: @unchecked Sendable {
             // every level, each its own path (32 000 levels of "a/" in one
             // 64 KB name would be 1 GB of them)
             var pathBytes = 0
-            func parent(_ path: String) -> String {
-                path.lastIndex(of: "/").map { String(path[..<$0]) } ?? ""
-            }
             // Every entry, "__MACOSX/" too: what is listed is `HiddenFiles`'s to say
             entries: for item in items where !item.path.isEmpty {
                 // Held to the same limits as the entries, the rest is left out
@@ -900,19 +929,20 @@ final class ArchiveStore: @unchecked Sendable {
                 if byPath[item.path] == nil { pathBytes += item.path.utf8.count }
                 if byPath[item.path] == nil || item.isDirectory { byPath[item.path] = item }
                 // The folders above it, which archives often don't list
-                var folder = parent(item.path)
+                var folder = ArchivePath.parent(item.path)
                 while !folder.isEmpty, byPath[folder] == nil {
                     pathBytes += folder.utf8.count
                     if pathBytes > ArchiveStore.indexPathBytes { whole = false; break entries }
                     byPath[folder] = ArchiveItem(path: folder, isDirectory: true, size: 0, modified: item.modified, encrypted: false)
-                    folder = parent(folder)
+                    folder = ArchivePath.parent(folder)
                 }
             }
             self.complete = whole
             self.byPath = byPath
+            bytes = byPath.values.reduce(0) { $0 + $1.path.utf8.count + ($1.source?.utf8.count ?? 0) + Self.entryBytes }
             var children: [String: [ArchiveItem]] = [:]
             for item in byPath.values {
-                children[(item.path as NSString).deletingLastPathComponent, default: []].append(item)
+                children[ArchivePath.parent(item.path), default: []].append(item)
             }
             self.children = children
         }
@@ -959,6 +989,10 @@ final class ArchiveStore: @unchecked Sendable {
     private var uses = 0
     /// Archives kept with their index; the ones not used longest (and idle) go.
     private static let keptArchives = 200
+    /// The most the kept indexes take together (`Index.bytes`): one index
+    /// at its own limits, or hundreds of ordinary archives; the archive
+    /// just read keeps its index whatever it takes. Lowered by tests.
+    nonisolated(unsafe) static var keptIndexBytes = 512 << 20
 
     /// Forgets the saved passwords, and the archives a password opened:
     /// they ask again when opened next. One being read keeps its index for
@@ -996,13 +1030,27 @@ final class ArchiveStore: @unchecked Sendable {
         let made = Archive(path: key)
         made.lastUse = uses
         archives[key] = made
-        if archives.count > Self.keptArchives {
-            let idle = archives.filter { $0.value.pending.isEmpty && !$0.value.passRunning && $0.value !== made }
-            for (old, _) in idle.sorted(by: { $0.value.lastUse < $1.value.lastUse }).prefix(archives.count - Self.keptArchives) {
-                archives[old] = nil
-            }
-        }
+        dropUnused(besides: made)
         return made
+    }
+
+    /// Drops idle archives, the ones not used longest first, until at most
+    /// `keptArchives` are left and their indexes take at most
+    /// `keptIndexBytes` (read again when next asked for). Called with the
+    /// lock held.
+    private func dropUnused(besides kept: Archive) {
+        var count = archives.count
+        var bytes = archives.values.reduce(0) { $0 + ($1.index?.bytes ?? 0) }
+        guard count > Self.keptArchives || bytes > Self.keptIndexBytes else { return }
+        let idle = archives.filter { $0.value.pending.isEmpty && !$0.value.passRunning && $0.value !== kept }
+        for (key, archive) in idle.sorted(by: { $0.value.lastUse < $1.value.lastUse }) {
+            guard count > Self.keptArchives || bytes > Self.keptIndexBytes else { break }
+            // One without an index takes no room, only a place
+            if count <= Self.keptArchives, archive.index == nil { continue }
+            archives[key] = nil
+            count -= 1
+            bytes -= archive.index?.bytes ?? 0
+        }
     }
 
     /// What the file is, by its first bytes (comics are often named .cbr
@@ -1016,6 +1064,8 @@ final class ArchiveStore: @unchecked Sendable {
         // UnRAR and libarchive open the further volumes by name with a
         // plain open(2), which waits for ever on a FIFO: every volume must
         // be a regular file (`RegularFile`), else the archive isn't read
+        // (the RAR shim checks the names UnRAR itself derives, volume by
+        // volume: those of an "x.cbr" are others)
         switch format {
         case .rar:
             ArchiveName.openVolumes(of: url)
@@ -1107,14 +1157,19 @@ final class ArchiveStore: @unchecked Sendable {
         if password == nil, let known = await Blocking.run(.userInitiated, { self.current(archive, url: url, version: FileVersion(url)) }) {
             return known
         }
-        return try await withCheckedThrowingContinuation { continuation in
-            archive.queue.async {
-                continuation.resume(with: Result { try self.indexOnQueue(archive, url: url, trying: password) })
+        // Given up while passwords are tried (a tile scrolled away): the
+        // trying ends, which can unpack a solid archive's large entries
+        let stop = WalkStop()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                archive.queue.async {
+                    continuation.resume(with: Result { try self.indexOnQueue(archive, url: url, trying: password, stop: { stop.isSet }) })
+                }
             }
-        }
+        } onCancel: { stop.set() }
     }
 
-    private func indexOnQueue(_ archive: Archive, url: URL, trying typed: String?) throws -> Index {
+    private func indexOnQueue(_ archive: Archive, url: URL, trying typed: String?, stop: @escaping () -> Bool) throws -> Index {
         lock.lock()
         let forgetsBefore = forgets
         lock.unlock()
@@ -1184,8 +1239,10 @@ final class ArchiveStore: @unchecked Sendable {
                 ?? (solid ? filled.first : filled.min(by: { $0.size < $1.size })) ?? candidates.first {
                 let tries: [String] = candidate.map { [$0] } ?? remembered
                 var cutOff = false
-                guard let working = tries.first(where: {
-                    let result = Self.probe(reader, probe, with: $0)
+                guard let working = try tries.first(where: {
+                    let result = Self.probe(reader, probe, with: $0, solid: solid, stop: stop)
+                    // Ended on the way: it says nothing about the password
+                    if stop() { throw CancellationError() }
                     if result == .cutOff { cutOff = true }
                     return result == .opens
                 }) else {
@@ -1224,6 +1281,7 @@ final class ArchiveStore: @unchecked Sendable {
             archive.folderDate = folderDate
             archive.failed = nil
             archive.forgotten = forgotten
+            dropUnused(besides: archive)
             lock.unlock()
             return index
         }
@@ -1270,11 +1328,14 @@ final class ArchiveStore: @unchecked Sendable {
 
     /// What unpacking `probe` with `password` says: it opens, it is refused,
     /// or the data ends first (a download, a missing volume), which tells
-    /// nothing about the password.
-    static func probe(_ reader: ArchiveReader, _ probe: ArchiveItem, with password: String?) -> ProbeResult {
+    /// nothing about the password. `solid` and `stop` as for `readEntry`;
+    /// stopped, the result means nothing.
+    static func probe(_ reader: ArchiveReader, _ probe: ArchiveItem, with password: String?, solid: Bool = false,
+                      stop: @escaping () -> Bool = { false }) -> ProbeResult {
         guard let password else { return .refused }
         do {
-            switch try reader.readEntry(probe.path, password: password, sink: { _ in !probe.passwordChecked }) {
+            switch try reader.readEntry(probe.path, password: password, solid: solid, stop: stop,
+                                        sink: { _ in !probe.passwordChecked && !stop() }) {
             case nil: return .opens
             case .incomplete?: return .cutOff
             default: return .refused
@@ -1362,17 +1423,29 @@ final class ArchiveStore: @unchecked Sendable {
                 try reader.walk(password: index.password, listOnly: false) { item in
                     let (wanted, anyLeft) = waiting(for: item.path)
                     guard anyLeft else { ended = true; return .stop }
-                    guard met.insert(item.path).inserted, !item.isDirectory else { return .skip }
+                    if item.isDirectory { met.insert(item.path); return .skip }
+                    // Past an entry not read: in a solid archive that unpacks
+                    // it all the same, so its bytes are dropped as they come,
+                    // and the pass ends inside it once nothing waits any more
+                    func pass() -> ArchiveVisit {
+                        guard index.solid else { return .skip }
+                        return .read(sink: { _ in
+                            if waiting(for: item.path).any { return true }
+                            ended = true
+                            return false
+                        }, done: { _ in })
+                    }
+                    guard met.insert(item.path).inserted else { return pass() }
                     let key = Self.bytesKey(index, item.path)
                     // In a solid archive the pictures on the way are unpacked
                     // anyway: kept for the next request (paging through a comic)
                     let keep = !wanted && index.solid && item.size > 0 && item.size < Self.keptEntryLimit
                         && BrowserModel.mediaKind(of: URL(fileURLWithPath: item.path, isDirectory: false)) == .image && self.bytes.object(forKey: key) == nil
-                    guard wanted || keep else { passed.insert(item.path); return .skip }
+                    guard wanted || keep else { passed.insert(item.path); return pass() }
                     if wanted, item.size > Self.largestRead {
                         served.insert(item.path)
                         self.finish(archive, item.path, .failure(ArchiveError.tooLarge))
-                        return .skip
+                        return pass()
                     }
                     let limit = wanted ? Self.largestRead : Self.keptEntryLimit
                     var data = Data()
@@ -1381,22 +1454,19 @@ final class ArchiveStore: @unchecked Sendable {
                     var tooLarge = false
                     var chunks = 0
                     return .read(sink: { bytes in
+                        chunks += 1
+                        // Every few MB: still wanted? (a tile scrolled away)
+                        if dropped || chunks % 16 == 0 {
+                            let now = waiting(for: item.path)
+                            if !now.any { ended = true; return false }
+                            if wanted, !now.this { dropped = true; data = Data() }
+                        }
                         if dropped { return true }
                         data.append(contentsOf: bytes)
                         if Int64(data.count) > limit {
                             // More than the archive said, or no size said
                             if wanted { tooLarge = true; ended = true; return false }
                             dropped = true; data = Data()
-                            return true
-                        }
-                        chunks += 1
-                        // Every few MB: still wanted? (a tile scrolled away)
-                        if wanted, chunks % 16 == 0 {
-                            let now = waiting(for: item.path)
-                            if !now.this {
-                                if !now.any { ended = true; return false }
-                                dropped = true; data = Data()
-                            }
                         }
                         return true
                     }, done: { failure in
@@ -1564,11 +1634,10 @@ final class ArchiveStore: @unchecked Sendable {
     func matches(below url: URL, matching matcher: NameMatcher) async throws -> [GridEntry] {
         guard let (archiveURL, inner) = ArchivePath.split(url) else { return [] }
         let index = try await index(of: archiveURL)
-        let prefix = inner.isEmpty ? "" : inner + "/"
         let shown = HiddenFiles.shown
         return index.byPath.values.compactMap { item in
-            guard !Task.isCancelled, item.path.hasPrefix(prefix),
-                  HiddenFiles.lists(archivePath: String(item.path.dropFirst(prefix.count)), shown: shown),
+            guard !Task.isCancelled, let below = ArchivePath.remainder(of: item.path, below: inner),
+                  HiddenFiles.lists(archivePath: below, shown: shown),
                   matcher.matches((item.path as NSString).lastPathComponent) else { return nil }
             return Self.entry(for: item, in: archiveURL, cutOff: index.cutOff)
         }

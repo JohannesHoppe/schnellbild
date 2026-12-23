@@ -74,7 +74,7 @@ enum HiddenFiles {
     /// The same for a path inside an archive (no hidden flag there): every
     /// part of `path` below the place listed counts.
     static func lists(archivePath path: String, shown: Bool = HiddenFiles.shown) -> Bool {
-        shown || !path.split(separator: "/").contains { isHidden(name: String($0)) }
+        shown || !ArchivePath.parts(path).contains { isHidden(name: String($0)) }
     }
 
     /// The first folder from `root` (exclusive) down to `folder` that is
@@ -85,9 +85,8 @@ enum HiddenFiles {
         let rootPath = BrowserModel.canonicalPath(root)
         let path = BrowserModel.canonicalPath(folder)
         guard path != rootPath, BrowserModel.isSameOrInside(path, rootPath) else { return nil }
-        let rest = path.dropFirst(rootPath == "/" ? 1 : rootPath.count + 1)
         var current = URL(fileURLWithPath: rootPath, isDirectory: true)
-        for part in rest.split(separator: "/") {
+        for part in ArchivePath.parts(path).dropFirst(ArchivePath.parts(rootPath).count) {
             current.appendPathComponent(String(part), isDirectory: true)
             // Inside an archive the names alone tell
             let values = ArchivePath.isInside(current) ? nil : try? current.resourceValues(forKeys: keys)

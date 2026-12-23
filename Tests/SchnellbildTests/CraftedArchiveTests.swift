@@ -218,6 +218,72 @@ final class CraftedArchiveTests: XCTestCase {
         }
     }
 
+    /// A name that starts with a combining mark or a joiner makes one
+    /// `Character` with the "/" before it: the path is parted there all the
+    /// same, so ".." before it goes, and the entry is listed, found and
+    /// read under its folder.
+    func testNamesStartingWithACombiningMarkArePartedAtTheSlash() async throws {
+        XCTAssertEqual(RarReader.clean("../\u{200D}x.jpg"), "\u{200D}x.jpg")
+        XCTAssertEqual(RarReader.clean("a/../\u{301}b/./\u{200D}x.jpg"), "a/\u{301}b/\u{200D}x.jpg")
+        XCTAssertEqual(ArchivePath.remainder(of: "a/\u{301}b/c.jpg", below: "a"), "\u{301}b/c.jpg")
+        XCTAssertNil(ArchivePath.remainder(of: "ab/c.jpg", below: "a"))
+        XCTAssertNil(ArchivePath.remainder(of: "a", below: "a"))
+        let tree = try TempTree(self)
+        let names = ["../\u{200D}x.jpg", "../Day/\u{301}y.jpg", "Day/\u{200D}z.jpg"]
+        let rar = try write(Self.rar(names.map { Self.file($0, Data($0.utf8)) }), "marks.rar", in: tree)
+        let zip = try write(Self.zip(names.map { (Data($0.utf8), Data($0.utf8)) }), "marks.zip", in: tree)
+        for url in [rar, zip] {
+            let store = ArchiveStore()
+            let index = try await store.index(of: url)
+            for path in index.byPath.keys {
+                XCTAssertFalse(path.utf8.split(separator: UInt8(ascii: "/")).contains { $0.elementsEqual("..".utf8) }, path)
+            }
+            let folder = url.appendingPathComponent("Day", isDirectory: true)
+            let listed = try await store.listing(in: folder)
+            XCTAssertEqual(Set(listed.entries.map { $0.url.lastPathComponent }), ["\u{301}y.jpg", "\u{200D}z.jpg"], url.lastPathComponent)
+            let found = try await store.matches(below: folder, matching: NameMatcher("z"))
+            XCTAssertEqual(found.map { $0.url.lastPathComponent }, ["\u{200D}z.jpg"], url.lastPathComponent)
+            let data = try await store.data(of: folder.appendingPathComponent("\u{200D}z.jpg"))
+            XCTAssertEqual(data, Data(names[2].utf8))
+        }
+    }
+
+    // MARK: RAR 4
+
+    /// One RAR 1.5 to 4 block: CRC16, type, flags, size, fields.
+    private static func block4(_ type: UInt8, flags: UInt16, fields: Data = Data()) -> Data {
+        func le16(_ v: UInt16) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
+        let body = Data([type]) + le16(flags) + le16(UInt16(7 + fields.count)) + fields
+        return le16(UInt16(truncatingIfNeeded: crc32(body))) + body
+    }
+
+    private static func file4(_ name: String, _ data: Data, flags: UInt16 = 0) -> Data {
+        let size = le32(UInt32(data.count))
+        var fields = size + size + Data([3]) + le32(crc32(data)) + le32(0x21_0000)   // Unix
+        fields += Data([20, 0x30, UInt8(name.utf8.count), 0]) + le32(0o100644) + Data(name.utf8)   // stored
+        return block4(0x74, flags: 0x8000 | flags, fields: fields) + data
+    }
+
+    /// The archive gone (its share, the file itself) while a later volume is
+    /// missing: UnRAR can't open it again and throws at the next look at the
+    /// closed file; the walk ends as read in part, the app goes on.
+    func testAnArchiveGoneDuringAWalkEndsIt() throws {
+        for listOnly in [true, false] {
+            let tree = try TempTree(self)
+            let volume = Data([0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00]) + Self.block4(0x73, flags: 0x0001, fields: Data(count: 6))
+            let url = try write(volume + Self.file4("a.jpg", Data("AAAA".utf8)) + Self.file4("b.jpg", Data("BBBB".utf8), flags: 0x0003),
+                                "gone.rar", in: tree)
+            var visited: [String] = []
+            let whole = try RarReader(url: url).walk(password: nil, listOnly: listOnly) { item in
+                visited.append(item.path)
+                try? FileManager.default.removeItem(at: url)
+                return .skip
+            }
+            XCTAssertFalse(whole)
+            XCTAssertEqual(visited, ["a.jpg"])
+        }
+    }
+
     private func assertInside(_ index: ArchiveStore.Index, _ archive: URL, file: StaticString = #filePath, line: UInt = #line) {
         for path in index.byPath.keys {
             XCTAssertFalse(path.hasPrefix("/"), path, file: file, line: line)
@@ -730,6 +796,163 @@ final class CraftedArchiveTests: XCTestCase {
         XCTAssertNil(ArchiveStore.reader(for: zip, format: .zip))
         XCTAssertNil(ArchiveStore.reader(for: rar, format: .rar))
         XCTAssertNil(ArchiveStore.reader(for: sevenZip, format: .sevenZip))
+    }
+
+    /// UnRAR names the next volume by its own rules, whatever the app takes
+    /// for the archive's files: "x.cbr" goes on with "x.c00", "vol1.cbr"
+    /// with "vol2.cbr", else "vol1.c00". A FIFO at such a name is never
+    /// opened, also not after a volume that is there.
+    func testAFIFOWhereUnRARLooksForAVolumeIsNeverOpened() throws {
+        func fixture(_ name: String) throws -> URL {
+            try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Archives"))
+        }
+        let cases: [(volumes: [(fixture: String, name: String)], fifo: String)] = [
+            ([("rar3-old.rar", "x.cbr")], "x.c00"),
+            ([("rar5-vols.part1.rar", "vol1.cbr")], "vol2.cbr"),
+            ([("rar5-vols.part1.rar", "vol1.cbr")], "vol1.c00"),
+            ([("rar5-vols.part1.rar", "vol1.cbr"), ("rar5-vols.part2.rar", "vol2.cbr")], "vol3.cbr"),
+        ]
+        for (volumes, name) in cases {
+            let tree = try TempTree(self)
+            for volume in volumes {
+                try FileManager.default.copyItem(at: try fixture(volume.fixture), to: tree.root.appendingPathComponent(volume.name))
+            }
+            let fifo = tree.root.appendingPathComponent(name).path
+            XCTAssertEqual(mkfifo(fifo, 0o600), 0)
+            let reader = RarReader(url: tree.root.appendingPathComponent(volumes[0].name))
+            let ended = DispatchSemaphore(value: 0)
+            let whole = Paths()
+            DispatchQueue.global().async {
+                if (try? reader.walk(password: nil, listOnly: true) { _ in .skip }) == true { whole.add("whole") }
+                ended.signal()
+            }
+            if ended.wait(timeout: .now() + 20) == .timedOut {
+                XCTFail("waits for \(name)'s writer")
+                // A writer that comes and goes lets the thread end
+                let writer = open(fifo, O_RDWR | O_NONBLOCK)
+                _ = ended.wait(timeout: .now() + 5)
+                close(writer)
+            }
+            XCTAssertEqual(whole.all, [], name)
+        }
+        // The same names as regular files are the volumes
+        let tree = try TempTree(self)
+        for (volume, name) in [("rar3-old.rar", "x.cbr"), ("rar3-old.r00", "x.c00"), ("rar3-old.r01", "x.c01")] {
+            try FileManager.default.copyItem(at: try fixture(volume), to: tree.root.appendingPathComponent(name))
+        }
+        XCTAssertTrue(try RarReader(url: tree.root.appendingPathComponent("x.cbr")).walk(password: nil, listOnly: true) { _ in .skip })
+    }
+
+    /// The kept indexes share one budget: past it the one not used longest
+    /// goes and is read again when asked for; the archive just read stays.
+    func testKeptIndexesShareABudget() async throws {
+        let tree = try TempTree(self)
+        let urls = try ["a", "b", "c"].map { name in
+            try write(Self.rar((0..<10).map { Self.file("\(name)\($0).jpg", Data("X".utf8)) }), "\(name).rar", in: tree)
+        }
+        let store = ArchiveStore()
+        let a = try await store.index(of: urls[0])
+        let saved = ArchiveStore.keptIndexBytes
+        ArchiveStore.keptIndexBytes = a.bytes * 2
+        defer { ArchiveStore.keptIndexBytes = saved }
+        let b = try await store.index(of: urls[1])
+        let againA = try await store.index(of: urls[0])
+        XCTAssertTrue(againA === a, "two fit")
+        _ = try await store.index(of: urls[2])
+        let keptA = try await store.index(of: urls[0])
+        XCTAssertTrue(keptA === a, "used after b")
+        let newB = try await store.index(of: urls[1])
+        XCTAssertFalse(newB === b, "not used longest: dropped")
+        XCTAssertEqual(newB.byPath.keys.sorted(), b.byPath.keys.sorted())
+        ArchiveStore.keptIndexBytes = 1
+        let alone = try await store.index(of: urls[2])
+        let same = try await store.index(of: urls[2])
+        XCTAssertTrue(alone === same, "the one just read stays, whatever it takes")
+    }
+
+    /// A solid archive of a large video before two pictures: the video's
+    /// chunks go on until its sink ends the walk (or a deadline).
+    private final class LargeFirst: ArchiveReader, @unchecked Sendable {
+        let started = DispatchSemaphore(value: 0), ended = DispatchSemaphore(value: 0)
+        private let lock = NSLock()
+        private var _stopped = false, _skipped: [String] = []
+        /// The walk was ended inside the video.
+        var stopped: Bool { lock.withLock { _stopped } }
+        var skipped: [String] { lock.withLock { _skipped } }
+        let large: String
+        init(large: String = "big.mov") { self.large = large }
+        func walk(password: String?, listOnly: Bool, _ visit: (ArchiveItem) -> ArchiveVisit) throws -> Bool {
+            defer { ended.signal() }
+            for path in [large, "a.jpg", "b.jpg"] {
+                switch visit(ArchiveItem(path: path, isDirectory: false, size: 1000, modified: nil, encrypted: true)) {
+                case .stop: return true
+                case .skip: lock.withLock { _skipped.append(path) }; started.signal()
+                case .read(let sink, let done):
+                    let bytes = [UInt8](repeating: 1, count: 1000)
+                    let deadline = Date().addingTimeInterval(20)
+                    repeat {
+                        guard bytes.withUnsafeBytes({ sink($0) }) else {
+                            lock.withLock { _stopped = path == large }
+                            done(nil)
+                            return true
+                        }
+                        started.signal()
+                    } while path == large && Date() < deadline
+                    done(nil)
+                }
+            }
+            return true
+        }
+    }
+
+    /// Passing an entry of a solid archive unpacks it: a pass whose requests
+    /// are all given up meanwhile ends inside it, not after it. Also when
+    /// the entry itself was asked for first, and one other request outlived
+    /// that one.
+    func testAPassNobodyWaitsForEndsInsideTheEntryItPasses() async throws {
+        let tree = try TempTree(self)
+        let url = try write(Self.rar(["big.mov", "a.jpg", "b.jpg"].map { Self.file($0, Data(count: 1000)) }, solid: true), "film.rar", in: tree)
+        for wanted in [["a.jpg"], ["big.mov", "a.jpg"]] {
+            let store = ArchiveStore()
+            let reader = LargeFirst()
+            let index = try await store.index(of: url)
+            index.reader = reader
+            var tasks: [Task<Data, Error>] = []
+            for path in wanted {
+                let item = url.appendingPathComponent(path)
+                tasks.append(Task { try await store.data(of: item) })
+                let asked = await Blocking.run {
+                    let deadline = Date().addingTimeInterval(10)
+                    while !store.isWaiting(for: item), Date() < deadline { usleep(1000) }
+                    return store.isWaiting(for: item)
+                }
+                XCTAssertTrue(asked, path)
+            }
+            let started = await Blocking.run { reader.started.wait(timeout: .now() + 10) == .success }
+            XCTAssertTrue(started)
+            for task in tasks {
+                task.cancel()
+                _ = await task.result
+            }
+            let ended = await Blocking.run { reader.ended.wait(timeout: .now() + 30) == .success }
+            XCTAssertTrue(ended)
+            XCTAssertTrue(reader.stopped, "\(wanted): inside the large entry")
+            XCTAssertEqual(reader.skipped, [])
+        }
+    }
+
+    /// A password tried on an entry behind a large one in a solid archive:
+    /// given up, the trying ends inside the large one, and inside the entry
+    /// itself when that is the large one.
+    func testAPasswordTriedForNobodyEndsOnTheWay() {
+        for (large, probed) in [("big.mov", "a.jpg"), ("big.mov", "big.mov")] {
+            let reader = LargeFirst(large: large)
+            var asked = 0
+            let probe = ArchiveItem(path: probed, isDirectory: false, size: 1000, modified: nil, encrypted: true)
+            _ = ArchiveStore.probe(reader, probe, with: "secret", solid: true, stop: { asked += 1; return asked > 5 })
+            XCTAssertTrue(reader.stopped, probed)
+            XCTAssertEqual(reader.skipped, [])
+        }
     }
 
     /// A sink that ends the walk ends it there: the reader doesn't go on to
