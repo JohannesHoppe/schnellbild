@@ -25,7 +25,9 @@
 // data is checked against its CRC32 here where it has one.
 #include <wchar.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <string>
+#include <exception>
 #include <memory>
 #include <new>
 #include <algorithm>
@@ -46,6 +48,32 @@ struct DataSet
 
   DataSet():Arc(&Cmd),Extract(&Cmd) {};
 };
+
+// UnRAR throws its RAR_EXIT where a file fails (Tell and Seek on one
+// closed: a share gone, the archive removed while a volume is missing), and
+// its DLL functions don't catch every exception memory running short makes.
+// None may cross into Swift, which would end the app: every call into
+// UnRAR runs in here and becomes an error code
+template <class Call> static int guarded(Call call) {
+    try { return call(); }
+    catch (RAR_EXIT) { return ERAR_EREAD; }
+    catch (const std::exception &) { return ERAR_NO_MEMORY; }
+    catch (...) { return ERAR_UNKNOWN; }
+}
+
+// Whether something other than a regular file lies where UnRAR looks for
+// the volume after `arc`'s: opening a FIFO would wait for its writer for
+// ever. The names are UnRAR's own (MergeArchive in volume.cpp: by the
+// archive's numbering, then by the old one)
+static bool nextVolumeRefused(const Archive &arc) {
+    for (bool oldNumbering : {!arc.NewNumbering, true}) {
+        std::wstring name = arc.FileName;
+        NextVolumeName(name, oldNumbering);
+        uint mode = GetFileAttr(name);   // 0: nothing there
+        if (mode != 0 && !S_ISREG(mode)) return true;
+    }
+    return false;
+}
 
 // A running CRC32 over a file's data, through UnRAR's own (fast) CRC32,
 // which leaves the start and end inversion to its caller
@@ -102,6 +130,9 @@ static int CALLBACK callback(UINT message, LPARAM user, LPARAM p1, LPARAM p2) {
     case UCM_CHANGEVOLUME:
         // Asked for a volume that isn't there: stop with what was read.
         if (p2 == RAR_VOL_ASK) { rar->volumeMissing = true; return -1; }
+        // A volume was opened: the one after it is looked at before UnRAR
+        // opens that, and counts as missing when it may not be opened
+        if (message == UCM_CHANGEVOLUMEW && nextVolumeRefused(((DataSet *)rar->handle)->Arc)) { rar->volumeMissing = true; return -1; }
         return 1;
     case UCM_PROCESSDATA:
         if (!rar->data) return 1;
@@ -123,7 +154,7 @@ static int CALLBACK callback(UINT message, LPARAM user, LPARAM p1, LPARAM p2) {
     }
 }
 
-extern "C" SBRar *sb_rar_open(const char *path, const char *password, int list_only, int *result, int *password_asked) {
+static SBRar *openArchive(const char *path, const char *password, int list_only, int *result, int *password_asked) {
     std::unique_ptr<SBRar> rar(new (std::nothrow) SBRar());
     if (!rar) { *result = ERAR_NO_MEMORY; return nullptr; }
     if (password) { rar->password = fromUTF8(password); rar->hasPassword = true; }
@@ -150,7 +181,22 @@ extern "C" SBRar *sb_rar_open(const char *path, const char *password, int list_o
     rar->headersEncrypted = (data.Flags & ROADF_ENCHEADERS) != 0;
     rar->solid = (data.Flags & ROADF_SOLID) != 0;
     rar->volume = (data.Flags & ROADF_VOLUME) != 0;
+    if (rar->volume && nextVolumeRefused(((DataSet *)rar->handle)->Arc)) {
+        RARCloseArchive(rar->handle);
+        *result = ERAR_EOPEN;
+        return nullptr;
+    }
     return rar.release();
+}
+
+extern "C" SBRar *sb_rar_open(const char *path, const char *password, int list_only, int *result, int *password_asked) {
+    SBRar *rar = nullptr;
+    int failure = guarded([&] {
+        rar = openArchive(path, password, list_only, result, password_asked);
+        return ERAR_SUCCESS;
+    });
+    if (failure != ERAR_SUCCESS) *result = failure;
+    return rar;
 }
 
 // Whether a RAR 1.5 to 4 archive (headers not encrypted) ends where UnRAR
@@ -177,7 +223,7 @@ static bool rar15EndsAt(Archive &arc) {
     return zeros;
 }
 
-extern "C" int sb_rar_next(SBRar *rar, SBRarEntry *entry) {
+static int readNext(SBRar *rar, SBRarEntry *entry) {
     std::unique_ptr<RARHeaderDataEx> header(new (std::nothrow) RARHeaderDataEx());
     if (!header) return ERAR_NO_MEMORY;
     memset(header.get(), 0, sizeof(*header));
@@ -243,6 +289,10 @@ extern "C" int sb_rar_next(SBRar *rar, SBRarEntry *entry) {
     return r;
 }
 
+extern "C" int sb_rar_next(SBRar *rar, SBRarEntry *entry) {
+    return guarded([&] { return readNext(rar, entry); });
+}
+
 extern "C" int sb_rar_read(SBRar *rar, SBRarData data, void *context) {
     rar->data = data;
     rar->context = context;
@@ -250,7 +300,7 @@ extern "C" int sb_rar_read(SBRar *rar, SBRarData data, void *context) {
     rar->crc = 0;
     rar->received = 0;
     ErrHandler.Clean();
-    int r = RARProcessFile(rar->handle, RAR_TEST, nullptr, nullptr);
+    int r = guarded([&] { return RARProcessFile(rar->handle, RAR_TEST, nullptr, nullptr); });
     rar->lastProcessed = r;
     rar->data = nullptr;
     rar->context = nullptr;
@@ -276,7 +326,7 @@ extern "C" int sb_rar_read(SBRar *rar, SBRarData data, void *context) {
 
 extern "C" int sb_rar_skip(SBRar *rar) {
     ErrHandler.Clean();
-    rar->lastProcessed = RARProcessFile(rar->handle, RAR_SKIP, nullptr, nullptr);
+    rar->lastProcessed = guarded([&] { return RARProcessFile(rar->handle, RAR_SKIP, nullptr, nullptr); });
     // Only a missing volume ends it here; anything else shows at the next header
     return rar->volumeMissing ? ERAR_EOPEN : ERAR_SUCCESS;
 }
@@ -298,6 +348,6 @@ extern "C" void sb_rar_redirect_utf8(const SBRarEntry *entry, char *out, size_t 
 
 extern "C" void sb_rar_close(SBRar *rar) {
     if (!rar) return;
-    if (rar->handle) RARCloseArchive(rar->handle);
+    if (rar->handle) guarded([&] { return RARCloseArchive(rar->handle); });
     delete rar;
 }
