@@ -1533,7 +1533,13 @@ enum MatroskaSubtitles {
         let check: UInt16 = UInt16(cmf) << 8 | UInt16(flg)
         guard cmf & 0x0F == 8, check % 31 == 0, flg & 0x20 == 0 else { return nil }
         let deflated = data.dropFirst(2)
-        let out = RawDeflate.decode(deflated, capacity: min(max(deflated.count * 8, 4096), limit + 1))
+        // Room for what text usually packs to, more while the data fills it
+        var capacity = min(max(deflated.count * 8, 4096), limit + 1)
+        var out = RawDeflate.decode(deflated, capacity: capacity)
+        while out.count == capacity, capacity <= limit {
+            capacity = min(capacity * 8, limit + 1)
+            out = RawDeflate.decode(deflated, capacity: capacity)
+        }
         return out.isEmpty ? nil : out
     }
 

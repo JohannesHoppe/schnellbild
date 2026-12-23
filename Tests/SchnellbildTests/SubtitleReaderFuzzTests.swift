@@ -311,6 +311,15 @@ final class SubtitleReaderFuzzTests: XCTestCase {
         XCTAssertNil(MatroskaSubtitles.decode(packed, scope: 1, track: track, limit: 299))
     }
 
+    /// A text that packs to a hundredth and less comes whole, held only by the limit.
+    func testATextThatPacksWellIsUnpackedWhole() throws {
+        let text = Data(repeating: 0x41, count: 500_000)
+        let packed = Data([0x78, 0x01]) + (try (text as NSData).compressed(using: .zlib) as Data)
+        XCTAssertLessThan(packed.count * 100, text.count)
+        XCTAssertEqual(MatroskaSubtitles.inflate(packed), text)
+        XCTAssertEqual(MatroskaSubtitles.inflate(packed, limit: 100_000)?.count, 100_001)
+    }
+
     /// The texts of all lines together are capped, also what ASS events are
     /// split into: the lines read before that stay.
     func testTheTextKeptIsCapped() throws {
