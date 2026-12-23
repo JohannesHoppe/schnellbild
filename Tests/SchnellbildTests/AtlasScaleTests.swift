@@ -156,6 +156,21 @@ final class AtlasScaleTests: XCTestCase {
         XCTAssertTrue(then.allSatisfy { folder($0) >= 30 })
     }
 
+    /// Choosing the next files looks at each waiting folder a few times in
+    /// all (the sampling, the view, the rest), not all of them at every step.
+    func testManyFoldersAreGoneOverOnce() async {
+        let entries = (0..<6000).map { GridEntry(url: URL(fileURLWithPath: "/tree/\($0 / 2)/IMG_\($0).jpg"), kind: .image) }
+        let atlas = AtlasModel(browser: nil) { files in
+            Dictionary(uniqueKeysWithValues: files.map { ($0.url, CaptureFacts()) })
+        }
+        atlas.mapSize = CGSize(width: 960, height: 600)
+        atlas.entriesChanged(entries, context: "tree")
+        await waitUntil({ atlas.isComplete && atlas.items.count == 6000 }, timeout: 20)
+        // 3000 folders, 94 steps
+        XCTAssertLessThan(atlas.work.foldersLookedAt, 4 * 3000)
+        XCTAssertGreaterThanOrEqual(atlas.work.foldersLookedAt, 3000)
+    }
+
     /// A real tree of 20 000 tiny files in 200 folders: the walk of the
     /// subfolders and the reading of their facts (through `LocationCache`)
     /// never hold the main thread long. Two measures: the Atlas's own count

@@ -48,17 +48,20 @@ final class AtlasModel: ObservableObject {
     }
 
     /// The passes over every item, by the number of items each walked, on
-    /// the main thread or off it.
+    /// the main thread or off it; and the waiting folders `nextChunk` looked at.
     final class WorkMeter: @unchecked Sendable {
         private let lock = NSLock()
-        private var main = 0, background = 0
+        private var main = 0, background = 0, folders = 0
 
         nonisolated func walked(_ count: Int) {
             let onMain = Thread.isMainThread
             lock.withLock { if onMain { main += count } else { background += count } }
         }
 
+        nonisolated func lookedAtFolder() { lock.withLock { folders += 1 } }
+
         nonisolated var counts: (onMain: Int, offMain: Int) { lock.withLock { (main, background) } }
+        nonisolated var foldersLookedAt: Int { lock.withLock { folders } }
     }
     nonisolated let work = WorkMeter()
 
@@ -128,11 +131,33 @@ final class AtlasModel: ObservableObject {
     /// points), never pictures: a tree of 100 000 photos stays a few tens of MB.
     private var known: [URL: Known] = [:]
     /// What waits to be read, by folder (in the order the pane lists them).
+    /// `nextChunk` goes on in `folders` where it stopped, so a tree of many
+    /// folders is gone over once, not at every step.
     private struct Pending: Sendable {
+        /// The files left per folder (nil: none).
         var lists: [String: [(url: URL, modified: Date?)]] = [:]
+        /// Added to at the end only (a folder that gets files again after
+        /// its last was read once more).
         var folders: [String] = []
         var urls: Set<URL> = []
         var count = 0
+        /// The first of `folders` that may have files left.
+        var first = 0
+        /// The first of `folders` not looked at for the sampling.
+        var unsampled = 0
+        /// The folders with a place in view, taken in turn from `nextInView`,
+        /// as found for `view` among the first `lookedForView` of `folders`.
+        var inView: [String] = []
+        var nextInView = 0
+        var lookedForView = 0
+        var view: View?
+
+        /// What decides whether a place is in view.
+        struct View: Equatable {
+            var camera: MapCamera
+            var size: CGSize
+            var flatOnly: Bool
+        }
 
         nonisolated init() {}
 
@@ -348,25 +373,55 @@ final class AtlasModel: ObservableObject {
             pending.count -= n
             pending.lists[folder] = list.isEmpty ? nil : list
         }
+        func isRead(_ folder: String) -> Bool { pending.lists[folder] == nil }
         if let selected = browser?.selectedEntry, selected.isMedia {
             take(from: selected.url.deletingLastPathComponent().path, count: size)
         }
-        for folder in pending.folders where chunk.count < size && folderPlaces[folder] == nil && !sampled.contains(folder) {
-            sampled.insert(folder)
-            take(from: folder, count: 1)
+        while chunk.count < size, pending.unsampled < pending.folders.count {
+            let folder = pending.folders[pending.unsampled]
+            pending.unsampled += 1
+            work.lookedAtFolder()
+            if folderPlaces[folder] == nil, sampled.insert(folder).inserted { take(from: folder, count: 1) }
         }
         if chunk.count < size, mapSize.width > 0 {
-            let bounds = CGRect(origin: .zero, size: mapSize)
-            for folder in pending.folders where chunk.count < size {
-                guard let place = folderPlaces[folder], let p = point(for: place), bounds.contains(p) else { continue }
+            findFoldersInView()
+            while chunk.count < size, pending.nextInView < pending.inView.count {
+                let folder = pending.inView[pending.nextInView]
                 take(from: folder, count: size)
+                if isRead(folder) { pending.nextInView += 1 }
             }
         }
-        for folder in pending.folders where chunk.count < size { take(from: folder, count: size) }
-        // (the lists read apart from the change: one access to `pending` at a time)
-        let lists = pending.lists
-        pending.folders.removeAll { lists[$0] == nil }
+        while chunk.count < size, pending.first < pending.folders.count {
+            let folder = pending.folders[pending.first]
+            work.lookedAtFolder()
+            take(from: folder, count: size)
+            if isRead(folder) { pending.first += 1 }
+        }
         return chunk
+    }
+
+    /// Brings `pending.inView` up to date: every waiting folder once per
+    /// view (the map moved, a new size), then only those added since.
+    private func findFoldersInView() {
+        let view = Pending.View(camera: camera, size: mapSize, flatOnly: flatOnly)
+        if pending.view != view {
+            pending.view = view
+            pending.inView = []
+            pending.nextInView = 0
+            pending.lookedForView = pending.first
+        }
+        while pending.lookedForView < pending.folders.count {
+            let folder = pending.folders[pending.lookedForView]
+            pending.lookedForView += 1
+            work.lookedAtFolder()
+            noteIfInView(folder)
+        }
+    }
+
+    private func noteIfInView(_ folder: String) {
+        guard pending.lists[folder] != nil, let place = folderPlaces[folder], let p = point(for: place),
+              CGRect(origin: .zero, size: mapSize).contains(p) else { return }
+        pending.inView.append(folder)
     }
     /// Folders a file was read from already for the first places.
     private var sampled: Set<String> = []
@@ -384,7 +439,9 @@ final class AtlasModel: ObservableObject {
                     guard let facts = found[file.url] else { continue }
                     self.known[file.url] = Known(modified: file.modified, facts: facts)
                     if let point = facts.place?.location.point {
-                        self.folderPlaces[file.url.deletingLastPathComponent().path] = point.coordinate
+                        let folder = file.url.deletingLastPathComponent().path
+                        let isFirst = self.folderPlaces.updateValue(point.coordinate, forKey: folder) == nil
+                        if isFirst { self.noteIfInView(folder) }
                     }
                 }
                 self.done += chunk.count
