@@ -195,7 +195,7 @@ struct EntryListView: View {
             if model.sortKey == .distance { Text("").frame(width: Self.distanceWidth) }
         }
         .font(.callout)
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 3)
         .contentShape(Rectangle())

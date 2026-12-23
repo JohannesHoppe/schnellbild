@@ -145,7 +145,7 @@ struct ShortcutsSettingsView: View {
                 }
                 Spacer(minLength: 8)
                 if keys.isEmpty, recording?.action != action {
-                    Text("no key").foregroundStyle(.tertiary)
+                    Text("no key").foregroundStyle(.secondary)
                 }
                 ForEach(Array(keys.enumerated()), id: \.element) { index, chord in
                     keyButton(action, chord, index: index)
@@ -210,7 +210,7 @@ struct ShortcutsSettingsView: View {
                         .fixedSize()
                         .accessibilityIdentifier("shortcut.bossKeyOff.keys")
                 } else {
-                    Text("no key").foregroundStyle(.tertiary)
+                    Text("no key").foregroundStyle(.secondary)
                 }
             }
             explanation(Text("Press the boss key three times within a second with Schnellbild in front (⌘ + Tab)."))

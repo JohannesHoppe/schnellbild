@@ -92,7 +92,7 @@ struct ThumbnailGridView: View {
                     .lineLimit(1)
                     .truncationMode(.head)
                     .frame(width: side)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .accessibilityHidden(!TestSwitches.on)
             }
         }

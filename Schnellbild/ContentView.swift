@@ -786,7 +786,7 @@ struct PaneView: View {
     private var folderPath: some View {
         let shown = model.shownPath ?? ""
         return Text(verbatim: shown)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.head)
             .frame(minWidth: 60, idealWidth: 60, maxWidth: .infinity, alignment: .trailing)
