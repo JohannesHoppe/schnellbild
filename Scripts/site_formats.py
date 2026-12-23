@@ -22,6 +22,7 @@ also fails when the README's format tables leave an extension out.
 
     python3 Scripts/site_formats.py readme   # the README's format tables, from the list
 """
+import html
 import json
 import re
 import sys
@@ -54,7 +55,8 @@ def unwanted(code):
 TAGS = {"a", "p", "ul", "li", "strong", "em", "kbd", "code", "br"}
 # A path of the site starts with one "/": "//host" and "/\host" lead to another site.
 # Browsers drop tabs and line breaks from a URL ("/<tab>/host" is "//host"):
-# a link holding one is refused (HREF_DROPPED)
+# a link holding one is refused (HREF_DROPPED). Both are asked of the link as a
+# browser reads it, character references decoded ("/&#47;host" is "//host")
 HREF = re.compile(r"(?:https?://|/(?![/\\])|#|\{formats\}|\{alt:[a-z0-9-]+\})")
 HREF_DROPPED = re.compile(r"[\t\n\r]")
 
@@ -75,7 +77,7 @@ def markup_problems(text):
         for attribute, value in attributes:
             if (name, attribute) != ("a", "href"):
                 problems.append(f"the attribute {attribute} on <{name}>")
-            elif not HREF.match(value) or HREF_DROPPED.search(value):
+            elif not HREF.match(html.unescape(value)) or HREF_DROPPED.search(html.unescape(value)):
                 problems.append(f"the link {value!r}")
     return problems
 
@@ -371,12 +373,12 @@ class Formats:
         ctx = self.ctx
         pages = {}
         for code in ctx["LANGUAGES"]:
-            html = self.page(code)
+            page = self.page(code)
             for f in self.formats:
                 for ext in f["ext"]:
-                    if f"<code>.{ext}</code>" not in html:
+                    if f"<code>.{ext}</code>" not in page:
                         ctx["problems"].append(f"formats {code}: the page doesn't show .{ext}")
-            pages[ctx["DOCS"] / ctx["folder"](code) / ctx["tr"][code]["formatsSlug"] / "index.html"] = html
+            pages[ctx["DOCS"] / ctx["folder"](code) / ctx["tr"][code]["formatsSlug"] / "index.html"] = page
         return pages
 
 

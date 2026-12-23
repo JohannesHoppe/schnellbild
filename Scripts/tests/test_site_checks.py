@@ -6,7 +6,10 @@ Scripts/site_alternatives.py) and of the screenshots' originals
 """
 import hashlib
 import importlib.util
+import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import types
@@ -69,6 +72,35 @@ class Markup(unittest.TestCase):
         for gap in "\t\n\r":
             self.assertTrue(site_formats.markup_problems(f'<a href="/{gap}/example.org/">x</a>'))
         self.assertEqual(site_formats.markup_problems('<a href="/de/formate/">x</a>'), [])
+
+    def test_a_link_is_read_as_a_browser_reads_it(self):
+        for href in ("/&#47;example.org/", "/&#x2F;example.org/", "/&sol;example.org/", "/&bsol;example.org/",
+                     "/&Tab;/example.org/", "/&#10;/example.org/"):
+            self.assertTrue(site_formats.markup_problems(f'<a href="{href}">x</a>'), href)
+        self.assertEqual(site_formats.markup_problems('<a href="https://example.org/?a=1&amp;b=2">x</a>'), [])
+
+
+class Build(unittest.TestCase):
+    """build_site.py on a copy of the texts, docs/ empty."""
+
+    def test_no_page_is_written_from_markup_or_a_slug_it_refuses(self):
+        for key, value in (("seoTitle", "<script>alert(1)</script>"), ("privacySlug", "../../elsewhere")):
+            with tempfile.TemporaryDirectory() as temp:
+                root = Path(temp).resolve()
+                shutil.copytree(SCRIPTS, root / "Scripts", ignore=shutil.ignore_patterns("tests", "__pycache__"))
+                shutil.copytree(SCRIPTS.parent / "site", root / "site")
+                for name in ("Resources", "AppStore", "Schnellbild", "README.md"):
+                    (root / name).symlink_to(SCRIPTS.parent / name)
+                (root / "docs").mkdir()
+                german = root / "site" / "i18n" / "de.json"
+                texts = json.loads(german.read_text(encoding="utf-8"))
+                self.assertIn(key, texts)
+                texts[key] = value
+                german.write_text(json.dumps(texts, ensure_ascii=False), encoding="utf-8")
+                result = subprocess.run([sys.executable, str(root / "Scripts" / "build_site.py")], capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"problem: de: {key}", result.stderr)
+                self.assertEqual(list((root / "docs").rglob("*")), [])
 
 
 class FormatLinks(unittest.TestCase):
