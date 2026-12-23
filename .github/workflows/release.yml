@@ -27,16 +27,24 @@ permissions:
 jobs:
   # A tag is a release tag v<x.y.z>, its release has no DMG yet (a published
   # tag is never rebuilt), and CI's run of the pushed commit is green
-  # (Scripts/release.sh pushes main and the tag together: this waits for it).
+  # (Scripts/release.sh pushes main and the tag together: this waits for it,
+  # also while ci-rerun.yml starts jobs again that GitHub had no Mac for).
   # Started by hand on main nothing is published, so nothing is waited for.
   gate:
     name: Release tag, CI green
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 360       # GitHub's limit for a job
     permissions:
       actions: read
+      checks: read             # why a CI job ended
       contents: read
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: Scripts/ci_without_runner.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - env:
           GH_TOKEN: ${{ github.token }}
           R: ${{ github.repository }}
@@ -57,7 +65,8 @@ jobs:
             cat "$RUNNER_TEMP/release.err" >&2; exit 1
           fi
           # CI's newest push run of this commit on main; none after 10 minutes
-          # (the commit never went to main) or any other end than success fails
+          # (the commit never went to main) or any other end than success fails,
+          # but for a run whose jobs only got no runner: it starts again
           start=$SECONDS
           while :; do
             run=$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&per_page=1" \
@@ -70,9 +79,15 @@ jobs:
               IFS=$'\t' read -r id status conclusion <<< "$run"
               if [ "$status" = completed ]; then
                 if [ "$conclusion" = success ]; then echo "CI run $id of $SHA is green"; exit 0; fi
-                echo "::error::CI run $id of $SHA ended $conclusion: no release"; exit 1
+                why=0
+                Scripts/ci_without_runner.sh "$id" || why=$?
+                case $why in
+                  0|3) ;;
+                  1) echo "::error::CI run $id of $SHA ended $conclusion: no release"; exit 1 ;;
+                  *) echo "::error::GitHub couldn't be asked why CI run $id ended $conclusion"; exit 1 ;;
+                esac
               fi
-              echo "CI run $id: $status"
+              echo "CI run $id: $status $conclusion"
             fi
             sleep 60
           done

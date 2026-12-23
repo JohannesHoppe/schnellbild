@@ -210,57 +210,20 @@ jobs:
           path: build/Schnellbild.app.zip
           if-no-files-found: error
 
-  thumbnail-extension:
-    # The built app's QuickLook extension, asked by macOS for each format it
-    # claims; which formats macOS keeps for its own extension differs by version
-    name: Thumbnail extension (${{ matrix.os }})
-    needs: build-test
-    # A probe gives up after 60 s; the whole check takes a few minutes
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read            # the app from this run's artifacts
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      # check_thumbnail_extension.sh compiles its probe with swiftc
-      - name: Select Xcode
-        run: Scripts/select_xcode.sh
-
-      - name: Get the app (built by build-test in this run)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download ${{ github.run_id }} --repo ${{ github.repository }} --name Schnellbild-app --dir build
-          ditto -x -k build/Schnellbild.app.zip build
-
-      - name: Each format through macOS
-        run: ./Scripts/check_thumbnail_extension.sh build/Schnellbild.app
-
-      - name: Keep the thumbnails
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: thumbnail-check-${{ matrix.os }}
-          path: build/thumbnail-check/*.png
-          if-no-files-found: ignore
-
   ui-tests:
     # Both macOS versions: AVKit's controls look and behave differently
     # from macOS 26 on (the inline ones dim the whole picture there).
     # The app under test is the bundle build-test made and signed as it
     # ships (build_app.sh + sign_app.sh, in the App Sandbox), not the Xcode
     # build; the tests open their folders to it through the open panel.
+    # The same Mac then checks that app's QuickLook extension: a job of its own
+    # would wait for one more macOS runner, which GitHub has few of.
     name: UI tests (${{ matrix.os }})
     if: ${{ !inputs.unit }}
     needs: build-test
-    # The test step's limit and about half an hour for the steps before it
-    timeout-minutes: ${{ inputs.repeat && 360 || 150 }}
+    # The test step's limit, about half an hour for the steps before it and
+    # the QuickLook extension's check after it
+    timeout-minutes: ${{ inputs.repeat && 360 || 165 }}
     permissions:
       contents: read
       actions: read            # the app from this run's artifacts
@@ -313,6 +276,7 @@ jobs:
         run: xcodegen generate
 
       - name: Get the app (built by build-test in this run)
+        id: app
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -442,6 +406,23 @@ jobs:
       - name: Show what macOS did with the thumbnail extension
         if: failure()
         run: ./Scripts/thumbnail_extension_report.sh
+
+      # The built app's QuickLook extension, asked by macOS for each format it
+      # claims; which formats macOS keeps for its own extension differs by
+      # version. Checked whatever the UI tests' result. A probe gives up after
+      # 60 s; the whole check takes about a minute
+      - name: "Thumbnail extension: each format through macOS"
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        timeout-minutes: 15
+        run: ./Scripts/check_thumbnail_extension.sh build/shipped/Schnellbild.app
+
+      - name: Keep the thumbnails
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: thumbnail-check-${{ matrix.os }}
+          path: build/thumbnail-check/*.png
+          if-no-files-found: ignore
 
       - name: Keep what was measured
         if: always()

@@ -1,7 +1,8 @@
 import XCTest
 
 /// What the build and release scripts decide: which release "Finish Mac
-/// release" completes (Scripts/unfinished_releases.jq), that a tag names the
+/// release" completes (Scripts/unfinished_releases.jq), which CI run starts
+/// again (Scripts/ci_without_runner.sh), that a tag names the
 /// app's version (Scripts/check_release_version.sh), when a VLCKit of one's
 /// own is used as it is (Scripts/check_vlckit.sh), and the scripts' safety rules.
 final class BuildScriptsTests: XCTestCase {
@@ -45,6 +46,51 @@ final class BuildScriptsTests: XCTestCase {
         let result = try run(["jq", "-r", "-f", "Scripts/unfinished_releases.jq"], input: pages)
         XCTAssertEqual(result.status, 0, result.output)
         XCTAssertEqual(result.output.split(separator: "\n"), ["v0.12.0", "v0.2.0"])
+    }
+
+    /// CI starts again by itself, and a release goes on waiting, only when
+    /// every job that didn't pass got no Mac from GitHub: a failed test, or a
+    /// run a newer push cancelled, stays as it ended.
+    func testOnlyJobsWithoutARunnerStartAgain() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gh-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Stands in for GitHub's command: `gh api <path> -q <filter>` answers from jobs.json and <job id>.json
+        let gh = folder.appendingPathComponent("gh")
+        try """
+        #!/bin/bash
+        case "$2" in
+          */jobs*) file=jobs.json ;;
+          *) file=${2%/annotations}; file=${file##*/}.json ;;
+        esac
+        exec jq -r "$4" "$(dirname "$0")/$file"
+        """.write(to: gh, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: gh.path)
+        let noRunner = "The job was not acquired by Runner of type hosted even after multiple attempts"
+        for (id, message) in [1: noRunner, 2: "Process completed with exit code 65.", 3: "Canceling since a higher priority waiting request exists"] {
+            try "[{\"message\": \"Queue times\"}, {\"message\": \"\(message)\"}]"
+                .write(to: folder.appendingPathComponent("\(id).json"), atomically: true, encoding: .utf8)
+        }
+        /// The script's status for jobs of these ids, states and ends
+        func status(_ jobs: [(id: Int, status: String, conclusion: String?)]) throws -> Int32 {
+            let list = jobs.map { job in
+                "{\"id\": \(job.id), \"name\": \"UI tests (macos-26)\", \"status\": \"\(job.status)\", "
+                    + "\"conclusion\": \(job.conclusion.map { "\"\($0)\"" } ?? "null")}"
+            }
+            try "{\"jobs\": [\(list.joined(separator: ", "))]}"
+                .write(to: folder.appendingPathComponent("jobs.json"), atomically: true, encoding: .utf8)
+            let path = folder.path + ":" + (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin")
+            return try run(["PATH=" + path, "GITHUB_REPOSITORY=owner/repo", "Scripts/ci_without_runner.sh", "7"]).status
+        }
+        let passed = (id: 9, status: "completed", conclusion: String?("success"))
+        let skipped = (id: 8, status: "completed", conclusion: String?("skipped"))
+        let without = (id: 1, status: "completed", conclusion: String?("cancelled"))
+        XCTAssertEqual(try status([passed, skipped, without, without]), 0, "no job but those without a runner")
+        XCTAssertEqual(try status([passed, without, (2, "completed", "failure")]), 1, "a test failed too")
+        XCTAssertEqual(try status([passed, (3, "completed", "cancelled")]), 1, "cancelled by a newer push")
+        XCTAssertEqual(try status([passed, skipped]), 1, "nothing to start again")
+        XCTAssertEqual(try status([passed, without, (5, "in_progress", nil)]), 3, "running again")
+        XCTAssertEqual(try status([passed, (4, "completed", "failure")]), 2, "GitHub doesn't answer")
     }
 
     /// A VLCKit that fails the module check stops the build, unless it is one's
