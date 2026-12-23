@@ -15,8 +15,9 @@ protocol ByteReading: AnyObject, Sendable {
 /// elements (`Window`: small reads, however large the cluster). Frame data
 /// itself is never read here; macOS reads it where `Frame.offset` says.
 /// Every size and offset is checked against the file, so a broken or
-/// hostile file ends with an error, never a read out of bounds; no header
-/// element (Info, Tracks) may be larger than `MatroskaIndex.largestRead`.
+/// hostile file ends with an error, never a read out of bounds; the header
+/// elements read whole (Info, Tracks) may take `MatroskaIndex.largestRead`
+/// together, and the segment may have `mostElements` at its top level.
 final class MatroskaIndex: @unchecked Sendable {
     struct Track {
         var number: UInt64 = 0
@@ -76,8 +77,14 @@ final class MatroskaIndex: @unchecked Sendable {
     private(set) var tracks: [Track] = []
     private(set) var clusters: [Cluster] = []
 
-    /// The most read in one go: a header element (Info, Tracks).
+    /// The most read of a file's header elements (Info, Tracks) together.
     static let largestRead = 64 << 20
+    /// The most tracks taken from a file; the rest is left out (an empty
+    /// one is 2 bytes in the file and over a hundred in memory).
+    static let mostTracks = 1000
+    /// The most elements at the segment's top level (clusters nearly all):
+    /// each costs a read. Beyond five hours at ten clusters a second.
+    static let mostElements = 200_000
     /// Times and durations are held within this many timestamp units either
     /// way, so the sums and differences the reader works out never overflow.
     static let largestTime: Int64 = 1 << 52
@@ -97,9 +104,12 @@ final class MatroskaIndex: @unchecked Sendable {
     /// whole milliseconds a frame, a tick a unit.
     var timescale: Int32 { Int32(1_000_000_000 / commonDivisor) }
     /// CoreMedia ticks per timestamp unit (at least 1).
-    var ticksPerUnit: Int64 { Int64(clamping: max(1, timestampScale) / commonDivisor) }
+    private(set) var ticksPerUnit: Int64 = 1
 
-    private var commonDivisor: UInt64 {
+    /// Worked out once the tracks are read: every frame's time needs it.
+    private var commonDivisor: UInt64 = 1
+
+    private static func commonDivisor(timestampScale: UInt64, tracks: [Track]) -> UInt64 {
         func gcd(_ a: UInt64, _ b: UInt64) -> UInt64 {
             var (a, b) = (a, b)
             while b != 0 { (a, b) = (b, a % b) }
@@ -198,6 +208,8 @@ final class MatroskaIndex: @unchecked Sendable {
     }
 
     private let source: ByteReading
+    /// Bytes of the header elements read so far (`largestRead`).
+    private var headerBytes = 0
     private let lock = NSLock()
     private var framesByCluster: [Int: [UInt64: [Frame]]] = [:]
 
@@ -209,7 +221,10 @@ final class MatroskaIndex: @unchecked Sendable {
         guard let segment = try header(at: &position), segment.id == 0x18538067 else { throw ParseError.notMatroska }
         let segmentEnd = segment.size.map { min(position + Int64($0), source.length) } ?? source.length
         // The top level of the segment: Info and Tracks read whole, clusters only by their head
+        var elements = 0
         while position < segmentEnd, let (element, after) = try headerAndAfter(at: &position) {
+            elements += 1
+            guard elements <= Self.mostElements else { throw ParseError.tooLarge }
             let start = position
             switch element.id {
             case 0x1549A966: try parseInfo(try body(element, at: start))
@@ -231,6 +246,8 @@ final class MatroskaIndex: @unchecked Sendable {
             position = start + Int64(size)
         }
         guard !tracks.isEmpty else { throw ParseError.damaged }
+        commonDivisor = Self.commonDivisor(timestampScale: timestampScale, tracks: tracks)
+        ticksPerUnit = Int64(clamping: max(1, timestampScale) / commonDivisor)
     }
 
     // MARK: Frames
@@ -399,7 +416,8 @@ final class MatroskaIndex: @unchecked Sendable {
     }
 
     private func body(_ header: Header, at start: Int64) throws -> Data {
-        guard let size = header.size, size <= UInt64(Self.largestRead) else { throw ParseError.tooLarge }
+        guard let size = header.size, size <= UInt64(Self.largestRead - headerBytes) else { throw ParseError.tooLarge }
+        headerBytes += Int(size)
         let data = try source.read(at: start, count: Int(size))
         guard data.count == Int(size) else { throw ParseError.damaged }
         return data
@@ -469,7 +487,7 @@ final class MatroskaIndex: @unchecked Sendable {
 
     private func parseTracks(_ data: Data) throws {
         var reader = DataReader(data: data)
-        while let entry = reader.element() {
+        while tracks.count < Self.mostTracks, let entry = reader.element() {
             guard entry.id == 0xAE else { try reader.skip(entry); continue }
             var track = Track()
             let end = try reader.end(of: entry)

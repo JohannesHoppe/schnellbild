@@ -268,7 +268,8 @@ final class VideoFormatReader: NSObject, MEFormatReader, @unchecked Sendable {
 
 /// One video track. Its frames are looked up part by part as macOS steps
 /// through them, so a thumbnail of a long film reads only the parts around
-/// the picture.
+/// the picture. A part read again can have other frames than before, or none
+/// (the file changed in place), so an index is held to the list it is used on.
 final class VideoTrackReader: NSObject, METrackReader, @unchecked Sendable {
     let source: VideoTrackSource
     let byteSource: MEByteSource
@@ -375,7 +376,7 @@ final class VideoTrackReader: NSObject, METrackReader, @unchecked Sendable {
                 target = source.duration / 4
             }
             guard let part = part(from: source.part(target), step: -1) ?? firstPart(),
-                  let frames = frames(inPart: part) else { return completionHandler(nil, MEError(.noSamples)) }
+                  let frames = frames(inPart: part), !frames.frames.isEmpty else { return completionHandler(nil, MEError(.noSamples)) }
             var position = 0
             for (i, frame) in frames.presentation.enumerated() where frames.frames[frame].time <= target { position = i }
             answer(completionHandler, part: part, index: frames.presentation[position])
@@ -456,8 +457,9 @@ final class VideoCursor: NSObject, MESampleCursor, @unchecked Sendable {
     }
 
     /// The frames' data gathered by the container, from this frame up to
-    /// `endSampleCursor`'s within its part (one frame without one); an end
-    /// before this frame fails with `MEError.noSamples`.
+    /// `endSampleCursor`'s within its part (one frame without one), fewer
+    /// where they are large (`TransportIndex.gathered`); an end before this
+    /// frame fails with `MEError.noSamples`.
     func loadSampleBufferContainingSamples(to endSampleCursor: (any MESampleCursor)?,
                                            completionHandler: @escaping (CMSampleBuffer?, (any Error)?) -> Void) {
         let now = position
@@ -468,7 +470,8 @@ final class VideoCursor: NSObject, MESampleCursor, @unchecked Sendable {
             }
             last = end.part == now.part ? end.index : now.frames.frames.count - 1
         }
-        let samples = (now.index...last).map { index -> (frame: IndexedFrame, timing: CMSampleTimingInfo) in
+        let range = TransportIndex.gathered(from: now.index, to: last, count: now.frames.frames.count) { now.frames.frames[$0].length }
+        let samples = range.map { index -> (frame: IndexedFrame, timing: CMSampleTimingInfo) in
             var p = now
             p.index = index
             return (p.frame, CMSampleTimingInfo(duration: currentSampleDuration, presentationTimeStamp: presentationTime(p),
@@ -478,23 +481,24 @@ final class VideoCursor: NSObject, MESampleCursor, @unchecked Sendable {
         track.queue.async {
             do {
                 guard let sampleData = track.source.sampleData else { throw MEError(.locationNotAvailable) }
-                let parts = try samples.map { (data: try sampleData($0.frame), keyframe: $0.frame.keyframe, timing: $0.timing) }
-                completionHandler(try Self.sampleBuffer(parts, format: track.source.format), nil)
+                var data = Data()
+                let parts = try samples.map { sample -> (size: Int, keyframe: Bool, timing: CMSampleTimingInfo) in
+                    let own = try sampleData(sample.frame)
+                    data += own
+                    return (own.count, sample.frame.keyframe, sample.timing)
+                }
+                completionHandler(try Self.sampleBuffer(data, samples: parts, format: track.source.format), nil)
             } catch {
                 completionHandler(nil, error)
             }
         }
     }
 
-    static func sampleBuffer(_ data: Data, keyframe: Bool, timing: CMSampleTimingInfo, format: CMFormatDescription) throws -> CMSampleBuffer {
-        try sampleBuffer([(data, keyframe, timing)], format: format)
-    }
-
-    /// One sample buffer of the frames, each with its own size, timing and sync.
-    static func sampleBuffer(_ samples: [(data: Data, keyframe: Bool, timing: CMSampleTimingInfo)],
+    /// One sample buffer of the frames, whose data lies in `data` one after
+    /// the other, each with its own size, timing and sync.
+    static func sampleBuffer(_ data: Data, samples: [(size: Int, keyframe: Bool, timing: CMSampleTimingInfo)],
                              format: CMFormatDescription) throws -> CMSampleBuffer {
-        guard !samples.isEmpty, samples.allSatisfy({ !$0.data.isEmpty }) else { throw MEError(.internalFailure) }
-        let data = samples.reduce(into: Data()) { $0 += $1.data }
+        guard !samples.isEmpty, samples.allSatisfy({ $0.size > 0 }) else { throw MEError(.internalFailure) }
         var block: CMBlockBuffer?
         guard !data.isEmpty,
               CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: data.count, blockAllocator: nil,
@@ -504,7 +508,7 @@ final class VideoCursor: NSObject, MESampleCursor, @unchecked Sendable {
               data.withUnsafeBytes({ CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block, offsetIntoDestination: 0,
                                                                    dataLength: data.count) }) == noErr
         else { throw MEError(.internalFailure) }
-        var timings = samples.map(\.timing), sizes = samples.map(\.data.count)
+        var timings = samples.map(\.timing), sizes = samples.map(\.size)
         var sample: CMSampleBuffer?
         guard CMSampleBufferCreateReady(allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: samples.count,
                                         sampleTimingEntryCount: timings.count, sampleTimingArray: &timings, sampleSizeEntryCount: sizes.count,
@@ -543,7 +547,8 @@ final class VideoCursor: NSObject, MESampleCursor, @unchecked Sendable {
     /// Moves `p` to another part's frames (the next one with frames that
     /// way); its index is left for the caller to set.
     private func move(_ p: inout Position, toPart target: Int, step: Int) -> Bool {
-        guard let found = track.part(from: target, step: step), let newFrames = track.frames(inPart: found) else { return false }
+        guard let found = track.part(from: target, step: step), let newFrames = track.frames(inPart: found),
+              !newFrames.frames.isEmpty else { return false }
         p.part = found
         p.frames = newFrames
         return true

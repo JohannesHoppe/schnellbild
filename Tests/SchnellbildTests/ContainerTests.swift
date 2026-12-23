@@ -596,6 +596,110 @@ final class ContainerTests: XCTestCase {
         XCTAssertLessThan(both.duration, 14 * 90_000)
     }
 
+    // MARK: Limits
+
+    /// A Matroska file of `body` in a segment of unknown size.
+    private func segment(_ body: Data) -> Data {
+        Data(element([0x1A, 0x45, 0xDF, 0xA3], element([0x42, 0x82], Array("matroska".utf8)))
+             + [0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]) + body
+    }
+
+    /// An element with an 8-byte size.
+    private func large(_ id: [UInt8], _ body: Data) -> Data {
+        Data(id + [0x01] + (0..<7).map { UInt8(truncatingIfNeeded: body.count >> (8 * (6 - $0))) }) + body
+    }
+
+    /// Empty tracks (2 bytes each) stop at the limit, over all the Tracks
+    /// elements of a file; the ones before stay.
+    func testTheTracksOfAFileAreBounded() throws {
+        let empty = Data((0..<800).flatMap { _ in [0xAE, 0x80] as [UInt8] })
+        let first = Data(element([0xAE], element([0xD7], [7])))
+        let index = try MatroskaIndex(MemoryBytes(segment(large([0x16, 0x54, 0xAE, 0x6B], first + empty) + large([0x16, 0x54, 0xAE, 0x6B], empty))))
+        XCTAssertEqual(index.tracks.count, MatroskaIndex.mostTracks)
+        XCTAssertEqual(index.tracks.first?.number, 7)
+    }
+
+    /// The header elements read whole are held to `largestRead` together,
+    /// not each on its own.
+    func testTheHeaderElementsOfAFileAreBoundedTogether() throws {
+        let track = Data(element([0xAE], element([0xD7], [1])))
+        let half = MatroskaIndex.largestRead / 2 + 1000
+        let tracks = large([0x16, 0x54, 0xAE, 0x6B], track + large([0xEC], Data(count: half)))
+        XCTAssertEqual(try MatroskaIndex(MemoryBytes(segment(tracks))).tracks.count, 1)
+        XCTAssertThrowsError(try MatroskaIndex(MemoryBytes(segment(tracks + tracks)))) {
+            XCTAssertEqual($0 as? MatroskaIndex.ParseError, .tooLarge)
+        }
+    }
+
+    /// Each element at the top level costs a read: a file of nothing but
+    /// tiny ones is given up at the limit.
+    func testTheTopLevelElementsOfAFileAreBounded() throws {
+        let tracks = large([0x16, 0x54, 0xAE, 0x6B], Data(element([0xAE], element([0xD7], [1]))))
+        let most = MatroskaIndex.mostElements
+        func voids(_ count: Int) -> Data { Data((0..<count).flatMap { _ in [0xEC, 0x80] as [UInt8] }) }
+        XCTAssertEqual(try MatroskaIndex(MemoryBytes(segment(tracks + voids(most - 1)))).tracks.count, 1)
+        let bytes = MemoryBytes(segment(tracks + voids(most + 50_000)))
+        XCTAssertThrowsError(try MatroskaIndex(bytes)) { XCTAssertEqual($0 as? MatroskaIndex.ParseError, .tooLarge) }
+        XCTAssertLessThan(bytes.reads, most + 10)
+    }
+
+    /// A transport stream whose only time is its first frame's, then
+    /// `packets` packets, every `every`th of them the video's, full of
+    /// `units` access unit delimiters.
+    private func untimedUnits(packets: Int, every: Int, units: Int) -> Data {
+        var out = transportStream([(0, 0)])
+        let video: [UInt8] = [0x47, 0x01, 0x01, 0x10] + (0..<units).flatMap { _ in [0, 0, 1, 9, 0xF0] as [UInt8] }
+        let other: [UInt8] = [0x47, 0x01, 0x02, 0x10]
+        let pad = { (packet: [UInt8]) in Data(packet + [UInt8](repeating: 0xFF, count: 188 - packet.count)) }
+        let group = pad(video) + (1..<max(every, 2)).reduce(into: Data()) { data, _ in if every > 1 { data += pad(other) } }
+        for _ in 0..<(packets / every) { out += group }
+        return out
+    }
+
+    /// Units without a time of their own go on being the chunk's past its
+    /// end, but not to the end of the file.
+    func testAChunkOfUntimedUnitsEndsWithinAFramesReach() throws {
+        let past = TransportIndex.largestFrame
+        let bytes = MemoryBytes(untimedUnits(packets: (past + (10 << 20)) / 188, every: 8, units: 1))
+        let index = try TransportIndex(bytes)
+        let before = bytes.bytesRead
+        let frames = try index.frames(inChunk: 0)
+        XCTAssertGreaterThan(frames.count, 1000)
+        XCTAssertLessThan(frames.count, TransportIndex.mostFrames, "ended by the bytes")
+        XCTAssertLessThanOrEqual(bytes.bytesRead - before, Int(index.chunkBytes) + past + (2 << 20))
+    }
+
+    func testTheFramesOfAChunkAreBounded() throws {
+        let index = try TransportIndex(MemoryBytes(untimedUnits(packets: 4000, every: 1, units: 36)))
+        XCTAssertEqual(try index.frames(inChunk: 0).count, TransportIndex.mostFrames)
+    }
+
+    /// The frames of one request: up to the one asked for, never past the
+    /// list (read again it can be shorter), and no more than fit.
+    func testTheFramesOfARequestAreBounded() {
+        func gathered(_ first: Int, _ last: Int, _ lengths: [Int]) -> ClosedRange<Int> {
+            TransportIndex.gathered(from: first, to: last, count: lengths.count) { lengths[$0] }
+        }
+        let third = TransportIndex.largestFrame / 3
+        XCTAssertEqual(gathered(1, 3, [1, 1, 1, 1, 1]), 1...3)
+        XCTAssertEqual(gathered(1, 9, [1, 1, 1]), 1...2, "an end past the list")
+        XCTAssertEqual(gathered(2, 1, [1, 1, 1]), 2...2)
+        XCTAssertEqual(gathered(0, 4, Array(repeating: third, count: 5)), 0...2)
+        XCTAssertEqual(gathered(0, 1, [TransportIndex.largestFrame, 1]), 0...0, "a large one alone")
+    }
+
+    /// PID 0 is the program table's: a video stream stated there is none.
+    func testAVideoStreamOnPIDZeroIsRefused() throws {
+        var stream = transportStream([(0, 0), (3600, 0)])
+        _ = try TransportIndex(MemoryBytes(stream))
+        // The PMT's elementary_PID, 0x101, after its stream_type
+        let at = try XCTUnwrap(stream.range(of: Data([0x1B, 0xE1, 0x01])))
+        stream.replaceSubrange(at, with: [0x1B, 0xE0, 0x00])
+        // The video's PES starts on PID 0 too
+        for packet in stride(from: 2 * 188, to: stream.count, by: 188) { stream[packet + 1] = 0x40; stream[packet + 2] = 0 }
+        XCTAssertThrowsError(try TransportIndex(MemoryBytes(stream))) { XCTAssertEqual($0 as? TransportIndex.ParseError, .noVideo) }
+    }
+
     func testSaturatingArithmetic() {
         XCTAssertEqual(Int64.max.saturatingAdd(1), .max)
         XCTAssertEqual(Int64.min.saturatingAdd(-1), .min)

@@ -30,6 +30,22 @@ final class TransportIndex: @unchecked Sendable {
     static let timescale: Int64 = 90_000
     /// The most one frame may span in the file (its packets and the others' between).
     static let largestFrame = 32 << 20
+    /// The most frames taken from a chunk, several for each of its packets
+    /// (10 923): only a stream of empty units has more.
+    static let mostFrames = 1 << 16
+
+    /// The frames one request for samples hands over: from `first` up to
+    /// `last`, held to the `count` there are and to `largestFrame` bytes
+    /// together (`length`: what a frame spans in the file), `first` always.
+    static func gathered(from first: Int, to last: Int, count: Int, length: (Int) -> Int) -> ClosedRange<Int> {
+        var end = first, bytes = length(first)
+        while end < min(last, count - 1) {
+            bytes += length(end + 1)
+            if bytes > largestFrame { break }
+            end += 1
+        }
+        return first...end
+    }
 
     let packetSize: Int        // 192 (Blu-ray / AVCHD: a 4-byte TP_extra_header before each packet) or 188
     let syncOffset: Int        // where the packet's 0x47 lies
@@ -119,7 +135,9 @@ final class TransportIndex: @unchecked Sendable {
     /// PES; a unit without a PTS of its own (a PTS is needed only every
     /// 0.7 s, §2.7.4) is a frame a frame's time after the one before it,
     /// or, as an H.264 field completing a pair (opposite parity, the same
-    /// frame_num), part of that frame.
+    /// frame_num), part of that frame. Past the chunk's end at most
+    /// `largestFrame` bytes are read (units there without a PTS go on being
+    /// the chunk's), and a chunk gives at most `mostFrames`.
     func frames(inChunk chunk: Int) throws -> [Frame] {
         if let known = lock.withLock({ framesByChunk[chunk] }) { return known }
         guard chunk >= 0, chunk < chunkCount else { return [] }
@@ -161,6 +179,7 @@ final class TransportIndex: @unchecked Sendable {
         func close(at p: Int) {
             guard let o = open else { return }
             open = nil
+            guard frames.count < Self.mostFrames else { return }
             frames.append(Frame(offset: o.offset, length: Int(end(before: p, from: o.offset) - o.offset), time: relative(o.pts),
                                 decodeTime: relative(o.dts), keyframe: o.randomAccess || Self.startsPicture(o.head, codec: codec),
                                 skip: o.skip, size: max(0, p - o.at)))
@@ -252,12 +271,13 @@ final class TransportIndex: @unchecked Sendable {
                 if pending != nil { pending!.head += rest.prefix(max(0, 4096 - pending!.head.count)) }
                 else if open!.head.count < 4096 { open!.head += rest.prefix(4096 - open!.head.count) }
                 if pending != nil { decide(final: false) }
+                if frames.count >= Self.mostFrames { break scan }
             }
             guard i > 0 else { break }
             position += Int64(i)
             if position >= stop {
                 guard let o = open else { break }
-                if position - o.offset > Int64(Self.largestFrame) { open = nil; pending = nil; break }
+                if position - min(o.offset, stop) > Int64(Self.largestFrame) { open = nil; pending = nil; break }
             }
         }
         decide(final: true)
@@ -425,9 +445,10 @@ final class TransportIndex: @unchecked Sendable {
         i = 12 + (Int(pmt[10] & 0x0F) << 8 | Int(pmt[11]))
         while i + 5 <= pmt.count - 4 {
             let type = pmt[i], pid = Int(pmt[i + 1] & 0x1F) << 8 | Int(pmt[i + 2])
+            // PID 0 is the PAT's, never a video's, and as a track ID CoreMedia's invalid one
             switch type {
-            case 0x1B: return (pid, .h264)
-            case 0x24: return (pid, .hevc)
+            case 0x1B where pid != 0: return (pid, .h264)
+            case 0x24 where pid != 0: return (pid, .hevc)
             default: break
             }
             i += 5 + (Int(pmt[i + 3] & 0x0F) << 8 | Int(pmt[i + 4]))
