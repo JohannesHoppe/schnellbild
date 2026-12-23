@@ -87,6 +87,10 @@ libflaschen_plugin libafile_plugin libdemuxdump_plugin"
 # VLC's changeset string (`git describe` of the patched tree, which holds the
 # date `git am` committed at) is written as src/revision.txt, the one our
 # build of SOURCE_RELEASE carries.
+# The SHA-256 pins fix the archives' bytes, not that they are upstream's
+# commits: whoever pins other archives compares them once with a clone from
+# code.videolan.org and writes the result into the commit message: VLCKit's tree
+# at COMMIT, and VLC's at VLC_COMMIT with VLCKit's patches applied.
 SOURCE_RELEASE="vlckit-3.7.5-lgpl-12"
 SOURCE_BASE="$RELEASES/$SOURCE_RELEASE"
 VLCKIT_SOURCE_SHA256="b4f31dcdbb6c5e9300a81a01abe2dc55f1c67c7cc49f19fa2b7d3c22a9cfcd10"
