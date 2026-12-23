@@ -304,6 +304,19 @@ final class FolderAccessTests: XCTestCase {
         XCTAssertEqual(m.selectedMediaEntry?.name, "IMG_1.jpg")
     }
 
+    /// The service "Open in Schnellbild" takes folders only, whatever else
+    /// an app puts on the pasteboard.
+    func testTheServiceTakesOnlyFolders() throws {
+        let tree = try TempTree(self)
+        let folder = try tree.folder("Trip")
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("schnellbild-test-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        XCTAssertTrue(pasteboard.writeObjects([try tree.file("a.jpg"), folder, try tree.file("b.zip"),
+                                               try XCTUnwrap(URL(string: "https://example.com/"))].map { $0 as NSURL }))
+        XCTAssertEqual(AppDelegate.folders(on: pasteboard).map(\.lastPathComponent), ["Trip"])
+    }
+
     /// Whether an item can be opened: a FIFO answers at once (no writer
     /// waited for) and counts as no file to read.
     func testAFIFOIsNoFileToRead() throws {

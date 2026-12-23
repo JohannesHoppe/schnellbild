@@ -165,6 +165,7 @@
 "Keep Both" = "Garder les deux";
 "Skip" = "Ignorer";
 "The marked items will be moved to the Trash, folders with everything in them." = "Les éléments marqués seront placés dans la corbeille, les dossiers avec tout leur contenu.";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "Les éléments marqués seront placés dans la corbeille, les dossiers avec tout leur contenu, les archives fractionnées avec toutes leurs parties.";
 "Dual pane and marking" = "Double panneau et marquage";
 "Dual pane on / off: two folders side by side" = "Double panneau activé / désactivé : deux dossiers côte à côte";
 "Switch to the other pane" = "Passer à l’autre panneau";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "Garder les deux : le nouvel élément reçoit un numéro. Ignorer : il reste où il est. Annuler : rien n’est déplacé ni copié.";
 "Apply to all" = "Appliquer à tous";
 "Copied, but the original couldn't be removed: %@" = "Copié, mais l’original n’a pas pu être supprimé : %@";
+"“%@” changed while it was being copied." = "« %@ » a changé pendant la copie.";
 "Copied, but only part of the original could be removed: %@" = "Copié, mais l’original n’a pu être supprimé qu’en partie : %@";
 "Not everything was moved or copied." = "Tout n’a pas été déplacé ou copié.";
 "“%@”: %@" = "« %@ » : %@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "« %@ » n’est plus l’élément que Schnellbild y a placé ; il reste tel quel.";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "« %@ » a été remplacé par un autre élément pendant que Schnellbild posait la question ; il reste tel quel.";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "« %@ » a changé depuis sa copie ; il n’est pas placé dans la corbeille.";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "Garder : réessayer plus tard, avant les actions précédentes. Oublier : continuer avec les actions précédentes.";
 "Keep" = "Garder";

@@ -165,6 +165,7 @@
 "Keep Both" = "保留两者";
 "Skip" = "跳过";
 "The marked items will be moved to the Trash, folders with everything in them." = "标记的项目将被移到废纸篓，文件夹连同其中的所有内容。";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "标记的项目将被移到废纸篓，文件夹连同其中的所有内容，分卷归档连同其所有部分。";
 "Dual pane and marking" = "双窗格与标记";
 "Dual pane on / off: two folders side by side" = "打开 / 关闭双窗格：两个文件夹并排显示";
 "Switch to the other pane" = "切换到另一窗格";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "保留两者：新项目会加上编号。跳过：它留在原处。取消：不移动也不拷贝任何内容。";
 "Apply to all" = "全部应用";
 "Copied, but the original couldn't be removed: %@" = "已拷贝，但无法移除原件：%@";
+"“%@” changed while it was being copied." = "“%@”在拷贝过程中已更改。";
 "Copied, but only part of the original could be removed: %@" = "已拷贝，但原件只移除了一部分：%@";
 "Not everything was moved or copied." = "并非所有项目都已移动或拷贝。";
 "“%@”: %@" = "“%@”：%@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "“%@”已不是 Schnellbild 放在那里的项目，因此保持不变。";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "在 Schnellbild 询问期间，“%@”已被其他项目替换，因此保持不变。";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "“%@”在拷贝后已更改，因此不会移到废纸篓。";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "保留：稍后再试，先于更早的操作。忘记：继续处理更早的操作。";
 "Keep" = "保留";

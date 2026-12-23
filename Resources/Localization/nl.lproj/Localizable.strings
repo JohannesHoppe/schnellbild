@@ -165,6 +165,7 @@
 "Keep Both" = "Bewaar beide";
 "Skip" = "Sla over";
 "The marked items will be moved to the Trash, folders with everything in them." = "De gemarkeerde onderdelen worden naar de prullenmand verplaatst, mappen met alles erin.";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "De gemarkeerde onderdelen worden naar de prullenmand verplaatst, mappen met alles erin, gesplitste archieven met al hun delen.";
 "Dual pane and marking" = "Twee panelen en markeren";
 "Dual pane on / off: two folders side by side" = "Twee panelen aan / uit: twee mappen naast elkaar";
 "Switch to the other pane" = "Wissel naar het andere paneel";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "Bewaar beide: het nieuwe krijgt een nummer. Sla over: het blijft waar het is. Annuleer: er wordt niets verplaatst of gekopieerd.";
 "Apply to all" = "Pas toe op alle";
 "Copied, but the original couldn't be removed: %@" = "Gekopieerd, maar het origineel kon niet worden verwijderd: %@";
+"“%@” changed while it was being copied." = "‘%@’ is tijdens het kopiëren gewijzigd.";
 "Copied, but only part of the original could be removed: %@" = "Gekopieerd, maar het origineel kon maar gedeeltelijk worden verwijderd: %@";
 "Not everything was moved or copied." = "Niet alles is verplaatst of gekopieerd.";
 "“%@”: %@" = "‘%@’: %@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "‘%@’ is niet meer het onderdeel dat Schnellbild daar heeft neergezet en blijft daarom zoals het is.";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "‘%@’ is tijdens de vraag van Schnellbild door een ander onderdeel vervangen en blijft daarom zoals het is.";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "‘%@’ is gewijzigd sinds het is gekopieerd en wordt daarom niet naar de prullenmand verplaatst.";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "Bewaar: probeer het later opnieuw, vóór de eerdere acties. Vergeet: ga verder met de eerdere acties.";
 "Keep" = "Bewaar";

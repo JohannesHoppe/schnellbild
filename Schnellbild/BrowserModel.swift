@@ -186,13 +186,44 @@ extension PlaybackControl {
 /// `confirmTrash`): nothing goes to the Trash without the question asked
 /// first, whichever path leads there.
 struct TrashConsent: Sendable {
-    private init() {}
+    /// What the yes is for, as found before the question (`TrashItem`).
+    /// Empty for an Undo or Redo, which checks what its step recorded.
+    let items: [TrashItem]
+
+    private init(items: [TrashItem]) { self.items = items }
 
     /// Asks through `confirm` (the alert, a test's spy); a consent only on yes.
     @MainActor
-    fileprivate static func ask(_ names: [String], _ detail: String,
+    fileprivate static func ask(_ names: [String], _ detail: String, _ items: [TrashItem],
                                 through confirm: @MainActor ([String], String) -> Bool) -> TrashConsent? {
-        confirm(names, detail) ? TrashConsent() : nil
+        confirm(names, detail) ? TrashConsent(items: items) : nil
+    }
+}
+
+/// An item to move to the Trash, as it was before the question: its files
+/// (all volumes of a split archive) and which items they are. Only those
+/// go, never one that took a name while the question was up.
+struct TrashItem: Sendable {
+    let url: URL
+    let files: [(url: URL, identity: ItemIdentity?)]
+
+    /// Looked up on disk: off the main thread.
+    static func found(_ url: URL, isArchive: Bool) -> TrashItem {
+        let files = isArchive ? ArchiveName.allFiles(of: url) : [url]
+        return TrashItem(url: url, files: files.map { ($0, ItemIdentity.of($0)) })
+    }
+}
+
+/// Why an item the user said yes to doesn't go to the Trash.
+enum TrashError: LocalizedError {
+    /// Another item took its name while the question was up.
+    case replaced(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .replaced(let name):
+            return String(localized: "“\(name)” was replaced by another item while Schnellbild asked, so it stays as it is.")
+        }
     }
 }
 
@@ -246,8 +277,8 @@ struct FileActions {
     /// Asks before items go to the Trash (`confirmTrash`): the consent
     /// every way to the Trash takes, nil when the user says no.
     @MainActor
-    func askTrash(_ names: [String], _ detail: String) -> TrashConsent? {
-        TrashConsent.ask(names, detail, through: confirmTrash)
+    func askTrash(_ names: [String], _ detail: String, _ items: [TrashItem] = []) -> TrashConsent? {
+        TrashConsent.ask(names, detail, items, through: confirmTrash)
     }
 
     /// Where moves and copies into folders run: the live actions off the
@@ -369,7 +400,8 @@ struct TransferOutcome: Sendable {
 }
 
 enum TransferError: LocalizedError {
-    /// Copied to another volume for a move; the original couldn't be removed.
+    /// Copied to another volume for a move; the original couldn't be
+    /// removed, or isn't what was copied any more.
     case originalKept(String)
     /// Copied to another volume for a move; removing the original stopped
     /// part way (a locked file, a folder without write permission), so what
@@ -400,8 +432,8 @@ struct TransferFailure: LocalizedError {
 /// listing that meets one leaves it alone. Each is also recorded in the
 /// defaults until it is finished or removed, so one left behind when the
 /// app ended is known as the app's own at the next launch; only those are
-/// tidied up (`LiveFiles.removeIfLeftOver`), never an item someone else
-/// gave that name.
+/// tidied up (`LiveFiles.removeIfLeftOver`, `restoreIfLeftOver`), never an
+/// item someone else gave that name.
 final class PartialCopies: @unchecked Sendable {
     static let shared = PartialCopies()
     private let lock = NSLock()
@@ -418,11 +450,13 @@ final class PartialCopies: @unchecked Sendable {
             record { $0.insert(path) }
         }
     }
-    func end(_ url: URL) {
+    /// Finished; `leftOver`: the item couldn't be taken off its temporary
+    /// name, so it stays recorded.
+    func end(_ url: URL, leftOver: Bool = false) {
         let path = BrowserModel.canonicalPath(url)
         lock.withLock {
             paths.remove(path)
-            record { $0.remove(path) }
+            if !leftOver { record { $0.remove(path) } }
         }
     }
     func isRunning(_ url: URL) -> Bool { lock.withLock { paths.contains(BrowserModel.canonicalPath(url)) } }
@@ -434,7 +468,7 @@ final class PartialCopies: @unchecked Sendable {
         return lock.withLock { !paths.contains(path) && Set(defaults.stringArray(forKey: Self.key) ?? []).contains(path) }
     }
 
-    /// A leftover removed: no longer recorded.
+    /// A leftover removed or given its name: no longer recorded.
     func forget(_ url: URL) {
         let path = BrowserModel.canonicalPath(url)
         lock.withLock { record { $0.remove(path) } }
@@ -468,6 +502,13 @@ enum LiveFiles {
     /// program and no archive; a web location's http(s) address. Reads
     /// the disk: off the main thread. `mounting`: an alias may mount the
     /// volume it leads to (an item the user opens), else not.
+    ///
+    /// Two kinds of picture go over though PostScript is a language and a
+    /// ZIP an archive: PostScript with a preview (EPS) and the documents of
+    /// Krita, OpenRaster, Procreate and Sketch, where the Mac files them
+    /// under images. They open in the picture editor they are made for,
+    /// which is what handing them over is for; an SVG, refused, often opens
+    /// in a browser.
     static func handover(for url: URL, mounting: Bool = true) -> Handover? {
         guard !ArchivePath.isInside(url) else { return nil }
         if isWebLocation(url) { return webAddress(in: url).map(Handover.web) }
@@ -575,13 +616,14 @@ enum LiveFiles {
         "org.alacritty", "com.mitchellh.ghostty", "com.github.wez.wezterm"]
 
     /// Whether the file starts as a program: a script ("#!") or a Mach-O
-    /// or universal binary. Read through `RegularFile` (a FIFO is refused).
+    /// or universal binary (32 or 64-bit offsets). Read through `RegularFile` (a FIFO is refused).
     static func holdsProgram(_ url: URL) -> Bool {
         guard let file = try? RegularFile.open(url), let head = try? file.handle.read(upToCount: 4), head.count >= 2 else { return false }
         if head.starts(with: [0x23, 0x21]) { return true }
         guard head.count == 4 else { return false }
         let magics: Set<[UInt8]> = [[0xfe, 0xed, 0xfa, 0xce], [0xfe, 0xed, 0xfa, 0xcf], [0xce, 0xfa, 0xed, 0xfe],
-                                    [0xcf, 0xfa, 0xed, 0xfe], [0xca, 0xfe, 0xba, 0xbe], [0xbe, 0xba, 0xfe, 0xca]]
+                                    [0xcf, 0xfa, 0xed, 0xfe], [0xca, 0xfe, 0xba, 0xbe], [0xbe, 0xba, 0xfe, 0xca],
+                                    [0xca, 0xfe, 0xba, 0xbf], [0xbf, 0xba, 0xfe, 0xca]]
         return magics.contains(Array(head))
     }
 
@@ -665,17 +707,28 @@ enum LiveFiles {
         // say which it is gets FileManager's own move)
         if from.deletingLastPathComponent().path != to.deletingLastPathComponent().path,
            sameVolume(from, to.deletingLastPathComponent()) == false {
-            try copy(from, to)
-            // FileManager removes a folder item by item: one that can't go
-            // stops it with those before it gone. Whether anything went is
-            // told by the folder's contents before and after.
+            // The original goes for good, so only when it is what was copied:
+            // the same item with the same contents as before the copy, still
+            // in the folder opened then. Removed through that folder, never by
+            // the path, which may lead elsewhere by now (a link in its place).
+            let name = from.lastPathComponent
+            let folder = Darwin.open(from.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+            let refused = errno
+            defer { if folder >= 0 { close(folder) } }
             let original = ItemIdentity.of(from, withContents: true)
+            try copy(from, to)
+            guard folder >= 0 else { throw TransferError.originalKept(removalError(name, refused).localizedDescription) }
+            guard let original, original.matches(ItemIdentity.of(from, withContents: true)), original.isItem(name, in: folder) else {
+                throw TransferError.originalKept(String(localized: "“\(name)” changed while it was being copied."))
+            }
             do {
-                try fm.removeItem(at: from)
+                try remove(name, in: folder)
             } catch {
-                let whole = original.map { $0.matches(ItemIdentity.of(from, withContents: true)) } ?? false
-                throw whole ? TransferError.originalKept(error.localizedDescription)
-                            : TransferError.originalPartlyRemoved(error.localizedDescription)
+                // A folder goes item by item: one that can't go stops it with
+                // those before it gone. Whether anything went is told by its contents.
+                throw original.matches(ItemIdentity.of(from, withContents: true))
+                    ? TransferError.originalKept(error.localizedDescription)
+                    : TransferError.originalPartlyRemoved(error.localizedDescription)
             }
             return
         }
@@ -684,6 +737,44 @@ enum LiveFiles {
         } else {
             try fm.moveItem(at: from, to: to)
         }
+    }
+
+    /// Removes an item from an opened folder, a folder with everything in
+    /// it. Every folder inside is opened from the one that holds it and no
+    /// link is followed, so nothing outside the item can go.
+    private static func remove(_ name: String, in folder: Int32) throws {
+        var info = stat()
+        guard fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+            // (an AppleDouble file goes with the file it belongs to)
+            if errno == ENOENT { return }
+            throw removalError(name, errno)
+        }
+        guard info.st_mode & S_IFMT == S_IFDIR else {
+            if unlinkat(folder, name, 0) != 0, errno != ENOENT { throw removalError(name, errno) }
+            return
+        }
+        let inner = openat(folder, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard inner >= 0 else { throw removalError(name, errno) }
+        guard let listing = fdopendir(inner) else {
+            let refused = errno
+            close(inner)
+            throw removalError(name, refused)
+        }
+        defer { closedir(listing) }
+        var names: [String] = []
+        while let entry = readdir(listing) {
+            let item = withUnsafeBytes(of: entry.pointee.d_name) { String(decoding: $0.prefix(Int(entry.pointee.d_namlen)), as: UTF8.self) }
+            if item != ".", item != ".." { names.append(item) }
+        }
+        for item in names { try remove(item, in: inner) }
+        if unlinkat(folder, name, AT_REMOVEDIR) != 0 { throw removalError(name, errno) }
+    }
+
+    /// Why an item couldn't be removed, with its name, in the system's words.
+    private static func removalError(_ name: String, _ code: Int32) -> NSError {
+        let reason = NSError(domain: NSPOSIXErrorDomain, code: Int(code)).localizedDescription
+        return NSError(domain: NSPOSIXErrorDomain, code: Int(code),
+                       userInfo: [NSLocalizedDescriptionKey: String(localized: "“\(name)”: \(reason)")])
     }
 
     /// A case-only rename ("photos" → "Photos"), which FileManager refuses
@@ -702,12 +793,14 @@ enum LiveFiles {
         let fm = FileManager.default
         let temp = from.deletingLastPathComponent().appendingPathComponent(renameTemporaryName(for: to.lastPathComponent))
         PartialCopies.shared.begin(temp)
-        defer { PartialCopies.shared.end(temp) }
+        var leftOver = false
+        defer { PartialCopies.shared.end(temp, leftOver: leftOver) }
         try fm.moveItem(at: from, to: temp)
         do {
             try fm.moveItem(at: temp, to: to)
         } catch {
-            try? fm.moveItem(at: temp, to: from)   // never leave the item under the hidden name
+            // Never leave the item under the hidden name (a listing puts it back should this fail too)
+            leftOver = (try? fm.moveItem(at: temp, to: from)) == nil
             throw error
         }
     }
@@ -738,15 +831,19 @@ enum LiveFiles {
     }
 
     /// A case-only rename's temporary item left behind (the app ended
-    /// between its two steps): given the name it was to get, unless this
-    /// process is renaming it, it changed in the last `settled` seconds (another Mac
-    /// renaming on a share) or the name is taken. Returns where it is now.
+    /// between its two steps): given the name it was to get, only when the
+    /// app recorded it as its own (`PartialCopies`) and isn't renaming it,
+    /// and unless it changed in the last `settled` seconds or the name is
+    /// taken. An item of that name the app didn't write (another Mac
+    /// renaming on a share, one someone named so) stays. Returns where it is now.
     static func restoreIfLeftOver(_ url: URL, settled: TimeInterval = 60) -> URL? {
-        guard let target = renameLeftoverTarget(url.lastPathComponent), !PartialCopies.shared.isRunning(url),
+        guard let target = renameLeftoverTarget(url.lastPathComponent), PartialCopies.shared.isLeftOver(url),
               let changed = (try? url.resourceValues(forKeys: [.attributeModificationDateKey]))?.attributeModificationDate,
               Date().timeIntervalSince(changed) >= settled else { return nil }
         let restored = url.deletingLastPathComponent().appendingPathComponent(target)
-        return renamex_np(url.path, restored.path, UInt32(RENAME_EXCL)) == 0 ? restored : nil
+        guard renamex_np(url.path, restored.path, UInt32(RENAME_EXCL)) == 0 else { return nil }
+        PartialCopies.shared.forget(url)
+        return restored
     }
 
     /// Moved on the same volume, copied to another (as the Finder does).
@@ -760,8 +857,8 @@ enum LiveFiles {
     }
 
     /// Whether both lie on one volume (a move there is a rename); nil when
-    /// a volume doesn't say.
-    private static func sameVolume(_ a: URL, _ b: URL) -> Bool? {
+    /// a volume doesn't say (tests stand in a second volume).
+    nonisolated(unsafe) static var sameVolume: (URL, URL) -> Bool? = { a, b in
         let key: Set<URLResourceKey> = [.volumeIdentifierKey]
         guard let x = try? a.resourceValues(forKeys: key).volumeIdentifier,
               let y = try? b.resourceValues(forKeys: key).volumeIdentifier else { return nil }
@@ -2512,6 +2609,8 @@ final class BrowserModel: ObservableObject {
         stopSlideshow()
         // (the walkthrough's sample folder is removed at its end: never reopened at launch)
         if !WalkthroughFolder.contains(location.folder) { defaults.set(location.folder.path, forKey: lastFolderKey) }
+        // The user opens the folder launches leave closed: reopened again from now on
+        if defaults.string(forKey: skippedRestoreKey) == location.folder.path { defaults.removeObject(forKey: skippedRestoreKey) }
         let url = location.folder
         let target = location.selected, shownHidden = explicitItems
         Task {
@@ -2691,6 +2790,9 @@ final class BrowserModel: ObservableObject {
     /// The folder being reopened at launch, until the app has run a while.
     private var restoreUnconfirmedKey: String { settingsPrefix + Self.restoreUnconfirmedKey }
     static let restoreUnconfirmedKey = "restoreUnconfirmed"
+    /// The folder a launch didn't reopen (`skippedRestore`): no launch does
+    /// until the user opens it.
+    private var skippedRestoreKey: String { settingsPrefix + "skippedRestoreFolder" }
 
     /// The load from which on a listing shown starts `confirmRestoreLater`.
     private var confirmRestoreFrom: Int?
@@ -2741,6 +2843,9 @@ final class BrowserModel: ObservableObject {
         }
         if defaults.string(forKey: restoreUnconfirmedKey) == path {
             defaults.removeObject(forKey: restoreUnconfirmedKey)
+            defaults.set(path, forKey: skippedRestoreKey)
+        }
+        if defaults.string(forKey: skippedRestoreKey) == path {
             skippedRestore = path
             return
         }
@@ -5290,9 +5395,9 @@ final class BrowserModel: ObservableObject {
     }
 
     func moveToTrash(_ file: OtherFile) {
-        guard canChange(file), !isBeingTrashed(file.url) else { return }
-        guard let consent = fileActions.askTrash([file.name], String(localized: "The file will be moved to the Trash.")) else { return }
-        trashFiles([(file.url, false)], consent) { [self] trashed in apply(trashed.map { FileChange.removed($0) }) }
+        guard canChange(file), !trashLookupPending, !isBeingTrashed(file.url) else { return }
+        askAndTrash([(file.url, false)], names: [file.name], detail: { _ in String(localized: "The file will be moved to the Trash.") },
+                    then: { [self] trashed in apply(trashed.map { FileChange.removed($0) }) })
     }
 
     /// Opens the selected picture or video with the app the Mac uses for
@@ -5346,8 +5451,8 @@ final class BrowserModel: ObservableObject {
     /// Not in the tour: the hidden grid's selection isn't what's on screen.
     var canTrash: Bool { !touring && !trashLookupPending && trashCandidates.contains(where: isTrashable) }
 
-    /// The parts of an archive are being looked up before its Trash prompt:
-    /// a second ⌘⌫ meanwhile would ask twice for the same item.
+    /// What goes is being looked up before the Trash prompt: a second ⌘⌫
+    /// meanwhile would ask twice for the same item.
     @Published private(set) var trashLookupPending = false
 
     func moveSelectionToTrash() {
@@ -5361,27 +5466,35 @@ final class BrowserModel: ObservableObject {
         // What goes with it, said exactly: a folder's whole contents (also
         // what the grid doesn't show), all parts of a split archive (found
         // by listing its folder: off the main thread)
-        let isArchive = entry.isArchive
-        let url = entry.url
-        trashLookupPending = true
-        onFiles({ isArchive ? ArchiveName.allFiles(of: url) : [url] }) { [self] files in
-            trashLookupPending = false
-            let detail = entry.linkTarget != nil
+        askAndTrash([(entry.url, entry.isArchive)], names: [entry.name], detail: { items in
+            entry.linkTarget != nil
                 ? String(localized: "The link will be moved to the Trash. The folder it points to stays where it is.")
-                : entry.kind == .folder && !isArchive
+                : entry.kind == .folder && !entry.isArchive
                 ? String(localized: "The folder and everything in it, including files Schnellbild doesn't show, will be moved to the Trash.")
-                : files.count > 1 ? String(localized: "All parts of this archive will be moved to the Trash.")
+                : items.contains { $0.files.count > 1 } ? String(localized: "All parts of this archive will be moved to the Trash.")
                 : String(localized: "The file will be moved to the Trash.")
-            guard let consent = fileActions.askTrash([entry.name], detail) else { return }
-            trashItems([entry], consent) { [self] trashed in
-                guard !trashed.isEmpty else { return }
-                // (the other pane follows through `onFileChange`)
-                clearMarks()
-                let inFullView = mode == .detail
-                apply(.removed(entry.url))
-                // The next item comes up as paging shows it: at fit, upright.
-                if inFullView { resetTransforms() }
-            }
+        }, then: { [self] trashed in
+            guard !trashed.isEmpty else { return }
+            // (the other pane follows through `onFileChange`)
+            clearMarks()
+            let inFullView = mode == .detail
+            apply(.removed(entry.url))
+            // The next item comes up as paging shows it: at fit, upright.
+            if inFullView { resetTransforms() }
+        })
+    }
+
+    /// The Trash's one way for items on disk: what goes is looked up first
+    /// (off the main thread), the user asked, then exactly that goes.
+    /// `answered` hears the answer before anything goes; `then` gets what went.
+    private func askAndTrash(_ urls: [(url: URL, isArchive: Bool)], names: [String], detail: @escaping @MainActor ([TrashItem]) -> String,
+                             answered: @escaping @MainActor (Bool) -> Void = { _ in }, then: @escaping @MainActor ([URL]) -> Void) {
+        trashLookupPending = true
+        onFiles({ urls.map { TrashItem.found($0.url, isArchive: $0.isArchive) } }) { [self] items in
+            trashLookupPending = false
+            let consent = fileActions.askTrash(names, detail(items), items)
+            answered(consent != nil)
+            if let consent { trashFiles(consent, then: then) }
         }
     }
 
@@ -5393,13 +5506,11 @@ final class BrowserModel: ObservableObject {
         guard let entry = slideshow?.current, !isBeingTrashed(entry.url) else { return }
         guard canChange(entry) else { NSSound.beep(); return }   // archives are only read
         let resume = holdSlideshow()
-        guard let consent = fileActions.askTrash([entry.name], String(localized: "The file will be moved to the Trash.")) else {
-            resume(); return
-        }
-        trashItems([entry], consent) { [self] trashed in
+        askAndTrash([(entry.url, entry.isArchive)], names: [entry.name], detail: { _ in String(localized: "The file will be moved to the Trash.") },
+                    answered: { yes in if !yes { resume() } }, then: { [self] trashed in
             guard !trashed.isEmpty else { resume(); return }
             apply(.removed(entry.url))
-        }
+        })
     }
 
     /// Stops the slideshow's clock and pauses a video on screen; the closure
@@ -5424,10 +5535,12 @@ final class BrowserModel: ObservableObject {
     /// Every item confirmed goes, also after one that fails (it is reported;
     /// an item inside a folder trashed before it is gone with it).
     private func trashMarked(_ items: [GridEntry]) {
-        let detail = String(localized: "The marked items will be moved to the Trash, folders with everything in them.")
-        guard let consent = fileActions.askTrash(items.map(\.name), detail) else { return }
-        clearMarks()
-        trashItems(items, consent) { [self] trashed in apply(trashed.map { FileChange.removed($0) }) }
+        askAndTrash(items.map { ($0.url, $0.isArchive) }, names: items.map(\.name), detail: { found in
+            found.contains { $0.files.count > 1 }
+                ? String(localized: "The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts.")
+                : String(localized: "The marked items will be moved to the Trash, folders with everything in them.")
+        }, answered: { [self] yes in if yes { clearMarks() } },
+                    then: { [self] trashed in apply(trashed.map { FileChange.removed($0) }) })
     }
 
     /// File-system work: off the main thread for the live actions (a share
@@ -5445,23 +5558,20 @@ final class BrowserModel: ObservableObject {
         }
     }
 
-    /// Moves items to the Trash, an archive with all its parts (a part that
-    /// can't go doesn't keep the others: the set is broken either way, and
-    /// the tile goes with its first part). Hands on what went, at least in
-    /// part; the first failure is reported.
-    private func trashItems(_ items: [GridEntry], _ consent: TrashConsent, then: @escaping @MainActor ([URL]) -> Void) {
-        trashFiles(items.map { ($0.url, $0.isArchive) }, consent, then: then)
-    }
-
-    private func trashFiles(_ urls: [(URL, Bool)], _ consent: TrashConsent, then: @escaping @MainActor ([URL]) -> Void) {
+    /// Moves the items the user said yes to to the Trash, an archive with
+    /// all its parts (a part that can't go doesn't keep the others: the set
+    /// is broken either way, and the tile goes with its first part), none
+    /// that was replaced since. Hands on what went, at least in part; the
+    /// first failure is reported.
+    private func trashFiles(_ consent: TrashConsent, then: @escaping @MainActor ([URL]) -> Void) {
         let spy = fileActions.runsOffMain ? nil : fileActions.trash
         let work: @Sendable () -> (trashed: [URL], parts: [UndoStep.Part], error: Error?) = {
             var trashed: [URL] = []
             var parts: [UndoStep.Part] = []
             var firstError: Error?
             var gonePaths: Set<String> = []
-            for (url, isArchive) in urls {
-                let path = BrowserModel.canonicalPath(url)
+            for item in consent.items {
+                let path = BrowserModel.canonicalPath(item.url)
                 // Inside something already gone: gone with it (checked up its folders)
                 var above = (path as NSString).deletingLastPathComponent
                 var inside = false
@@ -5470,10 +5580,11 @@ final class BrowserModel: ObservableObject {
                     above = (above as NSString).deletingLastPathComponent
                 }
                 if inside { continue }
-                let files = isArchive ? ArchiveName.allFiles(of: url) : [url]
                 var gone = false
-                for file in files {
+                for (file, identity) in item.files {
                     do {
+                        // (one gone meanwhile: the Trash says so)
+                        if let now = ItemIdentity.of(file), now != identity { throw TrashError.replaced(file.lastPathComponent) }
                         let inTrash = if let spy { try MainActor.assumeIsolated { try spy(file, consent) } } else { try LiveFiles.trash(file, consent) }
                         if let inTrash { parts.append(.trashed(file, inTrash: inTrash, identity: ItemIdentity.of(inTrash))) }
                         gone = true
@@ -5481,11 +5592,11 @@ final class BrowserModel: ObservableObject {
                         if firstError == nil { firstError = error }
                     }
                 }
-                if gone { trashed.append(url); gonePaths.insert(path) }
+                if gone { trashed.append(item.url); gonePaths.insert(path) }
             }
             return (trashed, parts, firstError)
         }
-        let paths = urls.map { Self.canonicalPath($0.0) }
+        let paths = consent.items.map { Self.canonicalPath($0.url) }
         trashing.formUnion(paths)
         onFiles(work) { [self] result in
             trashing.subtract(paths)

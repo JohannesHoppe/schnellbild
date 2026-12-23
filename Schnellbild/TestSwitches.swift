@@ -14,9 +14,8 @@ import OfflineMap
 /// so the user's settings, the folders opened to the app and the archive
 /// passwords in the keychain stay out of it; passwords typed in such a
 /// launch are kept in that suite as text (`ArchiveUITests` restarts the
-/// app and expects them), its log in the app's temporary folder. Passing
-/// launch arguments takes a process running as the user, which reaches
-/// those files anyway.
+/// app and expects them), its log in the app's temporary folder. The
+/// suite of its own is what keeps the two apart, whoever starts the app.
 enum TestSwitches {
     private static let arguments = ProcessInfo.processInfo.arguments
     /// The app runs under a UI test.

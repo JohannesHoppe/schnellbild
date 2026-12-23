@@ -165,6 +165,7 @@
 "Keep Both" = "Conservar ambos";
 "Skip" = "Omitir";
 "The marked items will be moved to the Trash, folders with everything in them." = "Los elementos marcados se trasladarán a la papelera, las carpetas con todo su contenido.";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "Los elementos marcados se trasladarán a la papelera, las carpetas con todo su contenido y los archivos divididos con todas sus partes.";
 "Dual pane and marking" = "Doble panel y marcado";
 "Dual pane on / off: two folders side by side" = "Activar / desactivar doble panel: dos carpetas una al lado de la otra";
 "Switch to the other pane" = "Cambiar al otro panel";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "Conservar ambos: el nuevo recibe un número. Omitir: se queda donde está. Cancelar: no se traslada ni se copia nada.";
 "Apply to all" = "Aplicar a todos";
 "Copied, but the original couldn't be removed: %@" = "Copiado, pero no se ha podido eliminar el original: %@";
+"“%@” changed while it was being copied." = "«%@» ha cambiado mientras se copiaba.";
 "Copied, but only part of the original could be removed: %@" = "Copiado, pero solo se ha podido eliminar una parte del original: %@";
 "Not everything was moved or copied." = "No se ha trasladado ni copiado todo.";
 "“%@”: %@" = "«%@»: %@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "«%@» ya no es el ítem que Schnellbild puso ahí, así que se queda como está.";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "«%@» fue reemplazado por otro ítem mientras Schnellbild preguntaba, así que se queda como está.";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "«%@» ha cambiado desde que se copió, así que no se traslada a la papelera.";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "Conservar: volver a intentarlo más tarde, antes de las acciones anteriores. Olvidar: seguir con las acciones anteriores.";
 "Keep" = "Conservar";

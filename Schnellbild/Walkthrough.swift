@@ -310,9 +310,13 @@ enum WalkthroughFolder {
     }
 
     /// Whether `url` lies in the copy (the copy itself included): such a
-    /// folder is never kept as the last folder.
+    /// folder is never kept as the last folder. By its path, else, while
+    /// there is a copy, by what the file system says the folders around it
+    /// are: a link to the copy leads into it too.
     static func contains(_ url: URL, copy: URL = WalkthroughFolder.copy) -> Bool {
-        BrowserModel.isSameOrInside(BrowserModel.canonicalPath(url), BrowserModel.canonicalPath(copy))
+        if BrowserModel.isSameOrInside(BrowserModel.canonicalPath(url), BrowserModel.canonicalPath(copy)) { return true }
+        guard let own = BrowserModel.identity(of: copy) else { return false }
+        return BrowserModel.identities(upFrom: url).contains { $0.isEqual(own) }
     }
 
     /// A fresh copy of `source` at `target` (what an earlier walkthrough

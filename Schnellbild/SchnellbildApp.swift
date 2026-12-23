@@ -4,6 +4,7 @@ import AppKit
 import MediaToolbox
 import VideoToolbox
 import VLCFrames
+import UniformTypeIdentifiers
 
 @main
 struct SchnellbildApp: App {
@@ -297,11 +298,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The service "Open in Schnellbild" (Info.plist's NSServices): the
-    /// folders the Finder hands over, opened as a drop onto the window.
+    /// folders the Finder hands over, opened as a drop onto the window
+    /// (anything else another app puts on the pasteboard is left alone).
     @objc func openInSchnellbild(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
-        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        let urls = Self.folders(on: pasteboard)
         BrowserModel.testLog("service: open \(urls.map(\.lastPathComponent))")
         MainActor.assumeIsolated { OpenedFiles.open(urls) }
+    }
+
+    static func folders(on pasteboard: NSPasteboard) -> [URL] {
+        pasteboard.readObjects(forClasses: [NSURL.self], options: [
+            .urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: [UTType.folder.identifier]]) as? [URL] ?? []
     }
 
     /// Files opened with Schnellbild from the Finder (Open With, a double

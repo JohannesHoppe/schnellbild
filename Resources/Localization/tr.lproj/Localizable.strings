@@ -165,6 +165,7 @@
 "Keep Both" = "İkisini de Koru";
 "Skip" = "Atla";
 "The marked items will be moved to the Trash, folders with everything in them." = "İşaretli öğeler, klasörler içindeki her şeyle birlikte Çöp Sepetine taşınacak.";
+"The marked items will be moved to the Trash, folders with everything in them, split archives with all their parts." = "İşaretli öğeler Çöp Sepetine taşınacak: klasörler içindeki her şeyle, bölünmüş arşivler tüm parçalarıyla birlikte.";
 "Dual pane and marking" = "Çift bölme ve işaretleme";
 "Dual pane on / off: two folders side by side" = "Çift bölme aç / kapat: iki klasör yan yana";
 "Switch to the other pane" = "Diğer bölmeye geç";
@@ -288,10 +289,12 @@
 "Keep both: the new one gets a number. Skip: it stays where it is. Cancel: nothing is moved or copied." = "İkisini de koru: yenisi bir numara alır. Atla: olduğu yerde kalır. Vazgeç: hiçbir şey taşınmaz veya kopyalanmaz.";
 "Apply to all" = "Tümüne uygula";
 "Copied, but the original couldn't be removed: %@" = "Kopyalandı, ancak özgün öğe kaldırılamadı: %@";
+"“%@” changed while it was being copied." = "“%@” kopyalanırken değişti.";
 "Copied, but only part of the original could be removed: %@" = "Kopyalandı, ancak özgün öğenin yalnızca bir kısmı kaldırılabildi: %@";
 "Not everything was moved or copied." = "Her şey taşınmadı veya kopyalanmadı.";
 "“%@”: %@" = "“%@”: %@";
 "“%@” is no longer the item Schnellbild put there, so it stays as it is." = "“%@” artık Schnellbild’in oraya koyduğu öğe değil, bu yüzden olduğu gibi kalır.";
+"“%@” was replaced by another item while Schnellbild asked, so it stays as it is." = "Schnellbild sorarken “%@” başka bir öğeyle değiştirildi, bu yüzden olduğu gibi kalır.";
 "“%@” has changed since it was copied, so it isn't moved to the Trash." = "“%@” kopyalandığından beri değişti, bu yüzden Çöp Sepetine taşınmaz.";
 "Keep: try it again later, before the earlier actions. Forget: go on with the earlier actions." = "Koru: daha sonra, önceki işlemlerden önce yeniden dene. Unut: önceki işlemlerle devam et.";
 "Keep" = "Koru";
