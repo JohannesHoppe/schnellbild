@@ -187,11 +187,12 @@ final class WalkthroughController: ObservableObject {
 
     /// `folder` lies in the sample folder and one of `sources` doesn't: a
     /// file of the user's, which must not be moved there, as the copy is
-    /// removed at the end.
+    /// removed at the end. A source counts by the folder it lies in: a link
+    /// of the user's to the sample folder is the user's.
     static func takesOnlyCopies(_ folder: URL, of sources: [URL]) -> Bool {
         let roots = [WalkthroughFolder.copy] + (running.map { [$0.root] } ?? [])
         return roots.contains { root in
-            WalkthroughFolder.contains(folder, copy: root) && sources.contains { !WalkthroughFolder.contains($0, copy: root) }
+            WalkthroughFolder.contains(folder, copy: root) && sources.contains { !WalkthroughFolder.contains($0.deletingLastPathComponent(), copy: root) }
         }
     }
 

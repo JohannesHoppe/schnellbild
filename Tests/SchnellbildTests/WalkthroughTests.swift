@@ -178,6 +178,13 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(WalkthroughFolder.contains(copy.appendingPathComponent("Norway/b.jpg"), copy: copy))
         XCTAssertTrue(WalkthroughFolder.contains(copy, copy: copy))
         XCTAssertFalse(WalkthroughFolder.contains(source, copy: copy))
+        // By what the file system says: links to the copy and into it
+        for (name, target) in [("whole", copy), ("inner", copy.appendingPathComponent("Norway"))] {
+            let link = base.appendingPathComponent(name)
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+            XCTAssertTrue(WalkthroughFolder.contains(link, copy: copy), name)
+        }
+        XCTAssertTrue(WalkthroughFolder.contains(base.appendingPathComponent("whole/Norway"), copy: copy))
         XCTAssertEqual(WalkthroughFolder.copy.lastPathComponent, WalkthroughFolder.name)
         WalkthroughFolder.remove(copy)
         XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
@@ -458,6 +465,13 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(WalkthroughController.takesOnlyCopies(inner, of: [sample]))
         XCTAssertFalse(WalkthroughController.takesOnlyCopies(home, of: [sample]), "out of the samples as asked")
         XCTAssertTrue(WalkthroughController.takesOnlyCopies(WalkthroughFolder.copy, of: [mine]))
+        // Through a link to the samples too; the link itself is the user's
+        let link = home.appendingPathComponent("samples")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: controller.root)
+        XCTAssertTrue(WalkthroughController.takesOnlyCopies(link, of: [mine]))
+        XCTAssertFalse(WalkthroughController.takesOnlyCopies(link, of: [sample]))
+        XCTAssertTrue(WalkthroughController.takesOnlyCopies(inner, of: [link]))
+        try FileManager.default.removeItem(at: link)
         for how in [BrowserModel.Transfer.move, .asFinder] {
             let spy = FileActionsSpy()
             let other = makeWindow(spy: spy).left
