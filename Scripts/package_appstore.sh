@@ -30,13 +30,23 @@ INSTALLER="$(printf '%s' "${APPSTORE_INSTALLER_IDENTITY:-}" | sed 's/^ *//; s/ *
 # carries its provisioning profile, the App ID only a profile grants and the
 # App Store certificate. A signed package takes nothing else; a dry run (no
 # installer identity) takes any sandboxed build
-ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)"
-printf '%s' "$ENTITLEMENTS" | grep -q 'com.apple.security.app-sandbox' \
+ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)" && [ -n "$ENTITLEMENTS" ] \
+  || { echo "!! no entitlements in the signature of $APP" >&2; exit 1; }
+[[ "$ENTITLEMENTS" == *com.apple.security.app-sandbox* ]] \
   || { echo "!! $APP is not in the App Sandbox" >&2; exit 1; }
+# Neither the app nor an extension may go online
+for part in "$APP" "$APP"/Contents/PlugIns/*.appex "$APP"/Contents/Extensions/*.appex; do
+  [ -d "$part" ] || continue
+  signed="$(codesign -d --entitlements - --xml "$part" 2>/dev/null)" && [ -n "$signed" ] \
+    || { echo "!! no entitlements in the signature of $part" >&2; exit 1; }
+  if [[ "$signed" == *com.apple.security.network* ]]; then
+    echo "!! $part may go online: the App Store build never does" >&2; exit 1
+  fi
+done
 if [ -n "$INSTALLER" ]; then
   [ -f "$APP/Contents/embedded.provisionprofile" ] \
     || { echo "!! $APP is not the App Store variant (no provisioning profile)" >&2; exit 1; }
-  printf '%s' "$ENTITLEMENTS" | grep -q 'com.apple.application-identifier' \
+  [[ "$ENTITLEMENTS" == *com.apple.application-identifier* ]] \
     || { echo "!! $APP is not the App Store variant (no App ID entitlement)" >&2; exit 1; }
   codesign -dvv "$APP" 2>&1 | grep -qE '^Authority=(Apple Distribution|3rd Party Mac Developer Application): ' \
     || { echo "!! $APP is not signed for the App Store (Apple Distribution)" >&2; exit 1; }

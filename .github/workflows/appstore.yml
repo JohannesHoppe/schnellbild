@@ -88,6 +88,14 @@ jobs:
           fi
           ./Scripts/build_app.sh
 
+      - name: Signed with exactly the shipped entitlements
+        run: |
+          if [ "$SIGN" = true ]; then
+            Scripts/check_entitlements.sh --store build/Schnellbild.app
+          else
+            Scripts/check_entitlements.sh --store-dry-run build/Schnellbild.app
+          fi
+
       - name: Installer package
         run: ./Scripts/package_appstore.sh build/Schnellbild.app build/Schnellbild.pkg
 

@@ -41,22 +41,28 @@ fetch_verified() {
 
 # <dest>/<file> from <base>/<file>, checked against <sha256>; a file there
 # already is kept while its SHA-256 matches. The download lands next to it
-# as <file>.part and takes its name only once checked. A symbolic link in its
-# place (to a file elsewhere, or a folder the download would be moved into)
-# is removed, never followed.
+# as <file>.part and takes its name only once checked. Anything else in its
+# place (a symbolic link, a folder the download would be moved into) is
+# removed, never followed, and what lies there at the end is what was checked.
 #   fetch_pinned <dest> <base> <file> <sha256>
 fetch_pinned() {
-    local dest="$1" base="$2" file="$3" sha="$4"
-    if [ -L "$dest/$file" ] || [ -L "$dest/$file.part" ]; then
-        echo "==> Removing the symbolic link $file"
-        rm -f "$dest/$file" "$dest/$file.part"
-    fi
+    local dest="$1" base="$2" file="$3" sha="$4" path
+    for path in "$dest/$file" "$dest/$file.part"; do
+        if [ -L "$path" ] || { [ -e "$path" ] && [ ! -f "$path" ]; }; then
+            echo "==> Removing $(basename "$path"), which is no regular file"
+            rm -rf "$path"
+        fi
+    done
     if [ -f "$dest/$file" ] && [ "$(sha256_of "$dest/$file")" = "$sha" ]; then
         echo "==> $file already there, skipping."
         return
     fi
     ( fetch_verified "$file" "$base/$file" "$sha" "$dest/$file.part" ) || { rm -f "$dest/$file.part"; exit 1; }
     mv "$dest/$file.part" "$dest/$file"
+    if [ -L "$dest/$file" ] || [ ! -f "$dest/$file" ] || [ "$(sha256_of "$dest/$file")" != "$sha" ]; then
+        echo "!! $dest/$file is not the file that was checked." >&2
+        exit 1
+    fi
 }
 
 # Removes everything in <dest> but the files named, hidden ones and

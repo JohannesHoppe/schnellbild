@@ -107,6 +107,7 @@ jobs:
       signed: ${{ steps.sign.outputs.signed }}
     env:
       SIGN: ${{ secrets.MACOS_CERT_P12 != '' }}
+      FORMATS_PROFILE_SET: ${{ secrets.MACOS_PROFILE_FORMATREADER != '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -122,6 +123,13 @@ jobs:
         if: github.ref_type == 'tag' && env.SIGN != 'true'
         run: |
           echo "::error::The signing secrets are missing (environment release): a tag is never published ad-hoc signed"
+          exit 1
+
+      # Without it macOS wouldn't run the media extension of a signed app
+      - name: A signed app needs the media extension's profile
+        if: env.SIGN == 'true' && env.FORMATS_PROFILE_SET != 'true'
+        run: |
+          echo "::error::MACOS_PROFILE_FORMATREADER is missing (environment release, docs/SIGNING.md)"
           exit 1
 
       - name: Select Xcode
@@ -162,6 +170,11 @@ jobs:
         run: |
           codesign --verify --strict --deep --verbose=2 build/Schnellbild.app
           codesign -dvv build/Schnellbild.app 2>&1 | grep -E 'Authority|TeamIdentifier|flags' || true
+          if [ "$SIGN" = true ]; then
+            Scripts/check_entitlements.sh --developer-id build/Schnellbild.app
+          else
+            Scripts/check_entitlements.sh build/Schnellbild.app
+          fi
 
       # The wheels of Installer/requirements.txt from our pre-release build-deps
       # (pip checks each against its hash there); PyPI only if it can't be reached

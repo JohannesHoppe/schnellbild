@@ -4,13 +4,15 @@
 # Linux): the tests read files of every kind (the site, the App Store's texts,
 # CLAUDE.md, the app's sources for the source mappings' Python checks), and
 # ci.yml doesn't start for the site's and data's scripts. The Swift and C
-# packages' coverage is held in ci.yml.
+# packages' coverage is held in ci.yml. Also checks that docs/ is what
+# build_site.py makes of its sources, whose texts hold only the markup it allows.
 name: Scripts tests
 
 on:
   push:
     # Branches only: a tag push (releases, data pre-releases) changes no file
     branches: [ '**' ]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -27,6 +29,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: The website is what its sources make
+        run: python3 Scripts/build_site.py --check
 
       # coverage.py from our pre-release build-deps (pip checks it against its
       # hash), PyPI only if that can't be reached

@@ -9,20 +9,24 @@
 #                           Result in dist/signed/: the DMG and the submission ID,
 #                           which the release workflow keeps as an artifact.
 #   package_dmg.sh finish   With dist/signed/: ask Apple for the status. On
-#                           "Accepted" staple the ticket -> dist/Schnellbild.dmg.
+#                           "Accepted" staple the ticket -> dist/Schnellbild.dmg,
+#                           and check that the app inside is Schnellbild, signed
+#                           by the team and, with TAG, of that version.
 #                           Writes result=accepted|pending|invalid to $GITHUB_OUTPUT.
 #                           Exits 0 on accepted/pending, 1 on invalid.
 #   package_dmg.sh history  List all submissions at Apple with their status.
 #
 # Environment:
 #   MACOS_SIGN_IDENTITY  "Developer ID Application: ..." (submit)
-#   MACOS_TEAM_ID        expected team ID of the signature (finish)
+#   MACOS_TEAM_ID        expected team ID of the signatures (finish)
+#   TAG                  the release's tag v<x.y.z>, empty for a build without one (finish)
 #   NOTARY_KEY           path to the API key (.p8); NOTARY_KEY_ID, NOTARY_ISSUER
 #   NOTARY_WAIT_MINUTES  how long finish waits for Apple (default 0: ask once)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 NAME="Schnellbild"
+BUNDLE_ID="art.haushoppe.schnellbild"
 APP="build/$NAME.app"
 DMG="dist/$NAME.dmg"
 SIGNED="dist/signed"
@@ -112,10 +116,9 @@ case "${1:-}" in
   finish)
     check_notary_env
     : "${MACOS_TEAM_ID:?MACOS_TEAM_ID missing}"
-    # Only process a DMG with our signature
-    codesign -v "$SIGNED_DMG"
-    sig=$(codesign -dv "$SIGNED_DMG" 2>&1)
-    grep -qx "TeamIdentifier=$MACOS_TEAM_ID" <<< "$sig" \
+    # Only process a DMG with our signature: a certificate Apple issued to the team
+    ours="anchor apple generic and certificate leaf[subject.OU] = \"$MACOS_TEAM_ID\""
+    codesign -v -R "=$ours" "$SIGNED_DMG" \
       || { echo "DMG is not signed by team $MACOS_TEAM_ID" >&2; exit 1; }
     id=$(tr -d '[:space:]' < "$NOTARY_ID")
     [[ "$id" =~ ^[0-9a-f-]{36}$ ]] || { echo "Invalid submission ID" >&2; exit 1; }
@@ -148,6 +151,13 @@ case "${1:-}" in
     MNT=$(mktemp -d)
     hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG" >/dev/null
     rc=0; spctl -a -vv -t exec "$MNT/$NAME.app" || rc=$?
+    # Gatekeeper accepts any developer's notarized app: it must be this one
+    codesign -v --strict -R "=identifier \"$BUNDLE_ID\" and $ours" "$MNT/$NAME.app" \
+      || { echo "The app in the DMG is not $BUNDLE_ID signed by team $MACOS_TEAM_ID" >&2; rc=1; }
+    if [ -n "${TAG:-}" ]; then
+      version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MNT/$NAME.app/Contents/Info.plist") || rc=1
+      [ "v$version" = "$TAG" ] || { echo "The app in the DMG is version $version, the release is $TAG" >&2; rc=1; }
+    fi
     hdiutil detach "$MNT" >/dev/null || true
     [ "$rc" -eq 0 ] || exit 1
     output result=accepted

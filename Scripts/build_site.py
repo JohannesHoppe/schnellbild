@@ -809,6 +809,8 @@ def manifest(t):
 
 english = json.loads((I18N / "en.json").read_text(encoding="utf-8"))
 tr = {code: load(code, english) for code in LANGUAGES}
+# Texts no page may carry: nothing is written while there are any
+refused = []
 # (the formats' dashes and dots: Formats checks them)
 for code in LANGUAGES:
     for where, text in strings({k: v for k, v in tr[code].items() if k != "formats"}):
@@ -816,11 +818,15 @@ for code in LANGUAGES:
             problems.append(f"{code}: {where} has a dash or a middle dot (see Working conventions)")
     # Some texts go into the pages as HTML: only the markup the texts use
     for where, text in strings(tr[code]):
-        problems.extend(f"{code}: {where} has {p}" for p in markup_problems(text))
+        refused.extend(f"{code}: {where} has {p}" for p in markup_problems(text))
     # The slugs are folders of the site
     for key in ("privacySlug", "accessibilitySlug", "formatsSlug", "alternativesSlug"):
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", tr[code][key]):
-            problems.append(f"{code}: {key} {tr[code][key]!r} isn't a slug (lower case letters, digits, hyphens)")
+            refused.append(f"{code}: {key} {tr[code][key]!r} isn't a slug (lower case letters, digits, hyphens)")
+if refused:
+    for line in refused:
+        print("problem:", line, file=sys.stderr)
+    sys.exit("no page is made from these texts (site/i18n, listed above)")
 if re.search(unwanted("en"), (ROOT / "AppStore" / "EULA.md").read_text(encoding="utf-8")):
     problems.append("AppStore/EULA.md has a dash or a middle dot (see Working conventions)")
 alternatives = Alternatives({

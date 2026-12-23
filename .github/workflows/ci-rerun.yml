@@ -22,10 +22,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-rerun
-  cancel-in-progress: false
-
 jobs:
   rerun:
     name: Start the jobs without a runner again
@@ -33,6 +29,11 @@ jobs:
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success')
+    # The job's group, not the workflow's: a run the condition above skips (a
+    # fork's pull request from a branch named main) takes no place in it
+    concurrency:
+      group: ci-rerun
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

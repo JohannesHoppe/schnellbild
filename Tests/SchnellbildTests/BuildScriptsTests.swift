@@ -4,7 +4,8 @@ import XCTest
 /// release" completes (Scripts/unfinished_releases.jq), which CI run starts
 /// again (Scripts/ci_without_runner.sh), that a tag names the
 /// app's version (Scripts/check_release_version.sh), when a VLCKit of one's
-/// own is used as it is (Scripts/check_vlckit.sh), and the scripts' safety rules.
+/// own is used as it is (Scripts/check_vlckit.sh), what an app and its DMG
+/// must be to go out, and the scripts' safety rules.
 final class BuildScriptsTests: XCTestCase {
     private let repository = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -24,6 +25,31 @@ final class BuildScriptsTests: XCTestCase {
         let output = String(decoding: stdout.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
         return (process.terminationStatus, output)
+    }
+
+    /// A folder of its own, gone after the test.
+    private func temporaryFolder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("scripts-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return folder
+    }
+
+    /// Stands in for a command: `source` as an executable `name` in `folder`.
+    private func standIn(_ name: String, in folder: URL, _ source: String) throws {
+        let file = folder.appendingPathComponent(name)
+        try ("#!/bin/bash\n" + source).write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+    }
+
+    /// PATH with `folder`'s commands before the system's.
+    private func path(_ folder: URL) -> String {
+        "PATH=" + folder.path + ":" + (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin")
+    }
+
+    private func write(_ text: String, to file: URL) throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: file, atomically: true, encoding: .utf8)
     }
 
     private func release(_ tag: String, prerelease: Bool = false, draft: Bool = false, assets: [String] = []) -> String {
@@ -67,14 +93,17 @@ final class BuildScriptsTests: XCTestCase {
         """.write(to: gh, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: gh.path)
         let noRunner = "The job was not acquired by Runner of type hosted even after multiple attempts"
-        for (id, message) in [1: noRunner, 2: "Process completed with exit code 65.", 3: "Canceling since a higher priority waiting request exists"] {
+        for (id, message) in [1: noRunner, 2: "Process completed with exit code 65.", 3: "Canceling since a higher priority waiting request exists",
+                              6: noRunner] {
             try "[{\"message\": \"Queue times\"}, {\"message\": \"\(message)\"}]"
                 .write(to: folder.appendingPathComponent("\(id).json"), atomically: true, encoding: .utf8)
         }
         /// The script's status for jobs of these ids, states and ends
         func status(_ jobs: [(id: Int, status: String, conclusion: String?)]) throws -> Int32 {
             let list = jobs.map { job in
+                // GitHub names runner 0 for a job that got none
                 "{\"id\": \(job.id), \"name\": \"UI tests (macos-26)\", \"status\": \"\(job.status)\", "
+                    + "\"runner_id\": \([1, 4].contains(job.id) ? 0 : 1000010262), "
                     + "\"conclusion\": \(job.conclusion.map { "\"\($0)\"" } ?? "null")}"
             }
             try "{\"jobs\": [\(list.joined(separator: ", "))]}"
@@ -88,6 +117,7 @@ final class BuildScriptsTests: XCTestCase {
         XCTAssertEqual(try status([passed, skipped, without, without]), 0, "no job but those without a runner")
         XCTAssertEqual(try status([passed, without, (2, "completed", "failure")]), 1, "a test failed too")
         XCTAssertEqual(try status([passed, (3, "completed", "cancelled")]), 1, "cancelled by a newer push")
+        XCTAssertEqual(try status([passed, (6, "completed", "failure")]), 1, "a job that ran printed GitHub's message")
         XCTAssertEqual(try status([passed, skipped]), 1, "nothing to start again")
         XCTAssertEqual(try status([passed, without, (5, "in_progress", nil)]), 3, "running again")
         XCTAssertEqual(try status([passed, (4, "completed", "failure")]), 2, "GitHub doesn't answer")
@@ -133,6 +163,175 @@ final class BuildScriptsTests: XCTestCase {
         let sign = try String(contentsOf: repository.appendingPathComponent("Scripts/sign_app.sh"), encoding: .utf8)
         XCTAssertTrue(sign.contains(#"rm -rf "$APP/Contents/XPCServices""#))
         XCTAssertTrue(sign.contains("the App Store build may go online"))
+    }
+
+    /// A small app with its extensions, each a real program signed ad hoc with
+    /// the entitlements given (nil: the part is left out), the parts inside first.
+    private func signedApp(app: URL, thumbnails: URL, formats: URL?, updates: URL?) throws -> URL {
+        let bundle = try temporaryFolder().appendingPathComponent("Schnellbild.app")
+        let parts: [(path: String, name: String, entitlements: URL?)] = [
+            ("Contents/PlugIns/SchnellbildThumbnails.appex/", "SchnellbildThumbnails", thumbnails),
+            ("Contents/Extensions/SchnellbildFormats.appex/", "SchnellbildFormats", formats),
+            ("Contents/XPCServices/SchnellbildUpdates.xpc/", "SchnellbildUpdates", updates),
+            ("", "Schnellbild", app),
+        ]
+        for part in parts where part.entitlements != nil {
+            let contents = bundle.appendingPathComponent(part.path + "Contents")
+            let info: NSDictionary = ["CFBundleExecutable": part.name, "CFBundleIdentifier": "test." + part.name, "CFBundlePackageType": "APPL"]
+            try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+            try info.write(to: contents.appendingPathComponent("Info.plist"))
+            try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: contents.appendingPathComponent("MacOS/" + part.name))
+        }
+        for part in parts {
+            guard let entitlements = part.entitlements else { continue }
+            let signed = try run(["codesign", "--force", "--sign", "-", "--entitlements", entitlements.path,
+                                  bundle.appendingPathComponent(part.path).path])
+            XCTAssertEqual(signed.status, 0, signed.output)
+        }
+        return bundle
+    }
+
+    /// The entitlement files as they are, and without what only a profile
+    /// allows (Scripts/entitlements.sh).
+    private func entitlementFiles() throws -> (full: (app: URL, thumbnails: URL, formats: URL), bare: (app: URL, thumbnails: URL, formats: URL), updates: URL) {
+        let folder = try temporaryFolder()
+        let made = try run(["Scripts/entitlements.sh", "--all", folder.path])
+        XCTAssertEqual(made.status, 0, made.output)
+        let bare = ["app", "thumbnails", "formats"].map { folder.appendingPathComponent($0 + ".entitlements") }
+        let full = ["Sandbox/Schnellbild.entitlements", "Sandbox/SchnellbildThumbnails.entitlements", "FormatReader/FormatReader.entitlements"]
+            .map { repository.appendingPathComponent($0) }
+        return ((full[0], full[1], full[2]), (bare[0], bare[1], bare[2]), folder.appendingPathComponent("updates.entitlements"))
+    }
+
+    /// Each way the app is signed has its exact entitlements: a bundle passes
+    /// as the variant it is and as no other.
+    func testEachVariantIsSignedWithExactlyItsEntitlements() throws {
+        let files = try entitlementFiles()
+        let (full, bare) = (files.full, files.bare)
+        let bundles = [
+            "": try signedApp(app: bare.app, thumbnails: bare.thumbnails, formats: bare.formats, updates: files.updates),
+            "--developer-id": try signedApp(app: bare.app, thumbnails: bare.thumbnails, formats: full.formats, updates: files.updates),
+            "--store": try signedApp(app: full.app, thumbnails: full.thumbnails, formats: full.formats, updates: nil),
+            "--store-dry-run": try signedApp(app: bare.app, thumbnails: bare.thumbnails, formats: bare.formats, updates: nil),
+        ]
+        for (signedAs, bundle) in bundles {
+            for variant in bundles.keys {
+                let check = try run(["Scripts/check_entitlements.sh"] + [variant, bundle.path].filter { !$0.isEmpty })
+                XCTAssertEqual(check.status == 0, variant == signedAs, "signed as '\(signedAs)', checked as '\(variant)': \(check.output)")
+            }
+        }
+        // A part that is missing isn't passed over
+        let without = try signedApp(app: bare.app, thumbnails: bare.thumbnails, formats: nil, updates: files.updates)
+        XCTAssertEqual(try run(["Scripts/check_entitlements.sh", "--developer-id", without.path]).status, 1)
+    }
+
+    /// The Store package takes no app with a part that may go online or whose
+    /// entitlements can't be read.
+    func testTheStorePackageRefusesAPartThatMayGoOnline() throws {
+        let files = try entitlementFiles()
+        let commands = try temporaryFolder()
+        try standIn("productbuild", in: commands, "exit 0\n")
+        try standIn("pkgutil", in: commands, "exit 0\n")
+        func package(_ app: URL) throws -> (status: Int32, output: String) {
+            try run(["-u", "APPSTORE_INSTALLER_IDENTITY", path(commands), "Scripts/package_appstore.sh", app.path,
+                     commands.appendingPathComponent("Schnellbild.pkg").path])
+        }
+        let bare = files.bare
+        let app = try signedApp(app: bare.app, thumbnails: bare.thumbnails, formats: bare.formats, updates: nil)
+        let packed = try package(app)
+        XCTAssertEqual(packed.status, 0, packed.output)
+        let online = try package(try signedApp(app: bare.app, thumbnails: bare.thumbnails, formats: files.updates, updates: nil))
+        XCTAssertEqual(online.status, 1, online.output)
+        XCTAssertTrue(online.output.contains("may go online"), online.output)
+        let removed = try run(["codesign", "--remove-signature", app.appendingPathComponent("Contents/Extensions/SchnellbildFormats.appex").path])
+        XCTAssertEqual(removed.status, 0, removed.output)
+        let unread = try package(app)
+        XCTAssertEqual(unread.status, 1, unread.output)
+        XCTAssertTrue(unread.output.contains("no entitlements"), unread.output)
+    }
+
+    /// The DMG goes out only with Schnellbild in it, signed by the team, in the
+    /// version its release's tag names.
+    func testTheFinishedDMGHoldsTheAppOfItsRelease() throws {
+        let root = try temporaryFolder(), commands = try temporaryFolder()
+        let script = root.appendingPathComponent("Scripts/package_dmg.sh")
+        try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: repository.appendingPathComponent("Scripts/package_dmg.sh"), to: script)
+        try write("dmg", to: root.appendingPathComponent("dist/signed/Schnellbild.dmg"))
+        try write("00000000-0000-0000-0000-000000000000\n", to: root.appendingPathComponent("dist/signed/notary-id.txt"))
+        // Fails for the item FOREIGN names, and for a requirement macOS can't read
+        try standIn("codesign", in: commands, """
+            while [ $# -gt 1 ]; do
+              if [ "$1" = -R ]; then csreq -r "$2" -t > /dev/null || exit 3; required=1; fi
+              shift
+            done
+            [ -n "$required" ] && [ "${1##*/}" != "$FOREIGN" ]
+
+            """)
+        try standIn("xcrun", in: commands, "[ \"$1\" != notarytool ] || echo '{\"status\": \"Accepted\"}'\n")
+        try standIn("spctl", in: commands, "exit 0\n")
+        try standIn("hdiutil", in: commands, """
+            [ "$1" = attach ] || exit 0
+            while [ "$1" != -mountpoint ]; do shift; done
+            mkdir -p "$2/Schnellbild.app/Contents"
+            /usr/libexec/PlistBuddy -c 'Add :CFBundleShortVersionString string 1.2.3' "$2/Schnellbild.app/Contents/Info.plist"
+
+            """)
+        func finish(tag: String, foreign: String = "") throws -> (accepted: Bool, output: String) {
+            let output = root.appendingPathComponent("output")
+            try write("", to: output)
+            let result = try run([path(commands), "NOTARY_KEY=key.p8", "NOTARY_KEY_ID=ABCDEFGHIJ", "NOTARY_ISSUER=00000000-0000-0000-0000-000000000000",
+                                  "MACOS_TEAM_ID=87884AP46G", "NOTARY_WAIT_MINUTES=0", "TAG=" + tag, "FOREIGN=" + foreign, "GITHUB_OUTPUT=" + output.path,
+                                  script.path, "finish"])
+            let accepted = try String(contentsOf: output, encoding: .utf8).contains("result=accepted")
+            XCTAssertEqual(accepted, result.status == 0, result.output)
+            return (accepted, result.output)
+        }
+        for tag in ["v1.2.3", ""] {
+            let ours = try finish(tag: tag)
+            XCTAssertTrue(ours.accepted, ours.output)
+        }
+        XCTAssertFalse(try finish(tag: "v1.2.4").accepted, "another version than the release's")
+        XCTAssertFalse(try finish(tag: "v1.2.3", foreign: "Schnellbild.dmg").accepted, "a DMG someone else signed")
+        XCTAssertFalse(try finish(tag: "v1.2.3", foreign: "Schnellbild.app").accepted, "an app someone else signed")
+    }
+
+    /// A pinned download ends as the file that was checked, whatever lay in
+    /// its place: a folder there would take it in and stay.
+    func testAPinnedDownloadReplacesAFolderInItsPlace() throws {
+        let folder = try temporaryFolder()
+        let source = folder.appendingPathComponent("release/map.bin"), target = folder.appendingPathComponent("vendor/map.bin")
+        try write("checked", to: source)
+        try write("unchecked", to: target.appendingPathComponent("map.bin"))
+        try write("unchecked", to: folder.appendingPathComponent("vendor/map.bin.part/other"))
+        let fetch = """
+            source Scripts/fetch_verified.sh
+            fetch_pinned "$1/vendor" "file://$1/release" map.bin "$(sha256_of "$1/release/map.bin")"
+            """
+        for _ in 1...2 {   // fetched, then kept
+            let result = try run(["bash", "-euo", "pipefail", "-c", fetch, "fetch", folder.path])
+            XCTAssertEqual(result.status, 0, result.output)
+            XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "checked")
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("vendor").path), ["map.bin"])
+    }
+
+    /// Only VLC's own names come from VLCKit, and a program nm can't read
+    /// stops the build.
+    func testOnlyVLCsNamesComeFromVLCKit() throws {
+        let folder = try temporaryFolder()
+        try write("", to: folder.appendingPathComponent("Schnellbild.app/Contents/MacOS/Schnellbild"))
+        func check(_ nm: String) throws -> (status: Int32, output: String) {
+            try standIn("nm", in: folder, nm + "\n")
+            return try run([path(folder), "Scripts/check_vlckit_symbols.sh", folder.appendingPathComponent("Schnellbild.app").path])
+        }
+        let own = "echo '    (undefined) external _libvlc_new (from VLCKit)'; echo '    (undefined) external _inflate (from libz)'"
+        let passed = try check(own)
+        XCTAssertEqual(passed.status, 0, passed.output)
+        let foreign = try check(own + "; echo '    (undefined) external _archive_read_new (from VLCKit)'")
+        XCTAssertEqual(foreign.status, 1, foreign.output)
+        XCTAssertTrue(foreign.output.contains("_archive_read_new"), foreign.output)
+        XCTAssertNotEqual(try check(own + "; exit 1").status, 0, "nm failed")
     }
 
     /// macOS's bash 3.2 ends a script aborted by an unset variable with status

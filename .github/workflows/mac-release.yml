@@ -76,8 +76,10 @@ jobs:
             releases=$(gh api --paginate "repos/$R/releases?per_page=100")
             unfinished=$(printf '%s\n' "$releases" | jq -r -f Scripts/unfinished_releases.jq)
             for t in $unfinished; do
-              # Pushed tags and runs started by hand on the tag alike
-              ids=$(gh run list -R "$R" -w release.yml -b "$t" -L 10 --json databaseId -q '.[].databaseId')
+              # Pushed tags and runs started by hand on the tag alike; a fork's
+              # pull request may come from a branch of the same name
+              ids=$(gh api "repos/$R/actions/workflows/release.yml/runs?branch=$t&per_page=100" -q ".workflow_runs[]
+                | select(.head_repository.full_name == \"$R\" and (.event == \"push\" or .event == \"workflow_dispatch\")) | .id")
               for id in $ids; do
                 art=$(signed_artifact "$id")
                 if [ -n "$art" ]; then RUN=$id; break; fi
@@ -113,8 +115,8 @@ jobs:
             echo "Run $RUN was started by $event" >&2; exit 1
           fi
           # finish runs this commit's scripts with the notary key: only a commit
-          # of a release tag (the DMG goes to that release) or of main (started
-          # by hand there: the DMG only as artifact)
+          # of main, built from its release tag (the DMG goes to that release) or
+          # by hand on main (the DMG only as artifact)
           TAG=""
           if [[ "$branch" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             refs=$(git ls-remote "https://github.com/$R" "refs/tags/$branch" "refs/tags/$branch^{}")
@@ -124,17 +126,18 @@ jobs:
               echo "Run $RUN built $sha, but tag $branch points at '${tagged:-nothing}'" >&2; exit 1
             fi
             TAG=$branch
+          elif [ "$branch" != main ]; then
+            echo "Run $RUN was built from $branch, neither main nor a release tag" >&2; exit 1
+          fi
+          # GitHub's comparison main...<sha> is "identical" or "behind" when
+          # main contains the commit
+          status=$(gh api "repos/$R/compare/main...$sha" -q .status)
+          if [ "$status" != identical ] && [ "$status" != behind ]; then
+            echo "Run $RUN built $sha, which isn't on main ($status)" >&2; exit 1
+          fi
+          if [ -n "$TAG" ]; then
             assets=$(gh release view "$TAG" -R "$R" --json assets -q '.assets[].name')
             if printf '%s\n' "$assets" | grep -qx 'Schnellbild.dmg'; then echo "$TAG already has a DMG"; exit 0; fi
-          elif [ "$branch" = main ]; then
-            # GitHub's comparison main...<sha> is "identical" or "behind" when
-            # main contains the commit
-            status=$(gh api "repos/$R/compare/main...$sha" -q .status)
-            if [ "$status" != identical ] && [ "$status" != behind ]; then
-              echo "Run $RUN built $sha, which isn't on main ($status)" >&2; exit 1
-            fi
-          else
-            echo "Run $RUN was built from $branch, neither main nor a release tag" >&2; exit 1
           fi
           echo "Build run $RUN, commit $sha${TAG:+, release $TAG}"
           {
@@ -162,7 +165,8 @@ jobs:
       id-token: write
       attestations: write
     # The token only in the steps that call gh, not in the scripts the
-    # checked-out commit brings
+    # checked-out commit brings. Steps of one job aren't sealed off from each
+    # other: what keeps other scripts out is find, which takes only commits of main
     env:
       RUN_ID: ${{ needs.find.outputs.run_id }}
       ARTIFACT_ID: ${{ needs.find.outputs.artifact_id }}
@@ -219,6 +223,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
+      # The attestation names this run and its commit, main's newest at the
+      # time, not the commit the DMG was built from: release.yml's attestation
+      # of the app's executable and of the DMG as submitted names that one
       - name: Attest where the stapled DMG comes from
         if: steps.pkg.outputs.result == 'accepted'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

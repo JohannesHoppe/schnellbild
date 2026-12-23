@@ -174,20 +174,20 @@ fi
 codesign "${OPTS[@]}" --entitlements "$APP_ENT" "$APP"
 codesign --verify --strict --deep "$APP"
 
-# Every part must be in the App Sandbox
-for part in "${PARTS[@]}"; do
-  codesign -d --entitlements - --xml "$part" 2>/dev/null | grep -q 'com.apple.security.app-sandbox' \
-    || { echo "!! not in the App Sandbox: $part" >&2; exit 1; }
-done
-# The App Store build never goes online: no update service, no part with a
-# network entitlement
-if [ -n "$STORE_VARIANT" ]; then
-  [ ! -e "$APP/Contents/XPCServices" ] || { echo "!! the App Store build carries the update service" >&2; exit 1; }
-  for part in "${PARTS[@]}"; do
-    if codesign -d --entitlements - --xml "$part" 2>/dev/null | grep -q 'com.apple.security.network'; then
-      echo "!! the App Store build may go online: $part" >&2; exit 1
-    fi
-  done
+# Every part must be in the App Sandbox. The App Store build never goes
+# online: no update service, no part with a network entitlement. Entitlements
+# that can't be read fail.
+if [ -n "$STORE_VARIANT" ] && [ -e "$APP/Contents/XPCServices" ]; then
+  echo "!! the App Store build carries the update service" >&2; exit 1
 fi
+for part in "${PARTS[@]}"; do
+  signed="$(codesign -d --entitlements - --xml "$part" 2>/dev/null)" && [ -n "$signed" ] \
+    || { echo "!! no entitlements in the signature of $part" >&2; exit 1; }
+  [[ "$signed" == *com.apple.security.app-sandbox* ]] \
+    || { echo "!! not in the App Sandbox: $part" >&2; exit 1; }
+  if [ -n "$STORE_VARIANT" ] && [[ "$signed" == *com.apple.security.network* ]]; then
+    echo "!! the App Store build may go online: $part" >&2; exit 1
+  fi
+done
 echo "==> Signed; app and extensions in the App Sandbox"
 finished=1

@@ -174,19 +174,8 @@ else
   echo "   (no full Xcode: the Info.plists go without the Xcode and SDK keys, which only the App Store needs)"
 fi
 
-# VLCKit exports the libraries VLC carries (libarchive, zlib, FFmpeg …) along
-# with its own API, and the linker binds a name to the first library that has
-# it. Only VLC's own names may come from VLCKit; anything else would run in
-# VLC's copy of a library instead of the system's.
 echo "==> Only VLC's own functions taken from VLCKit"
-foreign="$(find "$APP/Contents" -path '*/Contents/MacOS/*' -type f -exec nm -m {} \; \
-  | grep '(from VLCKit)' | awk '{print $3}' \
-  | grep -vE '^_(libvlc_|VLC|kVLC|OBJC_(CLASS|METACLASS)_\$_VLC)' | sort -u || true)"
-if [ -n "$foreign" ]; then
-  echo "error: taken from VLCKit, not from the library meant:" >&2
-  echo "$foreign" >&2
-  exit 1
-fi
+"$ROOT/Scripts/check_vlckit_symbols.sh" "$APP"
 
 "$ROOT/Scripts/sign_app.sh" "$APP"
 echo "==> Done: $APP"

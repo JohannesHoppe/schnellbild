@@ -15,12 +15,12 @@ on:
   workflow_dispatch:
     inputs:
       offline:
-        description: "Build without network once the sources are in place (VLCKIT_OFFLINE=1 in build_vlckit_lgpl.sh)"
+        description: "Build without network once the sources are in place (VLCKIT_OFFLINE=1 in build_vlckit_lgpl.sh); a build to publish always is"
         type: boolean
         required: false
         default: false
       publish:
-        description: "Publish it as a pre-release once built and tested (off: build and test only)"
+        description: "Publish it as a pre-release once built and tested (from main only; off: build and test only)"
         type: boolean
         required: false
         default: true
@@ -52,6 +52,8 @@ jobs:
       vlc_commit: ${{ steps.versions.outputs.vlc_commit }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Select Xcode
         run: Scripts/select_xcode.sh
@@ -68,7 +70,9 @@ jobs:
 
       - name: Build
         env:
-          VLCKIT_OFFLINE: ${{ inputs.offline && '1' || '' }}
+          # What is published holds nothing downloaded while it was built: only
+          # the sources pinned in the script
+          VLCKIT_OFFLINE: ${{ (inputs.offline || (inputs.publish && !inputs.twice)) && '1' || '' }}
         run: ./Scripts/build_vlckit_lgpl.sh "$RUNNER_TEMP/vlckit-lgpl"
 
       # What the licence checks read (each static library's symbols, the
@@ -120,6 +124,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -153,6 +159,8 @@ jobs:
       tree: ${{ steps.place.outputs.tree }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Select Xcode
         run: Scripts/select_xcode.sh
@@ -181,6 +189,9 @@ jobs:
     needs: [build, test]
     if: inputs.publish && !inputs.twice
     runs-on: macos-15
+    # Its branch rule: only main and release tags publish. The job uses none
+    # of its secrets
+    environment: release
     permissions:
       contents: write
     steps:
