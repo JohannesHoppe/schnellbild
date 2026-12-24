@@ -170,6 +170,25 @@ class EveryWorkflow(unittest.TestCase):
                     self.assertRegex(step, r"\n\s+persist-credentials: false(\n|$)", path.name)
         self.assertGreater(checked, 15)
 
+    def test_only_the_approved_jobs_see_a_secret(self):
+        """The environment "release" asks for an approval: one job a release
+        and one a Store upload, and the two started by hand."""
+        approved, secret = set(), set()
+        for path in WORKFLOWS.glob("*.yml"):
+            jobs = path.read_text(encoding="utf-8").split("\njobs:\n")[1]
+            for name, body in re.findall(r"(?ms)^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", jobs):
+                if re.search(r"(?m)^    environment: release$", body):
+                    approved.add(f"{path.stem}/{name}")
+                if "secrets." in body:
+                    secret.add(f"{path.stem}/{name}")
+        self.assertEqual(approved, {"release/sign", "appstore/store", "appstore-prices/prices", "notary-status/status"})
+        self.assertEqual(secret, approved)
+
+    def test_the_comparison_builds_with_the_releases_xcode(self):
+        chosen = re.search(r'15\) version="([^"]+)"', (ROOT / "Scripts/select_xcode.sh").read_text(encoding="utf-8"))
+        compared = re.search(r'XCODE_VERSION: "([^"]+)"', (WORKFLOWS / "reproducible.yml").read_text(encoding="utf-8"))
+        self.assertEqual(chosen.group(1), compared.group(1))
+
     def test_a_skipped_run_takes_no_place_among_the_reruns(self):
         text = (WORKFLOWS / "ci-rerun.yml").read_text(encoding="utf-8")
         self.assertNotRegex(text, r"(?m)^concurrency:")

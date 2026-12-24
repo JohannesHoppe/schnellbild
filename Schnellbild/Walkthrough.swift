@@ -286,7 +286,7 @@ enum WalkthroughOffer {
 }
 
 /// The sample folder: in the app bundle (`Resources/Walkthrough`, made by
-/// `Scripts/make_sample_media.swift --walkthrough` at build time), read
+/// `Scripts/make_sample_media.swift --walkthrough`), read
 /// only; the walkthrough works on a copy in the app's own container
 /// (Application Support), so renaming, moving, the Trash and Undo really
 /// happen there and never touch the user's files. The copy is made fresh

@@ -1,11 +1,13 @@
 # The Mac App Store package (started by hand): the same app as the DMG
 # (Scripts/build_app.sh), signed for the App Store and wrapped in its installer
-# package. Signed when the App Store secrets are there (APPSTORE_APP_P12,
-# APPSTORE_INSTALLER_P12, APPSTORE_CERT_PASSWORD, APPSTORE_PROFILE_APP,
-# APPSTORE_PROFILE_THUMBNAILS, APPSTORE_PROFILE_FORMATREADER in the environment
-# "release"), else ad hoc and unsigned, as a dry run. The package is an
-# artifact; with "upload" it also goes to App Store Connect with the API key the
-# DMG is notarized with (NOTARY_KEY_*), where it shows as a build of its version.
+# package. `build` makes the app without any secret; alone it is a dry run with an
+# unsigned package. `store` waits for one approval (environment "release") and
+# then does all that is asked for in one go: with "signed" or "upload" it signs
+# that very app and its package (secrets APPSTORE_APP_P12, APPSTORE_INSTALLER_P12,
+# APPSTORE_CERT_PASSWORD, APPSTORE_PROFILE_APP, APPSTORE_PROFILE_THUMBNAILS,
+# APPSTORE_PROFILE_FORMATREADER) and keeps the package as an artifact; with
+# "upload" it also goes to App Store Connect with the API key the DMG is notarized
+# with (NOTARY_KEY_*), where it shows as a build of its version.
 # With "metadata" Scripts/appstore_connect.swift puts AppStore/metadata and the
 # screenshots into the version (with "upload" picks the build, with "submit" sends
 # it to App Review); it uses an App Manager key (APPSTORE_API_KEY_P8 / _ID) if
@@ -17,6 +19,10 @@ on:
     inputs:
       upload:
         description: "Upload the signed package to App Store Connect (TestFlight / review)"
+        type: boolean
+        default: false
+      signed:
+        description: "Only the signed package, as an artifact (checks certificates and profiles, uploads nothing)"
         type: boolean
         default: false
       metadata:
@@ -37,70 +43,121 @@ permissions:
   contents: read
 
 jobs:
-  package:
-    name: App Store build and package
-    if: inputs.upload || !inputs.metadata
+  build:
+    name: App Store build
+    if: inputs.upload || inputs.signed || !inputs.metadata
     runs-on: macos-15
-    # The certificates and profiles are secrets of the environment "release"
-    # (only main and tags v<x.y.z>), like the Developer ID's.
-    environment: release
     env:
-      SIGN: ${{ secrets.APPSTORE_APP_P12 != '' && secrets.APPSTORE_INSTALLER_P12 != '' }}
+      # The Store variant: without the update service
+      SCHNELLBILD_APPSTORE: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      # An upload needs the signed package: without the certificates the run
-      # stops here instead of ending green without uploading
-      - name: An upload needs the App Store certificates
-        if: inputs.upload && env.SIGN != 'true'
+      - name: Select Xcode
+        run: Scripts/select_xcode.sh
+
+      - name: Build
+        run: ./Scripts/reproducible_build.sh
+
+      - name: Exactly the shipped entitlements, but for those only a profile allows
+        run: Scripts/check_entitlements.sh --store-dry-run build/Schnellbild.app
+
+      - name: Installer package (unsigned, a dry run)
+        run: ./Scripts/package_appstore.sh build/Schnellbild.app build/Schnellbild.pkg
+
+      # As a tar: an artifact keeps neither symbolic links nor executable bits
+      - name: Pack the app
+        run: tar -cf Schnellbild.app.tar -C build Schnellbild.app
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: appstore-unsigned
+          path: Schnellbild.app.tar
+          # Longer than an approval can be waited for (30 days)
+          retention-days: 40
+          if-no-files-found: error
+
+  store:
+    name: Sign & send to App Store Connect
+    needs: build
+    # Also when build was skipped (metadata alone), never after a cancel
+    if: ${{ !cancelled() && (inputs.upload || inputs.signed || inputs.metadata) && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: macos-15
+    # The one approval of a Store upload. The certificates, profiles and API
+    # keys are secrets of this environment (only main and tags v<x.y.z>).
+    environment: release
+    env:
+      CERTIFICATES: ${{ secrets.APPSTORE_APP_P12 != '' && secrets.APPSTORE_INSTALLER_P12 != '' }}
+      PACKAGE: ${{ inputs.upload || inputs.signed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: A signed package needs the App Store certificates
+        if: env.PACKAGE == 'true' && env.CERTIFICATES != 'true'
         run: |
-          echo "::error::APPSTORE_APP_P12 or APPSTORE_INSTALLER_P12 is missing (environment release): nothing to upload"
+          echo "::error::APPSTORE_APP_P12 or APPSTORE_INSTALLER_P12 is missing (environment release): nothing to sign with"
           exit 1
 
       - name: Select Xcode
         run: Scripts/select_xcode.sh
 
+      # Before anything goes to Apple: without them the texts can't be sent
+      - name: The screenshots' originals
+        if: inputs.metadata
+        run: ./Scripts/fetch_screenshots.sh
+
+      - name: Fetch the app built above
+        if: env.PACKAGE == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: appstore-unsigned
+      - name: Unpack it
+        if: env.PACKAGE == 'true'
+        run: mkdir -p build && tar -xf Schnellbild.app.tar -C build && rm Schnellbild.app.tar
+
       - name: Set up the App Store certificates
-        if: env.SIGN == 'true'
+        if: env.PACKAGE == 'true'
         env:
           APP_P12: ${{ secrets.APPSTORE_APP_P12 }}
           INSTALLER_P12: ${{ secrets.APPSTORE_INSTALLER_P12 }}
           P12_PASSWORD: ${{ secrets.APPSTORE_CERT_PASSWORD }}
         run: ./Scripts/macos-signing.sh appstore
 
-      - name: Build, signed for the App Store
+      - name: Sign the app for the App Store
+        if: env.PACKAGE == 'true'
         env:
-          # The Store variant, also in a dry run: without the update service
-          SCHNELLBILD_APPSTORE: "1"
           PROFILE_APP: ${{ secrets.APPSTORE_PROFILE_APP }}
           PROFILE_THUMBNAILS: ${{ secrets.APPSTORE_PROFILE_THUMBNAILS }}
           PROFILE_FORMATREADER: ${{ secrets.APPSTORE_PROFILE_FORMATREADER }}
         run: |
-          if [ "$SIGN" = true ]; then
-            printf '%s' "$PROFILE_APP" | base64 --decode > "$RUNNER_TEMP/app.provisionprofile"
-            printf '%s' "$PROFILE_THUMBNAILS" | base64 --decode > "$RUNNER_TEMP/thumbnails.provisionprofile"
-            printf '%s' "$PROFILE_FORMATREADER" | base64 --decode > "$RUNNER_TEMP/formats.provisionprofile"
-            export APP_PROFILE="$RUNNER_TEMP/app.provisionprofile"
-            export THUMBNAILS_PROFILE="$RUNNER_TEMP/thumbnails.provisionprofile"
-            export FORMATS_PROFILE="$RUNNER_TEMP/formats.provisionprofile"
-          fi
-          ./Scripts/build_app.sh
+          printf '%s' "$PROFILE_APP" | base64 --decode > "$RUNNER_TEMP/app.provisionprofile"
+          printf '%s' "$PROFILE_THUMBNAILS" | base64 --decode > "$RUNNER_TEMP/thumbnails.provisionprofile"
+          printf '%s' "$PROFILE_FORMATREADER" | base64 --decode > "$RUNNER_TEMP/formats.provisionprofile"
+          export APP_PROFILE="$RUNNER_TEMP/app.provisionprofile"
+          export THUMBNAILS_PROFILE="$RUNNER_TEMP/thumbnails.provisionprofile"
+          export FORMATS_PROFILE="$RUNNER_TEMP/formats.provisionprofile"
+          ./Scripts/sign_app.sh build/Schnellbild.app
 
       - name: Signed with exactly the shipped entitlements
-        run: |
-          if [ "$SIGN" = true ]; then
-            Scripts/check_entitlements.sh --store build/Schnellbild.app
-          else
-            Scripts/check_entitlements.sh --store-dry-run build/Schnellbild.app
-          fi
+        if: env.PACKAGE == 'true'
+        run: Scripts/check_entitlements.sh --store build/Schnellbild.app
 
       - name: Installer package
+        if: env.PACKAGE == 'true'
         run: ./Scripts/package_appstore.sh build/Schnellbild.app build/Schnellbild.pkg
 
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: env.PACKAGE == 'true'
+        with:
+          name: appstore-package
+          path: build/Schnellbild.pkg
+          if-no-files-found: error
+
       - name: Upload to App Store Connect
-        if: inputs.upload && env.SIGN == 'true'
+        if: inputs.upload
         env:
           P8: ${{ secrets.NOTARY_KEY_P8 }}
           KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
@@ -120,39 +177,8 @@ jobs:
             --bundle-short-version-string "$version" --bundle-version "$build" \
             --apiKey "$KEY_ID" --apiIssuer "$ISSUER" --output-format normal
 
-      - name: Remove the API key
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/private_keys"
-
-      - name: Remove signing data
-        if: always() && env.SIGN == 'true'
-        run: ./Scripts/macos-signing.sh cleanup
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: appstore-package
-          path: build/Schnellbild.pkg
-          if-no-files-found: error
-
-  metadata:
-    name: Texts and screenshots to App Store Connect
-    needs: package
-    # Also when package was skipped (metadata alone), never after a cancel
-    if: ${{ !cancelled() && inputs.metadata && (needs.package.result == 'success' || needs.package.result == 'skipped') }}
-    runs-on: macos-15
-    environment: release
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-
-      - name: Select Xcode
-        run: Scripts/select_xcode.sh
-
-      - name: The screenshots' originals
-        run: ./Scripts/fetch_screenshots.sh
-
       - name: Texts, screenshots, URLs, categories, review notes${{ (inputs.upload || inputs.submit) && ', build' || '' }}
+        if: inputs.metadata
         env:
           # An App Manager key if there is one, else the notarization key.
           P8: ${{ secrets.APPSTORE_API_KEY_P8 || secrets.NOTARY_KEY_P8 }}
@@ -172,6 +198,8 @@ jobs:
           [ "$WITHDRAW" = true ] && flags+=(--withdraw)
           swift Scripts/appstore_connect.swift metadata "${flags[@]}"
 
-      - name: Remove the API key
+      - name: Remove the API keys and signing data
         if: always()
-        run: rm -f "$RUNNER_TEMP/asc.p8"
+        run: |
+          rm -rf "$RUNNER_TEMP/private_keys" "$RUNNER_TEMP/asc.p8"
+          ./Scripts/macos-signing.sh cleanup

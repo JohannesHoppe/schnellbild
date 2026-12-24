@@ -1,11 +1,13 @@
 # Attaches the DMG to the release once Apple has notarized it. The release
 # workflow already submitted the signed DMG and kept it as artifact
-# "macos-signed" (DMG + submission ID).
+# "macos-signed" (DMG, submission ID and time). It needs neither a secret nor an
+# approval: it only adds Apple's ticket, which Apple gives to anyone.
 #
 # Runs right after every release build, every 30 minutes (while a release lacks
-# its DMG, or a build started by hand on main waits for Apple) and by hand. If Apple is still checking, the run ends green and the
-# next one asks again. If Apple rejects it, the artifact is deleted so it isn't
-# asked about forever. Every run then makes the newest app release with its
+# its DMG, or a build started by hand on main waits for Apple) and by hand. If
+# there is no ticket yet, the run ends green and the next one asks again. After
+# 7 days without one the artifact is deleted, so it isn't asked about forever
+# (release.yml waits for Apple's answer first and ends red on a rejection). Every run then makes the newest app release with its
 # DMG "Latest", so a step that failed after the upload is made good by the next
 # run.
 name: Finish Mac release
@@ -114,7 +116,7 @@ jobs:
           if [ "$event" != push ] && [ "$event" != workflow_dispatch ]; then
             echo "Run $RUN was started by $event" >&2; exit 1
           fi
-          # finish runs this commit's scripts with the notary key: only a commit
+          # finish runs this commit's scripts and publishes the DMG: only a commit
           # of main, built from its release tag (the DMG goes to that release) or
           # by hand on main (the DMG only as artifact)
           TAG=""
@@ -151,7 +153,6 @@ jobs:
     needs: find
     if: needs.find.outputs.run_id != ''
     runs-on: macos-15
-    environment: release
     timeout-minutes: 60
     # One finish per release at a time (two builds of one tag both submit a
     # DMG: the second waits and then finds the first one's attached); a build
@@ -200,24 +201,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n macos-signed -D dist/signed
-      - name: Set up the Apple API key
-        if: steps.check.outputs.done != 'true'
-        env:
-          P8: ${{ secrets.NOTARY_KEY_P8 }}
-        run: ./Scripts/macos-signing.sh notary-key
-      - name: Ask Apple, staple the ticket
+      - name: Staple Apple's ticket
         if: steps.check.outputs.done != 'true'
         id: pkg
         env:
-          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER_ID }}
           # Right after the build wait a while (it usually takes minutes);
           # the 30-minute schedule only asks once
           NOTARY_WAIT_MINUTES: ${{ github.event_name == 'schedule' && '0' || '30' }}
         run: ./Scripts/package_dmg.sh finish
-      - name: Remove the key
-        if: always()
-        run: ./Scripts/macos-signing.sh cleanup
       - name: Stop retrying a rejected DMG
         if: failure() && steps.pkg.outputs.result == 'invalid'
         env:

@@ -99,7 +99,7 @@ case "${1:-}" in
     set_file APPSTORE_PROFILE_APP "$4"
     set_file APPSTORE_PROFILE_THUMBNAILS "$5"
     set_file APPSTORE_PROFILE_FORMATREADER "$6"
-    echo "Done. Check: gh workflow run appstore.yml (signs only if all is right)."
+    echo "Done. Check: gh workflow run appstore.yml -f signed=true (signs only if all is right)."
     ;;
   developer-id)
     [ $# -eq 3 ] || fail "usage: $0 developer-id DEVID.p12 FORMATS.provisionprofile"
@@ -111,7 +111,7 @@ case "${1:-}" in
     set_file MACOS_CERT_P12 "$2"
     printf '%s' "$P12_PASSWORD" | set_secret MACOS_CERT_PASSWORD
     set_file MACOS_PROFILE_FORMATREADER "$3"
-    echo "Done. The next release (or release.yml by hand) signs with it."
+    echo "Done. The next release (or gh workflow run release.yml -f signed=true) signs with it."
     ;;
   p12)
     [ $# -eq 4 ] || fail "usage: $0 p12 CERT.cer KEY.p12 OUT.p12"

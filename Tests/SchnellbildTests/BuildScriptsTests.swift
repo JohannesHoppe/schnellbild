@@ -258,7 +258,10 @@ final class BuildScriptsTests: XCTestCase {
         try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: repository.appendingPathComponent("Scripts/package_dmg.sh"), to: script)
         try write("dmg", to: root.appendingPathComponent("dist/signed/Schnellbild.dmg"))
-        try write("00000000-0000-0000-0000-000000000000\n", to: root.appendingPathComponent("dist/signed/notary-id.txt"))
+        func submitted(daysAgo days: Int) throws {
+            try write("\(Int(Date().timeIntervalSince1970) - days * 86_400)\n", to: root.appendingPathComponent("dist/signed/submitted-at.txt"))
+        }
+        try submitted(daysAgo: 1)
         // Fails for the item FOREIGN names, and for a requirement macOS can't read
         try standIn("codesign", in: commands, """
             while [ $# -gt 1 ]; do
@@ -268,7 +271,7 @@ final class BuildScriptsTests: XCTestCase {
             [ -n "$required" ] && [ "${1##*/}" != "$FOREIGN" ]
 
             """)
-        try standIn("xcrun", in: commands, "[ \"$1\" != notarytool ] || echo '{\"status\": \"Accepted\"}'\n")
+        try standIn("xcrun", in: commands, "[ \"$1\" = stapler ] && [ -z \"$NO_TICKET\" ]\n")
         try standIn("spctl", in: commands, "exit 0\n")
         try standIn("hdiutil", in: commands, """
             [ "$1" = attach ] || exit 0
@@ -277,20 +280,24 @@ final class BuildScriptsTests: XCTestCase {
             /usr/libexec/PlistBuddy -c 'Add :CFBundleShortVersionString string 1.2.3' "$2/Schnellbild.app/Contents/Info.plist"
 
             """)
-        func finish(tag: String, foreign: String = "") throws -> (accepted: Bool, output: String) {
+        func finish(tag: String, foreign: String = "", ticket: Bool = true) throws -> (accepted: Bool, output: String) {
             let output = root.appendingPathComponent("output")
             try write("", to: output)
-            let result = try run([path(commands), "NOTARY_KEY=key.p8", "NOTARY_KEY_ID=ABCDEFGHIJ", "NOTARY_ISSUER=00000000-0000-0000-0000-000000000000",
-                                  "MACOS_TEAM_ID=87884AP46G", "NOTARY_WAIT_MINUTES=0", "TAG=" + tag, "FOREIGN=" + foreign, "GITHUB_OUTPUT=" + output.path,
+            let result = try run([path(commands), "NO_TICKET=" + (ticket ? "" : "1"), "MACOS_TEAM_ID=87884AP46G", "NOTARY_WAIT_MINUTES=0", "TAG=" + tag, "FOREIGN=" + foreign, "GITHUB_OUTPUT=" + output.path,
                                   script.path, "finish"])
-            let accepted = try String(contentsOf: output, encoding: .utf8).contains("result=accepted")
-            XCTAssertEqual(accepted, result.status == 0, result.output)
-            return (accepted, result.output)
+            let written = try String(contentsOf: output, encoding: .utf8)
+            let accepted = written.contains("result=accepted")
+            XCTAssertEqual(accepted || written.contains("result=pending"), result.status == 0, result.output)
+            return (accepted, written + result.output)
         }
         for tag in ["v1.2.3", ""] {
             let ours = try finish(tag: tag)
             XCTAssertTrue(ours.accepted, ours.output)
         }
+        XCTAssertTrue(try finish(tag: "v1.2.3", ticket: false).output.contains("result=pending"), "Apple has no ticket yet")
+        try submitted(daysAgo: 8)
+        XCTAssertTrue(try finish(tag: "v1.2.3", ticket: false).output.contains("result=invalid"), "nor after a week")
+        XCTAssertTrue(try finish(tag: "v1.2.3").accepted, "a late ticket still counts")
         XCTAssertFalse(try finish(tag: "v1.2.4").accepted, "another version than the release's")
         XCTAssertFalse(try finish(tag: "v1.2.3", foreign: "Schnellbild.dmg").accepted, "a DMG someone else signed")
         XCTAssertFalse(try finish(tag: "v1.2.3", foreign: "Schnellbild.app").accepted, "an app someone else signed")

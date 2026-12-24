@@ -189,9 +189,9 @@ jobs:
     needs: [build, test]
     if: inputs.publish && !inputs.twice
     runs-on: macos-15
-    # Its branch rule: only main and release tags publish. The job uses none
-    # of its secrets
-    environment: release
+    # Its branch rule: only main and release tags publish. It holds no secrets
+    # and asks for no approval
+    environment: publish
     permissions:
       contents: write
     steps:

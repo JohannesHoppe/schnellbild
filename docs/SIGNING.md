@@ -8,14 +8,14 @@ Everything Apple needs to sign Schnellbild, where it lives, when it runs out, an
 |---|---|---|---|---|
 | DMG: app | Developer ID Application | `release.yml` | `MACOS_CERT_P12`, `MACOS_CERT_PASSWORD` | 2027-02-01 |
 | DMG: format reader | Provisioning profile "Developer ID" for `art.haushoppe.schnellbild.formatreader` | `release.yml` | `MACOS_PROFILE_FORMATREADER` | with its certificate |
-| Notarization and Store upload | App Store Connect API key (.p8) | `release.yml`, `mac-release.yml`, `appstore.yml` (upload, texts) | `NOTARY_KEY_P8`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | never (until revoked) |
+| Notarization and Store upload | App Store Connect API key (.p8) | `release.yml`, `appstore.yml` (upload, texts), `notary-status.yml` | `NOTARY_KEY_P8`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | never (until revoked) |
 | Store: app and extensions | Apple Distribution | `appstore.yml` | `APPSTORE_APP_P12`, `APPSTORE_CERT_PASSWORD` | 2027-11-12 |
 | Store: installer package | Mac Installer Distribution (shows as "3rd Party Mac Developer Installer") | `appstore.yml` | `APPSTORE_INSTALLER_P12` (same password) | 2027-11-12 |
 | Store: profiles | 3 × "Mac App Store Connect" for `art.haushoppe.schnellbild`, `.thumbnails`, `.formatreader` | `appstore.yml` | `APPSTORE_PROFILE_APP`, `APPSTORE_PROFILE_THUMBNAILS`, `APPSTORE_PROFILE_FORMATREADER` | 2027-11-12 |
 
 Optional, for `appstore.yml -f metadata=true`: `APPSTORE_API_KEY_P8` / `APPSTORE_API_KEY_ID` (an API key with the role App Manager, if the notarization key's role can't change the App Store texts; same issuer), `APPSTORE_REVIEW_CONTACT` (JSON `{"firstName":…,"lastName":…,"phone":…,"email":…}`, the contact for Apple's review; kept out of the public repository).
 
-All secrets are in the GitHub environment `release` (only `main` and tags `v[0-9]*.[0-9]*.[0-9]*` get them). Team ID `87884AP46G`. The App IDs (developer.apple.com → Identifiers) don't run out.
+All secrets are in the GitHub environment `release` (only `main` and tags `v[0-9]*.[0-9]*.[0-9]*` get them, and each job that uses it waits for Johannes' approval on GitHub: one per release, one per Store upload). Team ID `87884AP46G`. The App IDs (developer.apple.com → Identifiers) don't run out.
 
 A profile contains the certificate it was made for. **A new certificate always needs new profiles**, made with that certificate.
 
@@ -44,13 +44,13 @@ In the browser (developer.apple.com) and Keychain Access, macOS in English.
      Schnellbild_Thumbnails_App_Store.provisionprofile \
      Schnellbild_Formats_App_Store.provisionprofile
    ```
-6. **Check.** `gh workflow run appstore.yml`: the log shows "Signing for the Mac App Store with: Apple Distribution: …" and "Signing product with identity "3rd Party Mac Developer Installer: …"".
+6. **Check.** `gh workflow run appstore.yml -f signed=true`, approve it on GitHub: the log of the job `store` shows "Signing for the Mac App Store with: Apple Distribution: …" and "Signing product with identity "3rd Party Mac Developer Installer: …"".
 7. Put the .p12 files and the password into the password manager; delete the rest.
 
 ## Making the Developer ID files again (before 2027-02-01)
 
 1. One new signing request (as above) → developer.apple.com → Certificates → "+" → "Developer ID Application" (the "G2 Sub-CA" one) → Download → double-click → export from My Certificates as `developer_id.p12`.
-2. Profiles → the format reader's Developer ID profile (`art.haushoppe.schnellbild.formatreader`, type "Developer ID") → Edit → the new certificate → Save → Download. (Without it macOS wouldn't run the format reader, so `release.yml` builds no signed app.)
+2. Profiles → the format reader's Developer ID profile (`art.haushoppe.schnellbild.formatreader`, type "Developer ID") → Edit → the new certificate → Save → Download. (Without it macOS wouldn't run the format reader, so `release.yml` signs no app.)
 3. `Scripts/set_signing_secrets.sh developer-id developer_id.p12 <formatreader-developer-id>.provisionprofile`
 4. The next release signs with it. Check the release run's log ("Signing with: Developer ID Application: …") and that `mac-release.yml` attaches the notarized DMG.
 

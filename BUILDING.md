@@ -27,6 +27,8 @@ The VLCKit build is reproducible: run in a work folder of the same path with the
 ./Scripts/package_dmg.sh dmg   # → dist/Schnellbild.dmg (needs dmgbuild, see Installer/requirements.txt)
 ```
 
+The app is reproducible: `./Scripts/reproducible_build.sh` builds the checked-out commit in a fixed folder, and the same commit with the same Xcode gives the same bytes on every Mac, but for the signatures, the provisioning profiles and the build machine's macOS version. `python3 -I Scripts/compare_apps.py <one.app> <other.app>` compares two builds file by file; the workflow `reproducible.yml` does so for a build on macOS 15 and one on macOS 26, and with `-f tag=v<x.y.z>` also with the app in that release's DMG.
+
 The icon comes from `Scripts/make_icon.swift`, the DMG window's background from `Scripts/make_dmg_background.swift` (both CoreGraphics, no external tools).
 
 ## Downloads

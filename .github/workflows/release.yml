@@ -1,17 +1,18 @@
 # Builds, tests and publishes a release for a version tag (e.g. v0.3.0).
 #
 # A tag v<x.y.z> is built once CI's push run of its commit is green, and
-# never again once its release has the DMG. With the Apple secrets
-# (environment "release": tags v<x.y.z> and main only) the app is signed with the Developer ID, packed into a DMG and submitted to Apple for
-# notarization without waiting; the DMG is kept as artifact "macos-signed".
-# mac-release.yml attaches it to the release as soon as Apple accepts it,
-# after minutes or days. A tag build fails without the secrets: a release is
-# always signed and notarized. Started by hand on main, the signed DMG is
-# submitted the same way and mac-release.yml keeps the stapled one as artifact
-# "macos-dmg" (no release); GitHub refuses a run on any other branch before
-# its first step (the environment's branch rule). Only in a copy of the
-# repository without the secrets is the DMG ad-hoc signed and kept as
-# artifact "macos".
+# never again once its release has the DMG. `build` tests and builds the app
+# without any secret. `sign` waits for one approval (environment "release": tags
+# v<x.y.z> and main only, reviewer Johannes): it signs that very app with the
+# Developer ID, packs it into a DMG, submits it to Apple for notarization and
+# waits up to 30 minutes for the answer; the DMG is kept as artifact
+# "macos-signed". mac-release.yml attaches it to the release as soon as Apple
+# accepts it, after minutes or days. A tag fails without the secrets: a release
+# is always signed and notarized. Started by hand on main it only builds; with
+# "signed" the signed DMG goes the same way and mac-release.yml keeps the stapled one as artifact "macos-dmg"
+# (no release); GitHub refuses `sign` on any other branch before its first step
+# (the environment's branch rule). Only in a copy of the repository without the
+# secrets is the DMG ad-hoc signed and kept as artifact "macos".
 name: Release
 
 on:
@@ -20,6 +21,11 @@ on:
     # start with a v too
     tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
   workflow_dispatch:
+    inputs:
+      signed:
+        description: "On main: also sign, submit to Apple and keep the notarized DMG (asks for the approval)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -93,9 +99,55 @@ jobs:
           done
 
   build:
-    name: Build, sign & submit
+    name: Test & build
     needs: gate
     runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # A published tag is never moved or rebuilt: v<x.y.z> must be the
+      # version in Resources/Info.plist and project.yml before anything is built
+      - name: The tag names the app's version
+        if: github.ref_type == 'tag'
+        run: Scripts/check_release_version.sh "$GITHUB_REF_NAME"
+
+      - name: Select Xcode
+        run: Scripts/select_xcode.sh
+
+      - name: Cache Vendor
+        uses: ./.github/actions/vendor-cache
+
+      - name: Fetch VLCKit
+        run: ./Scripts/fetch_vlckit.sh
+
+      - name: Test
+        run: ./Scripts/test.sh
+
+      - name: Build app bundle (release, the same bytes on every Mac)
+        run: ./Scripts/reproducible_build.sh
+
+      - name: Check the ad hoc signature
+        run: Scripts/check_entitlements.sh build/Schnellbild.app
+
+      # As a tar: an artifact keeps neither symbolic links nor executable bits
+      - name: Pack the app
+        run: tar -cf Schnellbild.app.tar -C build Schnellbild.app
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: macos-unsigned
+          path: Schnellbild.app.tar
+          # Longer than an approval can be waited for (30 days)
+          retention-days: 40
+          if-no-files-found: error
+
+  sign:
+    name: Sign, submit & release
+    needs: build
+    if: github.ref_type == 'tag' || inputs.signed
+    runs-on: macos-15
+    # The one approval of a release
     environment: release
     # Build provenance (GitHub artifact attestations): signed by GitHub, so anyone
     # can check that a DMG or app came from this workflow at this commit
@@ -113,12 +165,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # A published tag is never moved or rebuilt: v<x.y.z> must be the
-      # version in Resources/Info.plist and project.yml before anything is built
-      - name: The tag names the app's version
-        if: github.ref_type == 'tag'
-        run: Scripts/check_release_version.sh "$GITHUB_REF_NAME"
-
       - name: A release needs the signing secrets
         if: github.ref_type == 'tag' && env.SIGN != 'true'
         run: |
@@ -135,46 +181,12 @@ jobs:
       - name: Select Xcode
         run: Scripts/select_xcode.sh
 
-      - name: Cache Vendor
-        uses: ./.github/actions/vendor-cache
-
-      - name: Fetch VLCKit
-        run: ./Scripts/fetch_vlckit.sh
-
-      - name: Test
-        run: ./Scripts/test.sh
-
-      - name: Set up signing certificate
-        id: sign
-        if: env.SIGN == 'true'
-        env:
-          P12: ${{ secrets.MACOS_CERT_P12 }}
-          P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
-          P8: ${{ secrets.NOTARY_KEY_P8 }}
-        run: |
-          ./Scripts/macos-signing.sh setup
-          echo "signed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Build app bundle (release)
-        env:
-          # The media extension's provisioning profile (its entitlement needs it)
-          PROFILE: ${{ secrets.MACOS_PROFILE_FORMATREADER }}
-        run: |
-          if [ -n "$PROFILE" ]; then
-            printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/formats.provisionprofile"
-            export FORMATS_PROFILE="$RUNNER_TEMP/formats.provisionprofile"
-          fi
-          ./Scripts/build_app.sh
-
-      - name: Check the signature
-        run: |
-          codesign --verify --strict --deep --verbose=2 build/Schnellbild.app
-          codesign -dvv build/Schnellbild.app 2>&1 | grep -E 'Authority|TeamIdentifier|flags' || true
-          if [ "$SIGN" = true ]; then
-            Scripts/check_entitlements.sh --developer-id build/Schnellbild.app
-          else
-            Scripts/check_entitlements.sh build/Schnellbild.app
-          fi
+      - name: Fetch the app built above
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: macos-unsigned
+      - name: Unpack it
+        run: mkdir -p build && tar -xf Schnellbild.app.tar -C build && rm Schnellbild.app.tar
 
       # The wheels of Installer/requirements.txt from our pre-release build-deps
       # (pip checks each against its hash there); PyPI only if it can't be reached
@@ -198,6 +210,39 @@ jobs:
           fi
           echo "$RUNNER_TEMP/dmgbuild/bin" >> "$GITHUB_PATH"
 
+      - name: Set up signing certificate
+        id: sign
+        if: env.SIGN == 'true'
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          P8: ${{ secrets.NOTARY_KEY_P8 }}
+        run: |
+          ./Scripts/macos-signing.sh setup
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Sign the app
+        if: env.SIGN == 'true'
+        env:
+          # The media extension's provisioning profile (its entitlement needs it)
+          PROFILE: ${{ secrets.MACOS_PROFILE_FORMATREADER }}
+        run: |
+          if [ -n "$PROFILE" ]; then
+            printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/formats.provisionprofile"
+            export FORMATS_PROFILE="$RUNNER_TEMP/formats.provisionprofile"
+          fi
+          ./Scripts/sign_app.sh build/Schnellbild.app
+
+      - name: Check the signature
+        run: |
+          codesign --verify --strict --deep --verbose=2 build/Schnellbild.app
+          codesign -dvv build/Schnellbild.app 2>&1 | grep -E 'Authority|TeamIdentifier|flags' || true
+          if [ "$SIGN" = true ]; then
+            Scripts/check_entitlements.sh --developer-id build/Schnellbild.app
+          else
+            Scripts/check_entitlements.sh build/Schnellbild.app
+          fi
+
       - name: Build DMG (unsigned)
         if: env.SIGN != 'true'
         run: ./Scripts/package_dmg.sh dmg
@@ -207,6 +252,7 @@ jobs:
         env:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER_ID }}
+          NOTARY_WAIT_MINUTES: 30
         run: ./Scripts/package_dmg.sh submit
 
       - name: Remove signing data
@@ -242,7 +288,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: github.ref_type == 'tag'
-    needs: build
+    needs: sign
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -250,7 +296,7 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-          SIGNED: ${{ needs.build.outputs.signed }}
+          SIGNED: ${{ needs.sign.outputs.signed }}
         run: |
           [ "$SIGNED" = true ] || { echo "::error::not signed: no release"; exit 1; }
           notes="The notarized DMG is attached as soon as Apple has checked it (usually minutes)."

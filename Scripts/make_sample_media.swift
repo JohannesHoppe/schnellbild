@@ -13,9 +13,10 @@ import AVFoundation
 // don't show it.
 //
 // swift Scripts/make_sample_media.swift --walkthrough <folder> <password RAR>
-// writes the walkthrough's sample folder instead (Scripts/build_app.sh puts
-// it into the app as Resources/Walkthrough; Schnellbild/WalkthroughChapters.swift
-// names its items): a few MB of photos (some with GPS for the Atlas), an MP4,
+// writes the walkthrough's sample folder instead (kept in the repository as
+// Resources/Walkthrough, which Scripts/build_app.sh puts into the app: make it
+// again by hand after a change here, with UITests/Fixtures/rar/photos-psw.rar;
+// Schnellbild/WalkthroughChapters.swift names its items): a few MB of photos (some with GPS for the Atlas), an MP4,
 // an MKV (Matroska written here from the H.264 AVFoundation encodes, so no
 // ffmpeg is needed), a subfolder for the slideshow, one for the Atlas, a ZIP
 // (/usr/bin/zip) and the password-protected RAR given (password "secret").

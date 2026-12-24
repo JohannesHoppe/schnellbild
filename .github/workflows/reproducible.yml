@@ -1,0 +1,84 @@
+# Shows that anyone gets the same app from the same commit: two Macs with
+# different macOS versions build it (Scripts/reproducible_build.sh) with the
+# Xcode the releases are built with, and `compare` holds the two against each
+# other file by file (Scripts/compare_apps.py). By hand with a release's tag it
+# builds that tag and also compares it with the app in the published DMG.
+# Runs when the way the app is built changes, and by hand.
+name: Reproducible build
+
+on:
+  push:
+    # Branches only: release.yml builds the tags
+    branches: [ '**' ]
+    paths: [ 'Package.swift', 'Scripts/build_app.sh', 'Scripts/reproducible_build.sh', 'Scripts/compare_apps.py', 'Scripts/select_xcode.sh', 'Resources/Walkthrough/**', '.github/workflows/reproducible.yml' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "A release (v1.2.3): build it and compare it with its published DMG too; empty = this branch"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reproducible-${{ inputs.tag || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-15, macos-26 ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
+      - name: Select Xcode
+        run: Scripts/select_xcode.sh
+        env:
+          # What select_xcode.sh chooses on macos-15, where release.yml builds
+          XCODE_VERSION: "26.3"
+      - name: Cache Vendor
+        uses: ./.github/actions/vendor-cache
+      - name: Build
+        run: ./Scripts/reproducible_build.sh
+      # As a tar: an artifact keeps neither symbolic links nor executable bits
+      - name: Pack the app
+        run: tar -cf Schnellbild.app.tar -C build Schnellbild.app
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-${{ matrix.os }}
+          path: Schnellbild.app.tar
+          retention-days: 7
+          if-no-files-found: error
+
+  compare:
+    name: Compare the builds
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: Scripts/compare_apps.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: apps
+      - name: Unpack them
+        run: for app in apps/app-*; do tar -xf "$app/Schnellbild.app.tar" -C "$app"; done
+      - name: The two builds are the same
+        run: python3 -I Scripts/compare_apps.py apps/app-macos-15/Schnellbild.app apps/app-macos-26/Schnellbild.app
+      - name: The published app is the same
+        if: always() && inputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p Schnellbild.dmg -D "$RUNNER_TEMP"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "$RUNNER_TEMP/Schnellbild.dmg"
+          python3 -I Scripts/compare_apps.py "$RUNNER_TEMP/dmg/Schnellbild.app" apps/app-macos-15/Schnellbild.app

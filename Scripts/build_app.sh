@@ -42,8 +42,11 @@ if [ ! "$ICONS/AppIcon.icns" -nt "$RES/icon_1024.png" ]; then
 fi
 
 echo "==> swift build -c release"
-swift build -c release
-BINDIR="$(swift build -c release --show-bin-path)"
+# -S: no debug entries. They name the build folder's absolute path, and the
+# binary's UUID follows from them (Scripts/reproducible_build.sh)
+BUILD=(swift build -c release -Xlinker -S)
+"${BUILD[@]}"
+BINDIR="$("${BUILD[@]}" --show-bin-path)"
 BIN="$BINDIR/Schnellbild"
 
 echo "==> Assembling bundle"
@@ -80,18 +83,9 @@ ditto "$ROOT/Vendor/Map" "$APP/Contents/Resources/Map"
 ditto "$ROOT/Vendor/Globe" "$APP/Contents/Resources/Globe"
 # A short MKV: Settings plays it through macOS to tell whether the media extension is on
 cp "$RES/FormatsCheck.mkv" "$APP/Contents/Resources/FormatsCheck.mkv"
-# The walkthrough's sample folder (Help → Walkthrough…), drawn in build/walkthrough
-# (photos, an MP4, an MKV, a ZIP) with the password RAR of the UI tests' fixtures;
-# drawn again only when the script or the RAR is newer than the last drawing
-WALK="$ROOT/build/walkthrough"
-WALK_STAMP="$ROOT/build/walkthrough.made"
-WALK_RAR="$ROOT/UITests/Fixtures/rar/photos-psw.rar"
-if [ ! "$WALK_STAMP" -nt "$ROOT/Scripts/make_sample_media.swift" ] || [ ! "$WALK_STAMP" -nt "$WALK_RAR" ] || [ ! -d "$WALK" ]; then
-  echo "==> Drawing the walkthrough's sample folder"
-  swift Scripts/make_sample_media.swift --walkthrough "$WALK" "$WALK_RAR"
-  touch "$WALK_STAMP"
-fi
-ditto "$WALK" "$APP/Contents/Resources/Walkthrough"
+# The walkthrough's sample folder (Help → Walkthrough…). In the repository, not
+# drawn here: the video encoder's stamps differ on every drawing
+ditto "$RES/Walkthrough" "$APP/Contents/Resources/Walkthrough"
 cp "$RES/Info.plist" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 # The App Store asks for the reasons behind some system calls (the app's and VLCKit's)
