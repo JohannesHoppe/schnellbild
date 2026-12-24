@@ -257,6 +257,7 @@ final class BuildScriptsTests: XCTestCase {
         let script = root.appendingPathComponent("Scripts/package_dmg.sh")
         try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: repository.appendingPathComponent("Scripts/package_dmg.sh"), to: script)
+        try standIn("check_app_starts.sh", in: script.deletingLastPathComponent(), "[ -d \"$1\" ] && [ -z \"$NO_START\" ]\n")
         try write("dmg", to: root.appendingPathComponent("dist/signed/Schnellbild.dmg"))
         func submitted(daysAgo days: Int) throws {
             try write("\(Int(Date().timeIntervalSince1970) - days * 86_400)\n", to: root.appendingPathComponent("dist/signed/submitted-at.txt"))
@@ -280,10 +281,10 @@ final class BuildScriptsTests: XCTestCase {
             /usr/libexec/PlistBuddy -c 'Add :CFBundleShortVersionString string 1.2.3' "$2/Schnellbild.app/Contents/Info.plist"
 
             """)
-        func finish(tag: String, foreign: String = "", ticket: Bool = true) throws -> (accepted: Bool, output: String) {
+        func finish(tag: String, foreign: String = "", ticket: Bool = true, starts: Bool = true) throws -> (accepted: Bool, output: String) {
             let output = root.appendingPathComponent("output")
             try write("", to: output)
-            let result = try run([path(commands), "NO_TICKET=" + (ticket ? "" : "1"), "MACOS_TEAM_ID=87884AP46G", "NOTARY_WAIT_MINUTES=0", "TAG=" + tag, "FOREIGN=" + foreign, "GITHUB_OUTPUT=" + output.path,
+            let result = try run([path(commands), "NO_TICKET=" + (ticket ? "" : "1"), "NO_START=" + (starts ? "" : "1"), "MACOS_TEAM_ID=87884AP46G", "NOTARY_WAIT_MINUTES=0", "TAG=" + tag, "FOREIGN=" + foreign, "GITHUB_OUTPUT=" + output.path,
                                   script.path, "finish"])
             let written = try String(contentsOf: output, encoding: .utf8)
             let accepted = written.contains("result=accepted")
@@ -301,6 +302,63 @@ final class BuildScriptsTests: XCTestCase {
         XCTAssertFalse(try finish(tag: "v1.2.4").accepted, "another version than the release's")
         XCTAssertFalse(try finish(tag: "v1.2.3", foreign: "Schnellbild.dmg").accepted, "a DMG someone else signed")
         XCTAssertFalse(try finish(tag: "v1.2.3", foreign: "Schnellbild.app").accepted, "an app someone else signed")
+        XCTAssertFalse(try finish(tag: "v1.2.3", starts: false).accepted, "an app that doesn't start")
+    }
+
+    /// Signing takes the DMG as it was built and signs the app inside it: the
+    /// window's files stay, and an app of another version than the tag's is refused.
+    func testTheAppIsSignedInsideTheBuiltDMG() throws {
+        let root = try temporaryFolder(), source = try temporaryFolder(), volume = try temporaryFolder()
+        let script = root.appendingPathComponent("Scripts/package_dmg.sh"), scripts = script.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: scripts, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: repository.appendingPathComponent("Scripts/package_dmg.sh"), to: script)
+        try standIn("sign_app.sh", in: scripts, "[ -z \"$MACOS_SIGN_IDENTITY\" ] && echo signed > \"$1/Contents/MacOS/Schnellbild\"\n")
+        try standIn("check_entitlements.sh", in: scripts, "[ $# = 1 ] && grep -qx signed \"$1/Contents/MacOS/Schnellbild\"\n")
+        try write("built", to: source.appendingPathComponent("Schnellbild.app/Contents/MacOS/Schnellbild"))
+        try write("layout", to: source.appendingPathComponent(".background.tiff"))
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleShortVersionString": "1.2.3"], format: .xml, options: 0)
+            .write(to: source.appendingPathComponent("Schnellbild.app/Contents/Info.plist"))
+        let dmg = root.appendingPathComponent("dist/Schnellbild.dmg")
+        try FileManager.default.createDirectory(at: dmg.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let made = try run(["hdiutil", "create", "-quiet", "-fs", "HFS+", "-format", "UDZO", "-volname", "Schnellbild 1.2.3", "-srcfolder", source.path, dmg.path])
+        XCTAssertEqual(made.status, 0, made.output)
+        func sign(tag: String) throws -> (status: Int32, output: String) {
+            try run(["MACOS_SIGN_IDENTITY=-", "TAG=" + tag, script.path, "sign"])
+        }
+        let other = try sign(tag: "v1.2.4")
+        XCTAssertNotEqual(other.status, 0, other.output)
+        XCTAssertTrue(other.output.contains("is version 1.2.3, the release is v1.2.4"), other.output)
+        let signedDMG = root.appendingPathComponent("dist/signed/Schnellbild.dmg")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: signedDMG.path))
+
+        let ours = try sign(tag: "v1.2.3")
+        XCTAssertEqual(ours.status, 0, ours.output)
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("dist/Schnellbild"), encoding: .utf8), "signed\n", "what release.yml attests")
+        let attached = try run(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", volume.path, signedDMG.path])
+        XCTAssertEqual(attached.status, 0, attached.output)
+        defer { _ = try? run(["hdiutil", "detach", "-quiet", volume.path]) }
+        XCTAssertEqual(try String(contentsOf: volume.appendingPathComponent("Schnellbild.app/Contents/MacOS/Schnellbild"), encoding: .utf8), "signed\n")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: volume.path).sorted(), [".background.tiff", "Schnellbild.app"])
+    }
+
+    /// An app that ends right after its start, as when macOS refuses its
+    /// signature or a library is missing, fails; one that runs is ended again.
+    func testAnAppThatEndsAtItsStartFails() throws {
+        let folder = try temporaryFolder()
+        let app = folder.appendingPathComponent("Schnellbild.app")
+        let programs = app.appendingPathComponent("Contents/MacOS")
+        try FileManager.default.createDirectory(at: programs, withIntermediateDirectories: true)
+        func start(_ program: String) throws -> (status: Int32, output: String) {
+            try standIn("Schnellbild", in: programs, program + "\n")
+            return try run(["START_SECONDS=2", "Scripts/check_app_starts.sh", app.path])
+        }
+        let runs = try start("exec sleep 60")
+        XCTAssertEqual(runs.status, 0, runs.output)
+        for ending in ["exit 0", "kill -KILL $$"] {
+            let ends = try start(ending)
+            XCTAssertEqual(ends.status, 1, ends.output)
+            XCTAssertTrue(ends.output.contains("ended by itself"), ends.output)
+        }
     }
 
     /// A pinned download ends as the file that was checked, whatever lay in

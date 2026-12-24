@@ -1,5 +1,5 @@
 #!/bin/bash
-# Did a CI run end only because GitHub had no free Mac for it? Then nothing
+# Did a run (of CI, of "Reproducible build") end only because GitHub had no free Mac for it? Then nothing
 # is wrong with the commit, and the jobs without a runner can start again
 # (.github/workflows/ci-rerun.yml); a release waits meanwhile (release.yml's gate).
 #

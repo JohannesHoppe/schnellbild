@@ -41,7 +41,7 @@ jobs:
           if [ "$event" != push ] && [ "$event" != workflow_dispatch ]; then
             echo "Run $RUN was started by $event" >&2; exit 1
           fi
-          for name in macos-signed macos; do
+          for name in macos-signed macos-unsigned; do
             gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$name" -D dmg && break
           done
           find dmg -name '*.dmg'

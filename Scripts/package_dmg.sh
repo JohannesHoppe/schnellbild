@@ -1,19 +1,27 @@
 #!/bin/bash
-# Packs build/Schnellbild.app into a DMG to drag into Applications.
+# Packs build/Schnellbild.app into a DMG to drag into Applications, and signs it.
+# Building needs no secret. Signing takes the finished DMG and runs neither the
+# app nor any package, only this repository's scripts and macOS' and Xcode's own
+# tools: no foreign code runs next to the certificate.
 # Notarization is split into two steps, so a slow Apple doesn't hold up the
 # build (the first notarization of a new account can take days):
 #
-#   package_dmg.sh dmg      Unsigned build: only build dist/Schnellbild.dmg.
-#   package_dmg.sh submit   Signed app -> build the DMG, sign it, submit it to Apple
-#                           (Apple checks the app inside as well) and wait up to
-#                           NOTARY_WAIT_MINUTES for the answer. A rejection shows
-#                           Apple's log and exits 1; no answer yet is fine.
-#                           Result in dist/signed/: the DMG, the submission ID and
-#                           its time, which the release workflow keeps as an artifact.
+#   package_dmg.sh dmg      Build dist/Schnellbild.dmg from the app as it is
+#                           (ad hoc signed). Needs dmgbuild.
+#   package_dmg.sh sign     Sign the app inside dist/Schnellbild.dmg (sign_app.sh),
+#                           check its entitlements and sign the DMG -> dist/signed/.
+#                           With TAG, the app must be that version. The signed
+#                           app's executable is also left in dist/Schnellbild.
+#   package_dmg.sh submit   Submit dist/signed/ to Apple (Apple checks the app
+#                           inside as well) and wait up to NOTARY_WAIT_MINUTES for
+#                           the answer. A rejection shows Apple's log and exits 1;
+#                           no answer yet is fine. dist/signed/ then also holds the
+#                           submission's ID and time; the release workflow keeps it
+#                           as an artifact.
 #   package_dmg.sh finish   With dist/signed/: staple Apple's ticket ->
 #                           dist/Schnellbild.dmg, and check that the app inside is
-#                           Schnellbild, signed by the team and, with TAG, of that
-#                           version. Needs no key: Apple hands out the ticket of
+#                           Schnellbild, signed by the team, starts and, with TAG,
+#                           is of that version. Needs no key: Apple hands out the ticket of
 #                           an accepted DMG to anyone. That there is none (yet)
 #                           looks the same for a DMG still being checked and a
 #                           rejected one, so after TICKET_DAYS it counts as
@@ -23,9 +31,10 @@
 #   package_dmg.sh history  List all submissions at Apple with their status.
 #
 # Environment:
-#   MACOS_SIGN_IDENTITY  "Developer ID Application: ..." (submit)
+#   MACOS_SIGN_IDENTITY  "Developer ID Application: ..." (sign), "-" to try it ad hoc
+#   FORMATS_PROFILE      the media extension's provisioning profile (sign, see sign_app.sh)
 #   MACOS_TEAM_ID        expected team ID of the signatures (finish)
-#   TAG                  the release's tag v<x.y.z>, empty for a build without one (finish)
+#   TAG                  the release's tag v<x.y.z>, empty for a build without one (sign, finish)
 #   NOTARY_KEY           path to the API key (.p8); NOTARY_KEY_ID, NOTARY_ISSUER (submit, history)
 #   NOTARY_WAIT_MINUTES  how long submit and finish wait for Apple (default 0: ask once)
 set -euo pipefail
@@ -86,6 +95,15 @@ wait_status() {
   done
 }
 
+# With TAG: the app has the release's version
+check_version() {
+  local version
+  version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$1/Contents/Info.plist") || return 1
+  if [ -n "${TAG:-}" ] && [ "v$version" != "$TAG" ]; then
+    echo "The app in the DMG is version $version, the release is $TAG" >&2; return 1
+  fi
+}
+
 build_dmg() {
   # Opens as "Schnellbild 1.2.3". The file name stays the same, so the
   # download link in the README always points at the newest version.
@@ -107,13 +125,37 @@ case "${1:-}" in
     build_dmg
     ;;
 
+  sign)
+    : "${MACOS_SIGN_IDENTITY:?MACOS_SIGN_IDENTITY missing}"
+    TMP=$(mktemp -d); MNT="$TMP/volume"; mkdir "$MNT"
+    # bash 3.2 reports an aborted expansion (an unset variable) as success once
+    # an EXIT trap runs: the trap fails unless the script got to its end.
+    trap 'hdiutil detach "$MNT" >/dev/null 2>&1 || true; rm -rf "$TMP"; [ -n "${finished:-}" ] || exit 1' EXIT
+    hdiutil convert "$DMG" -format UDRW -o "$TMP/rw.dmg" >/dev/null
+    # codesign writes a copy of each file before it replaces it: room for them
+    hdiutil resize -size "$(( $(stat -f %z "$TMP/rw.dmg") / 1048576 + 512 ))m" "$TMP/rw.dmg"
+    hdiutil attach -nobrowse -noautoopen -mountpoint "$MNT" "$TMP/rw.dmg" >/dev/null
+    check_version "$MNT/$NAME.app"
+    if [ "$MACOS_SIGN_IDENTITY" = - ]; then
+      MACOS_SIGN_IDENTITY="" Scripts/sign_app.sh "$MNT/$NAME.app"
+      Scripts/check_entitlements.sh "$MNT/$NAME.app"
+    else
+      Scripts/sign_app.sh "$MNT/$NAME.app"
+      Scripts/check_entitlements.sh --developer-id "$MNT/$NAME.app"
+    fi
+    rm -rf "$SIGNED"; mkdir -p "$SIGNED"
+    # Outside the DMG too: its hash is attested (release.yml)
+    cp "$MNT/$NAME.app/Contents/MacOS/$NAME" "dist/$NAME"
+    # What macOS writes on a volume it may write to
+    rm -rf "$MNT/.fseventsd" "$MNT/.Trashes"
+    hdiutil detach "$MNT" >/dev/null
+    hdiutil convert "$TMP/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$SIGNED_DMG" >/dev/null
+    if [ "$MACOS_SIGN_IDENTITY" = - ]; then codesign --force -s - "$SIGNED_DMG"
+    else codesign --force -s "$MACOS_SIGN_IDENTITY" --timestamp "$SIGNED_DMG"; fi
+    ;;
+
   submit)
     check_notary_env
-    : "${MACOS_SIGN_IDENTITY:?MACOS_SIGN_IDENTITY missing}"
-    build_dmg
-    codesign --force -s "$MACOS_SIGN_IDENTITY" --timestamp "$DMG"
-    rm -rf "$SIGNED"; mkdir -p "$SIGNED"
-    mv "$DMG" "$SIGNED_DMG"
     echo "== Submitting to Apple"
     out=$(nt submit "$SIGNED_DMG" --output-format json)
     echo "$out"
@@ -169,10 +211,9 @@ case "${1:-}" in
     # Gatekeeper accepts any developer's notarized app: it must be this one
     codesign -v --strict -R "=identifier \"$BUNDLE_ID\" and $ours" "$MNT/$NAME.app" \
       || { echo "The app in the DMG is not $BUNDLE_ID signed by team $MACOS_TEAM_ID" >&2; rc=1; }
-    if [ -n "${TAG:-}" ]; then
-      version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MNT/$NAME.app/Contents/Info.plist") || rc=1
-      [ "v$version" = "$TAG" ] || { echo "The app in the DMG is version $version, the release is $TAG" >&2; rc=1; }
-    fi
+    check_version "$MNT/$NAME.app" || rc=1
+    # Here and not where it is signed: this job has no certificate
+    if [ "$rc" -eq 0 ]; then Scripts/check_app_starts.sh "$MNT/$NAME.app" || rc=1; fi
     hdiutil detach "$MNT" >/dev/null || true
     [ "$rc" -eq 0 ] || exit 1
     output result=accepted
@@ -184,8 +225,9 @@ case "${1:-}" in
     ;;
 
   *)
-    echo "Usage: $0 dmg|submit|finish|history" >&2
+    echo "Usage: $0 dmg|sign|submit|finish|history" >&2
     exit 2
     ;;
 esac
 echo "Done ($1)"
+finished=1

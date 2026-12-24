@@ -159,6 +159,52 @@ class FindTheBuildToFinish(unittest.TestCase):
         self.assertEqual(self.find(), (0, {}), self.log)
 
 
+class StartJobsWithoutARunnerAgain(unittest.TestCase):
+    """The step of ci-rerun.yml: main's newest run of CI and of "Reproducible
+    build", each started again only when its jobs merely got no runner."""
+    GH = GH.replace('if args[0] == "api":', """if args[:2] == ["run", "rerun"]:
+    open(os.environ["STARTED"], "a").write(args[2] + "\\n")
+    sys.exit()
+if args[0] == "api":""")
+
+    def rerun(self, ci, reproducible, event="schedule"):
+        """The runs started again; each given as (id, conclusion, exit
+        status of ci_without_runner.sh)."""
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "Scripts").mkdir()
+            why = "".join(f"[ $1 != {run[0]} ] || exit {run[2]}\n" for run in (ci, reproducible))
+            for path, text in (("gh", self.GH), ("sleep", "#!/bin/bash\n"), ("Scripts/ci_without_runner.sh", "#!/bin/bash\n" + why)):
+                (folder / path).write_text(text)
+                (folder / path).chmod(0o755)
+            (folder / "answers.json").write_text(json.dumps({
+                f"repos/{REPO}/actions/workflows/{name}/runs": {"workflow_runs": [
+                    {"id": run[0], "run_attempt": 1, "status": "completed", "conclusion": run[1]}]}
+                for name, run in (("ci.yml", ci), ("reproducible.yml", reproducible))}))
+            started = folder / "started"
+            started.touch()
+            step = script("ci-rerun.yml", "- env:")
+            result = subprocess.run(["bash", "-e", "-c", step], cwd=folder, text=True, capture_output=True, env={
+                **os.environ, "PATH": f"{folder}:{os.environ['PATH']}", "ANSWERS": str(folder / "answers.json"),
+                "STARTED": str(started), "R": REPO, "EVENT": event})
+            return result.returncode, started.read_text().split(), result.stdout + result.stderr
+
+    def test_each_of_the_two_starts_again(self):
+        for event in ("schedule", "workflow_run"):
+            status, started, log = self.rerun((1, "failure", 0), (2, "failure", 0), event)
+            self.assertEqual((status, started), (0, ["1", "2"]), log)
+
+    def test_one_that_passed_or_failed_for_real_stays(self):
+        status, started, log = self.rerun((1, "failure", 1), (2, "failure", 0))
+        self.assertEqual((status, started), (0, ["2"]), log)
+        status, started, log = self.rerun((1, "success", 0), (2, "failure", 3))
+        self.assertEqual((status, started), (0, []), log)
+
+    def test_no_answer_from_github_ends_red(self):
+        status, started, log = self.rerun((1, "failure", 2), (2, "success", 0))
+        self.assertEqual((status, started), (1, []), log)
+
+
 class EveryWorkflow(unittest.TestCase):
     def test_no_checkout_keeps_the_token(self):
         checked = 0
@@ -183,6 +229,13 @@ class EveryWorkflow(unittest.TestCase):
                     secret.add(f"{path.stem}/{name}")
         self.assertEqual(approved, {"release/sign", "appstore/store", "appstore-prices/prices", "notary-status/status"})
         self.assertEqual(secret, approved)
+
+    def test_no_package_is_installed_beside_the_certificate(self):
+        text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        build, sign = text.split("\n  build:\n")[1].split("\n  sign:\n")
+        for needed in ("pip", "package_dmg.sh dmg", "check_app_starts.sh"):
+            self.assertIn(needed, build)
+            self.assertNotIn(needed, sign)
 
     def test_the_comparison_builds_with_the_releases_xcode(self):
         chosen = re.search(r'15\) version="([^"]+)"', (ROOT / "Scripts/select_xcode.sh").read_text(encoding="utf-8"))
