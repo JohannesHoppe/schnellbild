@@ -608,6 +608,18 @@ gh attestation verify /Applications/Schnellbild.app/Contents/MacOS/Schnellbild -
 
 The DMG is attested twice: as built (the release workflow) and after Apple's notarization ticket is stapled to it ([Finish Mac release](.github/workflows/mac-release.yml), which takes exactly that build and only adds the ticket); the app inside is the same in both. From version 0.11.0 on.
 
+You can also build the app yourself and compare it with the one you downloaded. The same commit and the same Xcode give the same app, byte for byte, on every Mac. This holds from the first version after 0.13.15 on and needs [Xcode 26.3](https://developer.apple.com/download/all/?q=Xcode%2026.3) (here as `/Applications/Xcode_26.3.app`). Put your version in place of `<version>`:
+
+```sh
+git clone https://github.com/JohannesHoppe/schnellbild.git && cd schnellbild
+git checkout v<version>
+export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+./Scripts/reproducible_build.sh
+python3 -I Scripts/compare_apps.py /Applications/Schnellbild.app build/Schnellbild.app
+```
+
+"Same" with the number of files means both are the same app; otherwise each file that differs is named. Left out are the signatures and Apple's provisioning profiles, which only the developer can make, and the macOS version of the Mac that built it. A [workflow](.github/workflows/reproducible.yml) does this comparison on two Macs with different macOS versions whenever the way the app is built changes.
+
 The Mac App Store version can't be checked this way: Apple signs every Store app anew before it delivers it, which changes the file. It is built by the same scripts from the same commit ([App Store workflow](.github/workflows/appstore.yml)), with the same version and build number as the DMG of that release.
 
 ## A free Phiewer alternative
