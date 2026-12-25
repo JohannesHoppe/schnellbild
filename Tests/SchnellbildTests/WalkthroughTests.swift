@@ -150,6 +150,22 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(WalkthroughOffer.shouldOffer(defaults: defaults, testing: true, asked: true))
     }
 
+    /// Behind another sheet the question wouldn't show: it isn't used up.
+    func testTheQuestionWaitsForAnotherSheet() {
+        let defaults = makeTestDefaults()
+        let model = makeWindow().left
+        model.showHelp = true
+        WalkthroughOffer.ask(in: model, defaults: defaults, testing: false)
+        XCTAssertNil(model.walkthroughSheet)
+        XCTAssertTrue(WalkthroughOffer.shouldOffer(defaults: defaults, testing: false), "at the next launch")
+        model.showHelp = false
+        WalkthroughOffer.ask(in: model, defaults: defaults, testing: false)
+        XCTAssertEqual(model.walkthroughSheet, .offer)
+        model.walkthroughSheet = nil
+        WalkthroughOffer.ask(in: model, defaults: defaults, testing: false)
+        XCTAssertNil(model.walkthroughSheet, "once ever")
+    }
+
     // MARK: The sample folder
 
     private func temporaryFolder() throws -> URL {
@@ -538,6 +554,32 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(window.dual)
         XCTAssertNil(window.right)
         await waitUntil { model.isAt(home) }
+    }
+
+    /// The window closed while the sample folder was still being copied: no
+    /// walkthrough begins, and the copy goes.
+    func testAWindowClosedDuringTheCopyLeavesNoCopy() async throws {
+        let base = try temporaryFolder()
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try writePictures([WalkthroughChapters.Sample.fjord], in: source)
+        let target = base.appendingPathComponent(WalkthroughFolder.name, isDirectory: true)
+        func start(closing: Bool) async {
+            let window = makeWindow()
+            WalkthroughController.start(in: window, source: source, target: target)
+            if closing { window.windowClosed() }
+            await waitUntil { !WalkthroughController.starting }
+        }
+        // Left open it begins on the copy
+        await start(closing: false)
+        XCTAssertEqual(WalkthroughController.running?.root, target)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: target.appendingPathComponent(WalkthroughChapters.Sample.fjord).path))
+        WalkthroughController.running?.end()
+        await start(closing: true)
+        await WalkthroughController.removal?.value
+        XCTAssertNil(WalkthroughController.running)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: source.path))
     }
 
     /// The sheets and the bubble draw (their bodies laid out).

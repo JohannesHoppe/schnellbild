@@ -109,13 +109,10 @@ private struct WindowView: View {
                 OpenedFiles.started(window)
                 // The help asked for while no window was open
                 HelpMenu.started(window)
-                // The very first launch: a walkthrough? (asked once ever; with
-                // another sheet open, at the next launch)
+                // The very first launch: a walkthrough? (asked once ever)
                 if window.number == 1 {
                     let pane = window.left
-                    DispatchQueue.main.async {
-                        if !pane.anySheetOpen, WalkthroughOffer.take(defaults: BrowserModel.makeDefaults()) { pane.walkthroughSheet = .offer }
-                    }
+                    DispatchQueue.main.async { WalkthroughOffer.ask(in: pane, defaults: BrowserModel.makeDefaults()) }
                 }
             }
             installKeyMonitor()

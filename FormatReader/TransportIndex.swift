@@ -69,6 +69,9 @@ final class TransportIndex: @unchecked Sendable {
     private(set) var sequenceFields: SequenceFields?
     private var framesByChunk: [Int: [Frame]] = [:]
     private var chunkTimes: [Int: Int64?] = [:]
+    /// How often a unit's bytes were searched for its first slice, each time
+    /// from their start (tests hold it to the packets that bring new ones).
+    private(set) var sliceSearches = 0
 
     init(_ source: ByteReading) throws {
         self.source = source
@@ -170,6 +173,7 @@ final class TransportIndex: @unchecked Sendable {
         var stream = Elementary()
         var zeros = 0, startCode = false
         var pendingRandomAccess = false
+        var searches = 0
 
         /// The end of the packet that holds stream position `p - 1`.
         func end(before p: Int, from offset: Int64) -> Int64 {
@@ -190,6 +194,7 @@ final class TransportIndex: @unchecked Sendable {
             guard let p = pending, var o = open else { pending = nil; return }
             if codec == .h264, let parsed = Self.sequenceFields(in: o.head) { sequence = parsed }
             if codec == .h264, o.units == 1, let sequence {
+                searches += 1
                 let mine = Self.field(in: p.head, sequence: sequence)
                 if mine == nil, !final, p.head.count < 4096 { return }   // its slice not read yet
                 pending = nil
@@ -286,6 +291,7 @@ final class TransportIndex: @unchecked Sendable {
         lock.withLock {
             if framesByChunk.count > 64 { framesByChunk.removeAll() }
             framesByChunk[chunk] = frames
+            sliceSearches += searches
         }
         return frames
     }

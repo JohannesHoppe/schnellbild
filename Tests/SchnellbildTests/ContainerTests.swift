@@ -674,6 +674,29 @@ final class ContainerTests: XCTestCase {
         XCTAssertEqual(try index.frames(inChunk: 0).count, TransportIndex.mostFrames)
     }
 
+    /// A unit waiting for its first slice is searched again only when a
+    /// packet brings new bytes: thousands without any cost nothing.
+    func testPacketsWithoutNewBytesAreNotSearched() throws {
+        func video(_ bytes: [UInt8]) -> Data {
+            // The rest of the packet is its adaptation field's stuffing
+            let stuffing = 183 - bytes.count
+            return Data([0x47, 0x01, 0x01, 0x30, UInt8(stuffing)] + (stuffing > 0 ? [0x00] : [])
+                        + [UInt8](repeating: 0xFF, count: max(0, stuffing - 1)) + bytes)
+        }
+        // Baseline profile, frame_mbs_only_flag 0; then two units, the
+        // second one's slice coming only after the empty packets
+        let sequence: [UInt8] = [0, 0, 1, 0x67, 66, 0, 30, 0xDD, 0xA0]
+        let delimiter: [UInt8] = [0, 0, 1, 9, 0xF0]
+        XCTAssertEqual(TransportIndex.sequenceFields(in: sequence)?.frameMbsOnly, false)
+        var stream = transportStream([(0, 0)]) + video(sequence + delimiter + [0, 0, 1, 0x65, 0x88, 0x84]) + video(delimiter)
+        for _ in 0..<5000 { stream += video([]) }
+        stream += video([0, 0, 1, 0x65, 0x88, 0x84, 0x21])
+        let index = try TransportIndex(MemoryBytes(stream))
+        XCTAssertEqual(try index.frames(inChunk: 0).count, 2)
+        XCTAssertGreaterThan(index.sliceSearches, 0)
+        XCTAssertLessThan(index.sliceSearches, 10)
+    }
+
     /// The frames of one request: up to the one asked for, never past the
     /// list (read again it can be shorter), and no more than fit.
     func testTheFramesOfARequestAreBounded() {

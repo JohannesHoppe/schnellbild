@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import Schnellbild
 
@@ -98,5 +99,32 @@ final class AboutPanelTests: XCTestCase {
         let patches = try FileManager.default.contentsOfDirectory(atPath: repository.appendingPathComponent("Scripts/vlc-patches").path)
             .filter { $0.hasSuffix(".patch") }
         XCTAssertEqual(patches.count, 9, "the VLCKit section speaks of nine changes to VLC")
+    }
+
+    /// While the window opens, a scroll counts as the user's by the event
+    /// behind it: a click only in the About window (its scroll bar), not
+    /// the one on the menu item that opened it.
+    func testWhichEventsScrollTheLicenses() throws {
+        func window() -> NSWindow {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            return window
+        }
+        let about = window(), other = window()
+        func mouse(_ type: NSEvent.EventType, in window: NSWindow?) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window?.windowNumber ?? 0,
+                                             context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        let click = try mouse(.leftMouseDown, in: about)
+        XCTAssertTrue(click.window === about)
+        XCTAssertTrue(LicenseNSTextView.scrolls(click, in: about))
+        XCTAssertFalse(LicenseNSTextView.scrolls(try mouse(.leftMouseDown, in: other), in: about))
+        XCTAssertFalse(LicenseNSTextView.scrolls(try mouse(.leftMouseDown, in: nil), in: about), "a menu's")
+        XCTAssertFalse(LicenseNSTextView.scrolls(try mouse(.leftMouseDown, in: nil), in: nil), "neither has a window")
+        XCTAssertTrue(LicenseNSTextView.scrolls(try mouse(.leftMouseDragged, in: about), in: about))
+        XCTAssertFalse(LicenseNSTextView.scrolls(try mouse(.mouseMoved, in: about), in: about))
+        XCTAssertFalse(LicenseNSTextView.scrolls(nil, in: about))
+        let wheel = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -1, wheel2: 0, wheel3: 0).flatMap(NSEvent.init(cgEvent:)))
+        XCTAssertTrue(LicenseNSTextView.scrolls(wheel, in: about))
     }
 }

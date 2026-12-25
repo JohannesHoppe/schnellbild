@@ -283,6 +283,15 @@ enum WalkthroughOffer {
         defaults.set(true, forKey: key)
         return true
     }
+
+    /// Asks in `pane`, unless another sheet is open there: then at the next
+    /// launch.
+    @MainActor
+    static func ask(in pane: BrowserModel, defaults: UserDefaults, testing: Bool = TestSwitches.on,
+                    asked: Bool = TestSwitches.has("--offer-walkthrough")) {
+        guard !pane.anySheetOpen, take(defaults: defaults, testing: testing, asked: asked) else { return }
+        pane.walkthroughSheet = .offer
+    }
 }
 
 /// The sample folder: in the app bundle (`Resources/Walkthrough`, made by

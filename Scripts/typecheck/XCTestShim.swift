@@ -8,6 +8,10 @@ import AppKit
 open class XCTestRun { public var failureCount: Int { 0 } }
 open class XCTestCase {
     public init() {}
+    open class func setUp() {}
+    open class func tearDown() {}
+    open func setUp() {}
+    open func tearDown() {}
     open func setUpWithError() throws {}
     open func tearDownWithError() throws {}
     open var continueAfterFailure = true

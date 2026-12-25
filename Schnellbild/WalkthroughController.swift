@@ -82,19 +82,19 @@ final class WalkthroughController: ObservableObject {
 
     /// Starts the walkthrough in `window`: every chapter from `chapter` on
     /// (its number, 1 … 8), or that one alone (`only`). One running
-    /// elsewhere ends first.
-    static func start(in window: WindowModel, from chapter: Int = 1, only: Bool = false) {
+    /// elsewhere ends first. The sample folder `source` is copied to `target`.
+    static func start(in window: WindowModel, from chapter: Int = 1, only: Bool = false,
+                      source: URL? = WalkthroughFolder.bundled, target: URL = WalkthroughFolder.copy) {
         guard !starting else { return }
         running?.end()
         let all = WalkthroughChapters.all()
         let chosen = only ? all.filter { $0.number == chapter } : all.filter { $0.number >= chapter }
         guard !chosen.isEmpty else { return }
-        guard let source = WalkthroughFolder.bundled else {
+        guard let source else {
             BrowserModel.testLog("walkthrough: no sample folder in the bundle")
             NSAlert.inform(String(localized: "The walkthrough's sample folder is missing from this build of Schnellbild."))
             return
         }
-        let target = WalkthroughFolder.copy
         starting = true
         Task {
             defer { starting = false }
@@ -171,9 +171,9 @@ final class WalkthroughController: ObservableObject {
     }
 
     /// A walkthrough is being started: a second start meanwhile is ignored.
-    private static var starting = false
+    private(set) static var starting = false
     /// The last copy being removed: the next one is made after it.
-    private static var removal: Task<Void, Never>?
+    private(set) static var removal: Task<Void, Never>?
 
     /// Removes the copy at `root`, also one a quit left behind (at launch).
     static func removeCopy(_ root: URL) {

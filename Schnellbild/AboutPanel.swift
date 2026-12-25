@@ -590,11 +590,7 @@ private struct LicenseTextView: NSViewRepresentable {
             guard let scroll, let text, let layout = text.layoutManager, let container = text.textContainer else { return }
             let y = scroll.contentView.bounds.origin.y
             if let until = openingUntil {
-                let user: Set<NSEvent.EventType> = [.scrollWheel, .keyDown, .leftMouseDragged, .swipe, .gesture]
-                // A click into the scroll bar; one elsewhere (the menu item
-                // that opened the window) scrolls nothing here
-                let clicked = NSApp.currentEvent.map { $0.type == .leftMouseDown && $0.window != nil && $0.window === scroll.window } == true
-                if Date() > until || clicked || NSApp.currentEvent.map({ user.contains($0.type) }) == true {
+                if Date() > until || LicenseNSTextView.scrolls(NSApp.currentEvent, in: scroll.window) {
                     openingUntil = nil
                 } else if let jumpedTo, abs(jumpedTo - y) >= 1 {
                     // Not the user's: back where the window opened or the list jumped
@@ -624,6 +620,19 @@ private struct LicenseTextView: NSViewRepresentable {
 final class LicenseNSTextView: NSTextView {
     /// The text view of the About window, once it has been opened.
     @MainActor static weak var shown: LicenseNSTextView?
+
+    /// Whether `event` is the user scrolling the text in `window`: the
+    /// wheel, a key, a drag, a gesture, or a click into the scroll bar; a
+    /// click elsewhere (the menu item that opened the window) scrolls
+    /// nothing here.
+    static func scrolls(_ event: NSEvent?, in window: NSWindow?) -> Bool {
+        guard let event else { return false }
+        switch event.type {
+        case .scrollWheel, .keyDown, .leftMouseDragged, .swipe, .gesture: return true
+        case .leftMouseDown: return event.window != nil && event.window === window
+        default: return false
+        }
+    }
 
     /// Carries out a key of the find bar or of moving to the start or end;
     /// false for every other key.

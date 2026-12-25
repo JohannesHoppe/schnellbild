@@ -834,6 +834,7 @@ final class CraftedArchiveTests: XCTestCase {
                 close(writer)
             }
             XCTAssertEqual(whole.all, [], name)
+            XCTAssertEqual(openFiles(in: tree.root), [], "\(name): an archive given up stays open")
         }
         // The same names as regular files are the volumes
         let tree = try TempTree(self)
@@ -841,6 +842,17 @@ final class CraftedArchiveTests: XCTestCase {
             try FileManager.default.copyItem(at: try fixture(volume), to: tree.root.appendingPathComponent(name))
         }
         XCTAssertTrue(try RarReader(url: tree.root.appendingPathComponent("x.cbr")).walk(password: nil, listOnly: true) { _ in .skip })
+    }
+
+    /// The names of the files in `folder` this process has open.
+    private func openFiles(in folder: URL) -> [String] {
+        let inside = BrowserModel.canonicalPath(folder) + "/"
+        return (0..<getdtablesize()).compactMap { descriptor in
+            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            guard fcntl(descriptor, F_GETPATH, &path) == 0 else { return nil }
+            let file = BrowserModel.canonicalPath(URL(fileURLWithPath: String(cString: path)))
+            return file.hasPrefix(inside) ? String(file.dropFirst(inside.count)) : nil
+        }
     }
 
     /// The kept indexes share one budget: past it the one not used longest
