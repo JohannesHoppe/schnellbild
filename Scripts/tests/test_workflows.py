@@ -160,48 +160,65 @@ class FindTheBuildToFinish(unittest.TestCase):
 
 
 class StartJobsWithoutARunnerAgain(unittest.TestCase):
-    """The step of ci-rerun.yml: main's newest run of CI and of "Reproducible
-    build", each started again only when its jobs merely got no runner."""
-    GH = GH.replace('if args[0] == "api":', """if args[:2] == ["run", "rerun"]:
-    open(os.environ["STARTED"], "a").write(args[2] + "\\n")
+    """The step of ci-rerun.yml: the newest run of CI, of "Reproducible
+    build" and of the releases, each started again only when its jobs merely
+    got no runner."""
+    RUNS = ("ci.yml?event=push&branch=main", "reproducible.yml?event=push&branch=main",
+            "release.yml?event=push", "release.yml?event=workflow_dispatch&branch=main")
+    # Answers by the whole question: release.yml is asked twice
+    GH = GH.replace('.split("?")[0]', '.replace("&per_page=1", "")').replace('if args[0] == "api":', """if args[:2] == ["run", "rerun"]:
+    open(os.environ["STARTED"], "a").write(" ".join(args[2:4]) + "\\n")
     sys.exit()
 if args[0] == "api":""")
 
-    def rerun(self, ci, reproducible, event="schedule"):
-        """The runs started again; each given as (id, conclusion, exit
-        status of ci_without_runner.sh)."""
+    def rerun(self, *runs, event="schedule", attempt=1):
+        """The runs started again; one for each of RUNS, given as (conclusion,
+        exit status of ci_without_runner.sh) or None, with the ids 1 to 4."""
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
             (folder / "Scripts").mkdir()
-            why = "".join(f"[ $1 != {run[0]} ] || exit {run[2]}\n" for run in (ci, reproducible))
+            why = "".join(f"[ $1 != {n} ] || exit {run[1]}\n" for n, run in enumerate(runs, 1) if run)
             for path, text in (("gh", self.GH), ("sleep", "#!/bin/bash\n"), ("Scripts/ci_without_runner.sh", "#!/bin/bash\n" + why)):
                 (folder / path).write_text(text)
                 (folder / path).chmod(0o755)
-            (folder / "answers.json").write_text(json.dumps({
-                f"repos/{REPO}/actions/workflows/{name}/runs": {"workflow_runs": [
-                    {"id": run[0], "run_attempt": 1, "status": "completed", "conclusion": run[1]}]}
-                for name, run in (("ci.yml", ci), ("reproducible.yml", reproducible))}))
+            answers = {}
+            for n, (question, run) in enumerate(zip(self.RUNS, runs, strict=True), 1):
+                name, _, query = question.partition("?")
+                answers[f"repos/{REPO}/actions/workflows/{name}/runs?{query}"] = {"workflow_runs": [
+                    {"id": n, "run_attempt": attempt, "status": "completed" if run[0] else "waiting",
+                     "conclusion": run[0]}] if run else []}
+            (folder / "answers.json").write_text(json.dumps(answers))
             started = folder / "started"
             started.touch()
             step = script("ci-rerun.yml", "- env:")
             result = subprocess.run(["bash", "-e", "-c", step], cwd=folder, text=True, capture_output=True, env={
                 **os.environ, "PATH": f"{folder}:{os.environ['PATH']}", "ANSWERS": str(folder / "answers.json"),
                 "STARTED": str(started), "R": REPO, "EVENT": event})
-            return result.returncode, started.read_text().split(), result.stdout + result.stderr
+            return result.returncode, started.read_text().splitlines(), result.stdout + result.stderr
 
-    def test_each_of_the_two_starts_again(self):
+    def test_each_of_them_starts_again(self):
+        without = ("failure", 0)
         for event in ("schedule", "workflow_run"):
-            status, started, log = self.rerun((1, "failure", 0), (2, "failure", 0), event)
-            self.assertEqual((status, started), (0, ["1", "2"]), log)
+            status, started, log = self.rerun(without, without, without, without, event=event)
+            self.assertEqual((status, started), (0, [f"{n} --failed" for n in (1, 2, 3, 4)]), log)
 
     def test_one_that_passed_or_failed_for_real_stays(self):
-        status, started, log = self.rerun((1, "failure", 1), (2, "failure", 0))
-        self.assertEqual((status, started), (0, ["2"]), log)
-        status, started, log = self.rerun((1, "success", 0), (2, "failure", 3))
+        status, started, log = self.rerun(("failure", 1), ("failure", 0), ("failure", 1), None)
+        self.assertEqual((status, started), (0, ["2 --failed"]), log)
+        status, started, log = self.rerun(("success", 0), ("failure", 3), ("success", 0), ("failure", 0))
+        self.assertEqual((status, started), (0, ["4 --failed"]), log)
+
+    def test_a_release_waiting_for_its_approval_is_left_alone(self):
+        status, started, log = self.rerun(("success", 0), ("success", 0), (None, 0), None)
         self.assertEqual((status, started), (0, []), log)
 
+    def test_githubs_limit_of_reruns_ends_it(self):
+        status, started, log = self.rerun(None, None, ("failure", 0), None, attempt=51)
+        self.assertEqual((status, started), (0, []), log)
+        self.assertIn("50 times", log)
+
     def test_no_answer_from_github_ends_red(self):
-        status, started, log = self.rerun((1, "failure", 2), (2, "success", 0))
+        status, started, log = self.rerun(("failure", 2), ("success", 0), ("failure", 0), None)
         self.assertEqual((status, started), (1, []), log)
 
 
