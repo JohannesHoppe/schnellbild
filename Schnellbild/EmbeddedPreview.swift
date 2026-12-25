@@ -483,7 +483,8 @@ enum EmbeddedPreview {
             guard head.starts(with: Data("%!".utf8)) else { return nil }
             start = head + ((try? handle.read(upToCount: lookedAt - head.count)) ?? Data())
         }
-        let carries = start.range(of: Data("%%BeginPreview:".utf8)) != nil || start.range(of: Data("xmpGImg:image".utf8)) != nil
+        let carries = start.range(of: Data("%%BeginPreview:".utf8)) != nil
+            || thumbnailPrefixes(in: start).contains { start.range(of: Data(($0 + ":image").utf8)) != nil }
         return carries ? picture : nil
     }
 }

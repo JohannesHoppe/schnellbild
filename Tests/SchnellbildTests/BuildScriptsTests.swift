@@ -299,10 +299,14 @@ final class BuildScriptsTests: XCTestCase {
         try submitted(daysAgo: 8)
         XCTAssertTrue(try finish(tag: "v1.2.3", ticket: false).output.contains("result=invalid"), "nor after a week")
         XCTAssertTrue(try finish(tag: "v1.2.3").accepted, "a late ticket still counts")
-        XCTAssertFalse(try finish(tag: "v1.2.4").accepted, "another version than the release's")
         XCTAssertFalse(try finish(tag: "v1.2.3", foreign: "Schnellbild.dmg").accepted, "a DMG someone else signed")
-        XCTAssertFalse(try finish(tag: "v1.2.3", foreign: "Schnellbild.app").accepted, "an app someone else signed")
-        XCTAssertFalse(try finish(tag: "v1.2.3", starts: false).accepted, "an app that doesn't start")
+        // "invalid" ends the retries of mac-release.yml
+        for (refused, what) in [(try finish(tag: "v1.2.4"), "another version than the release's"),
+                                (try finish(tag: "v1.2.3", foreign: "Schnellbild.app"), "an app someone else signed"),
+                                (try finish(tag: "v1.2.3", starts: false), "an app that doesn't start")] {
+            XCTAssertFalse(refused.accepted, what)
+            XCTAssertTrue(refused.output.contains("result=invalid"), what)
+        }
     }
 
     /// Signing takes the DMG as it was built and signs the app inside it: the

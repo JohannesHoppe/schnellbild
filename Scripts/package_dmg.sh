@@ -208,13 +208,21 @@ case "${1:-}" in
     MNT=$(mktemp -d)
     hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG" >/dev/null
     rc=0; spctl -a -vv -t exec "$MNT/$NAME.app" || rc=$?
+    # What stays wrong however often it is tried ends the retries (result=invalid)
+    wrong=0
     # Gatekeeper accepts any developer's notarized app: it must be this one
     codesign -v --strict -R "=identifier \"$BUNDLE_ID\" and $ours" "$MNT/$NAME.app" \
-      || { echo "The app in the DMG is not $BUNDLE_ID signed by team $MACOS_TEAM_ID" >&2; rc=1; }
-    check_version "$MNT/$NAME.app" || rc=1
+      || { echo "The app in the DMG is not $BUNDLE_ID signed by team $MACOS_TEAM_ID" >&2; wrong=1; }
+    check_version "$MNT/$NAME.app" || wrong=1
     # Here and not where it is signed: this job has no certificate
-    if [ "$rc" -eq 0 ]; then Scripts/check_app_starts.sh "$MNT/$NAME.app" || rc=1; fi
+    if [ "$rc" -eq 0 ] && [ "$wrong" -eq 0 ]; then
+      wrong=1
+      for _ in 1 2 3; do
+        if Scripts/check_app_starts.sh "$MNT/$NAME.app"; then wrong=0; break; fi
+      done
+    fi
     hdiutil detach "$MNT" >/dev/null || true
+    if [ "$wrong" -ne 0 ]; then output result=invalid; exit 1; fi
     [ "$rc" -eq 0 ] || exit 1
     output result=accepted
     ;;

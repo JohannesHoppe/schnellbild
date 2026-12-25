@@ -268,10 +268,13 @@ struct VideoDetailView: View {
             // (also once it had opened it: a cut-off download VLC plays as
             // far as its data reaches)
             @MainActor func playInVLC(from place: PlaybackPositions.Place?) async {
-                // The file's first bytes, off the main thread (a network share can be slow)
-                let head = stream == nil ? await Blocking.run { VLCSafety.head(of: url) } : nil
+                // The first bytes, off the main thread (a network share can be
+                // slow, an archive has to be unpacked that far)
+                let head = await Blocking.run { [stream] in
+                    stream.map { try? $0.read(at: 0, count: VLCSafety.headCount) } ?? VLCSafety.head(of: url)
+                }
                 guard !Task.isCancelled else { return }
-                let source: VLCPlaybackControl.Source = stream.map { stream in .stream(url, { ArchiveInputStream(stream) }) } ?? .file(url, head: head)
+                let source: VLCPlaybackControl.Source = stream.map { stream in .stream(url, head: head, { ArchiveInputStream(stream) }) } ?? .file(url, head: head)
                 // Subtitles off: no reading of the tracks before the first picture
                 let control = VLCPlaybackControl(source: source, subtitles: model.showSubtitles, resume: place,
                                                  onStateChange: report)

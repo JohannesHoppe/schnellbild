@@ -31,14 +31,17 @@ struct ItemIdentity: Sendable, Equatable {
 
     /// The item at `url` (a link as the link); with `withContents` what it
     /// holds too: a file's size and modification date, for a folder those
-    /// of every file in it by its relative path.
-    static func of(_ url: URL, withContents: Bool = false) -> ItemIdentity? {
+    /// of every file in it by its relative path. `exact`: the dates to the
+    /// nanosecond where the volume is this Mac's own, to compare an item
+    /// with itself a moment later.
+    static func of(_ url: URL, withContents: Bool = false, exact: Bool = false) -> ItemIdentity? {
         var info = stat()
         guard lstat(url.path, &info) == 0 else { return nil }
         var identity = ItemIdentity(device: UInt64(UInt32(bitPattern: info.st_dev)), inode: UInt64(info.st_ino))
         if withContents {
             var hasher = Hasher()
-            if (info.st_mode & S_IFMT) == S_IFDIR { combineContents(of: url, into: &hasher) } else { combine(info, into: &hasher) }
+            let exact = exact && isLocal(url)
+            if (info.st_mode & S_IFMT) == S_IFDIR { combineContents(of: url, exact: exact, into: &hasher) } else { combine(info, exact: exact, into: &hasher) }
             identity.contents = hasher.finalize()
         }
         return identity
@@ -51,14 +54,21 @@ struct ItemIdentity: Sendable, Equatable {
             && device == UInt64(UInt32(bitPattern: info.st_dev)) && inode == UInt64(info.st_ino)
     }
 
-    /// A file's size and modification date. The date in whole seconds: a
-    /// share may keep it coarser than the Mac that has just set it.
-    private static func combine(_ info: stat, into hasher: inout Hasher) {
-        hasher.combine(info.st_size)
-        hasher.combine(info.st_mtimespec.tv_sec)
+    /// Whether the item's folder lies on a volume of this Mac, not a share.
+    private static func isLocal(_ url: URL) -> Bool {
+        var volume = statfs()
+        return statfs(url.deletingLastPathComponent().path, &volume) == 0 && volume.f_flags & UInt32(MNT_LOCAL) != 0
     }
 
-    private static func combineContents(of folder: URL, into hasher: inout Hasher) {
+    /// A file's size and modification date. The date in whole seconds unless
+    /// `exact`: a share may keep it coarser than the Mac that has just set it.
+    private static func combine(_ info: stat, exact: Bool, into hasher: inout Hasher) {
+        hasher.combine(info.st_size)
+        hasher.combine(info.st_mtimespec.tv_sec)
+        if exact { hasher.combine(info.st_mtimespec.tv_nsec) }
+    }
+
+    private static func combineContents(of folder: URL, exact: Bool, into hasher: inout Hasher) {
         // Every item by its path inside the folder, AppleDouble files ("._x")
         // too (links not followed). A folder's own date doesn't count: the
         // Finder writing its view settings changes it.
@@ -85,7 +95,7 @@ struct ItemIdentity: Sendable, Equatable {
         }
         for path in paths.sorted() {
             hasher.combine(path)
-            if let info = files[path] { combine(info, into: &hasher) }
+            if let info = files[path] { combine(info, exact: exact, into: &hasher) }
         }
         hasher.combine(paths.count)
     }

@@ -152,7 +152,7 @@ class FindTheBuildToFinish(unittest.TestCase):
 
     def test_the_schedule_takes_a_build_on_main_without_a_release_waiting(self):
         self.answers[f"repos/{REPO}/releases"] = []
-        self.answers["run list main"] = [{"databaseId": 5, "createdAt": "2999-01-01T00:00:00Z"}]
+        self.answers["run list main"] = [{"databaseId": 5, "updatedAt": "2999-01-01T00:00:00Z"}]
         self.run_of(5, branch="main", event="workflow_dispatch")
         self.assertEqual(self.find()[1].get("run_id"), "5", self.log)
         self.answers["run list main"] = []
@@ -220,6 +220,48 @@ if args[0] == "api":""")
     def test_no_answer_from_github_ends_red(self):
         status, started, log = self.rerun(("failure", 2), ("success", 0), ("failure", 0), None)
         self.assertEqual((status, started), (1, []), log)
+
+
+class WaitForCI(unittest.TestCase):
+    """The step of release.yml's job `gate`: a tag waits for CI's run."""
+    def gate(self, answers):
+        """The step's status and output; each lookup of CI's run gets the
+        next of `answers`: (status, conclusion), or None for a failed one."""
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "Scripts").mkdir()
+            gh = """#!/usr/bin/env python3
+import json, os, sys
+if "releases/tags" in " ".join(sys.argv):
+    sys.exit("gh: HTTP 404")
+left = json.load(open(os.environ["ANSWERS"]))
+answer = left.pop(0)
+json.dump(left, open(os.environ["ANSWERS"], "w"))
+if answer is None:
+    sys.exit("gh: HTTP 502")
+print("7", *answer, sep="\\t")
+"""
+            for path, text in (("gh", gh), ("sleep", "#!/bin/bash\n"), ("Scripts/ci_without_runner.sh", "#!/bin/bash\nexit 1\n")):
+                (folder / path).write_text(text)
+                (folder / path).chmod(0o755)
+            (folder / "answers.json").write_text(json.dumps(answers))
+            result = subprocess.run(["bash", "-e", "-c", script("release.yml", "- env:")], cwd=folder, text=True, capture_output=True, env={
+                **os.environ, "PATH": f"{folder}:{os.environ['PATH']}", "ANSWERS": str(folder / "answers.json"),
+                "R": REPO, "SHA": SHA, "REF_TYPE": "tag", "REF_NAME": "v1.2.3", "RUNNER_TEMP": temp})
+            return result.returncode, result.stdout + result.stderr
+
+    def test_a_few_failed_lookups_dont_end_it(self):
+        running, green = ("in_progress", ""), ("completed", "success")
+        status, log = self.gate([running] + [None] * 9 + [running] + [None] * 9 + [green])
+        self.assertEqual(status, 0, log)
+
+    def test_ten_in_a_row_or_a_red_run_do(self):
+        status, log = self.gate([None] * 10)
+        self.assertEqual(status, 1, log)
+        self.assertIn("ten times in a row", log)
+        status, log = self.gate([("completed", "failure")])
+        self.assertEqual(status, 1, log)
+        self.assertIn("no release", log)
 
 
 class EveryWorkflow(unittest.TestCase):

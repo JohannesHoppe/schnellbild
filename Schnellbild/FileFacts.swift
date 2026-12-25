@@ -495,6 +495,9 @@ final class ContentSniffer: @unchecked Sendable {
         // beside it): an archive of its own or a later volume, which its
         // headers say as UnRAR decides (`ArchiveStore.isLaterRarVolume`)
         if ext == "rar", let part = ArchiveName.rarPart(of: final), part > 1 { return true }
+        // Four digits and more are a year or a date more often than 7-Zip's
+        // volume 1000 ("Holiday 12.2024"); such a volume starts like no format
+        if ext.count > 3, ext.allSatisfy({ ("0"..."9").contains($0) }) { return true }
         if ArchiveName.format(of: name) != nil || !ArchiveName.firstVolumeNames(of: final).isEmpty { return false }
         if ["bin", "dat", "data", "tmp", "temp", "file", "unknown"].contains(ext) { return true }
         guard let type = UTType(filenameExtension: ext) else { return true }

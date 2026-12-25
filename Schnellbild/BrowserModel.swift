@@ -715,10 +715,10 @@ enum LiveFiles {
             let folder = Darwin.open(from.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
             let refused = errno
             defer { if folder >= 0 { close(folder) } }
-            let original = ItemIdentity.of(from, withContents: true)
+            let original = ItemIdentity.of(from, withContents: true, exact: true)
             try copy(from, to)
             guard folder >= 0 else { throw TransferError.originalKept(removalError(name, refused).localizedDescription) }
-            guard let original, original.matches(ItemIdentity.of(from, withContents: true)), original.isItem(name, in: folder) else {
+            guard let original, original.matches(ItemIdentity.of(from, withContents: true, exact: true)), original.isItem(name, in: folder) else {
                 throw TransferError.originalKept(String(localized: "“\(name)” changed while it was being copied."))
             }
             do {
@@ -726,7 +726,7 @@ enum LiveFiles {
             } catch {
                 // A folder goes item by item: one that can't go stops it with
                 // those before it gone. Whether anything went is told by its contents.
-                throw original.matches(ItemIdentity.of(from, withContents: true))
+                throw original.matches(ItemIdentity.of(from, withContents: true, exact: true))
                     ? TransferError.originalKept(error.localizedDescription)
                     : TransferError.originalPartlyRemoved(error.localizedDescription)
             }

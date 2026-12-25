@@ -154,8 +154,16 @@ static int CALLBACK callback(UINT message, LPARAM user, LPARAM p1, LPARAM p2) {
     }
 }
 
+// Closes an archive that isn't handed out, also when an exception ends its opening
+struct CloseRar {
+    void operator()(SBRar *rar) const {
+        if (rar->handle) RARCloseArchive(rar->handle);
+        delete rar;
+    }
+};
+
 static SBRar *openArchive(const char *path, const char *password, int list_only, int *result, int *password_asked) {
-    std::unique_ptr<SBRar> rar(new (std::nothrow) SBRar());
+    std::unique_ptr<SBRar, CloseRar> rar(new (std::nothrow) SBRar());
     if (!rar) { *result = ERAR_NO_MEMORY; return nullptr; }
     if (password) { rar->password = fromUTF8(password); rar->hasPassword = true; }
     std::wstring widePath = fromUTF8(path);
@@ -174,15 +182,11 @@ static SBRar *openArchive(const char *path, const char *password, int list_only,
     }
     *result = (int)data.OpenResult;
     *password_asked = rar->passwordAsked;
-    if (!rar->handle || data.OpenResult != ERAR_SUCCESS) {
-        if (rar->handle) RARCloseArchive(rar->handle);
-        return nullptr;
-    }
+    if (!rar->handle || data.OpenResult != ERAR_SUCCESS) return nullptr;
     rar->headersEncrypted = (data.Flags & ROADF_ENCHEADERS) != 0;
     rar->solid = (data.Flags & ROADF_SOLID) != 0;
     rar->volume = (data.Flags & ROADF_VOLUME) != 0;
     if (rar->volume && nextVolumeRefused(((DataSet *)rar->handle)->Arc)) {
-        RARCloseArchive(rar->handle);
         *result = ERAR_EOPEN;
         return nullptr;
     }

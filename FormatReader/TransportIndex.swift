@@ -270,7 +270,8 @@ final class TransportIndex: @unchecked Sendable {
                 let rest = bytes[(bytes.startIndex + from)...]
                 if pending != nil { pending!.head += rest.prefix(max(0, 4096 - pending!.head.count)) }
                 else if open!.head.count < 4096 { open!.head += rest.prefix(4096 - open!.head.count) }
-                if pending != nil { decide(final: false) }
+                // Only new bytes can show more of its slice
+                if pending != nil, !rest.isEmpty { decide(final: false) }
                 if frames.count >= Self.mostFrames { break scan }
             }
             guard i > 0 else { break }

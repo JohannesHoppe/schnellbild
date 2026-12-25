@@ -291,6 +291,18 @@ final class VLCPlaybackTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(looked, 10, "looked at while it played")
     }
 
+    /// Apple's MP4 named ".m4v" plays from an archive too: VLC gets the
+    /// reader its first bytes show, not the one its name stands for.
+    func testAnMP4NamedM4VPlaysFromAStream() async throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "clip.m4v", withExtension: nil, subdirectory: "Videos"))
+        let head = try XCTUnwrap(VLCSafety.head(of: url))
+        let control = VLCPlaybackControl(source: .stream(url, head: head, { InputStream(url: url)! }), subtitles: false, onStateChange: { _, _ in })
+        defer { control.stop() }
+        control.attach(to: NSView())
+        control.play()
+        await waitUntil("its pictures shown") { control.output.pictures.ofMedia > 0 }
+    }
+
     /// Opened again in software while it plays: its length and place stay
     /// known throughout (the slideshow and ← → read them).
     func testTheLengthAndPlaceStayKnownWhileOpeningAgain() async throws {

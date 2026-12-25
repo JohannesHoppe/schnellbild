@@ -5249,6 +5249,19 @@ final class MoveToAnotherVolumeTests: XCTestCase {
         XCTAssertTrue(exists("Target/\(name)"), "the copy is there", file: file, line: line)
     }
 
+    /// Written anew in the same second, as long as before: only the date's
+    /// fraction tells.
+    func testAChangeWithinTheSameSecondKeepsTheOriginal() throws {
+        let file = try tree.file("src/a.db", bytes: 10)
+        func date(nanoseconds: Int) throws {
+            var times = [timespec(tv_sec: 1_700_000_000, tv_nsec: nanoseconds), timespec(tv_sec: 1_700_000_000, tv_nsec: nanoseconds)]
+            guard utimensat(AT_FDCWD, file.path, &times, 0) == 0 else { throw POSIXError(.EIO) }
+        }
+        try date(nanoseconds: 100_000_000)
+        try moveIsKept(file) { try date(nanoseconds: 200_000_000) }
+        XCTAssertTrue(exists("src/a.db"))
+    }
+
     /// The normal move: a file, a folder with everything in it, a link (not
     /// what it points to). The Finder writing its view settings into the
     /// folder and a file read meanwhile are no change.

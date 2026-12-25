@@ -211,16 +211,30 @@ enum SubtitleReader {
         // subsdec's IsClosed: the tag's name found next (in any case) right
         // after `</` and right before `>` (spaces between allowed). The
         // first place of a name after a point, kept per name: the search
-        // for one name goes through the text once.
+        // for one name goes through the text once, however long the name is
+        // (Knuth, Morris and Pratt's: after a mismatch it goes on with the
+        // longest start of the name that ends there).
         var found: [String: Int] = [:]
         let lower = c.map { $0.properties.lowercaseMapping }
         func firstPlace(of name: String, from: Int) -> Int? {
             let key = name.lowercased(), needle = key.unicodeScalars.map { String($0) }
             if let known = found[key], known >= from { return known < n ? known : nil }
             guard !needle.isEmpty, n - needle.count >= from else { return nil }
-            for i in from...(n - needle.count) where (0..<needle.count).allSatisfy({ lower[i + $0] == needle[$0] }) {
-                found[key] = i
-                return i
+            // For each start of the name, how much of it is its own end again
+            var border = [0], length = 0
+            for i in 1..<needle.count {
+                while length > 0, needle[i] != needle[length] { length = border[length - 1] }
+                if needle[i] == needle[length] { length += 1 }
+                border.append(length)
+            }
+            var matched = 0
+            for i in from..<n {
+                while matched > 0, lower[i] != needle[matched] { matched = border[matched - 1] }
+                if lower[i] == needle[matched] { matched += 1 }
+                if matched == needle.count {
+                    found[key] = i + 1 - matched
+                    return i + 1 - matched
+                }
             }
             found[key] = n
             return nil

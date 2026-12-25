@@ -72,11 +72,17 @@ jobs:
           fi
           # CI's newest push run of this commit on main; none after 10 minutes
           # (the commit never went to main) or any other end than success fails,
-          # but for a run whose jobs only got no runner: it starts again
-          start=$SECONDS
+          # but for a run whose jobs only got no runner: it starts again.
+          # GitHub not answering ends it only ten times in a row
+          start=$SECONDS unanswered=0
+          no_answer() {
+            unanswered=$((unanswered + 1))
+            if (( unanswered >= 10 )); then echo "::error::GitHub couldn't be asked about CI ten times in a row"; exit 1; fi
+            sleep 60
+          }
           while :; do
-            run=$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&per_page=1" \
-              -q '.workflow_runs[0] | select(. != null) | [.id, .status, (.conclusion // "")] | @tsv')
+            if ! run=$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&per_page=1" \
+              -q '.workflow_runs[0] | select(. != null) | [.id, .status, (.conclusion // "")] | @tsv'); then no_answer; continue; fi
             if [ -z "$run" ]; then
               if (( SECONDS - start > 600 )); then
                 echo "::error::CI has no push run of $SHA on main: tag a commit CI passed"; exit 1
@@ -90,11 +96,12 @@ jobs:
                 case $why in
                   0|3) ;;
                   1) echo "::error::CI run $id of $SHA ended $conclusion: no release"; exit 1 ;;
-                  *) echo "::error::GitHub couldn't be asked why CI run $id ended $conclusion"; exit 1 ;;
+                  *) no_answer; continue ;;
                 esac
               fi
               echo "CI run $id: $status $conclusion"
             fi
+            unanswered=0
             sleep 60
           done
 

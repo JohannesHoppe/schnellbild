@@ -67,6 +67,17 @@ final class SubtitleLinesTests: XCTestCase {
     }
 
     /// SubRip with ASS's override blocks, and `<` that opens no tag.
+    /// A tag's name nearly found at every place of the text: the search
+    /// stays one pass (compared anew at each place, this takes hours).
+    func testAVeryLongTagNameIsLookedForInOnePass() {
+        let name = String(repeating: "a", count: 100_000) + "b"
+        let text = String(repeating: "a", count: 300_000)
+        XCTAssertEqual(SubtitleReader.subRipText("<\(name)>\(text)"), ["<\(name)>\(text)"], "never closed: shown")
+        XCTAssertEqual(SubtitleReader.subRipText("<aab>x aa aaa</aab>y"), ["x aa aaay"], "closed behind starts of its name")
+        XCTAssertEqual(SubtitleReader.subRipText("<aab>x aaab</aab>y"), ["<aab>x aaab</aab>y"], "found first inside a word")
+        XCTAssertEqual(SubtitleReader.subRipText("<abab>x</ABABAB></abab>"), ["<abab>x</ABABAB></abab>"], "the first place decides, as in VLC")
+    }
+
     func testSubRipTextWithoutTagsAndBlocks() {
         XCTAssertEqual(SubtitleReader.subRipText("{\\an8}Sign text"), ["Sign text"])
         XCTAssertEqual(SubtitleReader.subRipText("{\\i1}a{\\i0} b"), ["a b"])

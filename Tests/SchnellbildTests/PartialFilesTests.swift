@@ -71,7 +71,8 @@ final class PartialFilesTests: XCTestCase {
 
     func testNamesWorthALookAtTheContent() {
         // "x.part2.rar" too: its headers say whether it is an archive of its own or a later volume
-        for name in ["IMG", "x.xyz", "x.part", "x.xyz.part", "dump.bin", "x.dat", "x.part2.rar", "x.part02.rar.part"] {
+        for name in ["IMG", "x.xyz", "x.part", "x.xyz.part", "dump.bin", "x.dat", "x.part2.rar", "x.part02.rar.part",
+                     "Holiday 12.2024", "scan.20241225"] {
             XCTAssertTrue(ContentSniffer.isUnknown(name), name)
         }
         for name in ["x.jpg", "x.mp4.part", "x.txt", "x.pdf", "x.rar", "x.r00", "x.z01", "x.7z.002", ".hidden", "x.ts"] {

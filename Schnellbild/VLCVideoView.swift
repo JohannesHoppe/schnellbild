@@ -100,8 +100,8 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         /// VLCKit's stream media holds for one opening: its close callback
         /// gives up the only reference the media took on its reader. So no
         /// such media is parsed first, played twice or opened again
-        /// (`makeMedia` for each opening)
-        case stream(URL, () -> InputStream)
+        /// (`makeMedia` for each opening). Its first bytes as a file's
+        case stream(URL, head: Data? = nil, () -> InputStream)
     }
     private var source: Source
 
@@ -286,7 +286,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         let reader: VLCSafety.Reader?
         switch source {
         case .file(let url, let first): reader = VLCSafety.reader(for: url, head: first)
-        case .stream(let url, _): reader = VLCSafety.reader(for: url)
+        case .stream(let url, let first, _): reader = VLCSafety.reader(for: url, head: first)
         }
         return ["ts", "asf", "ps"].contains(reader?.demux ?? "")
     }
@@ -332,7 +332,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
         var head: Data?
         switch source {
         case .file(let url, let first):     media = VLCMedia(url: url); name = url; head = first
-        case .stream(let url, let makeStream): media = VLCMedia(stream: makeStream()); name = url
+        case .stream(let url, let first, let makeStream): media = VLCMedia(stream: makeStream()); name = url; head = first
         }
         VLCSafety.restrict(media, for: name, head: head)
         for option in Self.mediaOptions { media.addOption(option) }

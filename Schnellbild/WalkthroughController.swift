@@ -110,7 +110,7 @@ final class WalkthroughController: ObservableObject {
             }
             // The copy lies in the app's own container: open to it without asking
             FolderAccess.shared.allowOwn(target)
-            guard !window.closed else { return }
+            guard !window.closed else { removeCopy(target); return }
             begin(in: window, root: target, chapters: chosen)
         }
     }

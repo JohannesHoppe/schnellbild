@@ -530,6 +530,7 @@ enum B5Contracts {
                 + "</thumb:image></rdf:Description></rdf:RDF></x:xmpmeta>").utf8)
             try expect(EmbeddedPreview.xmpThumbnail(in: xmp), jpeg, "under the prefix \"thumb\"")
             try expect(EmbeddedPreview.xmpThumbnail(in: FormatFixtures.xmpThumbnail(jpeg)), jpeg, "under xmpGImg")
+            try expect(try content(Data("%!PS-Adobe-3.0\n".utf8) + xmp, name: "w.eps")?.kind, .picture, "a file known by it")
         })
         // how much is looked through (the app's own limits)
         rows.append(Contract("B5-52", variants: ["xmp", "epsi"]) { _ in

@@ -109,11 +109,12 @@ private struct WindowView: View {
                 OpenedFiles.started(window)
                 // The help asked for while no window was open
                 HelpMenu.started(window)
-                // The very first launch: a walkthrough? (asked once ever)
-                if window.number == 1, WalkthroughOffer.take(defaults: BrowserModel.makeDefaults()) {
+                // The very first launch: a walkthrough? (asked once ever; with
+                // another sheet open, at the next launch)
+                if window.number == 1 {
                     let pane = window.left
                     DispatchQueue.main.async {
-                        if !pane.anySheetOpen { pane.walkthroughSheet = .offer }
+                        if !pane.anySheetOpen, WalkthroughOffer.take(defaults: BrowserModel.makeDefaults()) { pane.walkthroughSheet = .offer }
                     }
                 }
             }

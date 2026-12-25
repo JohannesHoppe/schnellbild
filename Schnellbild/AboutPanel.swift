@@ -591,7 +591,10 @@ private struct LicenseTextView: NSViewRepresentable {
             let y = scroll.contentView.bounds.origin.y
             if let until = openingUntil {
                 let user: Set<NSEvent.EventType> = [.scrollWheel, .keyDown, .leftMouseDragged, .swipe, .gesture]
-                if Date() > until || NSApp.currentEvent.map({ user.contains($0.type) }) == true {
+                // A click into the scroll bar; one elsewhere (the menu item
+                // that opened the window) scrolls nothing here
+                let clicked = NSApp.currentEvent.map { $0.type == .leftMouseDown && $0.window != nil && $0.window === scroll.window } == true
+                if Date() > until || clicked || NSApp.currentEvent.map({ user.contains($0.type) }) == true {
                     openingUntil = nil
                 } else if let jumpedTo, abs(jumpedTo - y) >= 1 {
                     // Not the user's: back where the window opened or the list jumped
