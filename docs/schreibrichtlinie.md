@@ -1,11 +1,6 @@
----
-name: lektorat-schnellbild
-description: Lektorat für alle Schnellbild-Texte, die Leute lesen (Website in 20 Sprachen, Alternativen-Seiten, README, App-Store-Texte, EULA, Texte der App). Ergänzt den globalen Skill lektorat um die Regeln dieses Projekts. Verwenden, bevor ein solcher Text neu entsteht, übersetzt oder geändert committet wird, und wenn Johannes hier um ein Lektorat, um „AI-Floskeln prüfen“ oder um eine Bewertung nach seinen Kriterien bittet.
----
+# Schreibrichtlinie für Schnellbild-Texte
 
-# Lektorat für Schnellbild-Texte
-
-**Zuerst den globalen Skill `lektorat` ganz lesen**, samt seiner Wortlisten in `floskeln.md`. Dort stehen der Ablauf, die gemeinsamen Regeln und die Floskeln. Hier steht, was für Schnellbild dazukommt; bei Widersprüchen gilt diese Datei.
+Die gemeinsamen Schreibregeln und Wortlisten stehen im globalen Skill `lektorat`, den auch der globale Workflow `lektorat-workflow` benutzt. Beide lesen diese Datei mit. Hier steht, was für Schnellbild dazukommt; bei Widersprüchen gilt diese Datei.
 
 ## Ablauf in diesem Projekt
 
