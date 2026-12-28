@@ -40,7 +40,21 @@ typedef int (*SBRarData)(void *context, const uint8_t *bytes, size_t count);
 /// also in solid archives). Returns NULL with an UnRAR error code in
 /// `result`; `password_asked` tells whether opening needed a password
 /// (encrypted names).
-SBRar *sb_rar_open(const char *path, const char *password, int list_only, int *result, int *password_asked);
+/// Where an archive's bytes come from when it isn't a file on disk (it lies
+/// inside another archive): UnRAR's files are then opened by name here, never
+/// on disk. Called on the thread that calls sb_rar_*.
+typedef struct {
+    void *context;
+    /// The number of the file with this name (its last path component), -1: not there.
+    int (*open)(void *context, const char *name);
+    int64_t (*size)(void *context, int file);
+    /// Up to `count` bytes at `offset`; 0 at the end, -1 when they can't be read.
+    ssize_t (*read)(void *context, int file, int64_t offset, void *out, size_t count);
+    void (*close)(void *context, int file);
+} SBRarSource;
+
+/// `source` NULL: `path` is a file on disk.
+SBRar *sb_rar_open(const char *path, const char *password, int list_only, const SBRarSource *source, int *result, int *password_asked);
 /// The next entry: 0, 10 at the end, or an UnRAR error code.
 int sb_rar_next(SBRar *rar, SBRarEntry *entry);
 /// The current entry's name, whole (UTF-8, '/'-separated); valid until
@@ -90,9 +104,20 @@ struct archive *sb_archive_read_new(void);
 int sb_archive_read_support_format_zip_seekable(struct archive *);
 int sb_archive_read_support_format_zip_streamable(struct archive *);
 int sb_archive_read_support_format_7zip(struct archive *);
+int sb_archive_read_support_format_tar(struct archive *);
+int sb_archive_read_support_filter_gzip(struct archive *);
 int sb_archive_read_set_format_option(struct archive *, const char *module, const char *option, const char *value);
 int sb_archive_read_add_passphrase(struct archive *, const char *);
 int sb_archive_read_open_filenames(struct archive *, const char **filenames, size_t block_size);
+// Reading through callbacks instead of files (an archive inside another one)
+typedef ssize_t sb_archive_read_callback(struct archive *, void *context, const void **buffer);
+typedef int64_t sb_archive_skip_callback(struct archive *, void *context, int64_t count);
+typedef int64_t sb_archive_seek_callback(struct archive *, void *context, int64_t offset, int whence);
+int sb_archive_read_set_read_callback(struct archive *, sb_archive_read_callback *);
+int sb_archive_read_set_skip_callback(struct archive *, sb_archive_skip_callback *);
+int sb_archive_read_set_seek_callback(struct archive *, sb_archive_seek_callback *);
+int sb_archive_read_set_callback_data(struct archive *, void *context);
+int sb_archive_read_open1(struct archive *);
 int sb_archive_read_next_header(struct archive *, struct archive_entry **);
 ssize_t sb_archive_read_data(struct archive *, void *, size_t);
 int sb_archive_read_data_skip(struct archive *);

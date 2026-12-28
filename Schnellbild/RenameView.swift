@@ -106,7 +106,8 @@ struct RenameView: View {
     /// that has happened once the field editor is first responder).
     private func selectBaseName() {
         if case .entry(let entry) = subject, entry.kind == .folder, !entry.isArchive { return }
-        let length = ((url.lastPathComponent as NSString).deletingPathExtension as NSString).length
+        let name = url.lastPathComponent, ending = ArchiveName.ending(of: name)
+        let length = (name as NSString).length - (ending.isEmpty ? 0 : (ending as NSString).length + 1)
         Task { @MainActor in
             for _ in 0..<50 {   // up to a second
                 if let editor = NSApp.keyWindow?.firstResponder as? NSTextView {

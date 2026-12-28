@@ -124,6 +124,9 @@
     {"id": "cbr", "group": "archive", "kind": "archive", "name": "Comic Book RAR Archive", "abbr": "CBR", "ext": ["cbr"], "notes": ["rar"]},
     {"id": "7z", "group": "archive", "kind": "archive", "name": "7-Zip Archive", "abbr": "7z", "ext": ["7z"], "uti": "org.7-zip.7-zip-archive", "notes": ["sevenZip"]},
     {"id": "cb7", "group": "archive", "kind": "archive", "name": "Comic Book 7z Archive", "abbr": "CB7", "ext": ["cb7"], "notes": ["sevenZip"]},
+    {"id": "tar", "group": "archive", "kind": "archive", "name": "Tape Archive", "ext": ["tar"], "uti": "public.tar-archive"},
+    {"id": "tgz", "group": "archive", "kind": "archive", "name": "Gzip-compressed Tape Archive", "ext": ["tar.gz", "tgz"], "uti": "org.gnu.gnu-zip-tar-archive"},
+    {"id": "cbt", "group": "archive", "kind": "archive", "name": "Comic Book Tape Archive", "abbr": "CBT", "ext": ["cbt"]},
     {"id": "split", "group": "archive", "kind": "archive", "ext": ["zip.001", "7z.001"], "notes": ["parts"], "parts": true},
     {"id": "zipParts", "group": "archive", "kind": "archive", "ext": ["z01", "zip"], "notes": ["parts"], "parts": true},
     {"id": "rarParts", "group": "archive", "kind": "archive", "ext": ["part1.rar", "r00", "rar"], "notes": ["parts"], "parts": true}

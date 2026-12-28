@@ -497,7 +497,11 @@ final class FolderPreviewCache {
         let current = generation == started
         if running[key]?.task == task, !task.isCancelled { running[key] = nil }
         if current, !task.isCancelled {
-            files.setObject(Known(found.files, stamp: found.stamp), forKey: key)
+            // Nothing found and not known why (a large ".tar.gz" not opened
+            // yet, an archive still locked): asked again next time
+            if case .notKnown = found.media, found.files.isEmpty {} else {
+                files.setObject(Known(found.files, stamp: found.stamp), forKey: key)
+            }
             // The same walk tells whether it holds media: not walked twice
             let media: Bool?? = switch found.media {
             case .some: true

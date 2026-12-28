@@ -17,6 +17,7 @@ struct GridEntry: Identifiable, Hashable {
     var byteSize: Int? = nil
     /// Worked out once (`GridEntry.isArchive(_:kind:)`): the grid asks on
     /// every redraw, the counts for every entry of every search batch.
+    /// One inside another archive is said to be one by that one's list.
     let isArchive: Bool
     /// A folder listed through a symbolic link: the folder it points to.
     /// `url` is the link itself, so trash, rename, move and marks act on the
@@ -46,14 +47,15 @@ struct GridEntry: Identifiable, Hashable {
         return isIncomplete ? String(localized: "Incomplete") : nil
     }
 
-    init(url: URL, kind: Kind, modDate: Date? = nil, byteSize: Int? = nil, linkTarget: URL? = nil) {
+    init(url: URL, kind: Kind, modDate: Date? = nil, byteSize: Int? = nil, linkTarget: URL? = nil,
+         archiveInside: Bool = false) {
         self.url = url
         self.kind = kind
         canonicalPath = BrowserModel.canonicalPath(url)
         self.modDate = modDate
         self.byteSize = byteSize
         self.linkTarget = linkTarget
-        isArchive = linkTarget == nil && Self.isArchive(url, kind: kind)
+        isArchive = archiveInside || linkTarget == nil && Self.isArchive(url, kind: kind)
         isDownloading = kind != .parent && DownloadName.isPartial(url.lastPathComponent)
     }
 
@@ -2681,8 +2683,10 @@ final class BrowserModel: ObservableObject {
             case .failure(ArchiveError.needsPassword):
                 // Asked once; what is typed is remembered for every archive.
                 // The help makes way (one sheet at a time).
+                let locked = await ArchiveStore.shared.lockedArchive(on: url)
+                guard self.loadGeneration == generation else { return }
                 self.showHelp = false
-                self.passwordRequest = PasswordRequest(archive: ArchivePath.split(url)?.archive.lastPathComponent ?? url.lastPathComponent,
+                self.passwordRequest = PasswordRequest(archive: locked ?? ArchivePath.split(url)?.archive.lastPathComponent ?? url.lastPathComponent,
                                                        location: location, thenDetail: thenDetail, wrong: password != nil)
             case .failure(let error):
                 self.loadError = LoadError(archive: ArchivePath.split(url) != nil, reason: error.localizedDescription,
@@ -6842,7 +6846,7 @@ final class BrowserModel: ObservableObject {
         if archive, ArchiveName.format(of: name) != ArchiveName.format(of: old.lastPathComponent) {
             // The ending of its format (not a download's ".part")
             let final = DownloadName.finalName(of: old.lastPathComponent)
-            throw RenameError.changesArchiveFormat((final as NSString).pathExtension)
+            throw RenameError.changesArchiveFormat(ArchiveName.ending(of: final))
         }
         if entry.kind != .folder, !Self.keepsKind(entry.kind, renaming: old, to: new) {
             throw RenameError.changesKind(Self.shownExtension(of: old), video: entry.kind == .video)

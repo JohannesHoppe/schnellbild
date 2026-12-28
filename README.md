@@ -450,13 +450,15 @@ Norton's <kbd>F2</kbd> opened its user menu; here <kbd>F2</kbd> renames, as in W
 
 ### Archives as folders
 
-ZIP, RAR and 7z archives (comic books as .cbz, .cbr and .cb7 too) open like folders: browse their folders, page through their pictures, play their videos, start a slideshow, search their names. Nothing is unpacked to disk: pictures are unpacked into memory, videos stream from the archive while they play (packed or not), and jumping back in a long packed video unpacks it again from its start, which takes a moment. Archives are only read: renaming or trashing something inside them isn't offered; the archive itself goes to the Trash with all its parts.
+ZIP, RAR, 7z and tar archives (gzipped ones too, and comic books as .cbz, .cbr, .cb7 and .cbt) open like folders: browse their folders, page through their pictures, play their videos, start a slideshow, search their names. Nothing is unpacked to disk: pictures are unpacked into memory, videos stream from the archive while they play (packed or not), and jumping back in a long packed video unpacks it again from its start, which takes a moment. Archives are only read: renaming or trashing something inside them isn't offered; the archive itself goes to the Trash with all its parts.
 
 - **RAR** of every version, also solid archives (the official UnRAR inside); paging through a solid comic doesn't unpack it from the start each time.
+- **Archives inside archives** open too: a ZIP in a ZIP, a RAR in a RAR, or one format in another, up to four inside the first. They are read from the outer archive's unpacked bytes, never written to disk. Up to 128 MB are held in memory; a larger one streams, and jumping back in it unpacks it again.
 - **Split archives** show once, by their first part: `x.part1.rar` …, `x.rar` + `x.r00` …, `x.z01` … + `x.zip`, `x.7z.001` ….
 - **Downloads still in progress** (`x.rar.part`, `x.zip.crdownload`) already show what has arrived, and more as the download goes on; the file the download has only got part of is marked, and a later part that is missing ends the list there.
 - **Passwords:** a protected archive asks for its password once. ZIP and RAR with a password work, also RAR with encrypted file names; encrypted 7z can't be opened.
 - **Names in other scripts:** ZIP names from older Windows tools (Japanese, Chinese, Korean, Cyrillic …) are read in the code page of your language.
+- **.tar.gz** has no table of contents, so Schnellbild unpacks a large one to its end once before it can list it. The previews on its tile appear once you have opened it.
 - **7z** goes through the archive library built into macOS, so what it reads depends on the macOS version: on macOS 15 that library lacks 7-Zip's usual LZMA compression, so most 7z archives can't be read there; recent versions read them.
 
 > [!WARNING]
@@ -560,11 +562,11 @@ Animated GIF, PNG and WebP play. RAW files show their built-in preview as a tile
 
 The MP4 files of 360° cameras (Insta360 `.insv`, GoPro MAX `.360`) play as recorded, not stitched into a panorama. A `.ts` file counts as a video when its content is an MPEG transport stream (a TV or IPTV recording); TypeScript code, which uses the same ending, stays among the other files. Thumbnails in the Finder for these videos: see [Finder previews for more videos](#finder-previews-for-more-videos).
 
-**Archives** (see [Archives as folders](#archives-as-folders)): RAR of every version, solid ones and those with a password too; 7z, on macOS 15 not with LZMA compression.
+**Archives** (see [Archives as folders](#archives-as-folders)): RAR of every version, solid ones and those with a password too; 7z, on macOS 15 not with LZMA compression; tar, plain or gzipped.
 
 | | Formats |
 |---|---|
-| Archives, opened like folders | ZIP Archive (`.zip`), Comic Book ZIP Archive (`.cbz`), Roshal Archive (`.rar`), Comic Book RAR Archive (`.cbr`), 7-Zip Archive (`.7z`), Comic Book 7z Archive (`.cb7`), Archive split by bytes (`.zip.001` `.7z.001`), ZIP in volumes (`.z01` `.zip`), RAR in volumes (`.part1.rar` `.r00` `.rar`) |
+| Archives, opened like folders | ZIP Archive (`.zip`), Comic Book ZIP Archive (`.cbz`), Roshal Archive (`.rar`), Comic Book RAR Archive (`.cbr`), 7-Zip Archive (`.7z`), Comic Book 7z Archive (`.cb7`), Tape Archive (`.tar`), Gzip-compressed Tape Archive (`.tar.gz` `.tgz`), Comic Book Tape Archive (`.cbt`), Archive split by bytes (`.zip.001` `.7z.001`), ZIP in volumes (`.z01` `.zip`), RAR in volumes (`.part1.rar` `.r00` `.rar`) |
 
 **Downloads still in progress** count as what they will be: `film.mp4.part` is an MP4, `photos.rar.part` a RAR, whichever tool is downloading them (Firefox, JDownloader and Transmission `.part`, `.partial`, Chrome `.crdownload`, Opera `.opdownload`, qBittorrent `.!qB`, µTorrent `.!ut` / `.!bt`, `.download`). A small arrow on the tile and in the list marks them. Pictures show as far as they have arrived, videos play as far as their data reaches (an MP4 that keeps its index at the end can only play once it is complete, and the full view says so), archives open with what is there; while the file grows, a video that stopped at the end of its data goes on and an archive shows what arrived. When the download finishes and the file gets its final name, the selection and a video playing go along.
 
@@ -634,7 +636,7 @@ Three programs were the models for Schnellbild: Phiewer for browsing pictures by
 | macOS | 15 and later | 15 and later |
 | Grid, full view, slideshow through subfolders | yes | yes (subfolders in PRO) |
 | Search | names of folders and files, all subfolders | in PRO: name, tags, comments, date, EXIF |
-| ZIP, RAR and 7z archives as folders (also with passwords) | yes | no |
+| ZIP, RAR, 7z and tar archives as folders (also with passwords) | yes | no |
 | MKV, WebM and other formats macOS can't play | yes (built-in VLC engine) | not listed (MP4, MOV, AVI, MPG, 3GP, MTS, TS …) |
 | Two panes side by side, Norton Commander keys | yes | no |
 | Auto enhance and sliders for photos and videos | yes, as a view: files are never changed | in PRO: edits with filters, effects and undo; crop, rotate, flip |
@@ -652,7 +654,7 @@ Three programs were the models for Schnellbild: Phiewer for browsing pictures by
 | macOS | 15 and later, Apple silicon | 12 and later (11 on Intel) |
 | Engine | AVKit, VLC for what macOS can't play | mpv |
 | Photos and videos in one grid, folders, search | yes | not listed (playlists, playback history) |
-| Videos inside ZIP, RAR and 7z archives | yes, streamed without unpacking | not listed |
+| Videos inside ZIP, RAR, 7z and tar archives | yes, streamed without unpacking | not listed |
 | <kbd>◀</kbd> / <kbd>▶</kbd> | a tenth of the video, with <kbd>⇧</kbd> a hundredth, then on to the next file | 5 seconds |
 | Slideshow through photos and videos | yes | not listed |
 | Two panes side by side to sort into folders | yes | no |

@@ -13,7 +13,7 @@ import VLCFrames
 /// only passed on the way (an MP4's index at its end, then its start).
 /// Released without `close()`, it stops the unpacking all the same: the
 /// unpacking thread holds only `ArchiveEntryUnpacking`, not this.
-final class ArchiveEntryStream: @unchecked Sendable {
+final class ArchiveEntryStream: ArchiveBytes, @unchecked Sendable {
     private let unpacking: ArchiveEntryUnpacking
     var size: Int64 { unpacking.size }
     var chunkSize: Int { unpacking.chunkSize }
@@ -32,7 +32,8 @@ final class ArchiveEntryStream: @unchecked Sendable {
     /// they are unpacked; throws when the entry can't be unpacked so far.
     /// `abandoned`: the reader no longer wants it (a cancelled request): it
     /// stops waiting and no longer steers the unpacking.
-    func read(at offset: Int64, count: Int, abandoned: @escaping () -> Bool = { false }) throws -> Data {
+    func read(at offset: Int64, count: Int) throws -> Data { try read(at: offset, count: count, abandoned: { false }) }
+    func read(at offset: Int64, count: Int, abandoned: @escaping () -> Bool) throws -> Data {
         try unpacking.read(at: offset, count: count, abandoned: abandoned)
     }
 
@@ -274,9 +275,9 @@ extension ArchiveStore {
     /// A stream of a file inside an archive (a video for the players).
     func stream(of url: URL, chunkSize: Int = ArchiveEntryStream.defaultChunkSize,
                 unreadLimit: Int = 48, readLimit: Int = 96) async throws -> ArchiveEntryStream {
-        guard let (archiveURL, inner) = ArchivePath.split(url), !inner.isEmpty else { throw ArchiveError.notFound }
-        let index = try await index(of: archiveURL)
-        guard let listed = index.byPath[inner], !listed.isDirectory,
+        let place = try await place(of: url)
+        let archiveURL = place.archive, index = place.index
+        guard let listed = index.byPath[place.inner], !listed.isDirectory,
               // A hard link or file copy reads its source's data
               let item = listed.source.map({ index.byPath[$0] }) ?? listed, !item.isDirectory,
               let reader = index.reader ?? Self.reader(for: archiveURL) else { throw ArchiveError.notFound }

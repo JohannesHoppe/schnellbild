@@ -31,6 +31,10 @@
 #include <memory>
 #include <new>
 #include <algorithm>
+#include <vector>
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include "unrar/rar.hpp"
 #include "include/CArchives.h"
 
@@ -81,8 +85,79 @@ static uint32_t crc32Update(uint32_t crc, const uint8_t *bytes, size_t count) {
     return ~CRC32(~crc, bytes, count);
 }
 
+// The files UnRAR has open in a source (SBRarSource), each with its position.
+// A file's handle holds its place here in the upper half and -1 in the lower:
+// no descriptor of the system, whichever way UnRAR passes it on.
+struct SourceFiles {
+    SBRarSource source{};
+    struct Open { int file; int64_t position; int64_t size; };
+    std::vector<Open> files;
+
+    static off_t handle(size_t place) { return ((off_t)(place + 1) << 32) | 0xFFFFFFFF; }
+    Open *at(off_t handle) {
+        size_t place = (size_t)(handle >> 32);
+        if (place == 0 || place > files.size() || files[place - 1].file < 0) return nullptr;
+        return &files[place - 1];
+    }
+};
+
+// The source of the archive this thread's call into UnRAR is for; none: files on disk
+static thread_local SourceFiles *currentSource = nullptr;
+
+struct InSource {
+    SourceFiles *before = currentSource;
+    explicit InSource(SourceFiles *files) { currentSource = files && files->source.read ? files : nullptr; }
+    ~InSource() { currentSource = before; }
+};
+
+// UnRAR's file access (file.cpp, by fetch_unrar.sh's patch)
+off_t sb_file_open(const char *name, int flags) {
+    SourceFiles *in = currentSource;
+    if (!in) return open(name, flags);
+    int file = in->source.open(in->source.context, name);
+    if (file < 0) { errno = ENOENT; return -1; }
+    in->files.push_back({file, 0, in->source.size(in->source.context, file)});
+    return SourceFiles::handle(in->files.size() - 1);
+}
+
+ssize_t sb_file_read(off_t file, void *data, size_t size) {
+    if (!currentSource) return read((int)file, data, size);
+    SourceFiles::Open *open = currentSource->at(file);
+    if (!open) { errno = EBADF; return -1; }
+    // Whole, as a file on disk is read: less only at the end
+    size_t total = 0;
+    while (total < size) {
+        ssize_t got = currentSource->source.read(currentSource->source.context, open->file, open->position, (char *)data + total, size - total);
+        if (got < 0) { errno = EIO; return -1; }
+        if (got == 0) break;
+        total += (size_t)got;
+        open->position += got;
+    }
+    return (ssize_t)total;
+}
+
+off_t sb_file_seek(off_t file, off_t offset, int method) {
+    if (!currentSource) return lseek((int)file, offset, method);
+    SourceFiles::Open *open = currentSource->at(file);
+    if (!open) { errno = EBADF; return -1; }
+    int64_t from = method == SEEK_SET ? 0 : method == SEEK_CUR ? open->position : open->size, to;
+    if (__builtin_add_overflow(from, (int64_t)offset, &to) || to < 0) { errno = EINVAL; return -1; }
+    open->position = to;
+    return to;
+}
+
+int sb_file_close(off_t file) {
+    if (!currentSource) return close((int)file);
+    SourceFiles::Open *open = currentSource->at(file);
+    if (!open) { errno = EBADF; return -1; }
+    currentSource->source.close(currentSource->source.context, open->file);
+    open->file = -1;
+    return 0;
+}
+
 struct SBRar {
     HANDLE handle = nullptr;
+    SourceFiles files;
     std::wstring password;
     bool hasPassword = false;
     bool passwordAsked = false;
@@ -157,14 +232,17 @@ static int CALLBACK callback(UINT message, LPARAM user, LPARAM p1, LPARAM p2) {
 // Closes an archive that isn't handed out, also when an exception ends its opening
 struct CloseRar {
     void operator()(SBRar *rar) const {
+        InSource in(&rar->files);
         if (rar->handle) RARCloseArchive(rar->handle);
         delete rar;
     }
 };
 
-static SBRar *openArchive(const char *path, const char *password, int list_only, int *result, int *password_asked) {
+static SBRar *openArchive(const char *path, const char *password, int list_only, const SBRarSource *source,
+                          int *result, int *password_asked) {
     std::unique_ptr<SBRar, CloseRar> rar(new (std::nothrow) SBRar());
     if (!rar) { *result = ERAR_NO_MEMORY; return nullptr; }
+    if (source) rar->files.source = *source;
     if (password) { rar->password = fromUTF8(password); rar->hasPassword = true; }
     std::wstring widePath = fromUTF8(path);
     RAROpenArchiveDataEx data;
@@ -176,6 +254,7 @@ static SBRar *openArchive(const char *path, const char *password, int list_only,
     data.OpenMode = list_only ? RAR_OM_LIST_INCSPLIT : RAR_OM_EXTRACT;
     data.Callback = callback;
     data.UserData = (LPARAM)rar.get();
+    InSource in(&rar->files);
     {
         ErrHandler.Clean();
         rar->handle = RAROpenArchiveEx(&data);
@@ -193,10 +272,11 @@ static SBRar *openArchive(const char *path, const char *password, int list_only,
     return rar.release();
 }
 
-extern "C" SBRar *sb_rar_open(const char *path, const char *password, int list_only, int *result, int *password_asked) {
+extern "C" SBRar *sb_rar_open(const char *path, const char *password, int list_only,
+                              const SBRarSource *source, int *result, int *password_asked) {
     SBRar *rar = nullptr;
     int failure = guarded([&] {
-        rar = openArchive(path, password, list_only, result, password_asked);
+        rar = openArchive(path, password, list_only, source, result, password_asked);
         return ERAR_SUCCESS;
     });
     if (failure != ERAR_SUCCESS) *result = failure;
@@ -294,6 +374,7 @@ static int readNext(SBRar *rar, SBRarEntry *entry) {
 }
 
 extern "C" int sb_rar_next(SBRar *rar, SBRarEntry *entry) {
+    InSource in(&rar->files);
     return guarded([&] { return readNext(rar, entry); });
 }
 
@@ -304,6 +385,7 @@ extern "C" int sb_rar_read(SBRar *rar, SBRarData data, void *context) {
     rar->crc = 0;
     rar->received = 0;
     ErrHandler.Clean();
+    InSource in(&rar->files);
     int r = guarded([&] { return RARProcessFile(rar->handle, RAR_TEST, nullptr, nullptr); });
     rar->lastProcessed = r;
     rar->data = nullptr;
@@ -330,6 +412,7 @@ extern "C" int sb_rar_read(SBRar *rar, SBRarData data, void *context) {
 
 extern "C" int sb_rar_skip(SBRar *rar) {
     ErrHandler.Clean();
+    InSource in(&rar->files);
     rar->lastProcessed = guarded([&] { return RARProcessFile(rar->handle, RAR_SKIP, nullptr, nullptr); });
     // Only a missing volume ends it here; anything else shows at the next header
     return rar->volumeMissing ? ERAR_EOPEN : ERAR_SUCCESS;
@@ -352,6 +435,7 @@ extern "C" void sb_rar_redirect_utf8(const SBRarEntry *entry, char *out, size_t 
 
 extern "C" void sb_rar_close(SBRar *rar) {
     if (!rar) return;
+    InSource in(&rar->files);
     if (rar->handle) guarded([&] { return RARCloseArchive(rar->handle); });
     delete rar;
 }

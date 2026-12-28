@@ -8,7 +8,8 @@ import VLCFrames
 // MARK: - Names and paths
 
 enum ArchiveFormat: Equatable {
-    case zip, rar, sevenZip
+    /// `tar` also gzipped (".tar.gz", ".tgz"): the reader finds that out.
+    case zip, rar, sevenZip, tar
 }
 
 /// Which files are archives the grid opens like folders. A split archive is
@@ -23,11 +24,13 @@ enum ArchiveName {
     }
 
     /// The extensions of archives, each with its format (comic books are
-    /// ZIP, RAR and 7z archives under their own names). Besides them ".001",
-    /// a split by bytes, by the extension before it: `format(of:)`.
+    /// ZIP, RAR, 7z and tar archives under their own names). Besides them
+    /// ".001", a split by bytes, and ".gz", by the extension before them:
+    /// `format(of:)`.
     /// `FormatListTests` holds them to site/formats.json.
     static let formats: [String: ArchiveFormat] = [
         "zip": .zip, "cbz": .zip, "7z": .sevenZip, "cb7": .sevenZip, "rar": .rar, "cbr": .rar,
+        "tar": .tar, "tgz": .tar, "cbt": .tar,
     ]
 
     /// The format of a file shown as an archive, nil for anything else
@@ -43,10 +46,23 @@ enum ArchiveName {
             default:    return nil
             }
         }
+        if base.pathExtension == "gz" {
+            // "x.tar.gz"; any other gzipped file is no archive of files
+            return (base.deletingPathExtension as NSString).pathExtension == "tar" ? .tar : nil
+        }
         guard let format = formats[base.pathExtension] else { return nil }
         // "x.part2.rar" and later are read through "x.part1.rar"
         if format == .rar, let part = rarPart(of: base as String), part != 1 { return nil }
         return format
+    }
+
+    /// What a name ends in as an archive or any other file: its extension,
+    /// "tar.gz" with both parts ("" without one).
+    static func ending(of name: String) -> String {
+        let name = name as NSString
+        let ext = name.pathExtension
+        let before = (name.deletingPathExtension as NSString).pathExtension
+        return ext.lowercased() == "gz" && before.lowercased() == "tar" ? "\(before).\(ext)" : ext
     }
 
     /// The N of "x.partN.rar".
@@ -106,12 +122,13 @@ enum ArchiveName {
 
     /// The files libarchive reads one after the other: "x.7z.001", ".002" …;
     /// "x.z01", "x.z02" … and "x.zip" last; else the file itself. Reads the
-    /// folder, so off the main thread.
-    static func volumes(of url: URL) -> [URL] {
+    /// folder, so off the main thread; of an archive inside another one,
+    /// `among` holds the files beside it.
+    static func volumes(of url: URL, among files: [URL]? = nil) -> [URL] {
         let name = url.lastPathComponent
         // The folder is listed only for names that can have further parts
         if name.lowercased().hasSuffix(".001") {
-            let folder = Siblings(of: url)
+            let folder = Siblings(of: url, among: files)
             let stem = String(name.dropLast(4))
             var parts: [URL] = []
             for i in 1... {
@@ -121,7 +138,7 @@ enum ArchiveName {
             return parts.isEmpty ? [url] : parts
         }
         if (name as NSString).pathExtension.lowercased() == "zip" {
-            let folder = Siblings(of: url)
+            let folder = Siblings(of: url, among: files)
             let stem = (name as NSString).deletingPathExtension
             var parts: [URL] = []
             for i in 1... {
@@ -135,9 +152,9 @@ enum ArchiveName {
 
     /// Every file of the archive on disk (for the Trash and for moving): its
     /// volumes, for a RAR also "x.partN.rar" or "x.r00" ….
-    static func allFiles(of url: URL) -> [URL] {
-        guard format(of: url.lastPathComponent) == .rar else { return volumes(of: url) }
-        let folder = Siblings(of: url)
+    static func allFiles(of url: URL, among files: [URL]? = nil) -> [URL] {
+        guard format(of: url.lastPathComponent) == .rar else { return volumes(of: url, among: files) }
+        let folder = Siblings(of: url, among: files)
         // The parts are named after the archive's final name (the first part
         // can still be downloading: "x.part1.rar.part")
         let name = DownloadName.finalName(of: url.lastPathComponent)
@@ -174,7 +191,12 @@ enum ArchiveName {
     private struct Siblings {
         private let byName: [String: URL]
         private let alone: URL?
-        init(of url: URL) {
+        init(of url: URL, among files: [URL]?) {
+            if let files {
+                byName = Dictionary(files.map { ($0.lastPathComponent.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
+                alone = nil
+                return
+            }
             let folder = url.deletingLastPathComponent()
             let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path)
             byName = Dictionary((names ?? []).map { ($0.lowercased(), folder.appendingPathComponent($0)) }, uniquingKeysWith: { a, _ in a })
@@ -197,8 +219,9 @@ enum ArchiveName {
 }
 
 extension GridEntry {
-    /// An archive on disk, shown as a folder (not one inside another archive,
-    /// not a real folder named like one). By its path only.
+    /// An archive on disk, shown as a folder (not a real folder named like
+    /// one). By its path only; of one inside another archive only that
+    /// archive's list tells it from a folder (`GridEntry.init`).
     static func isArchive(_ url: URL, kind: Kind) -> Bool {
         kind == .folder && ArchivePath.split(url).map { $0.inner.isEmpty } ?? false
     }
@@ -412,6 +435,8 @@ extension ArchiveReader {
 /// RAR (all versions, solid, volumes, passwords) through UnRAR.
 struct RarReader: ArchiveReader {
     let url: URL
+    /// The archive's volumes, when it lies inside another archive.
+    var parts: [ArchivePart] = []
     /// What the archive's header says, as the last walk opened it.
     let flags = Flags()
 
@@ -429,8 +454,19 @@ struct RarReader: ArchiveReader {
     func walk(password: String?, listOnly: Bool, _ visit: (ArchiveItem) -> ArchiveVisit) throws -> Bool {
         var result: Int32 = 0
         var asked: Int32 = 0
-        guard let rar = sb_rar_open(url.path, password, listOnly ? 1 : 0, &result, &asked) else {
-            throw Self.error(result, passwordAsked: asked != 0)
+        let files = parts.isEmpty ? nil : PartFiles(parts)
+        defer { withExtendedLifetime(files) {} }
+        // (a path no file can have: UnRAR asks `files` for the names it opens)
+        let path = files == nil ? url.path : "/dev/null/\(url.lastPathComponent)"
+        let opened: OpaquePointer?
+        if let files {
+            var source = files.source
+            opened = sb_rar_open(path, password, listOnly ? 1 : 0, &source, &result, &asked)
+        } else {
+            opened = sb_rar_open(path, password, listOnly ? 1 : 0, nil, &result, &asked)
+        }
+        guard let rar = opened else {
+            throw files?.failure ?? Self.error(result, passwordAsked: asked != 0)
         }
         defer { sb_rar_close(rar) }
         flags.current = (sb_rar_solid(rar) != 0, sb_rar_volume(rar) != 0)
@@ -446,6 +482,7 @@ struct RarReader: ArchiveReader {
             if r != 0 {
                 // Encrypted names: a wrong password shows as damaged data
                 if seen == 0, sb_rar_headers_encrypted(rar) != 0 { throw ArchiveError.needsPassword }
+                if let failure = files?.failure, failure != .incomplete { throw failure }
                 if seen > 0 || sb_rar_volume_missing(rar) != 0 { return false }   // ends early
                 throw Self.error(r, passwordAsked: sb_rar_password_asked(rar) != 0)
             }
@@ -483,6 +520,8 @@ struct RarReader: ArchiveReader {
                 withExtendedLifetime(box) {}
                 if r == 0 { done(nil); if box.stopped { return true }; continue }
                 if sb_rar_volume_missing(rar) != 0 { done(.incomplete); return false }
+                // The archive around it failed, or doesn't hold all of it
+                if let failure = files?.failure { done(failure); return false }
                 // A wrong password: RAR5 says so, RAR4 fails its checksum
                 if r == 22 || r == 24 || (item.encrypted && r == 12) { done(.needsPassword) }
                 else { done(Self.error(r, passwordAsked: false)) }
@@ -523,12 +562,14 @@ struct RarReader: ArchiveReader {
     }
 }
 
-/// ZIP and 7z through the system's libarchive. ZIP is read by its central
-/// directory; without one (a download still in progress, a split archive)
-/// front to back.
+/// ZIP, 7z and tar (gzipped or not) through the system's libarchive. ZIP is
+/// read by its central directory; without one (a download still in progress,
+/// a split archive) front to back, as tar always is.
 struct LibArchiveReader: ArchiveReader {
     let volumes: [URL]
     let format: ArchiveFormat
+    /// The volumes, when the archive lies inside another one.
+    var parts: [ArchivePart] = []
     /// The code pages names without the UTF-8 flag are read in.
     var encodings: [LegacyEncoding] = LibArchiveReader.legacyEncodings
 
@@ -540,7 +581,7 @@ struct LibArchiveReader: ArchiveReader {
     func walk(password: String?, listOnly: Bool, _ visit: (ArchiveItem) -> ArchiveVisit) throws -> Bool {
         let previous = uselocale(Self.utf8)
         defer { uselocale(previous) }
-        let seekable = format == .zip && volumes.count == 1
+        let seekable = format == .zip && max(volumes.count, parts.count) == 1
         // A download still in progress (a torrent client writes its pieces
         // in any order): read to its end, it still isn't whole
         let partial = volumes.contains { DownloadName.isPartial($0.lastPathComponent) }
@@ -559,19 +600,32 @@ struct LibArchiveReader: ArchiveReader {
         switch format {
         case .zip where seekable: sb_archive_read_support_format_zip_seekable(archive)
         case .zip:                sb_archive_read_support_format_zip_streamable(archive)
+        case .tar:
+            sb_archive_read_support_format_tar(archive)
+            sb_archive_read_support_filter_gzip(archive)
         default:                  sb_archive_read_support_format_7zip(archive)
         }
-        // Every entry as it is in the ZIP: libarchive on macOS otherwise
-        // takes the AppleDouble files under "__MACOSX/" for the other
-        // entries' extra data and lists neither them nor the folder
+        // Every entry as it is in the archive: libarchive on macOS otherwise
+        // takes the AppleDouble files (a ZIP's under "__MACOSX/", a tar's
+        // "._x") for the other entries' extra data and doesn't list them
         // (what is shown is `HiddenFiles`'s to say)
         if format == .zip { sb_archive_read_set_format_option(archive, "zip", "mac-ext", nil) }
+        if format == .tar { sb_archive_read_set_format_option(archive, "tar", "mac-ext", nil) }
         if let password { sb_archive_read_add_passphrase(archive, password) }
-        let paths = volumes.map { strdup($0.path) }
-        defer { paths.forEach { free($0) } }
-        var names: [UnsafePointer<CChar>?] = paths.map { UnsafePointer($0) } + [nil]
-        let opened = names.withUnsafeMutableBufferPointer { sb_archive_read_open_filenames(archive, $0.baseAddress, 1 << 20) }
-        guard opened == SB_ARCHIVE_OK else { throw Self.error(archive) }
+        let input = parts.isEmpty ? nil : try PartsInput(parts)
+        defer { withExtendedLifetime(input) {} }
+        // What the archive around it failed with, else what libarchive says
+        func error() -> ArchiveError { input?.failure ?? Self.error(archive) }
+        let opened: Int32
+        if let input {
+            opened = input.open(archive)
+        } else {
+            let paths = volumes.map { strdup($0.path) }
+            defer { paths.forEach { free($0) } }
+            var names: [UnsafePointer<CChar>?] = paths.map { UnsafePointer($0) } + [nil]
+            opened = names.withUnsafeMutableBufferPointer { sb_archive_read_open_filenames(archive, $0.baseAddress, 1 << 20) }
+        }
+        guard opened == SB_ARCHIVE_OK else { throw error() }
         var buffer = [UInt8](repeating: 0, count: 256 << 10)
         var seen = 0
         while true {
@@ -579,8 +633,9 @@ struct LibArchiveReader: ArchiveReader {
             let r = sb_archive_read_next_header(archive, &entry)
             if r == SB_ARCHIVE_EOF { return !partial }
             guard r == SB_ARCHIVE_OK || r == SB_ARCHIVE_WARN, let entry else {
+                if let failure = input?.failure, failure != .incomplete { throw failure }
                 if seen > 0 { return false }   // ends early: a partial download
-                throw Self.error(archive)
+                throw error()
             }
             seen += 1
             // A symbolic link's data is the path it points to, a hard link
@@ -607,7 +662,7 @@ struct LibArchiveReader: ArchiveReader {
                 while !stopped {
                     let n = buffer.withUnsafeMutableBytes { sb_archive_read_data(archive, $0.baseAddress, $0.count) }
                     if n == 0 { break }
-                    if n < 0 { failure = Self.error(archive); break }
+                    if n < 0 { failure = error(); break }
                     stopped = !buffer.withUnsafeBytes { sink(UnsafeRawBufferPointer(rebasing: $0[..<n])) }
                 }
                 // In a download still in progress, data that fails is data
@@ -952,12 +1007,12 @@ final class ArchiveStore: @unchecked Sendable {
     /// files read on its own queue.
     private final class Archive: @unchecked Sendable {
         let queue: DispatchQueue
-        var version: FileVersion?
+        var version: Version?
         /// The containing folder's date when the index was read.
         var folderDate: Date?
         var index: Index?
         /// The version no remembered password opened, and the passwords then.
-        var failed: (version: FileVersion?, passwords: [String])?
+        var failed: (version: Version?, passwords: [String])?
         var pending: [String: [(id: UUID, continuation: CheckedContinuation<Data, Error>)]] = [:]
         var passRunning = false
         /// Its index holds a password forgotten while it was being read:
@@ -979,6 +1034,20 @@ final class ArchiveStore: @unchecked Sendable {
             size = Int64(values.fileSize ?? 0)
             modified = values.contentModificationDate
         }
+    }
+
+    /// What an index was read from: a file on disk, or an entry of another
+    /// archive as that one's index had it (read again with it).
+    private struct Version: Equatable {
+        var file: FileVersion?
+        var outer: Index?
+        static func == (a: Version, b: Version) -> Bool { a.file == b.file && a.outer === b.outer }
+    }
+
+    /// An archive inside another one: that one's index, and its entry there.
+    struct Nest {
+        let index: Index
+        let item: ArchiveItem
     }
 
     private static func folderDate(of url: URL) -> Date? {
@@ -1059,7 +1128,11 @@ final class ArchiveStore: @unchecked Sendable {
         sniffedFormat(url) ?? ArchiveName.format(of: url.lastPathComponent)
     }
 
-    static func reader(for url: URL, format: ArchiveFormat? = nil) -> ArchiveReader? {
+    /// `parts`: its volumes, when it lies inside another archive.
+    static func reader(for url: URL, format: ArchiveFormat? = nil, parts: [ArchivePart] = []) -> ArchiveReader? {
+        if let format, !parts.isEmpty {
+            return format == .rar ? RarReader(url: url, parts: parts) : LibArchiveReader(volumes: [], format: format, parts: parts)
+        }
         guard let format = format ?? Self.format(of: url) else { return nil }
         // UnRAR and libarchive open the further volumes by name with a
         // plain open(2), which waits for ever on a FIFO: every volume must
@@ -1071,7 +1144,7 @@ final class ArchiveStore: @unchecked Sendable {
             ArchiveName.openVolumes(of: url)
             guard ArchiveName.allFiles(of: url).allSatisfy(RegularFile.canRead) else { return nil }
             return RarReader(url: url)
-        case .zip, .sevenZip:
+        case .zip, .sevenZip, .tar:
             let volumes = ArchiveName.volumes(of: url)
             guard volumes.allSatisfy(RegularFile.canRead) else { return nil }
             return LibArchiveReader(volumes: volumes, format: format)
@@ -1082,10 +1155,18 @@ final class ArchiveStore: @unchecked Sendable {
     /// Only a regular file is read (`RegularFile`: a FIFO is refused, not
     /// waited on); waits on the disk.
     static func sniffedFormat(_ url: URL) -> ArchiveFormat? {
-        RegularFile.head(of: url, count: 6).flatMap(format(in:))
+        RegularFile.head(of: url, count: headSize).flatMap(format(in:))
     }
 
-    /// The format the first bytes of a file show. A RAR volume after the
+    /// The first bytes `format(in:)` looks at: tar's mark lies at 257.
+    static let headSize = 512
+
+    /// Whether a file starts as gzip does (a ".tar.gz": reaching an entry
+    /// unpacks all before it).
+    static func isGzip(_ head: Data) -> Bool { head.starts(with: [0x1F, 0x8B]) }
+
+    /// The format the first bytes of a file show (gzip's say nothing about
+    /// what is packed: a ".tar.gz" goes by its name). A RAR volume after the
     /// first isn't an archive of its own (it is read through the first),
     /// when the bytes reach far enough to say so (`isLaterRarVolume`).
     static func format(in head: Data) -> ArchiveFormat? {
@@ -1094,6 +1175,7 @@ final class ArchiveStore: @unchecked Sendable {
         if bytes.starts(with: [0x52, 0x61, 0x72, 0x21]) { return isLaterRarVolume(head) ? nil : .rar }   // "Rar!"
         if bytes.starts(with: [0x50, 0x4B, 0x03, 0x04]) || bytes.starts(with: [0x50, 0x4B, 0x07, 0x08]) { return .zip }   // "PK"
         if bytes.starts(with: [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]) { return .sevenZip }
+        if head.dropFirst(257).starts(with: Data("ustar".utf8)) { return .tar }
         return nil
     }
 
@@ -1149,12 +1231,13 @@ final class ArchiveStore: @unchecked Sendable {
     /// The archive's entries, read once per version of the file. `password`
     /// is one the user just typed: tried first, and remembered when it opens
     /// the archive. Throws `.needsPassword` when no password opens it.
-    func index(of url: URL, trying password: String? = nil) async throws -> Index {
+    /// `nest`: where it lies, when that is inside another archive (`place(of:)`).
+    func index(of url: URL, in nest: Nest? = nil, trying password: String? = nil) async throws -> Index {
         let archive = archive(url)
         // Known: at once, not behind an unpacking pass on the archive's
         // queue; the look at the file and its folder off Swift's threads
         // (a share that stalls would hold them)
-        if password == nil, let known = await Blocking.run(.userInitiated, { self.current(archive, url: url, version: FileVersion(url)) }) {
+        if password == nil, let known = await Blocking.run(.userInitiated, { self.current(archive, url: url, version: Self.version(of: url, in: nest)) }) {
             return known
         }
         // Given up while passwords are tried (a tile scrolled away): the
@@ -1163,25 +1246,39 @@ final class ArchiveStore: @unchecked Sendable {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 archive.queue.async {
-                    continuation.resume(with: Result { try self.indexOnQueue(archive, url: url, trying: password, stop: { stop.isSet }) })
+                    continuation.resume(with: Result { try self.indexOnQueue(archive, url: url, in: nest, trying: password, stop: { stop.isSet }) })
                 }
             }
         } onCancel: { stop.set() }
     }
 
-    private func indexOnQueue(_ archive: Archive, url: URL, trying typed: String?, stop: @escaping () -> Bool) throws -> Index {
+    private static func version(of url: URL, in nest: Nest?) -> Version {
+        nest.map { Version(outer: $0.index) } ?? Version(file: FileVersion(url))
+    }
+
+    private func indexOnQueue(_ archive: Archive, url: URL, in nest: Nest?, trying typed: String?, stop: @escaping () -> Bool) throws -> Index {
         lock.lock()
         let forgetsBefore = forgets
         lock.unlock()
-        let version = FileVersion(url)
+        let version = Self.version(of: url, in: nest)
         if typed == nil, let known = current(archive, url: url, version: version) { return known }
         let folderDate = Self.folderDate(of: url)
-        // Only a regular file: the readers would wait for ever for the
-        // writer of a FIFO named like an archive
-        _ = try RegularFile.open(url)
-        guard let format = Self.format(of: url), let reader = Self.reader(for: url, format: format) else {
+        let head: Data?
+        var parts: [ArchivePart] = []
+        if let nest {
+            parts = self.parts(of: url, in: nest)
+            head = try parts.first?.head(count: Self.headSize)
+        } else {
+            // Only a regular file: the readers would wait for ever for the
+            // writer of a FIFO named like an archive
+            _ = try RegularFile.open(url)
+            head = RegularFile.head(of: url, count: Self.headSize)
+        }
+        guard let format = head.flatMap(Self.format(in:)) ?? ArchiveName.format(of: url.lastPathComponent),
+              let reader = Self.reader(for: url, format: format, parts: parts) else {
             throw ArchiveError.unreadable(String(localized: "unknown format"))
         }
+        let gzipped = format == .tar && head.map(Self.isGzip) == true
         let remembered = passwords.all
         // No remembered password opened this version of the file: not tried
         // again until a password is typed or another is remembered
@@ -1195,6 +1292,7 @@ final class ArchiveStore: @unchecked Sendable {
         for candidate in candidates {
             var items: [ArchiveItem] = []
             var capped = false
+            var stopped = false
             let complete: Bool
             do {
                 // Never more than `indexLimit` entries or `indexPathBytes` of
@@ -1202,6 +1300,9 @@ final class ArchiveStore: @unchecked Sendable {
                 // then counts as read in part
                 var pathBytes = 0
                 complete = try reader.walk(password: candidate, listOnly: true) { item in
+                    // Nobody waits for it any more (a ".tar.gz" is unpacked
+                    // to its end for its list)
+                    if stop() { stopped = true; return .stop }
                     // (a hard link's or copy's source too: kept with it)
                     pathBytes += item.path.utf8.count + (item.source?.utf8.count ?? 0)
                     guard items.count < Self.indexLimit, pathBytes <= Self.indexPathBytes else { capped = true; return .stop }
@@ -1211,6 +1312,7 @@ final class ArchiveStore: @unchecked Sendable {
             } catch ArchiveError.needsPassword {
                 continue   // the names are encrypted: the next password
             }
+            if stopped { throw CancellationError() }
             var password = candidate
             // (not hard links or copies: their data is another entry's)
             let protected = items.filter { $0.encrypted && !$0.isDirectory && $0.source == nil }
@@ -1227,7 +1329,7 @@ final class ArchiveStore: @unchecked Sendable {
             // password shows only by the checksum at the end of a file.
             // As the walk just now opened the archive
             let flags = (reader as? RarReader)?.flags.current ?? (solid: false, volume: false)
-            let solid = format == .sevenZip || flags.solid
+            let solid = format == .sevenZip || flags.solid || gzipped
             // Read only in part (still downloading, a volume missing): the
             // last file read may run past what is there; every file before
             // it is whole and tells a password right or wrong
@@ -1266,11 +1368,13 @@ final class ArchiveStore: @unchecked Sendable {
             lock.unlock()
             if let password, !forgotten { passwords.remember(password) }
             let index = Index(items: items, complete: complete, password: password,
-                              bytesKey: "\(BrowserModel.canonicalPath(url))|\(version?.size ?? 0)|\(version?.modified?.timeIntervalSince1970 ?? 0)")
+                              bytesKey: nest.map { "\($0.index.bytesKey)/\($0.item.path)" }
+                                ?? "\(BrowserModel.canonicalPath(url))|\(version.file?.size ?? 0)|\(version.file?.modified?.timeIntervalSince1970 ?? 0)")
             index.solid = solid
             index.reader = reader
             if !complete, !capped { index.cutOff = items.last(where: { !$0.isDirectory && $0.source == nil })?.path }
-            index.watchesFolder = !complete || flags.volume || ((reader as? LibArchiveReader)?.volumes.count ?? 1) > 1
+            // (one inside another archive changes only with that one: `Version`)
+            index.watchesFolder = nest == nil && (!complete || flags.volume || ((reader as? LibArchiveReader)?.volumes.count ?? 1) > 1)
             if index.watchesFolder {
                 let others = format == .rar ? ArchiveName.allFiles(of: url) : (reader as? LibArchiveReader)?.volumes ?? []
                 index.volumes = others.filter { $0.path != url.path }.map { ($0.path, FileVersion(URL(fileURLWithPath: $0.path))) }
@@ -1294,7 +1398,7 @@ final class ArchiveStore: @unchecked Sendable {
     /// archive read only in part or in volumes, also the folder must be as
     /// it was: a volume added, finished or replaced changes the folder, not
     /// the first volume.
-    private func current(_ archive: Archive, url: URL, version: FileVersion?) -> Index? {
+    private func current(_ archive: Archive, url: URL, version: Version) -> Index? {
         lock.lock()
         let index = archive.index, matches = archive.version == version && !archive.forgotten, folderDate = archive.folderDate
         lock.unlock()
@@ -1347,13 +1451,122 @@ final class ArchiveStore: @unchecked Sendable {
         }
     }
 
+    // MARK: Archives inside archives
+
+    /// How many archives inside each other are opened, the one on disk not
+    /// counted: a file crafted to hold itself would never end.
+    static let deepest = 4
+    /// The most unpacked for a tile's previews: a larger archive inside
+    /// another one, or a larger ".tar.gz", shows them once it was opened.
+    nonisolated(unsafe) static var tileLimit: Int64 = 128 << 20
+
+    /// Where a path through archives leads: the innermost archive on it, its
+    /// index, and the path inside that one ("" for its top).
+    struct Place {
+        let archive: URL
+        let inner: String
+        let index: Index
+        /// How many archives lie around it.
+        let depth: Int
+
+        /// Whether an entry is an archive that opens like a folder.
+        func opens(_ item: ArchiveItem) -> Bool {
+            depth < ArchiveStore.deepest && !item.isDirectory
+                && ArchiveName.format(of: (item.path as NSString).lastPathComponent) != nil
+        }
+    }
+
+    /// Follows `url` through the archives on it. `password` as for `index`,
+    /// for the archive that needs one. `forTile`: only what a tile may take
+    /// (`tileLimit`), else it throws `.tooLarge`.
+    func place(of url: URL, trying password: String? = nil, forTile: Bool = false) async throws -> Place {
+        guard let (first, path) = ArchivePath.split(url) else { throw ArchiveError.notFound }
+        var archive = first, inner = path, nest: Nest?, depth = 0
+        while true {
+            if forTile {
+                let (url, nest) = (archive, nest)
+                guard await Blocking.run(.userInitiated, { self.isQuickToList(url, in: nest) }) else { throw ArchiveError.tooLarge }
+            }
+            let index: Index
+            do {
+                index = try await self.index(of: archive, in: nest)
+            } catch ArchiveError.needsPassword where password != nil {
+                index = try await self.index(of: archive, in: nest, trying: password)
+            }
+            let place = Place(archive: archive, inner: inner, index: index, depth: depth)
+            guard let (item, rest) = Self.archive(on: inner, in: place) else { return place }
+            nest = Nest(index: index, item: item)
+            archive.appendPathComponent(item.path, isDirectory: false)
+            inner = rest
+            depth += 1
+        }
+    }
+
+    /// The first archive a path inside an archive runs through, and what
+    /// of the path lies in it.
+    private static func archive(on inner: String, in place: Place) -> (item: ArchiveItem, rest: String)? {
+        let parts = ArchivePath.parts(inner)
+        for i in parts.indices where ArchiveName.format(of: String(parts[i])) != nil {
+            if let item = place.index.byPath[parts[...i].joined(separator: "/")], place.opens(item) {
+                return (item, parts[(i + 1)...].joined(separator: "/"))
+            }
+        }
+        return nil
+    }
+
+    /// The name of the archive on `url` that no password opens (the outer
+    /// one or one inside it): what the password is asked for.
+    func lockedArchive(on url: URL) async -> String? {
+        guard let (first, path) = ArchivePath.split(url) else { return nil }
+        var at = first
+        for part in [""] + ArchivePath.parts(path).map(String.init) {
+            if !part.isEmpty { at.appendPathComponent(part, isDirectory: false) }
+            do { _ = try await place(of: at) }
+            catch ArchiveError.needsPassword { return at.lastPathComponent }
+            catch { return nil }
+        }
+        return nil
+    }
+
+    /// Whether an archive's list costs little enough for a tile: known, or
+    /// at most `tileLimit` to unpack for it. Waits on the disk.
+    private func isQuickToList(_ url: URL, in nest: Nest?) -> Bool {
+        if let nest, nest.item.size >= 0, nest.item.size <= Self.tileLimit { return true }
+        if nest == nil {
+            guard ArchiveName.format(of: url.lastPathComponent) == .tar, let size = FileVersion(url)?.size, size > Self.tileLimit,
+                  RegularFile.head(of: url, count: 2).map(Self.isGzip) == true else { return true }
+        }
+        return current(archive(url), url: url, version: Self.version(of: url, in: nest)) != nil
+    }
+
+    /// The volumes of an archive inside another one, found among the files
+    /// beside it there, the first one (or the only) at the front of a RAR's.
+    private func parts(of url: URL, in nest: Nest) -> [ArchivePart] {
+        let folder = url.deletingLastPathComponent()
+        var beside: [String: ArchiveItem] = [:]
+        for item in nest.index.children[ArchivePath.parent(nest.item.path)] ?? [] where !item.isDirectory {
+            beside[(item.path as NSString).lastPathComponent] = item
+        }
+        let files = beside.keys.map { folder.appendingPathComponent($0, isDirectory: false) }
+        let found = ArchiveName.allFiles(of: url, among: files).compactMap { beside[$0.lastPathComponent] }
+        return (found.isEmpty ? [nest.item] : found).compactMap { ArchivePart($0, in: nest.index, kept: wholeParts) }
+    }
+
+    /// Archives inside archives, unpacked whole (`ArchivePart.wholeLimit`),
+    /// by the outer index and path; the system empties it when memory runs short.
+    private let wholeParts: NSCache<NSString, NSData> = {
+        let cache = NSCache<NSString, NSData>()
+        cache.totalCostLimit = 256 << 20
+        return cache
+    }()
+
     // MARK: Reading
 
     /// An entry's data. Requests for one archive are served together, in
     /// one pass in the archive's order.
     func data(of url: URL) async throws -> Data {
-        guard let (archiveURL, inner) = ArchivePath.split(url), !inner.isEmpty else { throw ArchiveError.notFound }
-        let index = try await index(of: archiveURL)
+        let place = try await place(of: url)
+        let archiveURL = place.archive, inner = place.inner, index = place.index
         guard let listed = index.byPath[inner], !listed.isDirectory,
               // A hard link or file copy reads its source's data
               let item = listed.source.map({ index.byPath[$0] }) ?? listed, !item.isDirectory else { throw ArchiveError.notFound }
@@ -1557,34 +1770,43 @@ final class ArchiveStore: @unchecked Sendable {
     // MARK: For the grid
 
     /// A folder of an archive: its folders and media files as grid entries,
-    /// and its other files (archives inside archives among them: not opened).
+    /// and its other files. An archive in it is a folder too, down to
+    /// `deepest` archives inside each other.
     /// Hidden entries (a name starting with a dot, "__MACOSX") only while
     /// `showingHidden` (`HiddenFiles`); then every entry.
     func listing(in url: URL, trying password: String? = nil,
                  showingHidden shown: Bool = HiddenFiles.shown) async throws -> FolderListing {
-        guard let (archiveURL, inner) = ArchivePath.split(url) else { return FolderListing() }
-        let index = try await index(of: archiveURL, trying: password)
+        guard ArchivePath.split(url) != nil else { return FolderListing() }
+        let place = try await place(of: url, trying: password)
+        let archiveURL = place.archive, index = place.index
         var listing = FolderListing()
         listing.incomplete = !index.complete
-        for item in index.children[inner] ?? [] {
+        for item in index.children[place.inner] ?? [] {
             guard HiddenFiles.lists(archivePath: (item.path as NSString).lastPathComponent, shown: shown) else { continue }
-            if let entry = Self.entry(for: item, in: archiveURL, cutOff: index.cutOff) {
+            if let entry = Self.entry(for: item, in: place) {
                 listing.entries.append(entry)
             } else {
                 listing.others.append(OtherFile(url: archiveURL.appendingPathComponent(item.path, isDirectory: false), byteSize: item.knownSize))
             }
+        }
+        // A split archive's later volumes belong to its tile, as on disk
+        let names = Set(listing.entries.filter(\.isArchive).map { $0.name.lowercased() })
+        if !names.isEmpty {
+            listing.others.removeAll { ArchiveName.firstVolumeNames(of: $0.name).contains { names.contains($0.lowercased()) } }
         }
         listing.others.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         return listing
     }
 
     /// Whether a photo or video lies at any depth below a folder of an
-    /// archive (a folder tile's emptiness); stops at the first.
+    /// archive (a folder tile's emptiness); stops at the first. An archive
+    /// in it counts as holding something, as in a folder on disk.
     func hasMedia(below url: URL) async throws -> Bool {
-        guard let (archiveURL, inner) = ArchivePath.split(url) else { return false }
+        guard ArchivePath.split(url) != nil else { return false }
+        let place = try await place(of: url, forTile: true)
         var found = false
-        Self.files(of: try await index(of: archiveURL), below: inner) { item in
-            found = Self.kind(of: item) != nil
+        Self.files(of: place.index, below: place.inner) { item in
+            found = Self.kind(of: item) != nil || place.opens(item)
             return !found
         }
         return found
@@ -1593,11 +1815,16 @@ final class ArchiveStore: @unchecked Sendable {
     /// The first `limit` pictures at any depth below a folder of an archive,
     /// in path order (a folder tile's previews: archives often hold one
     /// folder at the top). Not videos: they'd be unpacked. Only the first
-    /// few are kept while looking, not every one sorted.
+    /// few are kept while looking, not every one sorted. Pictures only inside
+    /// archives in it: the first archive's.
     func pictures(below url: URL, limit: Int) async throws -> [URL] {
-        guard let (archiveURL, inner) = ArchivePath.split(url) else { return [] }
+        guard ArchivePath.split(url) != nil else { return [] }
+        let place = try await place(of: url, forTile: true)
+        let archiveURL = place.archive
         var first: [String] = []
-        Self.files(of: try await index(of: archiveURL), below: inner) { item in
+        var archive: String?
+        Self.files(of: place.index, below: place.inner) { item in
+            if place.opens(item), archive.map({ item.path.localizedStandardCompare($0) == .orderedAscending }) ?? true { archive = item.path }
             guard Self.kind(of: item) == .image else { return true }
             if first.count == limit {
                 guard let last = first.last, item.path.localizedStandardCompare(last) == .orderedAscending else { return true }
@@ -1606,6 +1833,9 @@ final class ArchiveStore: @unchecked Sendable {
             let at = first.firstIndex { item.path.localizedStandardCompare($0) == .orderedAscending } ?? first.count
             first.insert(item.path, at: at)
             return true
+        }
+        if first.isEmpty, let archive {
+            return try await pictures(below: archiveURL.appendingPathComponent(archive, isDirectory: true), limit: limit)
         }
         return first.map { archiveURL.appendingPathComponent($0, isDirectory: false) }
     }
@@ -1632,25 +1862,32 @@ final class ArchiveStore: @unchecked Sendable {
     /// Names `matcher` takes, at any depth below a folder of an archive;
     /// hidden ones and those in hidden folders only while shown.
     func matches(below url: URL, matching matcher: NameMatcher) async throws -> [GridEntry] {
-        guard let (archiveURL, inner) = ArchivePath.split(url) else { return [] }
-        let index = try await index(of: archiveURL)
+        guard ArchivePath.split(url) != nil else { return [] }
+        let place = try await place(of: url)
+        let index = place.index, inner = place.inner
         let shown = HiddenFiles.shown
         return index.byPath.values.compactMap { item in
             guard !Task.isCancelled, let below = ArchivePath.remainder(of: item.path, below: inner),
                   HiddenFiles.lists(archivePath: below, shown: shown),
                   matcher.matches((item.path as NSString).lastPathComponent) else { return nil }
-            return Self.entry(for: item, in: archiveURL, cutOff: index.cutOff)
+            return Self.entry(for: item, in: place)
         }
     }
 
-    /// A folder or media file of an archive as the grid shows it; nil for
-    /// other files.
-    private static func entry(for item: ArchiveItem, in archiveURL: URL, cutOff: String?) -> GridEntry? {
-        let itemURL = archiveURL.appendingPathComponent(item.path, isDirectory: item.isDirectory)
+    /// A folder, archive or media file of an archive as the grid shows it;
+    /// nil for other files.
+    private static func entry(for item: ArchiveItem, in place: Place) -> GridEntry? {
+        let archive = place.opens(item)
+        let itemURL = place.archive.appendingPathComponent(item.path, isDirectory: item.isDirectory || archive)
+        if archive {
+            var entry = GridEntry(url: itemURL, kind: .folder, modDate: item.modified, byteSize: item.knownSize, archiveInside: true)
+            entry.isIncomplete = item.path == place.index.cutOff
+            return entry
+        }
         if item.isDirectory { return GridEntry(url: itemURL, kind: .folder, modDate: item.modified) }
         guard let kind = BrowserModel.mediaKind(of: itemURL) else { return nil }
         var entry = GridEntry(url: itemURL, kind: kind, modDate: item.modified, byteSize: item.knownSize)
-        entry.isIncomplete = item.path == cutOff
+        entry.isIncomplete = item.path == place.index.cutOff
         return entry
     }
 }

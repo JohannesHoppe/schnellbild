@@ -89,7 +89,7 @@ def load():
 
 
 def last_extension(ext):
-    """"zip.001" is a ".001", "part1.rar" a ".rar"."""
+    """"zip.001" is a ".001", "part1.rar" a ".rar", "tar.gz" a ".gz"."""
     return ext.rsplit(".", 1)[-1]
 
 
@@ -136,7 +136,7 @@ def app_extensions(root=ROOT):
     zip_documents = re.search(r"static let zipEntries[^=]*=\s*\[(.*?)\n    \]", previews, re.S).group(1)
     pictures |= set(re.findall(r'^\s*"([a-z0-9]+)":', zip_documents, re.M))
     videos = _strings(_declaration(model, "videoExtensions")) | {"ts"}
-    archive = set(re.findall(r'"([a-z0-9]+)":\s*\.', _declaration(archives, "formats"))) | {"001"}
+    archive = set(re.findall(r'"([a-z0-9]+)":\s*\.', _declaration(archives, "formats"))) | {"001", "gz"}
     kinds = {ext: "picture" for ext in pictures}
     kinds.update({ext: "video" for ext in videos})
     kinds.update({ext: "archive" for ext in archive})

@@ -36,6 +36,7 @@ final class FormatListTests: XCTestCase {
         for ext in BrowserModel.videoExtensions.union(["ts"]) { kinds[ext] = "video" }
         for ext in ArchiveName.formats.keys { kinds[ext] = "archive" }
         kinds["001"] = "archive"
+        kinds["gz"] = "archive"   // "x.tar.gz" (`ArchiveName.format(of:)`)
         return kinds
     }
 
@@ -88,6 +89,16 @@ final class FormatListTests: XCTestCase {
         XCTAssertNil(ArchiveName.format(of: "a.zip.002"))
         XCTAssertEqual(ArchiveName.format(of: "a.rar.part"), .rar)
         XCTAssertNil(ArchiveName.format(of: "._a.zip"))
-        XCTAssertNil(ArchiveName.format(of: "a.tar"))
+        XCTAssertEqual(ArchiveName.format(of: "a.tar"), .tar)
+        XCTAssertEqual(ArchiveName.format(of: "a.TGZ"), .tar)
+        XCTAssertEqual(ArchiveName.format(of: "a.cbt"), .tar)
+        XCTAssertEqual(ArchiveName.format(of: "a.Tar.Gz"), .tar)
+        XCTAssertEqual(ArchiveName.format(of: "a.tar.gz.part"), .tar)
+        XCTAssertNil(ArchiveName.format(of: "a.gz"), "one gzipped file, no archive of files")
+        XCTAssertNil(ArchiveName.format(of: "a.svg.gz"))
+        XCTAssertNil(ArchiveName.format(of: "a.tar.bz2"))
+        XCTAssertEqual(ArchiveName.ending(of: "a.b.tar.gz"), "tar.gz")
+        XCTAssertEqual(ArchiveName.ending(of: "a.gz"), "gz")
+        XCTAssertEqual(ArchiveName.ending(of: "a"), "")
     }
 }

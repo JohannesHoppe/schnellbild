@@ -368,6 +368,7 @@ extension FileFacts {
             case .zip:      ext = "zip"
             case .rar:      ext = "rar"
             case .sevenZip: ext = "7z"
+            case .tar:      ext = "tar"
             }
             return Content(kind: .archive(format), fileExtension: ext, name: ext.uppercased())
         }

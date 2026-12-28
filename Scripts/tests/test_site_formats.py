@@ -76,9 +76,9 @@ class FormatListTests(unittest.TestCase):
             shutil.copytree(ROOT / "Schnellbild", copy / "Schnellbild",
                             ignore=lambda _, names: [n for n in names if not n.endswith(".swift")])
             archives = copy / "Schnellbild" / "Archives.swift"
-            source = archives.read_text(encoding="utf-8").replace('"cbr": .rar,', '"cbr": .rar, "cbt": .zip,', 1)
+            source = archives.read_text(encoding="utf-8").replace('"cbr": .rar,', '"cbr": .rar, "cba": .zip,', 1)
             archives.write_text(source, encoding="utf-8")
-            self.assertEqual(site_formats.differences(self.formats, copy), ["formats.json lacks .cbt, which the app shows"])
+            self.assertEqual(site_formats.differences(self.formats, copy), ["formats.json lacks .cba, which the app shows"])
 
 
 if __name__ == "__main__":

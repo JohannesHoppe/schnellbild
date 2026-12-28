@@ -52,7 +52,7 @@ final class CraftedArchiveTests: XCTestCase {
         return le32(crc) + size + body + data
     }
 
-    private static func file(_ name: String, _ data: Data = Data(), splitBefore: Bool = false, extra: Data = Data(),
+    static func file(_ name: String, _ data: Data = Data(), splitBefore: Bool = false, extra: Data = Data(),
                              size: Int? = nil, breakCRC: Bool = false) -> Data {
         let withCRC = !splitBefore && extra.isEmpty
         var fields = vint(withCRC ? 0x0004 : 0) + vint(size ?? data.count) + vint(0x20)
@@ -70,7 +70,7 @@ final class CraftedArchiveTests: XCTestCase {
     }
 
     /// The main header's archive flags: 0x0004 solid.
-    private static func rar(_ files: [Data], solid: Bool = false) -> Data {
+    static func rar(_ files: [Data], solid: Bool = false) -> Data {
         Data("Rar!\u{1A}\u{07}\u{01}\u{00}".utf8) + block(1, fields: vint(solid ? 0x0004 : 0)) + files.reduce(Data(), +) + block(5, fields: vint(0))
     }
 

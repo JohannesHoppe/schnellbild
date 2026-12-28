@@ -16,14 +16,14 @@ source "$ROOT/Scripts/fetch_verified.sh"
 # A release, not a beta (version.hpp: RARVER_BETA 0); 7.2.7 is RAR 7.23
 VERSION="7.2.7"
 # Bumped when the patch below changes, so a vendored copy is made again
-PATCHLEVEL="tls2"
+PATCHLEVEL="source1"
 URL="$RELEASES/build-deps/unrarsrc-$VERSION.tar.gz"
 UPSTREAM_URL="https://www.rarlab.com/rar/unrarsrc-$VERSION.tar.gz"
 SHA256="01d903a7dcf413cb2925696d7796e48e38d471f79bfe7ef3ad2aebf6c12dbefd"
 # tree_sha256 (fetch_verified.sh) of Vendor/unrar, unpacked and patched; a
 # vendored copy is used only while it matches (a changed CI cache or local
 # copy is fetched again)
-TREE_SHA256="230b500823b93d3a7521b8287f18c9334cb63fcccb6174256bd3d3ce3be9c1cc"
+TREE_SHA256="4d01c0b7cc06f7133d046c90d9c00a377ed029abd3d987afa6ad5d87358c3d76"
 
 # §2 of UnRAR's license (license.txt), word for word:
 #   UnRAR source code may be used in any software to handle
@@ -47,7 +47,7 @@ UNRAR_PARAGRAPH_COMMENT='/*
  * is not available, and in source code comments of resulting package.
  *
  * (Paragraph 2 of the UnRAR license, license.txt. Schnellbild makes ErrHandler thread_local
- * below: Scripts/fetch_unrar.sh.)
+ * in global.hpp and reads files through sb_file_* in file.cpp: Scripts/fetch_unrar.sh.)
  */'
 
 DEST="$ROOT/Vendor/unrar"
@@ -83,11 +83,32 @@ EXPECTED_DATASET='struct DataSet
     || { echo "!! UnRAR's DataSet in dll.cpp changed: update rar_shim.cpp's copy" >&2; exit 1; }
 sed -i.orig 's/^EXTVAR ErrorHandler ErrHandler;$/EXTVAR thread_local ErrorHandler ErrHandler;/' "$TMP/unrar/global.hpp"
 rm "$TMP/unrar/global.hpp.orig"
-# The changed file carries §2 of UnRAR's license (license.txt) in a comment, as
+# Files are opened, read, sought and closed through rar_shim.cpp's sb_file_*,
+# which passes them on to the system, or, for an archive lying inside another
+# one, to the app's bytes of it (UnRAR itself only takes file names).
+FILE_CPP="$TMP/unrar/file.cpp"
+# patch_file <count> <text> <replacement>: fails when the text isn't there that often
+patch_file() {
+    [ "$(grep -cF "$2" "$FILE_CPP")" = "$1" ] || { echo "!! UnRAR's file.cpp changed: $2" >&2; exit 1; }
+    OLD="$2" NEW="$3" perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/' "$FILE_CPP"
+}
+patch_file 1 'int handle=open(NameA.c_str(),flags);' 'off_t handle=sb_file_open(NameA.c_str(),flags);'
+patch_file 1 'ssize_t ReadSize=read(hFile,Data,Size);' 'ssize_t ReadSize=sb_file_read(hFile,Data,Size);'
+patch_file 1 'lseek(hFile,(off_t)Offset,Method)' 'sb_file_seek(hFile,(off_t)Offset,Method)'
+patch_file 1 'lseek(hFile,0,SEEK_CUR)' 'sb_file_seek(hFile,0,SEEK_CUR)'
+patch_file 1 'Success=close(hFile)!=-1;' 'Success=sb_file_close(hFile)!=-1;'
+patch_file 1 '#include "rar.hpp"' '#include "rar.hpp"
+off_t sb_file_open(const char *name,int flags);
+ssize_t sb_file_read(off_t file,void *data,size_t size);
+off_t sb_file_seek(off_t file,off_t offset,int method);
+int sb_file_close(off_t file);'
+# The changed files carry §2 of UnRAR's license (license.txt) in a comment, as
 # §2 asks of modified UnRAR source code: this script, rar_shim.cpp and the
 # license file shown in the app carry it too.
 { printf '%s\n' "$UNRAR_PARAGRAPH_COMMENT"; cat "$TMP/unrar/global.hpp"; } > "$TMP/global.hpp"
 cat "$TMP/global.hpp" > "$TMP/unrar/global.hpp"
+{ printf '%s\n' "$UNRAR_PARAGRAPH_COMMENT"; cat "$FILE_CPP"; } > "$TMP/file.cpp"
+cat "$TMP/file.cpp" > "$FILE_CPP"
 check_tree "UnRAR $VERSION+$PATCHLEVEL" "$TMP/unrar" "$TREE_SHA256"
 rm -rf "$DEST"
 mkdir -p "$ROOT/Vendor"
