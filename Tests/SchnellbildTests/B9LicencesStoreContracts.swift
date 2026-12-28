@@ -66,7 +66,8 @@ enum B9Contracts {
         })
         // UnRAR's licence §2: the paragraph in the licence and in source comments
         // of the resulting package: the licence file, rar_shim.cpp and the
-        // changed UnRAR file (fetch_unrar.sh writes it into global.hpp)
+        // changed UnRAR files (fetch_unrar.sh writes it into global.hpp and
+        // file.cpp)
         rows.append(Contract("B9-21") { _ in
             let unrar = try await section("unrar")
             try expect(unrar.files.map(\.file), ["UnRAR-license.txt"], "UnRAR's licence file")
@@ -76,8 +77,10 @@ enum B9Contracts {
             try expect(words(try text("Native/CArchives/rar_shim.cpp")).contains(paragraph), "§2 in rar_shim.cpp's comment")
             let fetch = try text("Scripts/fetch_unrar.sh")
             try expect(words(fetch).contains(paragraph), "§2 in fetch_unrar.sh")
-            try expect(fetch.contains("printf '%s\\n' \"$UNRAR_PARAGRAPH_COMMENT\"; cat \"$TMP/unrar/global.hpp\""),
-                       "fetch_unrar.sh puts §2 at the top of the file it changes")
+            for changed in ["$TMP/unrar/global.hpp", "$FILE_CPP"] {
+                try expect(fetch.contains("printf '%s\\n' \"$UNRAR_PARAGRAPH_COMMENT\"; cat \"\(changed)\""),
+                           "fetch_unrar.sh puts §2 at the top of \(changed)")
+            }
         })
         // LibRaw's COPYRIGHT names MIT-licensed code of Adobe's DNG SDK: its
         // MIT text with Adobe's copyright ships beside LibRaw's CDDL
