@@ -7206,8 +7206,13 @@ final class BrowserModel: ObservableObject {
     /// How often ← → or ⇧← ⇧→ jumped through a video (the walkthrough's
     /// step waits for it; not published: it reads it a few times a second).
     private(set) var videoSeeks = 0
+    /// How often ← → were pressed on a picture or video that was ready for
+    /// them, whatever they did there (at the last item nothing): read by the
+    /// walkthrough too.
+    private(set) var skims = 0
 
     func skim(_ direction: Int) {
+        skims += 1
         if slideshow == nil, let entry = shownMediaEntry, PDFPages.isPDF(entry.url) {
             // Not open yet (or unreadable): on as from a picture, but not
             // with a key held down
@@ -7224,7 +7229,7 @@ final class BrowserModel: ObservableObject {
             // is left with ←/→, and not by a repeating key.
             // A video in an archive with no player yet is still being unpacked
             let opening = activePlayer == nil && shownMediaEntry.map { ArchivePath.isInside($0.url) } == true
-            if !keyRepeating, !opening, Date().timeIntervalSince(shownSince) > lengthGrace { page(direction) }
+            if !keyRepeating, !opening, Date().timeIntervalSince(shownSince) > lengthGrace { page(direction) } else { skims -= 1 }
             return
         }
         if direction > 0 {

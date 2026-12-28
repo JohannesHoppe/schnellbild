@@ -837,6 +837,8 @@
 "Your turn" = "やってみましょう";
 "End Walkthrough" = "ガイドを終了";
 "Show Me" = "お手本を見る";
+"Take Me Back" = "元の場所に戻る";
+"This step works in another place of the walkthrough." = "このステップはガイドの別の場所で行います。";
 "Finish" = "終える";
 "Continue" = "続ける";
 "Walkthrough" = "ガイド";

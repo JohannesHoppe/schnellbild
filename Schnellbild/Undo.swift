@@ -149,6 +149,9 @@ final class FileHistory: ObservableObject {
 
     /// Counts the steps recorded (`putBack`).
     private(set) var recorded = 0
+    /// Counts the steps undone, from when an Undo is carried out (not while
+    /// its question is up).
+    fileprivate(set) var undone = 0
 
     func record(_ step: UndoStep) {
         guard !step.parts.isEmpty else { return }
@@ -246,6 +249,7 @@ extension BrowserModel {
             consent = given
         }
         undoHistory.running = true
+        if undoing { undoHistory.undone += 1 }
         let spy = fileActions.runsOffMain ? nil : fileActions
         let work: @Sendable () -> (done: [UndoStep.Part], changes: [FileChange], folders: [URL], copies: [UndoStep.Part], error: Error?) = {
             var done: [UndoStep.Part] = []

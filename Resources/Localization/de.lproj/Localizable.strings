@@ -837,6 +837,8 @@
 "Your turn" = "Du bist dran";
 "End Walkthrough" = "Rundgang beenden";
 "Show Me" = "Zeig's mir";
+"Take Me Back" = "Zurückbringen";
+"This step works in another place of the walkthrough." = "Dieser Schritt geht an einer anderen Stelle des Rundgangs.";
 "Finish" = "Fertig";
 "Continue" = "Weiter";
 "Walkthrough" = "Rundgang";

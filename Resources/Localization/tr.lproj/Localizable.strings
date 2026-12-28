@@ -837,6 +837,8 @@
 "Your turn" = "Sıra sizde";
 "End Walkthrough" = "Tanıtımı Bitir";
 "Show Me" = "Göster";
+"Take Me Back" = "Beni Geri Götür";
+"This step works in another place of the walkthrough." = "Bu adım tanıtımın başka bir yerinde çalışır.";
 "Finish" = "Tamamla";
 "Continue" = "Devam";
 "Walkthrough" = "Tanıtım";

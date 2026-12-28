@@ -837,6 +837,8 @@
 "Your turn" = "Tocca a te";
 "End Walkthrough" = "Termina visita";
 "Show Me" = "Mostrami";
+"Take Me Back" = "Riportami indietro";
+"This step works in another place of the walkthrough." = "Questo passaggio funziona in un altro punto della visita.";
 "Finish" = "Fine";
 "Continue" = "Continua";
 "Walkthrough" = "Visita guidata";

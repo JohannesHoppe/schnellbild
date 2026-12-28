@@ -85,20 +85,63 @@ final class WalkthroughTests: XCTestCase {
     }
 
     func testTheChecks() {
-        let start = WalkthroughState(zoom: 1, undoDepth: 2, videoSeeks: 0)
+        let start = WalkthroughState(zoom: 1, fileActions: 2, videoSeeks: 0)
         XCTAssertFalse(WalkthroughCheck.changes(\.zoom).done(start, start))
-        XCTAssertTrue(WalkthroughCheck.changes(\.zoom).done(start, WalkthroughState(zoom: 2, undoDepth: 2)))
+        XCTAssertTrue(WalkthroughCheck.changes(\.zoom).done(start, WalkthroughState(zoom: 2, fileActions: 2)))
         XCTAssertFalse(WalkthroughCheck.changes(\.zoom).already(start))
-        XCTAssertTrue(WalkthroughCheck.grows(\.undoDepth).done(start, WalkthroughState(undoDepth: 3)))
-        XCTAssertFalse(WalkthroughCheck.grows(\.undoDepth).done(start, WalkthroughState(undoDepth: 1)))
-        XCTAssertTrue(WalkthroughCheck.shrinks(\.undoDepth).done(start, WalkthroughState(undoDepth: 1)))
-        XCTAssertFalse(WalkthroughCheck.shrinks(\.undoDepth).done(start, start))
+        XCTAssertTrue(WalkthroughCheck.grows(\.fileActions).done(start, WalkthroughState(fileActions: 3)))
+        XCTAssertFalse(WalkthroughCheck.grows(\.fileActions).done(start, start))
+        let undo = WalkthroughCheck.grows(\.undone).orAlready { !$0.canUndo }
+        XCTAssertTrue(undo.already(start), "nothing to undo: nothing to do")
+        XCTAssertFalse(undo.already(WalkthroughState(canUndo: true)))
+        XCTAssertTrue(undo.done(start, WalkthroughState(undone: 1)))
         let either = WalkthroughCheck.either(.grows(\.videoSeeks), .changes(\.shownItem))
         XCTAssertFalse(either.done(start, start))
         XCTAssertTrue(either.done(start, WalkthroughState(videoSeeks: 1)))
         XCTAssertTrue(either.done(start, WalkthroughState(shownItem: "b.jpg")))
         XCTAssertFalse(either.already(start))
         XCTAssertTrue(WalkthroughCheck.holds { $0.dual }.already(WalkthroughState(dual: true)))
+    }
+
+    /// A step done only once nothing changes any more: a word being typed
+    /// is typed to its end first.
+    func testASteadyStepWaitsForTheTypingToEnd() {
+        let search = WalkthroughStep(text: "search", steady: 2, check: .holds { $0.searching }, showMe: { _ in })
+        var progress = WalkthroughProgress(chapters: [chapter(1, [search, show("after")])], chapterCount: 1)
+        progress.enter(WalkthroughState())
+        for query in ["S", "Su", "Sun"] {
+            XCTAssertEqual(progress.observe(WalkthroughState(searching: true, query: query)), .none, query)
+        }
+        let typed = WalkthroughState(searching: true, query: "Sun")
+        XCTAssertEqual(progress.observe(typed), .none)
+        XCTAssertNotEqual(progress.observe(typed), .none, "at rest: on")
+    }
+
+    /// Where a step's keys work, and where they don't.
+    func testThePlacesOfTheSteps() {
+        let root = "/samples", folder = "/samples/Norway"
+        func at(_ place: WalkthroughPlace, _ state: WalkthroughState) -> Bool { place.holds(state, folder: folder, root: root) }
+        let all: [WalkthroughPlace] = [.window, .anywhere, .grid, .search, .full, .video, .slideshow, .atlas, .panes]
+        func places(_ change: (inout WalkthroughState) -> Void) -> [WalkthroughPlace] {
+            var state = WalkthroughState()
+            state.folder = folder
+            change(&state)
+            return all.filter { at($0, state) }
+        }
+        XCTAssertEqual(places { _ in }, [.window, .anywhere, .grid, .search])
+        XCTAssertEqual(places { $0.folder = root }, [.window, .anywhere])
+        XCTAssertEqual(places { $0.folder = "/mine" }, [])
+        XCTAssertEqual(places { $0.folder = nil }, [])
+        XCTAssertEqual(places { $0.searching = true }, [.window, .anywhere, .search])
+        XCTAssertEqual(places { $0.typing = true }, [.anywhere, .search])
+        XCTAssertEqual(places { $0.fullView = true }, [.window, .anywhere, .full])
+        XCTAssertEqual(places { $0.fullView = true; $0.showsVideo = true }, [.window, .anywhere, .full, .video])
+        XCTAssertEqual(places { $0.slideshow = true }, [.anywhere, .slideshow])
+        XCTAssertEqual(places { $0.atlas = true }, [.window, .anywhere, .atlas])
+        XCTAssertEqual(places { $0.atlas = true; $0.touring = true }, [.anywhere])
+        XCTAssertEqual(places { $0.dual = true }, [.window, .anywhere, .grid, .search, .panes])
+        XCTAssertEqual(places { $0.dual = true; $0.otherFolder = folder }, [.window, .anywhere, .grid, .search])
+        XCTAssertEqual(places { $0.dual = true; $0.inArchive = true; $0.folder = root + "/a.zip" }, [.window, .anywhere])
     }
 
     // MARK: The chapters

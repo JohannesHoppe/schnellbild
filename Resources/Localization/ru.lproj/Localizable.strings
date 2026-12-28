@@ -837,6 +837,8 @@
 "Your turn" = "Ваша очередь";
 "End Walkthrough" = "Завершить знакомство";
 "Show Me" = "Показать";
+"Take Me Back" = "Вернуть меня";
+"This step works in another place of the walkthrough." = "Этот шаг выполняется в другом месте знакомства.";
 "Finish" = "Закончить";
 "Continue" = "Дальше";
 "Walkthrough" = "Знакомство";

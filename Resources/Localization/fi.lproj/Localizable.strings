@@ -837,6 +837,8 @@
 "Your turn" = "Sinun vuorosi";
 "End Walkthrough" = "Lopeta opastus";
 "Show Me" = "Näytä mallia";
+"Take Me Back" = "Vie takaisin";
+"This step works in another place of the walkthrough." = "Tämä vaihe toimii opastuksen toisessa kohdassa.";
 "Finish" = "Valmis";
 "Continue" = "Jatka";
 "Walkthrough" = "Opastus";

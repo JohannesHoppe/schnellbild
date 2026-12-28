@@ -837,6 +837,8 @@
 "Your turn" = "직접 해 보세요";
 "End Walkthrough" = "둘러보기 끝내기";
 "Show Me" = "보여 주기";
+"Take Me Back" = "돌아가기";
+"This step works in another place of the walkthrough." = "이 단계는 둘러보기의 다른 위치에서 할 수 있습니다.";
 "Finish" = "마치기";
 "Continue" = "계속";
 "Walkthrough" = "둘러보기";

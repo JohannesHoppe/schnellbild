@@ -209,6 +209,46 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         XCTAssertTrue(tile("a.jpg").waitForExistence(timeout: 15), "the folder shown before")
     }
 
+    /// A user who does something else: the last item, a video, opened where
+    /// the bubble asks for a picture (→ jumps through it, there is no next
+    /// one), then a slideshow started where the help is asked for: the
+    /// bubble offers the way back, and the step's key works again.
+    func testAnotherWayThroughTheBasics() throws {
+        launch(open: tempDir.path)
+        XCTAssertTrue(app.staticTexts["a.jpg"].waitForExistence(timeout: 15))
+        clickMenu("Help", "Walkthrough…")
+        let basics = element("walkthrough.chapter.1").firstMatch
+        XCTAssertTrue(basics.waitForExistence(timeout: 10), "the chapter overview")
+        basics.click()
+        waitFor(1, 1)
+        continueOn()
+        waitFor(1, 2)
+        app.typeKey(.end, modifierFlags: [])
+        key(" ")
+        eventually("the video opened (the bubble says “\(text(of: bubbleText))”)", timeout: 20) {
+            text(of: bubbleText).hasPrefix("chapter 1 step 3 ")
+        }
+        // The player takes a moment to know the video's length
+        eventually("→ in the video goes on (the bubble says “\(text(of: bubbleText))”)", timeout: 20) {
+            app.typeKey(.rightArrow, modifierFlags: [])
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            return text(of: bubbleText).hasPrefix("chapter 1 step 4 ")
+        }
+        app.typeKey(.escape, modifierFlags: [])
+        waitFor(1, 5)
+        key("s")
+        eventually("the way back is offered", timeout: 20) { text(of: bubbleText).contains("try astray") }
+        element("walkthrough.takeBack").firstMatch.click()
+        eventually("back at the step", timeout: 20) {
+            let state = text(of: bubbleText)
+            return state.hasPrefix("chapter 1 step 5 ") && state.contains("try waiting")
+        }
+        app.typeKey(.F1, modifierFlags: [])
+        waitFor(1, 6)
+        element("walkthrough.end").firstMatch.click()
+        eventually("the walkthrough ends", timeout: 10) { !self.bubbleText.exists }
+    }
+
     /// No thanks: the question goes and never comes back; the walkthrough
     /// stays in the Help menu.
     func testNoThanksAndTheHelpMenu() throws {

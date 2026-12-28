@@ -837,6 +837,8 @@
 "Your turn" = "轮到你了";
 "End Walkthrough" = "结束引导";
 "Show Me" = "演示一下";
+"Take Me Back" = "带我回去";
+"This step works in another place of the walkthrough." = "此步骤需要在引导的另一个位置进行。";
 "Finish" = "结束";
 "Continue" = "继续";
 "Walkthrough" = "功能引导";

@@ -18,6 +18,15 @@ final class WalkthroughController: ObservableObject {
     @Published private(set) var progress: WalkthroughProgress
     /// A chapter's place is being opened: the bubble waits.
     @Published private(set) var preparing = true
+    /// The user left the place where the try step's keys work: the bubble
+    /// offers the way back.
+    @Published private(set) var astray = false
+    /// For how many looks in a row (a moment between two views isn't it).
+    private var astrayFor = 0
+    static let astrayAfter = 4
+
+    /// The sample folder the copy was made from, for what is missing in it.
+    private let source: URL?
 
     /// How the window was before, put back at the end.
     private let kept: Kept
@@ -67,8 +76,9 @@ final class WalkthroughController: ObservableObject {
         }
     }
 
-    private init(window: WindowModel, root: URL, chapters: [WalkthroughChapter]) {
+    private init(window: WindowModel, root: URL, source: URL?, chapters: [WalkthroughChapter]) {
         self.window = window
+        self.source = source
         self.root = root
         progress = WalkthroughProgress(chapters: chapters, chapterCount: WalkthroughChapters.count)
         let left = window.left
@@ -111,16 +121,16 @@ final class WalkthroughController: ObservableObject {
             // The copy lies in the app's own container: open to it without asking
             FolderAccess.shared.allowOwn(target)
             guard !window.closed else { removeCopy(target); return }
-            begin(in: window, root: target, chapters: chosen)
+            begin(in: window, root: target, source: source, chapters: chosen)
         }
     }
 
     /// Runs `chapters` in `window` on the sample folder's copy at `root`
-    /// (made already).
+    /// (made already from `source`).
     @discardableResult
-    static func begin(in window: WindowModel, root: URL, chapters: [WalkthroughChapter]) -> WalkthroughController {
+    static func begin(in window: WindowModel, root: URL, source: URL? = nil, chapters: [WalkthroughChapter]) -> WalkthroughController {
         running?.end()
-        let controller = WalkthroughController(window: window, root: root, chapters: chapters)
+        let controller = WalkthroughController(window: window, root: root, source: source, chapters: chapters)
         running = controller
         controller.begin()
         return controller
@@ -198,17 +208,35 @@ final class WalkthroughController: ObservableObject {
 
     // MARK: The bubble's buttons
 
-    func next() { handle(progress.next()) }
+    func next() { takeKeys(); handle(progress.next()) }
 
-    func back() { handle(progress.back()) }
+    func back() { takeKeys(); handle(progress.back()) }
+
+    /// Take Me Back: where the step's keys work, the step from its start.
+    func takeBack() {
+        guard !preparing else { return }
+        takeKeys()
+        BrowserModel.testLog("walkthrough: taken back, chapter \(progress.chapter.number) step \(progress.stepIndex + 1)")
+        go(to: progress.step.place)
+    }
+
+    /// The bubble never takes the keys, so a click on it leaves them where
+    /// they are: in the Settings window or another app the step's keys would
+    /// do nothing. The browser window gets them (its sheet keeps them).
+    private func takeKeys() {
+        guard let nsWindow = window.nsWindow, nsWindow.isVisible, nsWindow.attachedSheet == nil else { return }
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+        if !nsWindow.isKeyWindow { nsWindow.makeKeyAndOrderFront(nil) }
+    }
 
     /// Show me: the step's action done for the user; Next goes on.
     func showMe() {
         guard !preparing, let action = progress.step.showMe else { return }
+        takeKeys()
         // The user went to a folder of their own: back to the samples first,
         // the action never on their files
         guard window.panes.allSatisfy({ pane in pane.folderURL.map { WalkthroughFolder.contains($0, copy: root) } == true }) else {
-            runSetup()
+            go(to: progress.step.place)
             return
         }
         BrowserModel.testLog("walkthrough: show me, chapter \(progress.chapter.number) step \(progress.stepIndex + 1)")
@@ -233,28 +261,62 @@ final class WalkthroughController: ObservableObject {
 
     /// The chapter's place: the sample folder (or a folder in it) with its
     /// item selected, opened in the full view where it says so.
-    private func runSetup() {
+    /// Samples the user renamed or put in the Trash are there again.
+    private func runSetup() { open(progress.chapter.setup, refilling: true) }
+
+    /// The place of a step within its chapter, when the window shows
+    /// something else: the chapter's folder and item, then the view.
+    private func go(to place: WalkthroughPlace) {
+        var setup = progress.chapter.setup
+        setup.open = place == .full || place == .video
+        setup.select = progress.step.item ?? setup.select
+        open(setup, refilling: !setup.changesSamples) { model in
+            switch place {
+            case .slideshow: model.startSlideshow()
+            case .atlas: model.viewMode = .atlas
+            case .anywhere, .window, .grid, .search, .full, .video, .panes: break
+            }
+        }
+    }
+
+    /// The folder a chapter plays in.
+    private var chapterFolder: URL {
+        let name = progress.chapter.setup.folder
+        return name.isEmpty ? root : root.appendingPathComponent(name, isDirectory: true)
+    }
+
+    private func open(_ setup: WalkthroughSetup, refilling: Bool, then finish: @escaping @MainActor (BrowserModel) -> Void = { _ in }) {
         preparing = true
+        setAstray(false)
         overlay?.update()
         setupTask?.cancel()
-        let setup = progress.chapter.setup
         setupTask = Task { [weak self] in
             guard let self else { return }
             self.resetTransient()
             let model = self.window.left
-            let folder = setup.folder.isEmpty ? self.root : self.root.appendingPathComponent(setup.folder, isDirectory: true)
-            let selected = setup.select.map { folder.appendingPathComponent($0) }
-            model.open(folder: folder, selecting: selected, thenDetail: setup.open)
+            let folder = self.chapterFolder, root = self.root, source = refilling ? self.source : nil
+            let selected = await Blocking.run { () -> URL? in
+                if let source { WalkthroughFolder.refill(root, from: source) }
+                guard let name = setup.select else { return nil }
+                let wanted = folder.appendingPathComponent(name)
+                if FileManager.default.fileExists(atPath: wanted.path) { return wanted }
+                // Renamed or in the Trash: another picture stands in
+                let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
+                return names.map { folder.appendingPathComponent($0) }.first { BrowserModel.mediaKind(of: $0) == .image }
+            }
+            guard !Task.isCancelled, !self.ended else { return }
+            model.open(folder: folder, selecting: selected, thenDetail: setup.open && selected != nil)
             let deadline = Date().addingTimeInterval(10)
             while Date() < deadline, !Task.isCancelled {
                 let there = !model.isLoading && model.folderURL.map { BrowserModel.samePath($0, folder) } == true
                 let chosen = selected.map { url in model.selectedEntry.map { BrowserModel.samePath($0.url, url) } == true } ?? true
-                if there, chosen, !setup.open || model.mode == .detail { break }
+                if there, chosen, !setup.open || selected == nil || model.mode == .detail { break }
                 try? await Task.sleep(for: .milliseconds(50))
             }
             guard !Task.isCancelled, !self.ended else { return }
+            finish(model)
             self.preparing = false
-            self.enterStep()
+            self.enterStep(placed: true)
         }
     }
 
@@ -278,13 +340,46 @@ final class WalkthroughController: ObservableObject {
         }
     }
 
-    private func enterStep() {
-        progress.step.enter?(context)
-        progress.enter(Self.state(of: window))
+    /// `placed`: the window was just brought to the step's place (or the
+    /// chapter's start), so it isn't taken there once more.
+    private func enterStep(placed: Bool = false) {
+        setAstray(false)
+        let step = progress.step, before = Self.state(of: window, root: root)
+        if !placed, !isAt(step.place, before), step.check?.already(before) != true {
+            go(to: step.place)
+            return
+        }
+        step.enter?(context)
+        progress.enter(Self.state(of: window, root: root))
         BrowserModel.testLog("walkthrough: chapter \(progress.chapter.number) step \(progress.stepIndex + 1) of \(progress.chapter.steps.count)"
                              + (progress.completed ? " (done already)" : ""))
         overlay?.update()
         overlay?.announce()
+    }
+
+    private func isAt(_ place: WalkthroughPlace, _ state: WalkthroughState) -> Bool {
+        guard place.holds(state, folder: BrowserModel.canonicalPath(chapterFolder), root: BrowserModel.canonicalPath(root)) else { return false }
+        // The entries are looked through only while a step needs one of them
+        guard let item = progress.step.item, !state.loading else { return true }
+        return window.active.entries.contains { $0.name == item }
+    }
+
+    /// Whether the user left the try step's place: not while a folder loads
+    /// or a sheet asks something, and only once it stays so.
+    private func watchPlace(_ state: WalkthroughState) {
+        let away = progress.waiting && !state.loading && !state.sheet && !isAt(progress.step.place, state)
+        astrayFor = away ? astrayFor + 1 : 0
+        let now = astrayFor >= Self.astrayAfter
+        guard now != astray else { return }
+        astray = now
+        BrowserModel.testLog("walkthrough: \(now ? "astray" : "back"), chapter \(progress.chapter.number) step \(progress.stepIndex + 1)")
+        overlay?.update()
+        if now { overlay?.announce() }
+    }
+
+    private func setAstray(_ value: Bool) {
+        astrayFor = 0
+        if astray != value { astray = value }
     }
 
     /// Reads the window's state (the timer, several times a second).
@@ -293,18 +388,21 @@ final class WalkthroughController: ObservableObject {
         if window.closed { end(); return }
         ticks += 1
         guard !preparing else { overlay?.follow(); return }
-        let move = progress.observe(Self.state(of: window))
+        let state = Self.state(of: window, root: root)
+        let move = progress.observe(state)
         if move != .none {
             BrowserModel.testLog("walkthrough: done, chapter \(progress.chapter.number) step \(progress.stepIndex + 1)")
             handle(move)
             return
         }
+        watchPlace(state)
         // Anchors move (a tile scrolled, the bar shown): looked up again twice a second
         if ticks % 2 == 0 { overlay?.update() } else { overlay?.follow() }
     }
 
-    /// What the window's state looks like to the steps (`WalkthroughState`).
-    static func state(of window: WindowModel) -> WalkthroughState {
+    /// What the window's state looks like to the steps (`WalkthroughState`);
+    /// `root`: the sample folder, for whether Undo stays in it.
+    static func state(of window: WindowModel, root: URL? = nil) -> WalkthroughState {
         let model = window.active
         let shown = model.shownMediaEntry
         return WalkthroughState(
@@ -328,11 +426,17 @@ final class WalkthroughController: ObservableObject {
             dual: window.dual,
             sort: "\(model.sortKey.rawValue) \(model.sortAscending)",
             searching: model.isFiltering,
-            undoDepth: model.undoHistory.undoSteps.count,
+            otherFolder: window.panes.first { $0 !== model }?.folderURL.map(BrowserModel.canonicalPath),
+            typing: model.searchFocused,
+            query: model.searchText,
+            fileActions: model.undoHistory.recorded,
+            undone: model.undoHistory.undone,
+            canUndo: root.map { model.undoHistory.nextUndoStays(inside: $0) } ?? false,
             videoSeeks: model.videoSeeks,
+            skims: model.skims,
             volumeChange: model.volumeChange,
             passwordAsked: model.passwordRequest != nil,
-            loading: model.isLoading)
+            loading: window.panes.contains(where: \.isLoading))
     }
 
     /// What a chapter leaves behind that the next one must not start with:

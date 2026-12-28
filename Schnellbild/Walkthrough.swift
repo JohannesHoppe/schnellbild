@@ -38,10 +38,23 @@ struct WalkthroughState: Equatable {
     var sort = ""
     /// The search shows results (a query typed).
     var searching = false
-    /// How many file actions Undo can take back.
-    var undoDepth = 0
+    /// The folder of the pane that hasn't the keys (canonical path).
+    var otherFolder: String? = nil
+    /// The search field has the keys: letters are typed there.
+    var typing = false
+    /// What is typed in the search field.
+    var query = ""
+    /// How many file actions were done (`FileHistory.recorded`), and how
+    /// many undone: counts that only grow, so an action done after an Undo
+    /// counts too.
+    var fileActions = 0
+    var undone = 0
+    /// The next Undo takes back something in the sample folder.
+    var canUndo = false
     /// How often a video was jumped through (`BrowserModel.videoSeeks`).
     var videoSeeks = 0
+    /// How often ← → were pressed in the full view (`BrowserModel.skims`).
+    var skims = 0
     /// Changes with every volume key (`BrowserModel.volumeChange`).
     var volumeChange: UUID? = nil
     /// The password sheet asks.
@@ -72,9 +85,10 @@ struct WalkthroughCheck {
         WalkthroughCheck(done: { start, now in now[keyPath: count] > start[keyPath: count] }, already: { _ in false })
     }
 
-    /// Done once the count is smaller than as the step began.
-    static func shrinks(_ count: KeyPath<WalkthroughState, Int>) -> WalkthroughCheck {
-        WalkthroughCheck(done: { start, now in now[keyPath: count] < start[keyPath: count] }, already: { _ in false })
+    /// The same check, a step that begins with `condition` true counting as
+    /// done already (there is nothing to do).
+    func orAlready(_ condition: @escaping (WalkthroughState) -> Bool) -> WalkthroughCheck {
+        WalkthroughCheck(done: done, already: { already($0) || condition($0) })
     }
 
     /// Done once either is.
@@ -110,6 +124,51 @@ enum WalkthroughAnchor: Equatable {
     static func id(_ id: String) -> WalkthroughAnchor { .ids([id]) }
 }
 
+/// Where a step's keys do what its bubble says. A step begins there (the
+/// controller goes there first when the window shows something else), and
+/// a user who leaves it during a try step is offered the way back.
+enum WalkthroughPlace: Equatable {
+    /// Anywhere in the sample folder without a slideshow or the tour over
+    /// it, nothing being typed.
+    case window
+    /// Anywhere in the sample folder: the step reads, or is done elsewhere.
+    case anywhere
+    /// The chapter's folder in the grid or list, the keys in it.
+    case grid
+    /// The same, with a search or without.
+    case search
+    /// The full view, on a picture or video.
+    case full
+    /// A video in the full view (or the slideshow).
+    case video
+    case slideshow
+    /// The chapter's folder in the Atlas.
+    case atlas
+    /// Both panes on two folders (nothing is copied out of an archive, nor
+    /// into the folder it lies in), the keys in one of them.
+    case panes
+
+    /// Whether the window is there. `folder`: the chapter's folder, `root`:
+    /// the sample folder (canonical paths).
+    func holds(_ state: WalkthroughState, folder: String, root: String) -> Bool {
+        guard let shown = state.folder, BrowserModel.isSameOrInside(shown, root) else { return false }
+        let calm = !state.slideshow && !state.touring
+        let listing = calm && !state.fullView && shown == folder
+        switch self {
+        case .anywhere: return true
+        case .window: return calm && !state.typing
+        case .grid: return listing && !state.atlas && !state.searching && !state.typing
+        case .search: return listing && !state.atlas
+        case .full: return calm && state.fullView
+        case .video: return !state.touring && (state.fullView || state.slideshow) && state.showsVideo
+        case .slideshow: return state.slideshow
+        case .atlas: return listing && state.atlas && !state.searching
+        case .panes:
+            return calm && state.dual && !state.fullView && !state.typing && !state.atlas && !state.inArchive && state.otherFolder != shown
+        }
+    }
+}
+
 /// One step: a bubble to read (show) or something to do (try).
 struct WalkthroughStep {
     enum Kind { case show, tryIt }
@@ -117,6 +176,14 @@ struct WalkthroughStep {
     let text: String
     var keys: [WalkthroughKey] = []
     var anchor: WalkthroughAnchor = .none
+    /// Where the step's keys work.
+    var place: WalkthroughPlace = .anywhere
+    /// The sample the step is about, which must be listed there (the user
+    /// may have renamed it or put it in the Trash).
+    var item: String? = nil
+    /// How many looks at the state in a row must find the action done and
+    /// nothing changing (a word being typed is typed to its end first).
+    var steady = 0
     /// nil: a step to read, Next goes on.
     var check: WalkthroughCheck? = nil
     /// Show me: does what the step asks for, so nobody gets stuck.
@@ -140,6 +207,19 @@ struct WalkthroughContext {
         guard let entry = model.entries.first(where: { $0.name == name }) else { return }
         _ = model.select(entry)
     }
+
+    /// Selects the picture of that name, or the first there is (the user
+    /// renamed that one or put it in the Trash).
+    func selectPicture(_ name: String) {
+        guard let entry = model.entries.first(where: { $0.name == name })
+                ?? model.entries.first(where: { $0.kind == .image }) else { return }
+        _ = model.select(entry)
+    }
+
+    /// The same, unless a picture or video is selected already.
+    func selectPictureIfNone(_ name: String) {
+        if model.selectedEntry?.isMedia != true { selectPicture(name) }
+    }
 }
 
 /// Where a chapter starts: a folder of the sample folder, an item in it
@@ -149,6 +229,10 @@ struct WalkthroughSetup: Equatable {
     var folder = ""
     var select: String? = nil
     var open = false
+    /// The chapter renames and trashes samples: only its start brings back
+    /// what is missing, not the way back to one of its steps (Undo couldn't
+    /// put a sample back where a new copy of it lies).
+    var changesSamples = false
 }
 
 struct WalkthroughChapter {
@@ -180,6 +264,9 @@ struct WalkthroughProgress {
     private(set) var finished = false
     /// The chapter's setup is still to run before its step begins.
     private(set) var needsSetup = true
+    /// For how many looks in a row the action was done with nothing changing.
+    private var steadyFor = 0
+    private var lastSeen: WalkthroughState?
 
     /// What a move changed.
     enum Move: Equatable {
@@ -209,12 +296,17 @@ struct WalkthroughProgress {
         needsSetup = false
         start = state
         shown = false
+        steadyFor = 0
+        lastSeen = nil
         completed = step.check?.already(state) ?? false
     }
 
     /// The state now: a try step whose action happened goes on by itself.
     mutating func observe(_ state: WalkthroughState) -> Move {
-        guard !finished, !needsSetup, waiting || shown, let check = step.check, check.done(start, state) else { return .none }
+        guard !finished, !needsSetup, waiting || shown, let check = step.check else { return .none }
+        steadyFor = check.done(start, state) ? (lastSeen == state ? steadyFor + 1 : 1) : 0
+        lastSeen = state
+        guard steadyFor > step.steady else { return .none }
         completed = true
         return advance()
     }
@@ -335,6 +427,18 @@ enum WalkthroughFolder {
         try? manager.removeItem(at: target)
         try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         try manager.copyItem(at: source, to: target)
+    }
+
+    /// What of `source` is missing in the copy at `target`, copied again (a
+    /// sample the user renamed, moved away or put in the Trash).
+    static func refill(_ target: URL, from source: URL) {
+        let manager = FileManager.default
+        guard let walk = manager.enumerator(atPath: source.path) else { return }
+        for case let path as String in walk {
+            let copy = target.appendingPathComponent(path)
+            guard !manager.fileExists(atPath: copy.path) else { continue }
+            try? manager.copyItem(at: source.appendingPathComponent(path), to: copy)
+        }
     }
 
     /// The copy removed.

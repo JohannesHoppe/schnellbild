@@ -837,6 +837,8 @@
 "Your turn" = "Din tur";
 "End Walkthrough" = "Avsluta genomgången";
 "Show Me" = "Visa mig";
+"Take Me Back" = "Ta mig tillbaka";
+"This step works in another place of the walkthrough." = "Det här steget fungerar på en annan plats i genomgången.";
 "Finish" = "Slutför";
 "Continue" = "Fortsätt";
 "Walkthrough" = "Genomgång";

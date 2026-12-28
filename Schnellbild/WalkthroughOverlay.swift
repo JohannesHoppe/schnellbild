@@ -153,7 +153,7 @@ final class WalkthroughOverlay {
         guard let controller else { return "" }
         if controller.preparing { return "preparing" }
         let progress = controller.progress
-        let kind = progress.step.kind == .show ? "show" : (progress.completed ? "try done" : "try waiting")
+        let kind = progress.step.kind == .show ? "show" : (progress.completed ? "try done" : controller.astray ? "try astray" : "try waiting")
         let anchor = anchorID.map { "anchor \($0)" } ?? (progress.step.anchor == .none ? "no anchor" : "anchor missing")
         return "chapter \(progress.chapter.number) step \(progress.stepIndex + 1) of \(progress.chapter.steps.count), \(kind), \(anchor)"
     }
@@ -162,8 +162,8 @@ final class WalkthroughOverlay {
     func announce() {
         guard let controller, !controller.preparing else { return }
         let progress = controller.progress
-        let text = [WalkthroughBubble.chapterLine(progress), WalkthroughBubble.stepLine(progress), progress.step.text]
-            .joined(separator: ". ")
+        let text = controller.astray ? WalkthroughBubble.astrayLine
+            : [WalkthroughBubble.chapterLine(progress), WalkthroughBubble.stepLine(progress), progress.step.text].joined(separator: ". ")
         NSAccessibility.post(element: bubble, notification: .announcementRequested,
                              userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
@@ -366,6 +366,10 @@ struct WalkthroughBubble: View {
         String(localized: "Step \(progress.stepIndex + 1) of \(progress.chapter.steps.count)")
     }
 
+    static var astrayLine: String {
+        String(localized: "This step works in another place of the walkthrough.")
+    }
+
     var body: some View {
         let progress = controller.progress
         VStack(alignment: .leading, spacing: 10) {
@@ -398,7 +402,13 @@ struct WalkthroughBubble: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                if progress.step.kind == .tryIt {
+                if controller.astray {
+                    Label(Self.astrayLine, systemImage: "arrow.uturn.backward")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Color.accentColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("walkthrough.status")
+                } else if progress.step.kind == .tryIt {
                     Label(progress.completed ? String(localized: "Done") : String(localized: "Your turn"),
                           systemImage: progress.completed ? "checkmark.circle.fill" : "hand.point.right")
                         .font(.callout.weight(.medium))
@@ -414,7 +424,11 @@ struct WalkthroughBubble: View {
                     .accessibilityIdentifier("walkthrough.end")
                 Spacer(minLength: 8)
                 if !controller.preparing {
-                    if progress.waiting {
+                    if controller.astray {
+                        Button(String(localized: "Take Me Back")) { controller.takeBack() }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("walkthrough.takeBack")
+                    } else if progress.waiting {
                         Button(String(localized: "Show Me")) { controller.showMe() }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("walkthrough.showMe")
