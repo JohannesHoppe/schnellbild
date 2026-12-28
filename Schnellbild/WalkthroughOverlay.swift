@@ -119,6 +119,19 @@ final class WalkthroughOverlay {
         // Never moved from under a click: pressing the mouse on it closes the
         // sliders' popover, which changes its place before the button is let go
         if bubble.frame != target, !bubble.isPressed { bubble.setFrame(target, display: true, animate: false) }
+        raise(over: parent.attachedSheet)
+    }
+
+    /// A sheet comes up over the window's other children: the bubble goes
+    /// back over it, or its buttons would lie under the sheet. Only when it
+    /// is below: this runs several times a second, which also gets it there
+    /// when AppKit, just putting the sheet up, leaves it below at first.
+    private func raise(over sheet: NSWindow?) {
+        guard let sheet, sheet.isVisible, bubble.isVisible,
+              let order = NSWindow.windowNumbers(options: []),   // front to back
+              let above = order.firstIndex(of: NSNumber(value: sheet.windowNumber)),
+              let own = order.firstIndex(of: NSNumber(value: bubble.windowNumber)), own > above else { return }
+        bubble.order(.above, relativeTo: sheet.windowNumber)
     }
 
     /// Where the bubble goes (screen coordinates, bottom left): under the

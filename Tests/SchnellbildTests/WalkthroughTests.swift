@@ -691,6 +691,43 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertNotEqual(bubble.frame.origin, place, "then to its new place")
     }
 
+    /// A sheet (the help) comes up over the window's children: the bubble
+    /// goes back over it, or its buttons would lie under the sheet.
+    func testTheBubbleStaysOverASheet() async throws {
+        let window = makeWindow()
+        let nsWindow = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 900, height: 600), styleMask: [.titled, .resizable],
+                                backing: .buffered, defer: false)
+        nsWindow.isReleasedWhenClosed = false
+        nsWindow.alphaValue = 0
+        nsWindow.orderFront(nil)
+        defer { nsWindow.orderOut(nil) }
+        window.nsWindow = nsWindow
+        let controller = try await begin(1, in: window, base: try temporaryFolder())
+        defer { controller.end() }
+        let bubble = try XCTUnwrap((nsWindow.childWindows ?? []).compactMap { $0 as? OverlayPanel }.first { !$0.ignoresMouseEvents })
+        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 550), styleMask: [.titled], backing: .buffered, defer: false)
+        sheet.isReleasedWhenClosed = false
+        sheet.alphaValue = 0
+        nsWindow.beginSheet(sheet) { _ in }
+        defer { nsWindow.endSheet(sheet) }
+        await waitUntil { nsWindow.attachedSheet === sheet && sheet.isVisible }
+        // Front to back
+        func place(_ window: NSWindow) -> Int? { NSWindow.windowNumbers(options: [])?.firstIndex(of: NSNumber(value: window.windowNumber)) }
+        await waitUntil { place(sheet) != nil }
+        for _ in 0..<2 {
+            sheet.order(.above, relativeTo: bubble.windowNumber)
+            XCTAssertLessThan(try XCTUnwrap(place(sheet)), try XCTUnwrap(place(bubble)), "the sheet came up over it")
+            // As the timer does
+            await waitUntil {
+                controller.tick()
+                return place(bubble).flatMap { own in place(sheet).map { own < $0 } } == true
+            }
+            XCTAssertLessThan(try XCTUnwrap(place(bubble)), try XCTUnwrap(place(sheet)), "over the sheet again")
+        }
+        XCTAssertTrue(nsWindow.attachedSheet === sheet)
+        XCTAssertTrue(bubble.parent === nsWindow)
+    }
+
     /// The bubble's windows over a browser window: they follow it and never
     /// take the keys.
     func testTheOverlayFollowsItsWindow() async throws {
