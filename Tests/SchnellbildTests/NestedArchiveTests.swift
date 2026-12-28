@@ -8,14 +8,14 @@ import XCTest
 /// (`CraftedArchiveTests.rar`) or taken from the fixtures.
 @MainActor
 final class NestedArchiveTests: XCTestCase {
-    private var limits: (whole: Int64, tile: Int64) = (0, 0)
+    nonisolated(unsafe) private var limits: (whole: Int64, tile: Int64) = (0, 0)
 
-    override func setUp() async throws {
+    override func setUpWithError() throws {
         ArchiveStore.shared.passwords = .memory()
         limits = (ArchivePart.wholeLimit, ArchiveStore.tileLimit)
     }
 
-    override func tearDown() async throws {
+    override func tearDownWithError() throws {
         (ArchivePart.wholeLimit, ArchiveStore.tileLimit) = limits
     }
 
