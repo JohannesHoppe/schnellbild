@@ -142,7 +142,7 @@ final class WalkthroughWanderingTests: XCTestCase {
 
     private enum Wander: String, CaseIterable {
         case nothing, video, lastItem, otherPicture, closed, folder, zip, home, slideshow, search, typing, list, atlas, dual
-        case parentSelected, renamed, undone, trashed
+        case parentSelected, renamed, undone, trashed, allTrashed
     }
 
     /// The walkthrough's own timer runs meanwhile: a step that this way
@@ -191,6 +191,14 @@ final class WalkthroughWanderingTests: XCTestCase {
             model.undo()
             await wait { !model.undoHistory.running }
         case .trashed: model.moveSelectionToTrash()
+        case .allTrashed:
+            // Every picture and video of the folder shown, as marked and trashed
+            guard model.mode == .grid, let folder = model.folderURL, ArchivePath.split(folder) == nil,
+                  WalkthroughFolder.contains(folder, copy: stage.root) else { return }
+            model.clearMarks()
+            model.markAll()
+            model.moveSelectionToTrash()
+            await wait { !model.entries.contains { $0.isMedia } }
         }
     }
 
@@ -242,7 +250,10 @@ final class WalkthroughWanderingTests: XCTestCase {
                     try await Task.sleep(for: .milliseconds(10))
                 }
             }
-            if !isDone() { return XCTFail("\(here): stuck") }
+            if !isDone() {
+                let atlas = stage.model.viewMode == .atlas ? ", \(stage.model.atlas.stations.count) stations" : ""
+                return XCTFail("\(here): stuck in \(stage.model.mode) \(stage.model.viewMode), \(stage.model.entries.map(\.name))\(atlas), \(WalkthroughController.state(of: stage.window))")
+            }
         }
         XCTAssertTrue(controller.progress.finished, "chapter \(number), wandering: \(way)")
     }

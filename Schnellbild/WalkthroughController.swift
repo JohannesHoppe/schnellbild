@@ -295,14 +295,19 @@ final class WalkthroughController: ObservableObject {
             self.resetTransient()
             let model = self.window.left
             let folder = self.chapterFolder, root = self.root, source = refilling ? self.source : nil
+            let samples = self.source
             let selected = await Blocking.run { () -> URL? in
-                if let source { WalkthroughFolder.refill(root, from: source) }
+                func pictures() -> [URL] {
+                    ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
+                        .map { folder.appendingPathComponent($0) }.filter { BrowserModel.mediaKind(of: $0) == .image }
+                }
+                // Also where the samples stay as the user changed them, once no picture is left
+                if let source = source ?? (pictures().isEmpty ? samples : nil) { WalkthroughFolder.refill(root, from: source) }
                 guard let name = setup.select else { return nil }
                 let wanted = folder.appendingPathComponent(name)
                 if FileManager.default.fileExists(atPath: wanted.path) { return wanted }
                 // Renamed or in the Trash: another picture stands in
-                let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
-                return names.map { folder.appendingPathComponent($0) }.first { BrowserModel.mediaKind(of: $0) == .image }
+                return pictures().first
             }
             guard !Task.isCancelled, !self.ended else { return }
             model.open(folder: folder, selecting: selected, thenDetail: setup.open && selected != nil)
@@ -359,9 +364,12 @@ final class WalkthroughController: ObservableObject {
 
     private func isAt(_ place: WalkthroughPlace, _ state: WalkthroughState) -> Bool {
         guard place.holds(state, folder: BrowserModel.canonicalPath(chapterFolder), root: BrowserModel.canonicalPath(root)) else { return false }
-        // The entries are looked through only while a step needs one of them
-        guard let item = progress.step.item, !state.loading else { return true }
-        return window.active.entries.contains { $0.name == item }
+        guard !state.loading else { return true }
+        let entries = window.active.entries
+        if let item = progress.step.item { return entries.contains { $0.name == item } }
+        // Every picture in the Trash: nothing to open, show or fly to
+        if place == .grid || place == .atlas { return entries.contains { $0.kind == .image } }
+        return true
     }
 
     /// Whether the user left the try step's place: not while a folder loads
