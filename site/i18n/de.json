@@ -13,7 +13,7 @@
   "language": "Sprache",
   "iconAlt": "Das App-Symbol von Schnellbild",
   "tagline": "Ein Bild- und Videobetrachter für den Mac, der einfach nicht nervt.",
-  "lead": "Eine kostenlose App für die Bilder und Videos in deinen Ordnern. Ordner öffnen, Vorschaubilder sehen, ein Bild groß ansehen, mit der Tastatur weiterblättern, in der Diashow einen ganzen Urlaub schnell sichten. Videos spielen gleich mit, auch MKV, AVI und WebM. Kein Import, kein Warten.",
+  "lead": "Eine kostenlose App für die Bilder und Videos in deinen Ordnern. Öffne den Ordner vom Urlaub und starte die Diashow: Fotos und Videos laufen in einem Durchgang, auch MKV, AVI und WebM. Was weg soll, legst du dabei in den Papierkorb. Oder du blätterst in Ruhe mit der Tastatur. Kein Import, kein Warten.",
   "download": "Kostenlos laden",
   "store": "Mac App Store",
   "storeNote": "0,99 € zur Unterstützung",
@@ -71,7 +71,7 @@
     ],
     [
       "Kein Ballast",
-      "Keine Mediathek, kein Bildbearbeiter, keine Cloud."
+      "Keine Mediathek, kein Bildbearbeiter, keine Cloud. Deine Bilder bleiben in den Ordnern, in denen sie liegen."
     ],
     [
       "Schnell",
@@ -82,7 +82,7 @@
       "Bilder, Videos und Archive von anderen starten nichts und gehen nirgends online, ohne dass du etwas einschalten musst."
     ],
     [
-      "Stürzt nicht ab",
+      "Kommt mit kaputten Dateien klar",
       "Unvollständige oder beschädigte Dateien zeigt sie, so weit es geht, und sagt es dazu; was sich gar nicht zeigen lässt, bekommt einen Platzhalter, und die App läuft weiter."
     ]
   ],
@@ -98,7 +98,7 @@
     },
     {
       "title": "Videos, auch die, die macOS nicht abspielt",
-      "text": "<p>Sie laufen alle, auch in HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} und mehr (<a href=\"{formats}#video\">alle Videoformate</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> springen ein Zehntel des Videos, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> ein Hundertstel</li><li><kbd>▲</kbd> / <kbd>▼</kbd> stellen die Lautstärke ein, für alle Videos</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> zum nächsten Video und <kbd>⌘</kbd> + <kbd>◀</kbd> zurück: Das erste läuft dort weiter, wo es stand</li><li>Untertitel im Video (<kbd>V</kbd>) erscheinen von Anfang an; mittendrin eingeschaltet, steht die gerade laufende Zeile sofort da, und ASS-Untertitel behalten Position, Farben und Schriften</li><li>Tonspuren, Geschwindigkeit (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) und eine Steuerleiste für jedes Video, die bleibt, wohin du sie ziehst</li><li>Finder und Übersicht bekommen Vorschaubilder auch für .mkv, .webm, .wmv, .flv und .vob</li></ul>",
+      "text": "<p>Sie laufen alle, auch in HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} und mehr (<a href=\"{formats}#video\">alle Videoformate</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> springen ein Zehntel des Videos, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> ein Hundertstel</li><li><kbd>▲</kbd> / <kbd>▼</kbd> stellen die Lautstärke ein, für alle Videos</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> zum nächsten Video und <kbd>⌘</kbd> + <kbd>◀</kbd> zurück: Das erste läuft dort weiter, wo es stand</li><li>Untertitel im Video (<kbd>V</kbd>) erscheinen von Anfang an; mittendrin eingeschaltet, steht die gerade laufende Zeile sofort da, und ASS-Untertitel behalten Position, Farben und Schriften</li><li>Tonspuren, Geschwindigkeit (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) und eine Steuerleiste für jedes Video, die bleibt, wohin du sie ziehst</li><li>Auch im Finder erkennst du Videos auf einen Blick: .mkv, .webm, .wmv, .flv und .vob bekommen dort und in der Übersicht Vorschaubilder</li></ul>",
       "alt": "Ein Video in Schnellbild"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "title": "Kamera-RAW, HEIC und JPEG XL",
-      "text": "<p>Schnellbild zeigt die RAW-Dateien von {raw} Kameraformaten, von Canon, Nikon, Sony, Fujifilm und Leica bis zu Phase One und alten Kodak-Kameras. Was macOS nicht selbst entwickelt, entwickelt Schnellbild mit LibRaw. Dazu {fmt:heif} vom iPhone, {fmt:jxl} und {fmt:avif} (<a href=\"{formats}\">alle Formate</a>).</p>"
+      "text": "<p>Sieh die RAW-Dateien deiner Kamera durch, ohne sie erst zu importieren. Schnellbild zeigt {raw} Kameraformate, von Canon, Nikon, Sony, Fujifilm und Leica bis zu Phase One und alten Kodak-Kameras. Was macOS nicht selbst entwickelt, entwickelt Schnellbild mit LibRaw. Dazu {fmt:heif} vom iPhone, {fmt:jxl} und {fmt:avif} (<a href=\"{formats}\">alle Formate</a>).</p>"
     },
     {
       "title": "Urlaubsfotos sortieren wie im Norton Commander",
@@ -117,7 +117,7 @@
     },
     {
       "title": "Archive öffnen sich wie Ordner",
-      "text": "<p>{fmt:zip}, {fmt:rar} und {fmt:7z}, auch als Comics: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Auch in mehreren Teilen; ZIP und RAR auch mit Passwort. Nichts wird auf die Festplatte entpackt, und Videos spielen direkt aus dem Archiv.</p>",
+      "text": "<p>Jemand schickt dir ein ZIP mit Hochzeitsfotos? Öffne es und blättere los. Nichts wird auf die Festplatte entpackt, und Videos spielen direkt aus dem Archiv.</p><p>{fmt:zip}, {fmt:rar} und {fmt:7z}, auch als Comics: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Auch in mehreren Teilen; ZIP und RAR auch mit Passwort. Auf macOS 15 öffnen sich 7z-Archive nur ohne LZMA-Kompression.</p>",
       "alt": "Archive als Ordner mit Vorschau"
     },
     {
@@ -132,7 +132,7 @@
     },
     {
       "title": "Für Fotografen: Histogramm und Clipping",
-      "text": "<p><kbd>H</kbd> zeigt das Histogramm eines Fotos, mit den Kanälen Rot, Grün und Blau und der Helligkeit. Ausgefressene Lichter, reines Weiß ohne jede Zeichnung, werden im Bild rot, abgesoffene Schatten blau, wie in Lightroom. Das Feld nennt, wie viel des Bildes beschnitten ist. Die Werte stammen aus der Datei selbst: Automatisch verbessern und die Regler ändern daran nichts. In einer 16-Bit- oder HDR-Datei zählt nur ihr eigenes Maximum als beschnitten. Auch Videos haben ein Histogramm: angehalten zeigt es das Bild auf dem Schirm, beim Abspielen folgt es dem Bild.</p>",
+      "text": "<p>Ist der Himmel ausgefressen, sind die Schatten abgesoffen? <kbd>H</kbd> zeigt es direkt im Bild: Lichter ohne Zeichnung werden rot, Schatten blau, wie in Lightroom. Dazu kommt das Histogramm mit Rot, Grün, Blau und Helligkeit. Das Feld nennt, wie viel des Bildes beschnitten ist. Die Werte stammen aus der Datei selbst: Automatisch verbessern und die Regler ändern daran nichts. In einer 16-Bit- oder HDR-Datei zählt nur ihr eigenes Maximum als beschnitten. Auch Videos haben ein Histogramm: angehalten zeigt es das Bild auf dem Schirm, beim Abspielen folgt es dem Bild.</p>",
       "alt": "Ein Foto in der Vollansicht mit seinem Histogramm"
     },
     {
@@ -141,7 +141,7 @@
       "alt": "Die Fotos einer Reise auf dem Globus, in der Atlas-Ansicht"
     },
     {
-      "title": "Was die Datei wirklich ist",
+      "title": "Wann, wo und womit aufgenommen",
       "text": "<p><kbd>I</kbd> oder <kbd>⌘</kbd> + <kbd>I</kbd> öffnet die Datei-Info neben dem Bild: wann und wo es aufgenommen wurde, mit kleiner Karte und dem Ort in der Nähe, Kamera und Objektiv, Format, Auflösung, Codecs, Bitrate, Farbtiefe und Farbprofil, dazu jeder Metadaten-Schlüssel (EXIF, GPS, IPTC, XMP, QuickTime) zum Filtern und Kopieren. Zeit und Ort kommen auch aus XMP-Begleitdateien, den GPS-Daten einer GoPro oder DJI-Drohne, Sonys Clip-Dateien und GPX-Tracks im Ordner.</p><p>Passt die Dateiendung nicht zum Inhalt, gibt es einen Hinweis. Dateien, deren Name nichts verrät, zählen nach ihrem Inhalt, und Downloads, die noch laufen (.part, .crdownload …), zeigen, was schon angekommen ist.</p>",
       "alt": "Die Datei-Info neben einem Foto"
     },
@@ -177,7 +177,7 @@
     ],
     [
       "Signiert und notarisiert,",
-      "mit Apples Hardened Runtime."
+      "mit Apples Hardened Runtime. Apple hat den Download automatisch auf Schadsoftware durchsucht."
     ],
     [
       "Nachweisbar aus dem öffentlichen Quelltext gebaut.",
@@ -194,7 +194,7 @@
   "ossText": "Schnellbild ist freie Software unter der MIT-Lizenz, der Quellcode liegt <a href=\"https://github.com/JohannesHoppe/schnellbild\">auf GitHub</a>. Fehler gefunden oder fehlt dir etwas? <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">Schreib ein Issue</a>.",
   "languagesText": "In der Sprache deines Macs:",
   "ctaTitle": "Probier es aus.",
-  "ctaText": "Kostenlos und ohne Konto.",
+  "ctaText": "Kostenlos und ohne Konto. Öffne deinen letzten Urlaubsordner und drück S.",
   "footerPrivacy": "Datenschutz",
   "footerAccessibility": "Barrierefreiheit",
   "footerImprint": "Impressum",

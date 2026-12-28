@@ -13,7 +13,7 @@
   "language": "언어",
   "iconAlt": "Schnellbild 앱 아이콘",
   "tagline": "짜증 날 일 없는 Mac용 이미지·동영상 뷰어.",
-  "lead": "폴더 속 사진과 동영상을 무료 앱 하나로. 폴더를 열면 썸네일이 보입니다. 사진 한 장을 크게 띄우고 키보드로 넘겨 보세요. 여행 사진 전체도 슬라이드 쇼로 빠르게 골라낼 수 있습니다. 동영상도 그 자리에서 재생됩니다. MKV, AVI, WebM까지. 가져올 보관함도, 기다림도 없습니다.",
+  "lead": "폴더 속 사진과 동영상을 무료 앱 하나로. 여행 폴더를 열고 슬라이드 쇼를 시작하면 사진과 동영상이 한 번에 이어집니다. MKV, AVI, WebM까지. 필요 없는 것은 보면서 바로 휴지통으로 옮기세요. 키보드로 천천히 넘겨 봐도 좋습니다. 가져올 보관함도, 기다림도 없습니다.",
   "download": "무료 다운로드",
   "store": "Mac App Store",
   "storeNote": "개발 후원용",
@@ -71,7 +71,7 @@
     ],
     [
       "군더더기 없음",
-      "가져올 보관함도, 편집기도, 클라우드도 없습니다."
+      "가져올 보관함도, 편집기도, 클라우드도 없습니다. 사진은 지금 있는 폴더에 그대로 있습니다."
     ],
     [
       "빠름",
@@ -82,7 +82,7 @@
       "다른 사람이 보낸 사진, 동영상, 아카이브는 아무것도 실행하지 않고 어디에도 접속하지 않습니다. 먼저 켜야 할 설정도 없습니다."
     ],
     [
-      "멈추지 않음",
+      "손상된 파일도 문제없이",
       "잘리거나 손상된 파일은 보이는 데까지 보여 주고 그렇다고 알려 줍니다. 전혀 보일 수 없는 것에는 자리 표시자가 나타나고 앱은 계속 실행됩니다."
     ]
   ],
@@ -98,7 +98,7 @@
     },
     {
       "title": "MKV, AVI까지, macOS가 재생하지 못하는 동영상도",
-      "text": "<p>모두 재생되며 HDR도 지원합니다. {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} 등(<a href=\"{formats}#video\">모든 동영상 형식</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd>로 동영상의 10분의 1, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd>로 100분의 1씩 이동</li><li><kbd>▲</kbd> / <kbd>▼</kbd>로 음량 조절, 모든 동영상에 적용</li><li><kbd>⌘</kbd> + <kbd>▶</kbd>로 다음 동영상으로, <kbd>⌘</kbd> + <kbd>◀</kbd>로 돌아오면 앞의 동영상은 멈췄던 곳부터 이어집니다</li><li>동영상 속 자막(<kbd>V</kbd>)은 처음부터 표시되고, 재생 중간에 켜도 지금 나오는 대사가 바로 보입니다. ASS 자막은 위치, 색상, 글꼴도 그대로입니다</li><li>오디오 트랙, 속도(<kbd>&lt;</kbd> / <kbd>&gt;</kbd>), 모든 동영상에 같은 컨트롤 막대. 끌어다 놓은 곳에 그대로 있습니다</li><li>Finder와 훑어보기에서도 .mkv, .webm, .wmv, .flv, .vob 썸네일 표시</li></ul>",
+      "text": "<p>모두 재생되며 HDR도 지원합니다. {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} 등(<a href=\"{formats}#video\">모든 동영상 형식</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd>로 동영상의 10분의 1, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd>로 100분의 1씩 이동</li><li><kbd>▲</kbd> / <kbd>▼</kbd>로 음량 조절, 모든 동영상에 적용</li><li><kbd>⌘</kbd> + <kbd>▶</kbd>로 다음 동영상으로, <kbd>⌘</kbd> + <kbd>◀</kbd>로 돌아오면 앞의 동영상은 멈췄던 곳부터 이어집니다</li><li>동영상 속 자막(<kbd>V</kbd>)은 처음부터 표시되고, 재생 중간에 켜도 지금 나오는 대사가 바로 보입니다. ASS 자막은 위치, 색상, 글꼴도 그대로입니다</li><li>오디오 트랙, 속도(<kbd>&lt;</kbd> / <kbd>&gt;</kbd>), 모든 동영상에 같은 컨트롤 막대. 끌어다 놓은 곳에 그대로 있습니다</li><li>Finder에서도 동영상을 한눈에 알아볼 수 있습니다. .mkv, .webm, .wmv, .flv, .vob 썸네일이 Finder와 훑어보기에 표시됩니다</li></ul>",
       "alt": "Schnellbild에서 재생 중인 동영상"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "title": "카메라 RAW, HEIC, JPEG XL",
-      "text": "<p>Schnellbild는 Canon, Nikon, Sony, Fujifilm, Leica부터 Phase One과 옛 Kodak 카메라까지 {raw}가지 카메라 형식의 RAW 파일을 보여 줍니다. macOS가 직접 현상하지 않는 파일은 Schnellbild가 LibRaw로 현상합니다. iPhone의 {fmt:heif}, {fmt:jxl}, {fmt:avif}도 열립니다(<a href=\"{formats}\">모든 형식</a>).</p>"
+      "text": "<p>카메라의 RAW 파일을 먼저 가져오지 않고도 훑어볼 수 있습니다. Schnellbild는 Canon, Nikon, Sony, Fujifilm, Leica부터 Phase One과 옛 Kodak 카메라까지 {raw}가지 카메라 형식을 보여 줍니다. macOS가 직접 현상하지 않는 파일은 Schnellbild가 LibRaw로 현상합니다. iPhone의 {fmt:heif}, {fmt:jxl}, {fmt:avif}도 열립니다(<a href=\"{formats}\">모든 형식</a>).</p>"
     },
     {
       "title": "여행 사진을 Norton Commander처럼 정리하기",
@@ -117,7 +117,7 @@
     },
     {
       "title": "ZIP·RAR 만화책도 폴더처럼 열기",
-      "text": "<p>{fmt:zip}, {fmt:rar}, {fmt:7z}는 물론 만화 {fmt:cbz}, {fmt:cbr}, {fmt:cb7}까지, 여러 개로 분할된 파일도 열리며, ZIP과 RAR은 암호가 걸려 있어도 열립니다. 디스크에는 아무것도 풀지 않으며, 동영상도 아카이브에서 바로 재생됩니다.</p>",
+      "text": "<p>누가 결혼식 사진을 ZIP으로 보냈나요? 열어서 바로 넘겨 보세요. 디스크에는 아무것도 풀지 않으며, 동영상도 아카이브에서 바로 재생됩니다.</p><p>{fmt:zip}, {fmt:rar}, {fmt:7z}는 물론 만화 {fmt:cbz}, {fmt:cbr}, {fmt:cb7}까지, 여러 개로 분할된 파일도 열리며, ZIP과 RAR은 암호가 걸려 있어도 열립니다. macOS 15에서는 LZMA로 압축된 7z를 열 수 없습니다.</p>",
       "alt": "미리보기가 있는 폴더로 표시된 아카이브"
     },
     {
@@ -132,7 +132,7 @@
     },
     {
       "title": "사진가를 위한 히스토그램과 클리핑",
-      "text": "<p><kbd>H</kbd>를 누르면 사진의 히스토그램이 빨강, 초록, 파랑 채널과 밝기로 표시됩니다. 되살릴 정보가 없는 순백의 날아간 하이라이트는 사진 위에 빨간색으로, 뭉개진 그림자는 파란색으로 표시됩니다(Lightroom과 같습니다). 패널은 파일 자체에서 측정한 클리핑 비율을 보여 주며, 자동 향상이나 슬라이더는 이 값을 바꾸지 않습니다. 16비트나 HDR 파일에서는 그 파일 자체의 최댓값만 클리핑으로 셉니다. 동영상에도 히스토그램이 있습니다. 일시 정지하면 화면의 프레임을, 재생 중에는 영상을 따라 보여 줍니다.</p>",
+      "text": "<p>하늘이 하얗게 날아갔나요, 그림자가 뭉개졌나요? <kbd>H</kbd>를 누르면 사진 위에 바로 표시됩니다. 되살릴 정보가 없는 하이라이트는 빨간색, 뭉개진 그림자는 파란색입니다(Lightroom과 같습니다). 빨강, 초록, 파랑과 밝기의 히스토그램도 함께 나옵니다. 패널은 파일 자체에서 측정한 클리핑 비율을 보여 주며, 자동 향상이나 슬라이더는 이 값을 바꾸지 않습니다. 16비트나 HDR 파일에서는 그 파일 자체의 최댓값만 클리핑으로 셉니다. 동영상에도 히스토그램이 있습니다. 일시 정지하면 화면의 프레임을, 재생 중에는 영상을 따라 보여 줍니다.</p>",
       "alt": "히스토그램을 띄운 전체 보기의 사진"
     },
     {
@@ -141,7 +141,7 @@
       "alt": "아틀라스 보기에서 지구본 위에 표시된 여행 사진"
     },
     {
-      "title": "파일의 진짜 정체",
+      "title": "언제, 어디서, 무엇으로 찍었는지",
       "text": "<p><kbd>I</kbd> 또는 <kbd>⌘</kbd> + <kbd>I</kbd>를 누르면 이미지 옆에 파일 정보가 열립니다. 언제 어디서 찍었는지(작은 지도와 가까운 지명 포함), 카메라와 렌즈, 포맷, 해상도, 코덱, 비트레이트, 비트 심도, 색상 프로파일, 그리고 모든 메타데이터 키(EXIF, GPS, IPTC, XMP, QuickTime)를 필터링하고 복사할 수 있습니다. 시간과 장소는 XMP 사이드카, GoPro나 DJI 드론의 GPS 데이터, 소니의 클립 파일, 폴더 안의 GPX 트랙에서도 읽어 옵니다.</p><p>확장자가 내용과 맞지 않는 파일은 알려 줍니다. 이름만으로는 알 수 없는 파일은 내용으로 판단하고, 다운로드 중인 파일(.part, .crdownload 등)은 받은 데까지 보여 줍니다.</p>",
       "alt": "사진 옆에 표시된 파일 정보"
     },
@@ -177,7 +177,7 @@
     ],
     [
       "서명과 공증 완료,",
-      "Apple의 Hardened Runtime 적용."
+      "Apple의 Hardened Runtime 적용. Apple이 다운로드 파일에 악성 코드가 있는지 자동으로 검사했습니다."
     ],
     [
       "공개된 소스 코드로 빌드되었음을 증명할 수 있습니다.",
@@ -194,7 +194,7 @@
   "ossText": "Schnellbild는 MIT 라이선스의 자유 소프트웨어이며, 소스 코드는 <a href=\"https://github.com/JohannesHoppe/schnellbild\">GitHub에</a> 있습니다. 버그를 발견했거나 아쉬운 점이 있나요? <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">이슈를 등록해 주세요</a>.",
   "languagesText": "사용 중인 Mac의 언어로:",
   "ctaTitle": "한번 써 보세요.",
-  "ctaText": "무료, 계정 없이.",
+  "ctaText": "무료, 계정 없이. 지난 여행 폴더를 열고 S를 눌러 보세요.",
   "footerPrivacy": "개인정보 보호",
   "footerAccessibility": "접근성",
   "footerImprint": "법적 고지 (Impressum)",

@@ -13,7 +13,7 @@
   "language": "Kieli",
   "iconAlt": "Schnellbildin ohjelmasymboli",
   "tagline": "Kuvankatselin ja videosoitin macOS:lle, eikä yhtään syvältä.",
-  "lead": "Yksi ilmainen sovellus kansioidesi kuville ja videoille. Avaa kansio, katso miniatyyrit, tarkastele yhtä kuvaa isona, selaa näppäimistöllä tai käy koko lomamatkan kuvat läpi diaesityksenä. Myös videot toistuvat suoraan siinä, jopa MKV, AVI ja WebM. Ei kirjastoa, johon kuvat pitäisi tuoda, ei odottelua.",
+  "lead": "Yksi ilmainen sovellus kansioidesi kuville ja videoille. Avaa lomakansio ja käynnistä diaesitys: kuvat ja videot pyörivät samalla kertaa, jopa MKV, AVI ja WebM. Turhat siirrät samalla roskakoriin. Tai selaa kaikessa rauhassa näppäimistöllä. Ei kirjastoa, johon kuvat pitäisi tuoda, ei odottelua.",
   "download": "Lataa ilmaiseksi",
   "store": "Mac App Store",
   "storeNote": "0,99 € kehityksen tukemiseksi",
@@ -71,7 +71,7 @@
     ],
     [
       "Ei turhaa painolastia",
-      "Ei kirjastoa, johon kuvat pitäisi tuoda, ei editoria, ei pilveä."
+      "Ei kirjastoa, johon kuvat pitäisi tuoda, ei editoria, ei pilveä. Kuvasi pysyvät kansioissa, joissa ne ovat."
     ],
     [
       "Nopea",
@@ -82,7 +82,7 @@
       "Muiden kuvat, videot ja arkistot eivät suorita mitään eivätkä ota yhteyttä verkkoon, eikä sinun tarvitse ensin kytkeä mitään päälle."
     ],
     [
-      "Ei kaadu",
+      "Selviää rikkinäisistä tiedostoista",
       "Kesken jääneet tai vioittuneet tiedostot näkyvät niin pitkälle kuin ne riittävät, ja ohjelma kertoo sen; mitä ei voi näyttää lainkaan, saa paikkamerkin, ja ohjelma toimii edelleen."
     ]
   ],
@@ -98,7 +98,7 @@
     },
     {
       "title": "Videot, myös MKV ja muut, joita macOS ei osaa toistaa",
-      "text": "<p>Kaikki toistuvat, myös HDR-muodossa: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} ja muita (<a href=\"{formats}#video\">kaikki videoformaatit</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> hyppäävät kymmenesosan videosta, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> sadasosan</li><li><kbd>▲</kbd> / <kbd>▼</kbd> säätävät äänenvoimakkuutta, kaikille videoille</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> seuraavaan videoon ja <kbd>⌘</kbd> + <kbd>◀</kbd> takaisin: ensimmäinen jatkuu siitä, mihin se jäi</li><li>Videon tekstitykset (<kbd>V</kbd>) näkyvät alusta asti; kesken päälle kytkettynä käynnissä oleva rivi näkyy heti, ja ASS-tekstitykset säilyttävät sijaintinsa, värinsä ja fonttinsa</li><li>Ääniraidat, nopeus (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) ja sama ohjauspalkki jokaiselle videolle, ja se pysyy siellä, minne sen vedät</li><li>Finder ja Pikakatselu saavat miniatyyrit myös tiedostoille .mkv, .webm, .wmv, .flv ja .vob</li></ul>",
+      "text": "<p>Kaikki toistuvat, myös HDR-muodossa: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} ja muita (<a href=\"{formats}#video\">kaikki videoformaatit</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> hyppäävät kymmenesosan videosta, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> sadasosan</li><li><kbd>▲</kbd> / <kbd>▼</kbd> säätävät äänenvoimakkuutta, kaikille videoille</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> seuraavaan videoon ja <kbd>⌘</kbd> + <kbd>◀</kbd> takaisin: ensimmäinen jatkuu siitä, mihin se jäi</li><li>Videon tekstitykset (<kbd>V</kbd>) näkyvät alusta asti; kesken päälle kytkettynä käynnissä oleva rivi näkyy heti, ja ASS-tekstitykset säilyttävät sijaintinsa, värinsä ja fonttinsa</li><li>Ääniraidat, nopeus (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) ja sama ohjauspalkki jokaiselle videolle, ja se pysyy siellä, minne sen vedät</li><li>Tunnistat videot yhdellä silmäyksellä myös Finderissa: .mkv, .webm, .wmv, .flv ja .vob saavat miniatyyrit siellä ja Pikakatselussa</li></ul>",
       "alt": "Video toistumassa Schnellbildissä"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "title": "Kameran RAW, HEIC ja JPEG XL",
-      "text": "<p>Schnellbild näyttää {raw} kameramuodon RAW-tiedostot Canonista, Nikonista, Sonysta, Fujifilmistä ja Leicasta Phase Oneen ja vanhoihin Kodakin kameroihin. Minkä macOS jättää kehittämättä, sen Schnellbild kehittää LibRaw’lla. Lisäksi {fmt:heif} iPhonesta, {fmt:jxl} ja {fmt:avif} (<a href=\"{formats}\">kaikki muodot</a>).</p>"
+      "text": "<p>Käy kamerasi RAW-tiedostot läpi tuomatta niitä ensin minnekään. Schnellbild näyttää {raw} kameramuotoa Canonista, Nikonista, Sonysta, Fujifilmistä ja Leicasta Phase Oneen ja vanhoihin Kodakin kameroihin. Minkä macOS jättää kehittämättä, sen Schnellbild kehittää LibRaw’lla. Lisäksi {fmt:heif} iPhonesta, {fmt:jxl} ja {fmt:avif} (<a href=\"{formats}\">kaikki muodot</a>).</p>"
     },
     {
       "title": "Lajittele lomakuvat kuin Norton Commanderissa",
@@ -117,7 +117,7 @@
     },
     {
       "title": "Arkistot aukeavat kuin kansiot",
-      "text": "<p>{fmt:zip}, {fmt:rar} ja {fmt:7z}, myös sarjakuvina: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Myös useaan osaan jaetut; ZIP ja RAR myös salasanalla suojattuina. Mitään ei pureta levylle, ja videot toistuvat suoraan arkistosta.</p>",
+      "text": "<p>Lähettikö joku sinulle ZIP-tiedoston hääkuvia? Avaa se ja ala selata. Mitään ei pureta levylle, ja videot toistuvat suoraan arkistosta.</p><p>{fmt:zip}, {fmt:rar} ja {fmt:7z}, myös sarjakuvina: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Myös useaan osaan jaetut; ZIP ja RAR myös salasanalla suojattuina. macOS 15:ssä 7z-arkistot avautuvat vain ilman LZMA-pakkausta.</p>",
       "alt": "Arkistot kansioina esikatseluineen"
     },
     {
@@ -132,7 +132,7 @@
     },
     {
       "title": "Valokuvaajille: histogrammi ja leikkautuminen",
-      "text": "<p><kbd>H</kbd> näyttää kuvan histogrammin: punaisen, vihreän ja sinisen kanavan sekä kirkkauden. Puhki palaneet kohokohdat, puhdasta valkoista ilman mitään pelastettavaa, näkyvät kuvassa punaisina, tukkeutuneet varjot sinisinä, kuten Lightroomissa. Paneeli kertoo, kuinka suuri osa kuvasta on leikkautunut, mitattuna itse tiedostosta: automaattinen parannus ja liukusäätimet eivät muuta sitä. 16-bittisessä tai HDR-tiedostossa vain sen oma enimmäisarvo lasketaan leikkautuneeksi. Myös videoilla on histogrammi: pysäytettynä se näyttää ruudulla olevan kuvan, toistettaessa se seuraa kuvaa.</p>",
+      "text": "<p>Paloiko taivas puhki, menivätkö varjot tukkoon? <kbd>H</kbd> näyttää sen itse kuvassa: kohokohdat, joista ei ole mitään pelastettavaa, muuttuvat punaisiksi ja tukkeutuneet varjot sinisiksi, kuten Lightroomissa. Lisäksi näkyy histogrammi: punainen, vihreä, sininen ja kirkkaus. Paneeli kertoo, kuinka suuri osa kuvasta on leikkautunut, mitattuna itse tiedostosta: automaattinen parannus ja liukusäätimet eivät muuta sitä. 16-bittisessä tai HDR-tiedostossa vain sen oma enimmäisarvo lasketaan leikkautuneeksi. Myös videoilla on histogrammi: pysäytettynä se näyttää ruudulla olevan kuvan, toistettaessa se seuraa kuvaa.</p>",
       "alt": "Kuva koko näkymässä histogrammin kanssa"
     },
     {
@@ -141,7 +141,7 @@
       "alt": "Matkan kuvat maapallolla atlasnäkymässä"
     },
     {
-      "title": "Mikä tiedosto oikeasti on",
+      "title": "Milloin, missä ja millä kuvattu",
       "text": "<p><kbd>I</kbd> tai <kbd>⌘</kbd> + <kbd>I</kbd> avaa tiedoston tiedot kuvan viereen: milloin ja missä se on otettu, pienen kartan ja lähimmän paikkakunnan kera, kamera ja objektiivi, formaatti, resoluutio, koodekit, bittinopeus, bittisyvyys ja väriprofiili sekä jokainen metatietoavain (EXIF, GPS, IPTC, XMP, QuickTime) suodatettavaksi ja kopioitavaksi. Aika ja paikka saadaan myös XMP-sivutiedostoista, GoPron tai DJI-dronen GPS-tiedoista, Sonyn klippitiedostoista ja kansion GPX-jäljistä.</p><p>Jos tiedostopääte ei vastaa sisältöä, saat huomautuksen. Tiedostot, joiden nimi ei kerro mitään, tunnistetaan sisällöstä, ja kesken olevat lataukset (.part, .crdownload …) näkyvät niin pitkälle kuin ne ovat ehtineet.</p>",
       "alt": "Tiedoston tiedot kuvan vieressä"
     },
@@ -177,7 +177,7 @@
     ],
     [
       "Allekirjoitettu ja notarisoitu,",
-      "Applen Hardened Runtimella."
+      "Applen Hardened Runtimella. Apple on tarkistanut latauksen automaattisesti haittaohjelmien varalta."
     ],
     [
       "Todistettavasti rakennettu julkisesta lähdekoodista.",
@@ -194,7 +194,7 @@
   "ossText": "Schnellbild on vapaata ohjelmistoa MIT-lisenssillä, lähdekoodi on <a href=\"https://github.com/JohannesHoppe/schnellbild\">GitHubissa</a>. Löysitkö bugin tai puuttuuko jotain? <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">Avaa issue</a>.",
   "languagesText": "Macisi kielellä:",
   "ctaTitle": "Kokeile.",
-  "ctaText": "Ilmainen, ei tiliä.",
+  "ctaText": "Ilmainen, ei tiliä. Avaa viime lomasi kansio ja paina S.",
   "footerPrivacy": "Tietosuoja",
   "footerAccessibility": "Saavutettavuus",
   "footerImprint": "Oikeudelliset tiedot (Impressum)",

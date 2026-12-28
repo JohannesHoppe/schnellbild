@@ -13,7 +13,7 @@
   "language": "Language",
   "iconAlt": "Schnellbild app icon",
   "tagline": "An image & video viewer for macOS that just doesn't suck.",
-  "lead": "One free app for the pictures and videos in your folders. Open a folder, see thumbnails, look at one picture large, page through with the keyboard, or sift through a whole trip in the slideshow. Videos play right there, too, even MKV, AVI and WebM. No library to import into, no waiting.",
+  "lead": "One free app for the pictures and videos in your folders. Open the folder from your last trip and start the slideshow: photos and videos play in one go, even MKV, AVI and WebM. Send what you don't want to the Trash along the way. Or page through at your own pace with the keyboard. No library to import into, no waiting.",
   "download": "Download for free",
   "store": "Mac App Store",
   "storeNote": "€0.99 to support it",
@@ -71,7 +71,7 @@
     ],
     [
       "No bloat",
-      "No library to import into, no editor, no cloud."
+      "No library to import into, no editor, no cloud. Your pictures stay in the folders they are in."
     ],
     [
       "Fast",
@@ -82,7 +82,7 @@
       "Pictures, videos and archives from others run nothing and go online nowhere, with nothing to switch on first."
     ],
     [
-      "Doesn't fall over",
+      "Copes with broken files",
       "Files cut short or damaged show as far as they go and say so; what can't be shown at all gets a placeholder, and the app keeps running."
     ]
   ],
@@ -98,7 +98,7 @@
     },
     {
       "title": "Videos, also the ones macOS can't play",
-      "text": "<p>All of them play, HDR included: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} and more (<a href=\"{formats}#video\">all video formats</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> jump a tenth of the video, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> a hundredth</li><li><kbd>▲</kbd> / <kbd>▼</kbd> set the volume, for every video</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> to the next video and <kbd>⌘</kbd> + <kbd>◀</kbd> back: the first goes on where it was left</li><li>Subtitles inside the video (<kbd>V</kbd>) show from the start; switched on halfway, the line already running appears at once, and ASS subtitles keep their position, colours and fonts</li><li>Audio tracks, speed (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) and one control bar for every video, which stays wherever you drag it</li><li>Finder and Quick Look get thumbnails for .mkv, .webm, .wmv, .flv and .vob too</li></ul>",
+      "text": "<p>All of them play, HDR included: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} and more (<a href=\"{formats}#video\">all video formats</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> jump a tenth of the video, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> a hundredth</li><li><kbd>▲</kbd> / <kbd>▼</kbd> set the volume, for every video</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> to the next video and <kbd>⌘</kbd> + <kbd>◀</kbd> back: the first goes on where it was left</li><li>Subtitles inside the video (<kbd>V</kbd>) show from the start; switched on halfway, the line already running appears at once, and ASS subtitles keep their position, colours and fonts</li><li>Audio tracks, speed (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) and one control bar for every video, which stays wherever you drag it</li><li>You can tell videos apart in the Finder, too: .mkv, .webm, .wmv, .flv and .vob get thumbnails there and in Quick Look</li></ul>",
       "alt": "A video playing in Schnellbild"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "title": "Camera RAW, HEIC and JPEG XL",
-      "text": "<p>Schnellbild shows the RAW files of {raw} camera formats, from Canon, Nikon, Sony, Fujifilm and Leica to Phase One and old Kodak cameras. What macOS doesn't develop itself, Schnellbild develops with LibRaw. Plus {fmt:heif} from the iPhone, {fmt:jxl} and {fmt:avif} (<a href=\"{formats}\">all formats</a>).</p>"
+      "text": "<p>Look through your camera's RAW files without importing them first. Schnellbild shows {raw} camera formats, from Canon, Nikon, Sony, Fujifilm and Leica to Phase One and old Kodak cameras. What macOS doesn't develop itself, Schnellbild develops with LibRaw. Plus {fmt:heif} from the iPhone, {fmt:jxl} and {fmt:avif} (<a href=\"{formats}\">all formats</a>).</p>"
     },
     {
       "title": "Sort your holiday photos like in Norton Commander",
@@ -117,7 +117,7 @@
     },
     {
       "title": "Archives open like folders",
-      "text": "<p>{fmt:zip}, {fmt:rar} and {fmt:7z}, comic books included: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Also in several parts; ZIP and RAR also with a password. Nothing is unpacked to disk, and videos play straight from the archive.</p>",
+      "text": "<p>Someone sends you a ZIP of wedding photos? Open it and start paging. Nothing is unpacked to disk, and videos play straight from the archive.</p><p>{fmt:zip}, {fmt:rar} and {fmt:7z}, comic books included: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Also in several parts; ZIP and RAR also with a password. On macOS 15, 7z archives open only without LZMA compression.</p>",
       "alt": "Archives shown as folders with previews"
     },
     {
@@ -132,7 +132,7 @@
     },
     {
       "title": "For photographers: histogram and clipping",
-      "text": "<p><kbd>H</kbd> shows the histogram of a photo, with the red, green and blue channels and the brightness. Burned-out highlights, pure white with nothing left to recover, turn red on the picture, crushed shadows blue, as in Lightroom. The panel says how much of the picture is clipped. The figures come from the file itself: auto enhance and the sliders don't change it. In a 16-bit or HDR file only its own maximum counts as clipped. Videos have a histogram too: paused it shows the frame on screen, playing it follows the picture.</p>",
+      "text": "<p>Did the sky burn out, did the shadows go black? <kbd>H</kbd> shows it on the picture itself: highlights with nothing left to recover turn red, crushed shadows blue, as in Lightroom. With it comes the histogram of red, green, blue and brightness. The panel says how much of the picture is clipped. The figures come from the file itself: auto enhance and the sliders don't change it. In a 16-bit or HDR file only its own maximum counts as clipped. Videos have a histogram too: paused it shows the frame on screen, playing it follows the picture.</p>",
       "alt": "A photo in the full view with its histogram"
     },
     {
@@ -141,7 +141,7 @@
       "alt": "The photos of a trip on the globe, in the Atlas view"
     },
     {
-      "title": "What the file really is",
+      "title": "When, where and with what it was taken",
       "text": "<p><kbd>I</kbd> or <kbd>⌘</kbd> + <kbd>I</kbd> opens the file info beside the picture: when and where it was taken, with a small map and the town nearby, camera and lens, format, resolution, codecs, bitrate, bit depth and colour profile, and every metadata key (EXIF, GPS, IPTC, XMP, QuickTime) to filter and copy. Times and places also come from XMP sidecars, a GoPro's or DJI drone's GPS data, Sony's clip files and GPX tracks in the folder.</p><p>A file whose extension doesn't match its content gets a note. Files whose name says nothing count by their content, and downloads still in progress (.part, .crdownload …) show as far as they have arrived.</p>",
       "alt": "The file info next to a photo"
     },
@@ -177,7 +177,7 @@
     ],
     [
       "Signed and notarized,",
-      "with Apple's Hardened Runtime."
+      "with Apple's Hardened Runtime. Apple has scanned the download for malware automatically."
     ],
     [
       "Provably built from the public source.",
@@ -194,7 +194,7 @@
   "ossText": "Schnellbild is free software under the MIT License, the source is <a href=\"https://github.com/JohannesHoppe/schnellbild\">on GitHub</a>. Found a bug or missing something? <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">Open an issue</a>.",
   "languagesText": "In your Mac's language:",
   "ctaTitle": "Try it.",
-  "ctaText": "Free, no account.",
+  "ctaText": "Free, no account. Open the folder from your last trip and press S.",
   "footerPrivacy": "Privacy",
   "footerAccessibility": "Accessibility",
   "footerImprint": "Imprint (Impressum)",

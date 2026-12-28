@@ -13,7 +13,7 @@
   "language": "Język",
   "iconAlt": "Ikona aplikacji Schnellbild",
   "tagline": "Przeglądarka zdjęć i wideo dla macOS, która nie działa na nerwy.",
-  "lead": "Jedna darmowa aplikacja do zdjęć i filmów prosto z folderów. Otwórz folder, zobacz miniatury, obejrzyj jedno zdjęcie w dużym rozmiarze, przewijaj klawiaturą albo szybko przejrzyj w pokazie slajdów zdjęcia z całego urlopu. Filmy odtwarzają się od razu na miejscu, nawet MKV, AVI i WebM. Bez biblioteki, do której trzeba importować, bez czekania.",
+  "lead": "Jedna darmowa aplikacja do zdjęć i filmów prosto z folderów. Otwórz folder z urlopu i uruchom pokaz slajdów: zdjęcia i filmy lecą za jednym razem, nawet MKV, AVI i WebM. To, czego nie chcesz, po drodze przenosisz do Kosza. Albo przeglądaj spokojnie klawiaturą. Bez biblioteki, do której trzeba importować, bez czekania.",
   "download": "Pobierz za darmo",
   "store": "Mac App Store",
   "storeNote": "na wsparcie projektu",
@@ -71,7 +71,7 @@
     ],
     [
       "Bez zbędnego balastu",
-      "Bez biblioteki do importowania, bez edytora, bez chmury."
+      "Bez biblioteki do importowania, bez edytora, bez chmury. Zdjęcia zostają w folderach, w których leżą."
     ],
     [
       "Szybki",
@@ -82,7 +82,7 @@
       "Zdjęcia, filmy i archiwa od innych niczego nie uruchamiają i nigdzie się nie łączą. Nie trzeba niczego włączać."
     ],
     [
-      "Nie wysypuje się",
+      "Radzi sobie z uszkodzonymi plikami",
       "Ucięte lub uszkodzone pliki pokazują się tak daleko, jak sięgają, a aplikacja to zaznacza; to, czego nie da się pokazać wcale, dostaje symbol zastępczy, a aplikacja działa dalej."
     ]
   ],
@@ -98,7 +98,7 @@
     },
     {
       "title": "Filmy, także MKV i inne, których macOS nie odtworzy",
-      "text": "<p>Odtwarza je wszystkie, także w HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} i inne (<a href=\"{formats}#video\">wszystkie formaty wideo</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> przeskakują o jedną dziesiątą filmu, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> o jedną setną</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ustawiają głośność, dla każdego filmu</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> do następnego filmu i <kbd>⌘</kbd> + <kbd>◀</kbd> z powrotem: pierwszy gra dalej od miejsca, w którym został</li><li>Napisy w filmie (<kbd>V</kbd>) widać od początku; włączone w trakcie od razu pokazują bieżącą linię, a napisy ASS zachowują położenie, kolory i czcionki</li><li>Ścieżki dźwiękowe, prędkość (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) i jeden pasek sterowania dla każdego filmu, który zostaje tam, gdzie go przeciągniesz</li><li>Finder i Szybki przegląd dostają miniatury także dla .mkv, .webm, .wmv, .flv i .vob</li></ul>",
+      "text": "<p>Odtwarza je wszystkie, także w HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} i inne (<a href=\"{formats}#video\">wszystkie formaty wideo</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> przeskakują o jedną dziesiątą filmu, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> o jedną setną</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ustawiają głośność, dla każdego filmu</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> do następnego filmu i <kbd>⌘</kbd> + <kbd>◀</kbd> z powrotem: pierwszy gra dalej od miejsca, w którym został</li><li>Napisy w filmie (<kbd>V</kbd>) widać od początku; włączone w trakcie od razu pokazują bieżącą linię, a napisy ASS zachowują położenie, kolory i czcionki</li><li>Ścieżki dźwiękowe, prędkość (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) i jeden pasek sterowania dla każdego filmu, który zostaje tam, gdzie go przeciągniesz</li><li>Także w Finderze rozpoznasz filmy na pierwszy rzut oka: .mkv, .webm, .wmv, .flv i .vob dostają tam i w Szybkim przeglądzie miniatury</li></ul>",
       "alt": "Film odtwarzany w Schnellbild"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "title": "RAW z aparatów, HEIC i JPEG XL",
-      "text": "<p>Schnellbild pokazuje pliki RAW w {raw} formatach aparatów, od Canona, Nikona, Sony, Fujifilmu i Leiki po Phase One i stare aparaty Kodaka. To, czego macOS sam nie wywołuje, Schnellbild wywołuje za pomocą LibRaw. Do tego {fmt:heif} z iPhone’a, {fmt:jxl} i {fmt:avif} (<a href=\"{formats}\">wszystkie formaty</a>).</p>"
+      "text": "<p>Przejrzyj pliki RAW z aparatu bez wcześniejszego importowania. Schnellbild pokazuje {raw} formatów aparatów, od Canona, Nikona, Sony, Fujifilmu i Leiki po Phase One i stare aparaty Kodaka. To, czego macOS sam nie wywołuje, Schnellbild wywołuje za pomocą LibRaw. Do tego {fmt:heif} z iPhone’a, {fmt:jxl} i {fmt:avif} (<a href=\"{formats}\">wszystkie formaty</a>).</p>"
     },
     {
       "title": "Porządkuj zdjęcia z wakacji jak w Norton Commanderze",
@@ -117,7 +117,7 @@
     },
     {
       "title": "Archiwa otwierają się jak foldery",
-      "text": "<p>{fmt:zip}, {fmt:rar} i {fmt:7z}, w tym komiksy: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Także podzielone na części; ZIP i RAR również z hasłem. Nic nie jest rozpakowywane na dysk, a filmy odtwarzają się prosto z archiwum.</p>",
+      "text": "<p>Ktoś przysłał ci ZIP ze zdjęciami z wesela? Otwórz go i przeglądaj. Nic nie jest rozpakowywane na dysk, a filmy odtwarzają się prosto z archiwum.</p><p>{fmt:zip}, {fmt:rar} i {fmt:7z}, w tym komiksy: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Także podzielone na części; ZIP i RAR również z hasłem. W macOS 15 archiwa 7z otwierają się tylko bez kompresji LZMA.</p>",
       "alt": "Archiwa wyświetlane jak foldery z podglądami"
     },
     {
@@ -132,7 +132,7 @@
     },
     {
       "title": "Dla fotografów: histogram i przycięcia",
-      "text": "<p><kbd>H</kbd> pokazuje histogram zdjęcia, z kanałami czerwonym, zielonym i niebieskim oraz jasnością. Przepalone światła, czysta biel bez niczego do odzyskania, stają się na zdjęciu czerwone, zablokowane cienie niebieskie, jak w Lightroomie. Panel podaje, jaka część zdjęcia jest przycięta, mierzona na samym pliku: automatyczna poprawa i suwaki tego nie zmieniają. W pliku 16-bitowym lub HDR za przycięte liczy się tylko jego własne maksimum. Filmy też mają histogram: po zatrzymaniu pokazuje klatkę na ekranie, podczas odtwarzania podąża za obrazem.</p>",
+      "text": "<p>Niebo przepalone, cienie zablokowane? <kbd>H</kbd> pokazuje to na samym zdjęciu: światła bez niczego do odzyskania stają się czerwone, zablokowane cienie niebieskie, jak w Lightroomie. Do tego histogram z czerwienią, zielenią, błękitem i jasnością. Panel podaje, jaka część zdjęcia jest przycięta, mierzona na samym pliku: automatyczna poprawa i suwaki tego nie zmieniają. W pliku 16-bitowym lub HDR za przycięte liczy się tylko jego własne maksimum. Filmy też mają histogram: po zatrzymaniu pokazuje klatkę na ekranie, podczas odtwarzania podąża za obrazem.</p>",
       "alt": "Zdjęcie w pełnym widoku z histogramem"
     },
     {
@@ -141,7 +141,7 @@
       "alt": "Zdjęcia z podróży na globusie, w widoku atlasu"
     },
     {
-      "title": "Czym naprawdę jest plik",
+      "title": "Kiedy, gdzie i czym zrobiono zdjęcie",
       "text": "<p><kbd>I</kbd> lub <kbd>⌘</kbd> + <kbd>I</kbd> otwiera informacje obok obrazu: kiedy i gdzie powstał, z małą mapą i pobliską miejscowością, aparat i obiektyw, format, rozdzielczość, kodeki, przepływność, głębia bitowa i profil kolorów, a do tego każdy klucz metadanych (EXIF, GPS, IPTC, XMP, QuickTime) do filtrowania i kopiowania. Czas i miejsce pochodzą też z plików XMP obok zdjęć, z danych GPS kamery GoPro lub drona DJI, z plików klipów Sony i ze ścieżek GPX w folderze.</p><p>Gdy rozszerzenie pliku nie pasuje do zawartości, pojawia się uwaga. Pliki o nic niemówiących nazwach liczą się według zawartości, a pobierane jeszcze pliki (.part, .crdownload itp.) widać w takim stopniu, w jakim już dotarły.</p>",
       "alt": "Informacje o pliku obok zdjęcia"
     },
@@ -177,7 +177,7 @@
     ],
     [
       "Podpisany i notaryzowany,",
-      "z Hardened Runtime Apple."
+      "z Hardened Runtime Apple. Apple automatycznie przeskanowało pobierany plik pod kątem złośliwego oprogramowania."
     ],
     [
       "Zbudowany z publicznego kodu źródłowego, co da się udowodnić.",
@@ -194,7 +194,7 @@
   "ossText": "Schnellbild to wolne oprogramowanie na licencji MIT, a kod źródłowy jest <a href=\"https://github.com/JohannesHoppe/schnellbild\">na GitHubie</a>. Coś nie działa albo czegoś brakuje? <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">Otwórz zgłoszenie</a>.",
   "languagesText": "W języku Twojego Maca:",
   "ctaTitle": "Wypróbuj.",
-  "ctaText": "Za darmo, bez konta.",
+  "ctaText": "Za darmo, bez konta. Otwórz folder z ostatniego urlopu i naciśnij S.",
   "footerPrivacy": "Prywatność",
   "footerAccessibility": "Dostępność",
   "footerImprint": "Nota prawna (Impressum)",

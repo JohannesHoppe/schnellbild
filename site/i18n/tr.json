@@ -13,7 +13,7 @@
   "language": "Dil",
   "iconAlt": "Schnellbild uygulama simgesi",
   "tagline": "Mac için sinir bozmayan bir fotoğraf ve video görüntüleyici.",
-  "lead": "Klasörlerinizdeki resimler ve videolar için tek bir ücretsiz uygulama. Bir klasör açın, küçük resimleri görün, bir resmi büyük görün, klavyeyle sayfa sayfa gezinin ya da bütün bir tatilin fotoğraflarını slayt gösterisinde hızla ayıklayın. Videolar da hemen orada oynar, MKV, AVI ve WebM bile. İçe aktarılacak bir kitaplık yok, bekleme yok.",
+  "lead": "Klasörlerinizdeki resimler ve videolar için tek bir ücretsiz uygulama. Tatil klasörünü açın ve slayt gösterisini başlatın: fotoğraflar ve videolar tek seferde oynar, MKV, AVI ve WebM bile. İstemediklerinizi izlerken Çöp Sepeti’ne taşırsınız. Ya da klavyeyle rahat rahat gezinin. İçe aktarılacak bir kitaplık yok, bekleme yok.",
   "download": "Ücretsiz indirin",
   "store": "Mac App Store",
   "storeNote": "projeye destek için",
@@ -71,7 +71,7 @@
     ],
     [
       "Gereksiz yük yok",
-      "İçe aktarılacak kitaplık yok, düzenleyici yok, bulut yok."
+      "İçe aktarılacak kitaplık yok, düzenleyici yok, bulut yok. Resimleriniz bulundukları klasörlerde kalır."
     ],
     [
       "Hızlı",
@@ -82,7 +82,7 @@
       "Başkalarından gelen resimler, videolar ve arşivler hiçbir şey çalıştırmaz ve hiçbir yere bağlanmaz; önce bir şeyi açmanız da gerekmez."
     ],
     [
-      "Çökmez",
+      "Bozuk dosyalarla baş eder",
       "Yarım kalmış veya bozuk dosyalar gidebildiği yere kadar gösterilir ve uygulama bunu belirtir; hiç gösterilemeyen bir yer tutucu alır, uygulama çalışmaya devam eder."
     ]
   ],
@@ -98,7 +98,7 @@
     },
     {
       "title": "Videolar, macOS’in oynatamadığı MKV ve AVI de",
-      "text": "<p>Hepsi oynar, HDR dahil: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} ve daha fazlası (<a href=\"{formats}#video\">tüm video formatları</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> videonun onda biri kadar, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> yüzde biri kadar atlar</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ses düzeyini ayarlar, tüm videolar için</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> ile sonraki videoya, <kbd>⌘</kbd> + <kbd>◀</kbd> ile geri: ilk video kaldığı yerden devam eder</li><li>Videodaki altyazılar (<kbd>V</kbd>) baştan görünür; ortada açıldığında o an akan satır hemen belirir, ASS altyazıları da konumunu, renklerini ve yazı tiplerini korur</li><li>Ses parçaları, hız (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) ve her video için tek bir kontrol çubuğu; onu nereye sürüklersen orada kalır</li><li>Finder ve Göz At, .mkv, .webm, .wmv, .flv ve .vob için de küçük resim alır</li></ul>",
+      "text": "<p>Hepsi oynar, HDR dahil: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} ve daha fazlası (<a href=\"{formats}#video\">tüm video formatları</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> videonun onda biri kadar, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> yüzde biri kadar atlar</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ses düzeyini ayarlar, tüm videolar için</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> ile sonraki videoya, <kbd>⌘</kbd> + <kbd>◀</kbd> ile geri: ilk video kaldığı yerden devam eder</li><li>Videodaki altyazılar (<kbd>V</kbd>) baştan görünür; ortada açıldığında o an akan satır hemen belirir, ASS altyazıları da konumunu, renklerini ve yazı tiplerini korur</li><li>Ses parçaları, hız (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) ve her video için tek bir kontrol çubuğu; onu nereye sürüklersen orada kalır</li><li>Videoları Finder’da da bir bakışta tanırsınız: .mkv, .webm, .wmv, .flv ve .vob orada ve Göz At’ta küçük resim alır</li></ul>",
       "alt": "Schnellbild’de oynayan bir video"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "title": "Kamera RAW, HEIC ve JPEG XL",
-      "text": "<p>Schnellbild; Canon, Nikon, Sony, Fujifilm ve Leica’dan Phase One’a ve eski Kodak kameralara kadar {raw} kamera biçiminin RAW dosyalarını gösterir. macOS’un kendisinin işlemediklerini Schnellbild LibRaw ile işler. Ayrıca iPhone’dan {fmt:heif}, {fmt:jxl} ve {fmt:avif} (<a href=\"{formats}\">tüm biçimler</a>).</p>"
+      "text": "<p>Kameranızın RAW dosyalarına önce içe aktarmadan göz atın. Schnellbild; Canon, Nikon, Sony, Fujifilm ve Leica’dan Phase One’a ve eski Kodak kameralara kadar {raw} kamera biçimini gösterir. macOS’un kendisinin işlemediklerini Schnellbild LibRaw ile işler. Ayrıca iPhone’dan {fmt:heif}, {fmt:jxl} ve {fmt:avif} (<a href=\"{formats}\">tüm biçimler</a>).</p>"
     },
     {
       "title": "Tatil fotoğraflarınızı Norton Commander’daki gibi ayıklayın",
@@ -117,7 +117,7 @@
     },
     {
       "title": "Arşivler ve çizgi romanlar klasör gibi açılır",
-      "text": "<p>{fmt:zip}, {fmt:rar} ve {fmt:7z}, çizgi romanlar da dahil: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Çok parçalı olanlar da; ZIP ve RAR parolalı olsa bile. Diske hiçbir şey açılmaz, videolar doğrudan arşivden oynar.</p>",
+      "text": "<p>Biri size düğün fotoğraflarıyla dolu bir ZIP mi gönderdi? Açın ve gezinmeye başlayın. Diske hiçbir şey açılmaz, videolar doğrudan arşivden oynar.</p><p>{fmt:zip}, {fmt:rar} ve {fmt:7z}, çizgi romanlar da dahil: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Çok parçalı olanlar da; ZIP ve RAR parolalı olsa bile. macOS 15’te 7z arşivleri yalnızca LZMA sıkıştırması olmadan açılır.</p>",
       "alt": "Önizlemeli klasörler olarak gösterilen arşivler"
     },
     {
@@ -132,7 +132,7 @@
     },
     {
       "title": "Fotoğrafçılar için: histogram ve kırpılma",
-      "text": "<p><kbd>H</kbd> bir fotoğrafın histogramını kırmızı, yeşil ve mavi kanallarla ve parlaklıkla gösterir. Patlamış parlak alanlar, kurtarılacak hiçbir şey kalmamış saf beyaz, görüntüde kırmızı olur, kapanmış gölgeler mavi, Lightroom’daki gibi. Panel, görüntünün ne kadarının kırpıldığını dosyanın kendisi üzerinden ölçerek gösterir: otomatik iyileştirme ve kaydırıcılar bunu değiştirmez. 16 bit veya HDR bir dosyada yalnızca kendi en yüksek değeri kırpılmış sayılır. Videoların da histogramı var: duraklatıldığında ekrandaki kareyi gösterir, oynatılırken görüntüyü izler.</p>",
+      "text": "<p>Gökyüzü patlamış, gölgeler kapanmış mı? <kbd>H</kbd> bunu görüntünün üzerinde gösterir: kurtarılacak hiçbir şey kalmamış parlak alanlar kırmızı, kapanmış gölgeler mavi olur, Lightroom’daki gibi. Yanında kırmızı, yeşil, mavi ve parlaklık histogramı da var. Panel, görüntünün ne kadarının kırpıldığını dosyanın kendisi üzerinden ölçerek gösterir: otomatik iyileştirme ve kaydırıcılar bunu değiştirmez. 16 bit veya HDR bir dosyada yalnızca kendi en yüksek değeri kırpılmış sayılır. Videoların da histogramı var: duraklatıldığında ekrandaki kareyi gösterir, oynatılırken görüntüyü izler.</p>",
       "alt": "Büyük görünümde histogramıyla bir fotoğraf"
     },
     {
@@ -141,7 +141,7 @@
       "alt": "Bir gezinin fotoğrafları küre üzerinde, Atlas görünümünde"
     },
     {
-      "title": "Dosya aslında ne",
+      "title": "Ne zaman, nerede ve neyle çekildi",
       "text": "<p><kbd>I</kbd> veya <kbd>⌘</kbd> + <kbd>I</kbd>, dosya bilgilerini resmin yanında açar: ne zaman ve nerede çekildiği, küçük bir harita ve yakındaki yerleşimle, fotoğraf makinesi ve objektif, biçim, çözünürlük, kodekler, bit hızı, bit derinliği ve renk profili, ayrıca filtrelenip kopyalanabilen her meta veri anahtarı (EXIF, GPS, IPTC, XMP, QuickTime). Zaman ve yer bilgisi XMP yan dosyalarından, bir GoPro’nun ya da DJI drone’un GPS verilerinden, Sony’nin klip dosyalarından ve klasördeki GPX izlerinden de gelir.</p><p>Dosya uzantısı içerikle uyuşmazsa bir not düşer. Adı bir şey söylemeyen dosyalar içeriklerine göre tanınır, süren indirmeler (.part, .crdownload vb.) de geldikleri yere kadar gösterilir.</p>",
       "alt": "Bir fotoğrafın yanında dosya bilgileri"
     },
@@ -177,7 +177,7 @@
     ],
     [
       "İmzalı ve onaylı (notarized),",
-      "Apple’ın Hardened Runtime’ı ile."
+      "Apple’ın Hardened Runtime’ı ile. Apple, indirilen dosyayı kötü amaçlı yazılımlara karşı otomatik olarak taradı."
     ],
     [
       "Herkese açık kaynak koddan derlendiği kanıtlanabilir.",
@@ -194,7 +194,7 @@
   "ossText": "Schnellbild, MIT Lisansı altında özgür bir yazılımdır, kaynak kodu <a href=\"https://github.com/JohannesHoppe/schnellbild\">GitHub’da</a>. Bir hata mı buldunuz ya da bir şey mi eksik? <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">Bir issue açın</a>.",
   "languagesText": "Mac’inizin dilinde:",
   "ctaTitle": "Deneyin.",
-  "ctaText": "Ücretsiz ve hesapsız.",
+  "ctaText": "Ücretsiz ve hesapsız. Son tatilinizin klasörünü açın ve S tuşuna basın.",
   "footerPrivacy": "Gizlilik",
   "footerAccessibility": "Erişilebilirlik",
   "footerImprint": "Künye (Impressum)",

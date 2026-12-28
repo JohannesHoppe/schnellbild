@@ -13,7 +13,7 @@
   "language": "Taal",
   "iconAlt": "Appsymbool van Schnellbild",
   "tagline": "Een fotoviewer en videospeler voor macOS waar je niet gek van wordt.",
-  "lead": "Eén gratis app voor de foto’s en video’s in je mappen. Open een map, bekijk de miniaturen, zie één afbeelding groot, blader met het toetsenbord of zoek een hele vakantie snel uit in de diavoorstelling. Ook video’s spelen daar af, zelfs MKV, AVI en WebM. Geen bibliotheek om in te importeren, geen wachten.",
+  "lead": "Eén gratis app voor de foto’s en video’s in je mappen. Open de map van je vakantie en start de diavoorstelling: foto’s en video’s spelen in één keer af, zelfs MKV, AVI en WebM. Wat weg mag, gooi je onderweg in de prullenmand. Of blader op je gemak met het toetsenbord. Geen bibliotheek om in te importeren, geen wachten.",
   "download": "Gratis downloaden",
   "store": "Mac App Store",
   "storeNote": "€ 0,99 om het te steunen",
@@ -71,7 +71,7 @@
     ],
     [
       "Geen toeters en bellen",
-      "Geen bibliotheek om in te importeren, geen editor, geen cloud."
+      "Geen bibliotheek om in te importeren, geen editor, geen cloud. Je foto’s blijven in de mappen waarin ze staan."
     ],
     [
       "Snel",
@@ -82,7 +82,7 @@
       "Foto’s, video’s en archieven van anderen voeren niets uit en gaan nergens online, zonder dat je eerst iets hoeft aan te zetten."
     ],
     [
-      "Valt niet om",
+      "Kan overweg met kapotte bestanden",
       "Afgebroken of beschadigde bestanden verschijnen zover ze reiken, en de app zegt het erbij; wat helemaal niet te tonen is, krijgt een plaatshouder, en de app blijft draaien."
     ]
   ],
@@ -98,7 +98,7 @@
     },
     {
       "title": "Video’s, ook MKV en alles wat macOS niet afspeelt",
-      "text": "<p>Ze spelen allemaal af, ook in HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} en meer (<a href=\"{formats}#video\">alle videoformaten</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> springen een tiende van de video, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> een honderdste</li><li><kbd>▲</kbd> / <kbd>▼</kbd> regelen het volume, voor elke video</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> naar de volgende video en <kbd>⌘</kbd> + <kbd>◀</kbd> terug: de eerste gaat verder waar hij was</li><li>Ondertitels in de video (<kbd>V</kbd>) staan er vanaf het begin; halverwege aangezet staat de lopende regel er meteen, en ASS-ondertitels houden hun positie, kleuren en lettertypen</li><li>Audiotracks, snelheid (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) en één bedieningsbalk voor elke video, die blijft waar je hem neerzet</li><li>Finder en Snelle weergave krijgen ook miniaturen voor .mkv, .webm, .wmv, .flv en .vob</li></ul>",
+      "text": "<p>Ze spelen allemaal af, ook in HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} en meer (<a href=\"{formats}#video\">alle videoformaten</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> springen een tiende van de video, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> een honderdste</li><li><kbd>▲</kbd> / <kbd>▼</kbd> regelen het volume, voor elke video</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> naar de volgende video en <kbd>⌘</kbd> + <kbd>◀</kbd> terug: de eerste gaat verder waar hij was</li><li>Ondertitels in de video (<kbd>V</kbd>) staan er vanaf het begin; halverwege aangezet staat de lopende regel er meteen, en ASS-ondertitels houden hun positie, kleuren en lettertypen</li><li>Audiotracks, snelheid (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) en één bedieningsbalk voor elke video, die blijft waar je hem neerzet</li><li>Ook in de Finder herken je video’s in één oogopslag: .mkv, .webm, .wmv, .flv en .vob krijgen daar en in Snelle weergave miniaturen</li></ul>",
       "alt": "Een video die afspeelt in Schnellbild"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "title": "Camera-RAW, HEIC en JPEG XL",
-      "text": "<p>Schnellbild toont de RAW-bestanden van {raw} cameraformaten, van Canon, Nikon, Sony, Fujifilm en Leica tot Phase One en oude Kodak-camera’s. Wat macOS niet zelf ontwikkelt, ontwikkelt Schnellbild met LibRaw. Daarnaast {fmt:heif} van de iPhone, {fmt:jxl} en {fmt:avif} (<a href=\"{formats}\">alle formaten</a>).</p>"
+      "text": "<p>Bekijk de RAW-bestanden van je camera zonder ze eerst te importeren. Schnellbild toont {raw} cameraformaten, van Canon, Nikon, Sony, Fujifilm en Leica tot Phase One en oude Kodak-camera’s. Wat macOS niet zelf ontwikkelt, ontwikkelt Schnellbild met LibRaw. Daarnaast {fmt:heif} van de iPhone, {fmt:jxl} en {fmt:avif} (<a href=\"{formats}\">alle formaten</a>).</p>"
     },
     {
       "title": "Sorteer je vakantiefoto’s zoals in Norton Commander",
@@ -117,7 +117,7 @@
     },
     {
       "title": "Archieven openen als mappen",
-      "text": "<p>{fmt:zip}, {fmt:rar} en {fmt:7z}, ook als strips: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Ook in meerdere delen; ZIP en RAR ook met wachtwoord. Er wordt niets naar de schijf uitgepakt, en video’s spelen direct vanuit het archief.</p>",
+      "text": "<p>Stuurt iemand je een ZIP met trouwfoto’s? Open hem en begin te bladeren. Er wordt niets naar de schijf uitgepakt, en video’s spelen direct vanuit het archief.</p><p>{fmt:zip}, {fmt:rar} en {fmt:7z}, ook als strips: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Ook in meerdere delen; ZIP en RAR ook met wachtwoord. Op macOS 15 gaan 7z-archieven alleen open zonder LZMA-compressie.</p>",
       "alt": "Archieven als mappen met voorvertoningen"
     },
     {
@@ -132,7 +132,7 @@
     },
     {
       "title": "Voor fotografen: histogram en clipping",
-      "text": "<p><kbd>H</kbd> toont het histogram van een foto, met de kanalen rood, groen en blauw en de helderheid. Uitgebeten hooglichten, zuiver wit zonder iets om terug te halen, worden rood op de foto, dichtgelopen schaduwen blauw, zoals in Lightroom. Het paneel zegt hoeveel van de foto geclipt is, gemeten aan het bestand zelf: automatisch verbeteren en de schuifregelaars veranderen dat niet. In een 16-bit- of HDR-bestand telt alleen het eigen maximum als geclipt. Video’s hebben ook een histogram: gepauzeerd toont het het beeld op het scherm, tijdens het afspelen volgt het het beeld.</p>",
+      "text": "<p>Is de lucht uitgebeten, zijn de schaduwen dichtgelopen? <kbd>H</kbd> laat het in de foto zelf zien: hooglichten zonder iets om terug te halen worden rood, dichtgelopen schaduwen blauw, zoals in Lightroom. Daarbij komt het histogram met rood, groen, blauw en helderheid. Het paneel zegt hoeveel van de foto geclipt is, gemeten aan het bestand zelf: automatisch verbeteren en de schuifregelaars veranderen dat niet. In een 16-bit- of HDR-bestand telt alleen het eigen maximum als geclipt. Video’s hebben ook een histogram: gepauzeerd toont het het beeld op het scherm, tijdens het afspelen volgt het het beeld.</p>",
       "alt": "Een foto in de volledige weergave met het histogram"
     },
     {
@@ -141,7 +141,7 @@
       "alt": "De foto’s van een reis op de wereldbol, in de atlasweergave"
     },
     {
-      "title": "Wat het bestand echt is",
+      "title": "Wanneer, waar en waarmee gemaakt",
       "text": "<p><kbd>I</kbd> of <kbd>⌘</kbd> + <kbd>I</kbd> opent de bestandsinfo naast de afbeelding: wanneer en waar hij gemaakt is, met een kaartje en de plaats in de buurt, camera en objectief, formaat, resolutie, codecs, bitrate, bitdiepte en kleurprofiel, en elke metadatasleutel (EXIF, GPS, IPTC, XMP, QuickTime) om te filteren en te kopiëren. Tijd en plaats komen ook uit XMP-sidecars, de gps-gegevens van een GoPro of DJI-drone, de clipbestanden van Sony en gpx-tracks in de map.</p><p>Past de extensie niet bij de inhoud, dan krijg je een melding. Bestanden met een nietszeggende naam tellen naar hun inhoud, en downloads die nog bezig zijn (.part, .crdownload …) tonen wat er al binnen is.</p>",
       "alt": "De bestandsinfo naast een foto"
     },
@@ -177,7 +177,7 @@
     ],
     [
       "Ondertekend en genotariseerd,",
-      "met de Hardened Runtime van Apple."
+      "met de Hardened Runtime van Apple. Apple heeft de download automatisch op malware gescand."
     ],
     [
       "Aantoonbaar gebouwd uit de openbare broncode.",
@@ -194,7 +194,7 @@
   "ossText": "Schnellbild is vrije software onder de MIT-licentie, de broncode staat <a href=\"https://github.com/JohannesHoppe/schnellbild\">op GitHub</a>. Een bug gevonden of mis je iets? <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">Open een issue</a>.",
   "languagesText": "In de taal van je Mac:",
   "ctaTitle": "Probeer het uit.",
-  "ctaText": "Gratis, geen account.",
+  "ctaText": "Gratis, geen account. Open de map van je laatste vakantie en druk op S.",
   "footerPrivacy": "Privacy",
   "footerAccessibility": "Toegankelijkheid",
   "footerImprint": "Juridische informatie (Impressum)",

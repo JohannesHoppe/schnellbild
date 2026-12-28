@@ -13,7 +13,7 @@
   "language": "Språk",
   "iconAlt": "Schnellbilds appsymbol",
   "tagline": "En bildvisare och videospelare för macOS som helt enkelt inte suger.",
-  "lead": "En gratis app för bilderna och videorna i dina mappar. Öppna en mapp, se miniatyrerna, titta på en bild i stort format, bläddra med tangentbordet eller gallra en hel semester i bildspelet. Videor spelas direkt där, även MKV, AVI och WebM. Inget bibliotek att importera till, ingen väntan.",
+  "lead": "En gratis app för bilderna och videorna i dina mappar. Öppna mappen från semestern och starta bildspelet: bilder och videor spelas i ett svep, även MKV, AVI och WebM. Det du inte vill ha kvar lägger du i papperskorgen på vägen. Eller bläddra i lugn och ro med tangentbordet. Inget bibliotek att importera till, ingen väntan.",
   "download": "Ladda ner gratis",
   "store": "Mac App Store",
   "storeNote": "för att stödja utvecklingen",
@@ -71,7 +71,7 @@
     ],
     [
       "Inget onödigt",
-      "Inget bibliotek att importera till, ingen redigerare, inget moln."
+      "Inget bibliotek att importera till, ingen redigerare, inget moln. Dina bilder ligger kvar i sina mappar."
     ],
     [
       "Snabb",
@@ -82,7 +82,7 @@
       "Bilder, videor och arkiv från andra kör ingenting och går inte ut på nätet, utan att du behöver slå på något först."
     ],
     [
-      "Kraschar inte",
+      "Klarar trasiga filer",
       "Avkortade eller skadade filer visas så långt de räcker, och appen säger det; det som inte går att visa alls får en platshållare, och appen fortsätter att fungera."
     ]
   ],
@@ -98,7 +98,7 @@
     },
     {
       "title": "Videor, även MKV och andra som macOS inte kan spela",
-      "text": "<p>Alla spelas, även i HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} med flera (<a href=\"{formats}#video\">alla videoformat</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> hoppar en tiondel av videon, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> en hundradel</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ställer in volymen, för alla videor</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> till nästa video och <kbd>⌘</kbd> + <kbd>◀</kbd> tillbaka: den första fortsätter där den var</li><li>Undertexter i videon (<kbd>V</kbd>) syns från början; slår du på dem mitt i syns raden som pågår direkt, och ASS-undertexter behåller position, färger och typsnitt</li><li>Ljudspår, hastighet (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) och samma kontrollfält för varje video, som stannar där du drar det</li><li>Finder och Överblick får miniatyrer även för .mkv, .webm, .wmv, .flv och .vob</li></ul>",
+      "text": "<p>Alla spelas, även i HDR: {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} med flera (<a href=\"{formats}#video\">alla videoformat</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> hoppar en tiondel av videon, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> en hundradel</li><li><kbd>▲</kbd> / <kbd>▼</kbd> ställer in volymen, för alla videor</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> till nästa video och <kbd>⌘</kbd> + <kbd>◀</kbd> tillbaka: den första fortsätter där den var</li><li>Undertexter i videon (<kbd>V</kbd>) syns från början; slår du på dem mitt i syns raden som pågår direkt, och ASS-undertexter behåller position, färger och typsnitt</li><li>Ljudspår, hastighet (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) och samma kontrollfält för varje video, som stannar där du drar det</li><li>Även i Finder känner du igen videor direkt: .mkv, .webm, .wmv, .flv och .vob får miniatyrer där och i Överblick</li></ul>",
       "alt": "En video som spelas i Schnellbild"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "title": "Kamera-RAW, HEIC och JPEG XL",
-      "text": "<p>Schnellbild visar RAW-filer i {raw} kameraformat, från Canon, Nikon, Sony, Fujifilm och Leica till Phase One och gamla Kodak-kameror. Det som macOS inte framkallar själv framkallar Schnellbild med LibRaw. Dessutom {fmt:heif} från iPhone, {fmt:jxl} och {fmt:avif} (<a href=\"{formats}\">alla format</a>).</p>"
+      "text": "<p>Gå igenom kamerans RAW-filer utan att importera dem först. Schnellbild visar {raw} kameraformat, från Canon, Nikon, Sony, Fujifilm och Leica till Phase One och gamla Kodak-kameror. Det som macOS inte framkallar själv framkallar Schnellbild med LibRaw. Dessutom {fmt:heif} från iPhone, {fmt:jxl} och {fmt:avif} (<a href=\"{formats}\">alla format</a>).</p>"
     },
     {
       "title": "Sortera semesterbilderna som i Norton Commander",
@@ -117,7 +117,7 @@
     },
     {
       "title": "Arkiv öppnas som mappar",
-      "text": "<p>{fmt:zip}, {fmt:rar} och {fmt:7z}, även som serietidningar: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Även i flera delar; ZIP och RAR även med lösenord. Inget packas upp på disken, och videor spelas direkt från arkivet.</p>",
+      "text": "<p>Har någon skickat dig en ZIP med bröllopsbilder? Öppna den och börja bläddra. Inget packas upp på disken, och videor spelas direkt från arkivet.</p><p>{fmt:zip}, {fmt:rar} och {fmt:7z}, även som serietidningar: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Även i flera delar; ZIP och RAR även med lösenord. På macOS 15 öppnas 7z-arkiv bara utan LZMA-komprimering.</p>",
       "alt": "Arkiv som visas som mappar med förhandsvisningar"
     },
     {
@@ -132,7 +132,7 @@
     },
     {
       "title": "För fotografer: histogram och klippning",
-      "text": "<p><kbd>H</kbd> visar histogrammet för ett foto, med kanalerna rött, grönt och blått och ljusstyrkan. Utfrätta högdagrar, rent vitt utan något kvar att rädda, blir röda på bilden, igenslutna skuggor blå, som i Lightroom. Panelen visar hur stor del av bilden som är klippt, mätt på själva filen: autoförbättring och reglagen ändrar inte det. I en 16-bitars- eller HDR-fil räknas bara dess eget maxvärde som klippt. Videor har också ett histogram: pausat visar det bilden på skärmen, under uppspelning följer det bilden.</p>",
+      "text": "<p>Är himlen utfrätt, är skuggorna igenslutna? <kbd>H</kbd> visar det i själva bilden: högdagrar utan något kvar att rädda blir röda, igenslutna skuggor blå, som i Lightroom. Dessutom histogrammet med rött, grönt, blått och ljusstyrka. Panelen visar hur stor del av bilden som är klippt, mätt på själva filen: autoförbättring och reglagen ändrar inte det. I en 16-bitars- eller HDR-fil räknas bara dess eget maxvärde som klippt. Videor har också ett histogram: pausat visar det bilden på skärmen, under uppspelning följer det bilden.</p>",
       "alt": "Ett foto i helvyn med sitt histogram"
     },
     {
@@ -141,7 +141,7 @@
       "alt": "Foton från en resa på jordgloben, i atlasvyn"
     },
     {
-      "title": "Vad filen egentligen är",
+      "title": "När, var och med vad bilden togs",
       "text": "<p><kbd>I</kbd> eller <kbd>⌘</kbd> + <kbd>I</kbd> öppnar filinfon bredvid bilden: när och var den togs, med en liten karta och orten i närheten, kamera och objektiv, format, upplösning, kodekar, bithastighet, bitdjup och färgprofil, och varje metadatanyckel (EXIF, GPS, IPTC, XMP, QuickTime) att filtrera och kopiera. Tid och plats kommer också från XMP-sidofiler, GPS-data från en GoPro eller DJI-drönare, Sonys klippfiler och GPX-spår i mappen.</p><p>Stämmer filändelsen inte med innehållet får du en notering. Filer vars namn inte säger något räknas efter innehållet, och nedladdningar som pågår (.part, .crdownload …) visas så långt de har kommit.</p>",
       "alt": "Filinfo bredvid ett foto"
     },
@@ -177,7 +177,7 @@
     ],
     [
       "Signerad och notariserad,",
-      "med Apples Hardened Runtime."
+      "med Apples Hardened Runtime. Apple har automatiskt sökt igenom nedladdningen efter skadlig kod."
     ],
     [
       "Bevisligen byggd från den öppna källkoden.",
@@ -194,7 +194,7 @@
   "ossText": "Schnellbild är fri programvara under MIT-licensen, källkoden finns <a href=\"https://github.com/JohannesHoppe/schnellbild\">på GitHub</a>. Hittat en bugg eller saknar du något? <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">Skapa ett ärende</a>.",
   "languagesText": "På din Macs språk:",
   "ctaTitle": "Prova den.",
-  "ctaText": "Gratis, inget konto.",
+  "ctaText": "Gratis, inget konto. Öppna mappen från din senaste semester och tryck på S.",
   "footerPrivacy": "Integritet",
   "footerAccessibility": "Tillgänglighet",
   "footerImprint": "Juridisk information (Impressum)",

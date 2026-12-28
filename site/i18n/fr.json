@@ -13,7 +13,7 @@
   "language": "Langue",
   "iconAlt": "Icône de l’app Schnellbild",
   "tagline": "Une visionneuse photo et vidéo pour Mac qui ne prend pas la tête.",
-  "lead": "Une seule app gratuite pour les images et les vidéos de vos dossiers. Ouvrez un dossier, parcourez les vignettes, affichez une image en grand, feuilletez au clavier, faites le tri de tout un voyage en diaporama. Les vidéos se lisent sur place, même en MKV, AVI et WebM. Pas de bibliothèque où tout importer, pas d’attente.",
+  "lead": "Une seule app gratuite pour les images et les vidéos de vos dossiers. Ouvrez le dossier de vos vacances et lancez le diaporama : photos et vidéos défilent d’un seul coup, même en MKV, AVI et WebM. Ce que vous ne voulez pas garder part à la corbeille au passage. Ou feuilletez à votre rythme, au clavier. Pas de bibliothèque où tout importer, pas d’attente.",
   "download": "Télécharger gratuitement",
   "store": "Mac App Store",
   "storeNote": "0,99 € pour soutenir le projet",
@@ -71,7 +71,7 @@
     ],
     [
       "Rien de superflu",
-      "Pas de bibliothèque où importer, pas d’éditeur, pas de cloud."
+      "Pas de bibliothèque où importer, pas d’éditeur, pas de cloud. Vos images restent dans les dossiers où elles se trouvent."
     ],
     [
       "Rapide",
@@ -82,7 +82,7 @@
       "Les images, vidéos et archives d’autrui n’exécutent rien et ne vont nulle part en ligne, sans rien à activer au préalable."
     ],
     [
-      "Ne plante pas",
+      "S’en sort avec les fichiers abîmés",
       "Fichiers tronqués ou endommagés : affichés aussi loin qu’ils vont, et signalés ; ce qui ne s’affiche pas du tout prend un espace réservé, et l’app tient bon."
     ]
   ],
@@ -98,7 +98,7 @@
     },
     {
       "title": "Les vidéos aussi, même les MKV et AVI que macOS ne lit pas",
-      "text": "<p>Toutes se lisent, HDR compris : {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} et plus (<a href=\"{formats}#video\">tous les formats vidéo</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> avancent ou reculent d’un dixième de la vidéo, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> d’un centième</li><li><kbd>▲</kbd> / <kbd>▼</kbd> règlent le volume, pour toutes les vidéos</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> vers la vidéo suivante et <kbd>⌘</kbd> + <kbd>◀</kbd> retour : la première reprend là où elle s’était arrêtée</li><li>Les sous-titres de la vidéo (<kbd>V</kbd>) s’affichent dès le début ; activés en cours de lecture, la ligne en cours apparaît aussitôt, et les sous-titres ASS gardent leur position, leurs couleurs et leurs polices</li><li>Pistes audio, vitesse (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) et une même barre de commandes pour chaque vidéo, qui reste là où vous la faites glisser</li><li>Le Finder et Coup d’œil obtiennent aussi des vignettes pour .mkv, .webm, .wmv, .flv et .vob</li></ul>",
+      "text": "<p>Toutes se lisent, HDR compris : {fmt:mp4}, {fmt:mov}, {fmt:avchd}, {fmt:mkv}, {fmt:webm}, {fmt:avi}, {fmt:wmv}, {fmt:flv}, {fmt:mpeg}, {fmt:vob}, {fmt:rm}, {fmt:mxf} et plus (<a href=\"{formats}#video\">tous les formats vidéo</a>).</p><ul><li><kbd>◀</kbd> / <kbd>▶</kbd> avancent ou reculent d’un dixième de la vidéo, <kbd>⇧</kbd> + <kbd>◀</kbd> / <kbd>⇧</kbd> + <kbd>▶</kbd> d’un centième</li><li><kbd>▲</kbd> / <kbd>▼</kbd> règlent le volume, pour toutes les vidéos</li><li><kbd>⌘</kbd> + <kbd>▶</kbd> vers la vidéo suivante et <kbd>⌘</kbd> + <kbd>◀</kbd> retour : la première reprend là où elle s’était arrêtée</li><li>Les sous-titres de la vidéo (<kbd>V</kbd>) s’affichent dès le début ; activés en cours de lecture, la ligne en cours apparaît aussitôt, et les sous-titres ASS gardent leur position, leurs couleurs et leurs polices</li><li>Pistes audio, vitesse (<kbd>&lt;</kbd> / <kbd>&gt;</kbd>) et une même barre de commandes pour chaque vidéo, qui reste là où vous la faites glisser</li><li>Dans le Finder aussi, vous reconnaissez vos vidéos d’un coup d’œil : .mkv, .webm, .wmv, .flv et .vob y ont des vignettes, comme dans Coup d’œil</li></ul>",
       "alt": "Une vidéo en lecture dans Schnellbild"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "title": "RAW des appareils photo, HEIC et JPEG XL",
-      "text": "<p>Schnellbild affiche les fichiers RAW de {raw} formats d’appareils photo, de Canon, Nikon, Sony, Fujifilm et Leica jusqu’à Phase One et aux anciens appareils Kodak. Ce que macOS ne développe pas lui-même, Schnellbild le développe avec LibRaw. S’y ajoutent {fmt:heif} de l’iPhone, {fmt:jxl} et {fmt:avif} (<a href=\"{formats}\">tous les formats</a>).</p>"
+      "text": "<p>Parcourez les fichiers RAW de votre appareil photo sans les importer d’abord. Schnellbild affiche {raw} formats d’appareils photo, de Canon, Nikon, Sony, Fujifilm et Leica jusqu’à Phase One et aux anciens appareils Kodak. Ce que macOS ne développe pas lui-même, Schnellbild le développe avec LibRaw. S’y ajoutent {fmt:heif} de l’iPhone, {fmt:jxl} et {fmt:avif} (<a href=\"{formats}\">tous les formats</a>).</p>"
     },
     {
       "title": "Triez vos photos de vacances comme dans Norton Commander",
@@ -117,7 +117,7 @@
     },
     {
       "title": "Archives et BD s’ouvrent comme des dossiers",
-      "text": "<p>{fmt:zip}, {fmt:rar} et {fmt:7z}, bandes dessinées comprises : {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Même en plusieurs parties ; ZIP et RAR aussi protégés par mot de passe. Rien n’est décompressé sur le disque, et les vidéos se lisent directement depuis l’archive.</p>",
+      "text": "<p>On vous envoie un ZIP de photos de mariage ? Ouvrez-le et feuilletez. Rien n’est décompressé sur le disque, et les vidéos se lisent directement depuis l’archive.</p><p>{fmt:zip}, {fmt:rar} et {fmt:7z}, bandes dessinées comprises : {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Même en plusieurs parties ; ZIP et RAR aussi protégés par mot de passe. Sur macOS 15, les archives 7z ne s’ouvrent que sans compression LZMA.</p>",
       "alt": "Des archives affichées comme des dossiers, avec aperçus"
     },
     {
@@ -132,7 +132,7 @@
     },
     {
       "title": "Pour les photographes : histogramme et écrêtage",
-      "text": "<p><kbd>H</kbd> affiche l’histogramme d’une photo, avec les canaux rouge, vert et bleu et la luminosité. Les hautes lumières brûlées, d’un blanc pur sans plus aucun détail, passent en rouge sur l’image, les ombres bouchées en bleu, comme dans Lightroom. Le panneau indique la part de l’image écrêtée, mesurée sur le fichier lui-même : l’amélioration auto et les curseurs n’y changent rien. Dans un fichier 16 bits ou HDR, seul son propre maximum compte comme écrêté. Les vidéos ont aussi un histogramme : en pause, il montre l’image à l’écran, en lecture, il suit l’image.</p>",
+      "text": "<p>Le ciel est brûlé, les ombres sont bouchées ? <kbd>H</kbd> le montre sur l’image même : les hautes lumières sans détail passent en rouge, les ombres bouchées en bleu, comme dans Lightroom. S’y ajoute l’histogramme du rouge, du vert, du bleu et de la luminosité. Le panneau indique la part de l’image écrêtée, mesurée sur le fichier lui-même : l’amélioration auto et les curseurs n’y changent rien. Dans un fichier 16 bits ou HDR, seul son propre maximum compte comme écrêté. Les vidéos ont aussi un histogramme : en pause, il montre l’image à l’écran, en lecture, il suit l’image.</p>",
       "alt": "Une photo en affichage complet avec son histogramme"
     },
     {
@@ -141,7 +141,7 @@
       "alt": "Les photos d’un voyage sur le globe, dans la vue Atlas"
     },
     {
-      "title": "Ce qu’est vraiment le fichier",
+      "title": "Quand, où et avec quoi la photo a été prise",
       "text": "<p><kbd>I</kbd> ou <kbd>⌘</kbd> + <kbd>I</kbd> ouvre les infos à côté de l’image : quand et où elle a été prise, avec une petite carte et la ville la plus proche, appareil et objectif, format, résolution, codecs, débit, profondeur de bits et profil colorimétrique, ainsi que chaque clé de métadonnées (EXIF, GPS, IPTC, XMP, QuickTime), à filtrer et à copier. Dates et lieux viennent aussi des fichiers XMP annexes, des données GPS d’une GoPro ou d’un drone DJI, des fichiers de clip Sony et des traces GPX du dossier.</p><p>Un fichier dont l’extension ne correspond pas au contenu est signalé. Les fichiers dont le nom ne dit rien comptent selon leur contenu, et les téléchargements en cours (.part, .crdownload…) s’affichent jusqu’où ils sont arrivés.</p>",
       "alt": "Les infos sur le fichier à côté d’une photo"
     },
@@ -177,7 +177,7 @@
     ],
     [
       "Signée et notarisée,",
-      "avec le Hardened Runtime d’Apple."
+      "avec le Hardened Runtime d’Apple. Apple a analysé automatiquement le téléchargement à la recherche de logiciels malveillants."
     ],
     [
       "Construit à partir du code source public, preuve à l’appui.",
@@ -194,7 +194,7 @@
   "ossText": "Schnellbild est un logiciel libre sous licence MIT, son code source est <a href=\"https://github.com/JohannesHoppe/schnellbild\">sur GitHub</a>. Un bug, une fonction qui manque ? <a href=\"https://github.com/JohannesHoppe/schnellbild/issues\">Ouvrez un ticket</a>.",
   "languagesText": "Dans la langue de votre Mac :",
   "ctaTitle": "Essayez-la.",
-  "ctaText": "Gratuite, sans compte.",
+  "ctaText": "Gratuite, sans compte. Ouvrez le dossier de vos dernières vacances et appuyez sur S.",
   "footerPrivacy": "Confidentialité",
   "footerAccessibility": "Accessibilité",
   "footerImprint": "Mentions légales (Impressum)",
