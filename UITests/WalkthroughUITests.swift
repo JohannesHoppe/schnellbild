@@ -25,12 +25,25 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         print("walkthrough: \(text(of: bubbleText))")
     }
 
-    /// A chapter's last try step, done: it stays until Continue.
-    private func continueDone(file: StaticString = #filePath, line: UInt = #line) {
-        eventually("the step done (the bubble says “\(text(of: bubbleText))”)", timeout: 20, file: file, line: line) {
-            text(of: bubbleText).contains("try done")
+    /// A chapter's last try step, done: it stays until Continue. What the
+    /// key brought up (`anchor`: the mini keyboard, the histogram) takes the
+    /// spotlight once it is on screen, and the bubble moves to it: Continue
+    /// is clicked where it comes to rest, as a user sees it, not where it
+    /// was a moment before.
+    private func continueDone(anchor: String = "", file: StaticString = #filePath, line: UInt = #line) {
+        eventually("the step done, \(anchor) in the spotlight (the bubble says “\(text(of: bubbleText))”)", timeout: 20, file: file, line: line) {
+            let state = text(of: bubbleText)
+            return state.contains("try done") && (anchor.isEmpty || state.hasSuffix("anchor \(anchor)"))
         }
-        element("walkthrough.next").firstMatch.click()
+        let next = element("walkthrough.next").firstMatch
+        // At rest for longer than the controls are looked up again (0.4 s)
+        var place = CGRect.null, since = Date()
+        eventually("the bubble at rest", timeout: 20, file: file, line: line) {
+            let now = next.frame
+            if now != place { place = now; since = Date() }
+            return Date().timeIntervalSince(since) >= 1
+        }
+        next.click()
     }
 
     /// A show step: Continue. Never on a try step, which only doing it ends.
@@ -97,7 +110,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(1, 6)
         app.typeKey(.escape, modifierFlags: [])
         key("k")
-        continueDone()
+        continueDone(anchor: "miniKeyboard")
 
         // 2 Videos
         waitFor(2, 1)
@@ -145,7 +158,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         eventually("the sliders close for the histogram") { !exposure.exists }
         photograph("4-6")
         key("h")
-        continueDone()
+        continueDone(anchor: "histogram")
 
         // 5 Organizing, in the sample folder's copy
         waitFor(5, 1)
