@@ -692,7 +692,8 @@ final class WalkthroughTests: XCTestCase {
     }
 
     /// A sheet (the help) comes up over the window's children: the bubble
-    /// goes back over it, or its buttons would lie under the sheet.
+    /// goes over it, or its buttons would lie under the sheet, and is still
+    /// there once the sheet has closed.
     func testTheBubbleStaysOverASheet() async throws {
         let window = makeWindow()
         let nsWindow = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 900, height: 600), styleMask: [.titled, .resizable],
@@ -708,24 +709,26 @@ final class WalkthroughTests: XCTestCase {
         let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 550), styleMask: [.titled], backing: .buffered, defer: false)
         sheet.isReleasedWhenClosed = false
         sheet.alphaValue = 0
-        nsWindow.beginSheet(sheet) { _ in }
-        defer { nsWindow.endSheet(sheet) }
-        await waitUntil { nsWindow.attachedSheet === sheet && sheet.isVisible }
         // Front to back
         func place(_ window: NSWindow) -> Int? { NSWindow.windowNumbers(options: [])?.firstIndex(of: NSNumber(value: window.windowNumber)) }
-        await waitUntil { place(sheet) != nil }
+        func isOver(_ window: NSWindow) -> Bool { place(bubble).flatMap { own in place(window).map { own < $0 } } == true }
         for _ in 0..<2 {
-            sheet.order(.above, relativeTo: bubble.windowNumber)
-            XCTAssertLessThan(try XCTUnwrap(place(sheet)), try XCTUnwrap(place(bubble)), "the sheet came up over it")
+            nsWindow.beginSheet(sheet) { _ in }
+            await waitUntil { nsWindow.attachedSheet === sheet && sheet.isVisible && place(sheet) != nil }
             // As the timer does
-            await waitUntil {
-                controller.tick()
-                return place(bubble).flatMap { own in place(sheet).map { own < $0 } } == true
-            }
-            XCTAssertLessThan(try XCTUnwrap(place(bubble)), try XCTUnwrap(place(sheet)), "over the sheet again")
+            await waitUntil { controller.tick(); return isOver(sheet) }
+            XCTAssertTrue(bubble.parent === sheet)
+            // AppKit putting the sheet to the front takes the bubble along
+            sheet.orderFront(nil)
+            XCTAssertTrue(isOver(sheet))
+            nsWindow.endSheet(sheet)
+            sheet.orderOut(nil)
+            await waitUntil { controller.tick(); return bubble.isVisible && isOver(nsWindow) }
+            XCTAssertTrue(bubble.parent === nsWindow, "the window's again")
         }
-        XCTAssertTrue(nsWindow.attachedSheet === sheet)
-        XCTAssertTrue(bubble.parent === nsWindow)
+        controller.end()
+        XCTAssertFalse(bubble.isVisible)
+        XCTAssertNil(bubble.parent)
     }
 
     /// The bubble's windows over a browser window: they follow it and never

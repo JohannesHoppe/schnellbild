@@ -49,7 +49,7 @@ final class WalkthroughOverlay {
         guard let window, window !== parent else { return }
         if let parent {
             parent.removeChildWindow(dim)
-            parent.removeChildWindow(bubble)
+            bubble.parent?.removeChildWindow(bubble)
         }
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         parent = window
@@ -59,7 +59,8 @@ final class WalkthroughOverlay {
         bubble.orderFront(nil)
         let names: [Notification.Name] = [NSWindow.didResizeNotification, NSWindow.didMoveNotification,
                                           NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification,
-                                          NSWindow.didChangeScreenNotification, NSWindow.didDeminiaturizeNotification]
+                                          NSWindow.didChangeScreenNotification, NSWindow.didDeminiaturizeNotification,
+                                          NSWindow.didEndSheetNotification]
         observers = names.map { name in
             NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.update() }
@@ -71,7 +72,7 @@ final class WalkthroughOverlay {
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         observers = []
         parent?.removeChildWindow(dim)
-        parent?.removeChildWindow(bubble)
+        bubble.parent?.removeChildWindow(bubble)
         dim.orderOut(nil)
         bubble.orderOut(nil)
     }
@@ -119,19 +120,21 @@ final class WalkthroughOverlay {
         // Never moved from under a click: pressing the mouse on it closes the
         // sliders' popover, which changes its place before the button is let go
         if bubble.frame != target, !bubble.isPressed { bubble.setFrame(target, display: true, animate: false) }
-        raise(over: parent.attachedSheet)
+        hold()
     }
 
-    /// A sheet comes up over the window's other children: the bubble goes
-    /// back over it, or its buttons would lie under the sheet. Only when it
-    /// is below: this runs several times a second, which also gets it there
-    /// when AppKit, just putting the sheet up, leaves it below at first.
-    private func raise(over sheet: NSWindow?) {
-        guard let sheet, sheet.isVisible, bubble.isVisible,
-              let order = NSWindow.windowNumbers(options: []),   // front to back
-              let above = order.firstIndex(of: NSNumber(value: sheet.windowNumber)),
-              let own = order.firstIndex(of: NSNumber(value: bubble.windowNumber)), own > above else { return }
-        bubble.order(.above, relativeTo: sheet.windowNumber)
+    /// The bubble is the child of the window's sheet while one is up, else
+    /// of the window: AppKit keeps a sheet over the window's other children
+    /// (macOS 15 puts it back over them at once), and the bubble's buttons
+    /// would lie under it. A sheet that closes takes its children off the
+    /// screen with it, so the window gets the bubble back then.
+    private func hold() {
+        guard let parent else { return }
+        let holder = parent.attachedSheet.flatMap { $0.isVisible ? $0 : nil } ?? parent
+        guard bubble.parent !== holder else { return }
+        bubble.parent?.removeChildWindow(bubble)
+        holder.addChildWindow(bubble, ordered: .above)
+        if holder.isVisible { bubble.orderFront(nil) }
     }
 
     /// Where the bubble goes (screen coordinates, bottom left): under the
