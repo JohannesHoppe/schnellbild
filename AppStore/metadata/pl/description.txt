@@ -12,7 +12,7 @@ WIDEO
 • Przewijanie filmów strzałkami, tak jak przegląda się zdjęcia
 
 TWOJE ZDJĘCIA NA MAPIE I NA GLOBUSIE
-• W otwiera Atlas: zdjęcia i filmy z folderu i jego podfolderów w miejscach, w których powstały
+• Dwa razy L otwiera Atlas: zdjęcia i filmy z folderu i jego podfolderów w miejscach, w których powstały
 • Miejsca pochodzą z danych GPS w plikach, z plików XMP obok zdjęć i ze ścieżek GPX
 • Przy dużym oddaleniu mapa jest globusem na tle gwiazd, jeśli chcesz z dniem i nocą oraz światłami miast po nocnej stronie; po przybliżeniu spłaszcza się w mapę
 • Oś czasu układa podróż według czasu: przeciągnij po fragmencie, a mapa pokaże tylko tę część

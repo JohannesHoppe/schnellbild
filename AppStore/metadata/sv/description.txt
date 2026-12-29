@@ -12,7 +12,7 @@ VIDEOR
 • Spola genom videor med piltangenterna, precis som du bläddrar bland bilder
 
 DINA FOTON PÅ KARTAN OCH JORDGLOBEN
-• W öppnar Atlas: foton och videor i en mapp och dess undermappar där de togs
+• Två gånger L öppnar Atlas: foton och videor i en mapp och dess undermappar där de togs
 • Platserna kommer från filernas GPS-data, XMP-sidofiler och GPX-spår
 • Långt utzoomad är kartan en jordglob framför stjärnhimlen, om du vill med dag och natt och städernas ljus på nattsidan; zoomar du in planas den ut till kartan
 • Tidslinjen ordnar resan efter tid: dra över en del, så visar kartan bara den

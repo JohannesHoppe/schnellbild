@@ -12,7 +12,7 @@ VIDEO
 • Scorri i video con le frecce, come sfogli le foto
 
 LE TUE FOTO SULLA MAPPA E SUL GLOBO
-• W apre l’Atlante: le foto e i video di una cartella e delle sue sottocartelle nel luogo in cui sono stati scattati
+• Due volte L apre l’Atlante: le foto e i video di una cartella e delle sue sottocartelle nel luogo in cui sono stati scattati
 • I luoghi arrivano dai dati GPS dei file, dai file XMP affiancati e dalle tracce GPX
 • Da molto lontano la mappa è un globo davanti al cielo stellato, se vuoi con il giorno e la notte e le città illuminate sul lato notturno; avvicinandoti diventa la mappa piana
 • La linea del tempo ordina il viaggio per data: trascina su un tratto e la mappa mostra solo quella parte

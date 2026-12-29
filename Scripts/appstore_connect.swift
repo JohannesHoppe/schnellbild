@@ -362,6 +362,37 @@ func readVersions() async throws -> [JSON] {
 }
 var versions = try await readVersions()
 func state(_ version: JSON) -> String { attributes(version)["appStoreState"] as? String ?? attributes(version)["appVersionState"] as? String ?? "" }
+// Everything that could stop the run later is asked before the first change.
+// A version Apple is reviewing, or that waits to be released, leaves no room for a new one.
+let busy = versions.first { ["IN_REVIEW", "ACCEPTED", "PENDING_DEVELOPER_RELEASE", "PENDING_APPLE_RELEASE", "PROCESSING_FOR_APP_STORE",
+                             "PROCESSING_FOR_DISTRIBUTION"].contains(state($0)) }
+if let busy {
+    fail("version \(attributes(busy)["versionString"] as? String ?? "") is \(state(busy)): nothing changed; run this again without upload once it is in the Store (or was taken back in App Store Connect)")
+}
+if submit {
+    let unresolved = items(try await api("GET", query("/v1/reviewSubmissions", [
+        "filter[app]": appID, "filter[platform]": "MAC_OS", "filter[state]": "UNRESOLVED_ISSUES",
+    ])))
+    guard unresolved.isEmpty else {
+        fail("App Review has open questions on an earlier submission: nothing changed; answer or remove that submission in App Store Connect, then run this again without upload")
+    }
+}
+/// The uploaded build, once Apple has processed it: waited for before an older
+/// version is taken back, which would leave nothing in the review if it failed.
+var processedBuild: JSON?
+if pickBuild {
+    say("Waiting for build \(buildNumber) of \(versionString) …")
+    for _ in 0..<60 {
+        let build = items(try await api("GET", query("/v1/builds", [
+            "filter[app]": appID, "filter[version]": buildNumber, "filter[preReleaseVersion.version]": versionString,
+        ]))).first
+        let processing = build.map { attributes($0)["processingState"] as? String ?? "" } ?? ""
+        if processing == "VALID" { processedBuild = build; break }
+        guard !["INVALID", "FAILED"].contains(processing) else { fail("App Store Connect refused build \(buildNumber) (\(processing)): nothing changed") }
+        try await Task.sleep(nanoseconds: 60_000_000_000)
+    }
+    guard processedBuild != nil else { fail("build \(buildNumber) isn't processed after an hour: nothing changed; run this again without upload later") }
+}
 if withdraw, let waiting = versions.first(where: { state($0) == "WAITING_FOR_REVIEW" }) {
     let old = attributes(waiting)["versionString"] as? String ?? ""
     guard old != versionString else { fail("\(old) itself waits for its review; raise the version first (Scripts/release.sh)") }
@@ -697,18 +728,7 @@ if let notes = try? String(contentsOf: metadata.appendingPathComponent("review_n
 }
 
 // The build: waits until Apple has processed the upload, then picks it.
-if pickBuild {
-    say("Waiting for build \(buildNumber) of \(versionString) …")
-    var build: JSON?
-    for _ in 0..<60 {
-        build = items(try await api("GET", query("/v1/builds", [
-            "filter[app]": appID, "filter[version]": buildNumber,
-            "filter[preReleaseVersion.version]": versionString, "filter[processingState]": "VALID",
-        ]))).first
-        if build != nil { break }
-        try await Task.sleep(nanoseconds: 60_000_000_000)
-    }
-    guard let build else { fail("build \(buildNumber) isn't processed after an hour; pick it in App Store Connect later") }
+if let build = processedBuild {
     try await api("PATCH", "/v1/appStoreVersions/\(versionID)/relationships/build", relation("builds", id(build)))
     say("Build \(buildNumber) picked for \(versionString)")
     if attributes(build)["usesNonExemptEncryption"] == nil || attributes(build)["usesNonExemptEncryption"] is NSNull {

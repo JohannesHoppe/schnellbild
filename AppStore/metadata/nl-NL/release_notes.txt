@@ -1,4 +1,4 @@
-Nieuw: de Atlas. W toont de foto’s en video’s van een map en de submappen op de kaart, op de plek waar ze gemaakt zijn. Ver uitgezoomd is de kaart een wereldbol, desgewenst met dag en nacht. T speelt de reis af van plek naar plek. De kaart zit in de app: er gaat niets online.
+De Atlas: twee keer L toont de foto’s en video’s van een map en de submappen op de kaart, op de plek waar ze gemaakt zijn. Ver uitgezoomd is de kaart een wereldbol, desgewenst met dag en nacht. T speelt de reis af van plek naar plek. De kaart zit in de app: er gaat niets online.
 
 • Een rondleiding laat met voorbeeldfoto’s en -video’s zien hoe alles werkt: Help → Rondleiding…
 • De plaatsen komen uit de gps-gegevens van de bestanden, XMP-sidecars, gpx-tracks en de gps-tracks van actiecamera’s en drones

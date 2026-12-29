@@ -12,7 +12,7 @@ VÍDEOS
 • Recorre los vídeos con las flechas, igual que pasas las fotos
 
 TUS FOTOS EN EL MAPA Y EN EL GLOBO
-• W abre el Atlas: las fotos y los vídeos de una carpeta y sus subcarpetas en el lugar donde se tomaron
+• Con L dos veces se abre el Atlas: las fotos y los vídeos de una carpeta y sus subcarpetas en el lugar donde se tomaron
 • Los lugares salen de los datos GPS de los archivos, de archivos XMP adjuntos y de tracks GPX
 • Muy alejado, el mapa es un globo delante del cielo estrellado, con el día y la noche si quieres y las ciudades iluminadas en su lado noturno; al acercarte se aplana en el mapa
 • La línea de tiempo ordena el viaje por fechas: arrastra sobre un tramo y el mapa muestra solo esa parte

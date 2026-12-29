@@ -12,7 +12,7 @@ VIDEOER
 • Spol gjennom videoer med piltastene, slik du blar gjennom bilder
 
 BILDENE DINE PÅ KARTET OG GLOBUSEN
-• W åpner Atlas: bilder og videoer fra en mappe og undermappene der de ble tatt
+• To ganger L åpner Atlas: bilder og videoer fra en mappe og undermappene der de ble tatt
 • Stedene kommer fra filenes GPS-data, XMP-sidefiler og GPX-spor
 • Langt ute er kartet en globus foran stjernehimmelen, om du vil med dag og natt og byenes lys på nattsiden; zoomer du inn, flates den ut til kartet
 • Tidslinjen ordner turen etter tid: dra over en del, så viser kartet bare den

@@ -12,7 +12,7 @@ VİDEOLAR
 • Fotoğraflarda gezinir gibi ok tuşlarıyla videolarda ileri geri atlayın
 
 FOTOĞRAFLARINIZ HARİTADA VE KÜRE ÜZERİNDE
-• W ile Atlas açılır: bir klasörün ve alt klasörlerinin fotoğrafları ve videoları çekildikleri yerde görünür
+• İki kez L ile Atlas açılır: bir klasörün ve alt klasörlerinin fotoğrafları ve videoları çekildikleri yerde görünür
 • Konumlar dosyaların GPS verilerinden, XMP yan dosyalarından ve GPX izlerinden gelir
 • Çok uzaktan bakınca harita, yıldızlı gökyüzünün önünde bir küredir; isterseniz gece ve gündüzüyle, gece tarafında şehirlerin ışıklarıyla. Yaklaştıkça düz haritaya dönüşür
 • Zaman çizelgesi geziyi zamana göre dizer: bir bölümün üzerinden sürükleyin, harita yalnızca o kısmı göstersin

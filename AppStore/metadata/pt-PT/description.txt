@@ -12,7 +12,7 @@ VÍDEOS
 • Percorra os vídeos com as setas, tal como passa as fotografias
 
 AS SUAS FOTOGRAFIAS NO MAPA E NO GLOBO
-• W abre o Atlas: as fotografias e os vídeos de uma pasta e das subpastas no local onde foram tirados
+• L duas vezes abre o Atlas: as fotografias e os vídeos de uma pasta e das subpastas no local onde foram tirados
 • Os locais vêm dos dados de GPS dos ficheiros, de ficheiros XMP auxiliares e de trilhos GPX
 • Visto de muito longe, o mapa é um globo diante do céu estrelado, com o dia e a noite se quiser e as cidades iluminadas no lado noturno; ao aproximar, achata-se no mapa
 • A linha do tempo organiza a viagem por data: arraste sobre um troço e o mapa mostra só essa parte

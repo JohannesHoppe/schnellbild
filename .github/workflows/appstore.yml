@@ -47,10 +47,25 @@ jobs:
     name: App Store build
     if: inputs.upload || inputs.signed || !inputs.metadata
     runs-on: macos-15
+    permissions:
+      actions: read            # CI's run of this commit
+      contents: read
     env:
       # The Store variant: without the update service
       SCHNELLBILD_APPSTORE: "1"
     steps:
+      # Only what CI has passed goes to Apple (start the upload once its run is green)
+      - name: CI is green for this commit
+        if: inputs.upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          ended=$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&per_page=1" \
+            -q '.workflow_runs[0].conclusion // "not finished, or none"')
+          [ "$ended" = success ] || { echo "::error::CI of $SHA: $ended. Nothing is built for the App Store"; exit 1; }
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -66,6 +81,10 @@ jobs:
 
       - name: Installer package (unsigned, a dry run)
         run: ./Scripts/package_appstore.sh build/Schnellbild.app build/Schnellbild.pkg
+
+      # (the UI tests run the DMG's variant)
+      - name: The app starts
+        run: Scripts/check_app_starts.sh build/Schnellbild.app
 
       # As a tar: an artifact keeps neither symbolic links nor executable bits
       - name: Pack the app

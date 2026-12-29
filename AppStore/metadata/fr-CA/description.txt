@@ -12,7 +12,7 @@ VIDÉOS
 • Parcourez les vidéos avec les flèches, comme vous feuilletez les photos
 
 VOS PHOTOS SUR LA CARTE ET LE GLOBE
-• W ouvre l’Atlas : les photos et vidéos d’un dossier et de ses sous-dossiers, là où elles ont été prises
+• Deux fois L ouvre l’Atlas : les photos et vidéos d’un dossier et de ses sous-dossiers, là où elles ont été prises
 • Les lieux viennent des données GPS des fichiers, des fichiers XMP annexes et des traces GPX
 • De très loin, la carte est un globe devant le ciel étoilé, avec le jour et la nuit si vous le voulez et les villes éclairées sur sa face nocturne; en zoomant, il s’aplatit en carte
 • La frise chronologique range le voyage dans le temps : faites glisser sur une période, la carte ne montre plus que celle-ci

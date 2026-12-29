@@ -12,7 +12,7 @@ VIDEOS
 • Mit den Pfeiltasten durch Videos springen, so wie durch Fotos blättern
 
 DEINE FOTOS AUF DER KARTE UND DEM GLOBUS
-• W öffnet den Atlas: die Fotos und Videos eines Ordners und seiner Unterordner dort, wo sie aufgenommen wurden
+• Zweimal L öffnet den Atlas: die Fotos und Videos eines Ordners und seiner Unterordner dort, wo sie aufgenommen wurden
 • Die Orte kommen aus den GPS-Daten der Dateien, aus XMP-Begleitdateien und GPX-Tracks
 • Weit herausgezoomt ist die Karte ein Globus vor dem Sternenhimmel, auf Wunsch mit Tag und Nacht und den Lichtern der Städte auf der Nachtseite; beim Hineinzoomen wird er zur flachen Karte
 • Die Zeitleiste ordnet die Reise nach der Zeit: Zieh über einen Abschnitt, und die Karte zeigt nur diesen Teil

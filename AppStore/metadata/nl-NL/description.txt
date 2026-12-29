@@ -12,7 +12,7 @@ VIDEO’S
 • Snel door video’s gaan met de pijltjestoetsen, zoals je door foto’s bladert
 
 JE FOTO’S OP DE KAART EN DE WERELDBOL
-• W opent de Atlas: de foto’s en video’s van een map en de submappen op de plek waar ze gemaakt zijn
+• Twee keer L opent de Atlas: de foto’s en video’s van een map en de submappen op de plek waar ze gemaakt zijn
 • De plaatsen komen uit de gps-gegevens van de bestanden, XMP-sidecars en gpx-tracks
 • Ver uitgezoomd is de kaart een wereldbol voor de sterrenhemel, desgewenst met dag en nacht en de verlichte steden op de nachtkant; bij inzoomen wordt hij de platte kaart
 • De tijdlijn zet de reis op volgorde van tijd: sleep over een stuk en de kaart toont alleen dat deel

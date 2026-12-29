@@ -1,4 +1,4 @@
-Nowość: Atlas. W pokazuje na mapie zdjęcia i filmy z folderu i jego podfolderów, w miejscach, w których powstały. Przy dużym oddaleniu mapa jest globusem, jeśli chcesz z dniem i nocą. T odtwarza podróż od miejsca do miejsca. Mapa jest w aplikacji: nic nie trafia do internetu.
+Atlas: dwa razy L pokazuje na mapie zdjęcia i filmy z folderu i jego podfolderów, w miejscach, w których powstały. Przy dużym oddaleniu mapa jest globusem, jeśli chcesz z dniem i nocą. T odtwarza podróż od miejsca do miejsca. Mapa jest w aplikacji: nic nie trafia do internetu.
 
 • Przewodnik pokazuje na przykładowych zdjęciach i filmach, jak wszystko działa: Pomoc → Przewodnik…
 • Miejsca pochodzą z danych GPS w plikach, z plików XMP obok zdjęć, ze ścieżek GPX i ze ścieżek GPS kamer sportowych i dronów
