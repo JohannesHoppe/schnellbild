@@ -35,23 +35,29 @@ public enum RegularFile {
         (try? open(url)) != nil
     }
 
-    /// An image source that reads the file opened and checked here, through
-    /// its descriptor's own path ("/dev/fd/5"), so ImageIO reads the very
-    /// file that was checked, not whatever lies at the path when it opens it
-    /// again. It opens and maps it as the source is made and reads only what
-    /// it is asked for: a picture's date or size costs its header (from a
-    /// data provider it would read the whole file for them). The file's
-    /// extension is its type hint. nil when it can't be opened, isn't a
-    /// regular file or is larger than `largestBytes`.
+    /// An image source that reads the very file opened and checked here.
+    /// ImageIO opens it by its path as the source is made (the sandbox of
+    /// macOS 15 refuses it a descriptor's "/dev/fd/5"); the file at the path
+    /// right after must still be the one checked, else that one is checked
+    /// in its turn. ImageIO maps the file and reads only what it is asked
+    /// for: a picture's date or size costs its header (from a data provider
+    /// it would read the whole file for them). The file's extension is its
+    /// type hint. nil when it can't be opened, isn't a regular file or is
+    /// larger than `largestBytes`.
     public static func imageSource(_ url: URL, largestBytes: UInt64 = .max, options: [CFString: Any] = [:]) -> CGImageSource? {
-        guard let file = try? open(url), file.size <= largestBytes else { return nil }
         var all = options
         if all[kCGImageSourceTypeIdentifierHint] == nil, let type = UTType(filenameExtension: url.pathExtension) {
             all[kCGImageSourceTypeIdentifierHint] = type.identifier
         }
-        return withExtendedLifetime(file.handle) {
-            CGImageSourceCreateWithURL(URL(fileURLWithPath: "/dev/fd/\(file.handle.fileDescriptor)", isDirectory: false) as CFURL, all as CFDictionary)
+        // (a file replaced time and again under its name isn't chased for ever)
+        for _ in 0..<3 {
+            guard let file = try? open(url), file.size <= largestBytes else { return nil }
+            let source = CGImageSourceCreateWithURL(url as CFURL, all as CFDictionary)
+            var checked = stat(), now = stat()
+            guard fstat(file.handle.fileDescriptor, &checked) == 0, stat(url.path, &now) == 0 else { return nil }
+            if checked.st_dev == now.st_dev, checked.st_ino == now.st_ino { return source }
         }
+        return nil
     }
 
     /// A regular file's first `count` bytes (fewer when it is shorter); nil
