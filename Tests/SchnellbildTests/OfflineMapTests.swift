@@ -409,6 +409,18 @@ final class OfflineMapTests: XCTestCase {
         XCTAssertEqual(viewport.zoomed(to: 20, keeping: anchor).zoom, MapViewport.maxZoom)
         XCTAssertEqual(viewport.zoomed(to: -3, keeping: anchor).zoom, MapViewport.minZoom(for: viewport.size), accuracy: 1e-9)
         // The world's edge stays at the view's edge
+        // Held once is held for good, wherever: a view and its owner would hand each other a rounding for ever
+        var random = SystemRandomNumberGenerator()
+        for _ in 0..<20_000 {
+            let place = Coordinate(latitude: (Double.random(in: -85...85, using: &random) * 1e5).rounded() / 1e5,
+                                   longitude: (Double.random(in: -180..<180, using: &random) * 1e5).rounded() / 1e5)
+            let camera = MapCamera(center: place, zoom: Double.random(in: 0...12, using: &random))
+            let inspector = CGSize(width: 268, height: 160)
+            let held = MapViewport(camera: camera, size: inspector).clamped()
+            XCTAssertEqual(MapViewport(camera: held, size: inspector).clamped(), held, "\(camera)")
+            let globe = GlobeProjection.held(camera, size: inspector)
+            XCTAssertEqual(GlobeProjection.held(globe, size: inspector), globe, "\(camera)")
+        }
         let top = MapViewport(camera: MapCamera(center: Coordinate(latitude: 84, longitude: 0), zoom: 3), size: viewport.size).clamped()
         XCTAssertEqual(MapViewport(camera: top, size: viewport.size).unitBounds.minY, 0, accuracy: 1e-9)
     }

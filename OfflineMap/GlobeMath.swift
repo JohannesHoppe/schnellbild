@@ -464,7 +464,7 @@ public struct GlobeProjection: Equatable, Sendable {
         next.zoom = min(MapViewport.maxZoom, max(minZoom(for: size), c.zoom))
         let projection = GlobeProjection(camera: next, size: size)
         next.center = projection.heldCenter(next.center)
-        if projection.isFlat, size.width > 0, size.height > 0 { next = MapViewport(camera: next, size: size).panned(by: 0, 0) }
+        if projection.isFlat, size.width > 0, size.height > 0 { next = MapViewport(camera: next, size: size).clamped() }
         return next
     }
 

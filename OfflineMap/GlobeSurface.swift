@@ -638,7 +638,37 @@ final class GlobeSurfaceView: NSView, MTKViewDelegate, CameraHolding {
         // Two fingers turning turn the view with them, as in Apple's Maps:
         // AppKit's rotation is counter-clockwise when positive, and so is a
         // growing heading on screen (north turns to the left)
-        tilt(by: 0, turn: Double(event.rotation))
+        if event.phase.contains(.began) { turnedOnFlatMap = 0 }
+        turn(by: Double(event.rotation))
+        if !event.phase.isDisjoint(with: [.ended, .cancelled]) { turnEnded() }
+    }
+
+    /// How far (degrees) two fingers turn before the flat map, north up,
+    /// turns into the globe with them: a pinch always turns a little.
+    static let turnStart = 10.0
+    /// A turn that ends closer than this to north ends there.
+    static let turnSnap = 6.0
+    /// How far the fingers have turned on the flat map in this gesture.
+    private var turnedOnFlatMap = 0.0
+
+    /// Two fingers turned by `degrees`.
+    func turn(by degrees: Double) {
+        // Zoomed in beyond where a turn shows
+        guard projection.tiltShare > 0 else { return }
+        guard projection.isFlat else { tilt(by: 0, turn: degrees); return }
+        let before = max(0, abs(turnedOnFlatMap) - Self.turnStart)
+        turnedOnFlatMap += degrees
+        let beyond = abs(turnedOnFlatMap) - Self.turnStart
+        if beyond > before { tilt(by: 0, turn: turnedOnFlatMap < 0 ? -beyond : beyond) }
+    }
+
+    /// The fingers lifted.
+    func turnEnded() {
+        turnedOnFlatMap = 0
+        guard camera.heading != 0, abs(camera.heading) < Self.turnSnap else { return }
+        var next = camera
+        next.heading = 0
+        move(to: next)
     }
 
     /// Tilts the view by `degrees` (towards the horizon when positive) and
@@ -666,7 +696,7 @@ final class GlobeSurfaceView: NSView, MTKViewDelegate, CameraHolding {
     /// (shown or eased out by the zoom), back to straight down with north up.
     func toggleTilt() {
         var next = camera
-        if camera.pitch > 1 {
+        if camera.isTurnedOrTilted {
             next.pitch = 0
             next.heading = 0
         } else {

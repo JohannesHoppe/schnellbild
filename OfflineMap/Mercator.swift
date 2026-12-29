@@ -109,6 +109,9 @@ public struct MapCamera: Equatable, Sendable, Codable {
         center.latitude.isFinite && center.longitude.isFinite && zoom.isFinite && pitch.isFinite && heading.isFinite
     }
 
+    /// Tilted, or turned away from north: the button beside the map takes both back.
+    public var isTurnedOrTilted: Bool { pitch > 1 || abs(heading) > 1 }
+
     /// The camera with each number that isn't finite (NaN, ±∞) replaced:
     /// the centre's by 0, the zoom by 0, the tilt and heading by 0. Kept in
     /// the view's limits, a camera's numbers turn into whole tile indexes,
@@ -210,12 +213,20 @@ public struct MapViewport: Equatable, Sendable {
         return next.camera
     }
 
-    /// The camera held within the zoom limits and with the world filling the view vertically.
+    /// The camera held within the zoom limits and with the world filling the
+    /// view vertically. One within them comes back as it is, to the last bit:
+    /// a view and its owner that hold it in turn agree at once, instead of
+    /// handing each other a rounding for ever.
     public func clamped() -> MapCamera {
         var next = self
         next.camera = camera.finite
         next.camera.zoom = min(Self.maxZoom, max(Self.minZoom(for: size), next.camera.zoom))
-        return next.panned(by: 0, 0)
+        let s = next.worldSize, y = Double(next.centerWorld.y), half = Double(size.height) / 2
+        let held = next.panned(by: 0, 0).center
+        let within = s > Double(size.height) ? y >= half && y <= s - half : y == s / 2
+        if !within { next.camera.center.latitude = held.latitude }
+        if !(-180..<180).contains(next.camera.center.longitude) { next.camera.center.longitude = held.longitude }
+        return next.camera
     }
 
     /// The visible span in the unit square (x may run beyond 0 ... 1).

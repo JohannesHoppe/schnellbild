@@ -67,7 +67,7 @@ public struct GlobeView<Overlay: View>: View {
     /// Below + / −: the tilt, day and night, the clouds, the relief.
     private var buttons: some View {
         VStack(spacing: 0) {
-            mapButton(camera.pitch > 1 ? "view.2d" : "view.3d", title: camera.pitch > 1 ? "Look straight down" : "Tilt the view") {
+            mapButton(camera.isTurnedOrTilted ? "view.2d" : "view.3d", title: camera.isTurnedOrTilted ? "Look straight down" : "Tilt the view") {
                 link.globe?.toggleTilt()
             }
             Divider().frame(width: 20)

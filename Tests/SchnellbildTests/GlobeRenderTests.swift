@@ -526,6 +526,40 @@ final class GlobeSurfaceTests: XCTestCase {
         XCTAssertLessThan(GlobeProjection(camera: surface.camera, size: size).point(for: north).x, 400, "to the left")
     }
 
+    /// A pinch turns a little too: the flat map stays flat and north up, a
+    /// turn meant as one turns it, and the button takes that back.
+    func testASlightTurnLeavesTheFlatMap() throws {
+        guard MTLCreateSystemDefaultDevice() != nil else { throw XCTSkip("no Metal device: the flat map doesn't turn") }
+        let reduce = MapMotion.reduceOverride
+        MapMotion.reduceOverride = true
+        defer { MapMotion.reduceOverride = reduce }
+        let surface = GlobeSurfaceView(map: nil)
+        surface.frame = NSRect(x: 0, y: 0, width: 800, height: 500)
+        surface.camera = MapCamera(center: Coordinate(latitude: 46, longitude: 9), zoom: 6)
+        XCTAssertTrue(surface.projection.isFlat)
+        for _ in 0..<8 { surface.turn(by: 1) }
+        XCTAssertEqual(surface.camera.heading, 0)
+        XCTAssertTrue(surface.projection.isFlat)
+        surface.turnEnded()
+        // Each gesture counts for itself
+        for _ in 0..<8 { surface.turn(by: 1) }
+        XCTAssertEqual(surface.camera.heading, 0)
+        for _ in 0..<5 { surface.turn(by: 1) }
+        XCTAssertEqual(surface.camera.heading, 3, accuracy: 1e-9, "beyond the first degrees it turns")
+        surface.turnEnded()
+        XCTAssertEqual(surface.camera.heading, 0, "so close to north it ends there")
+        surface.turn(by: 40)
+        surface.turnEnded()
+        XCTAssertEqual(surface.camera.heading, 30, accuracy: 1e-9)
+        surface.toggleTilt()
+        XCTAssertEqual(surface.camera.heading, 0, "the button turns it back")
+        XCTAssertEqual(surface.camera.pitch, 0)
+        // Zoomed in further no turn shows: none is kept for later
+        surface.camera = MapCamera(center: Coordinate(latitude: 46, longitude: 9), zoom: 11)
+        surface.turn(by: 90)
+        XCTAssertEqual(surface.camera.heading, 0)
+    }
+
     func testANewSizeKeepsTheOwnersCamera() {
         let surface = GlobeSurfaceView(map: nil)
         surface.frame = NSRect(x: 0, y: 0, width: 400, height: 300)

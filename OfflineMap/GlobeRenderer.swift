@@ -632,7 +632,9 @@ public final class GlobeTextures: @unchecked Sendable {
             lock.withLock {
                 plans.removeAll { $0.key == key }
                 plans.append((key, plan))
-                if plans.count > 8 { plans.removeFirst(plans.count - 8) }
+                // (two a view, the one ahead too: views that put each other's out would plan for ever)
+                let most = max(8, viewers.count * 2)
+                if plans.count > most { plans.removeFirst(plans.count - most) }
             }
             hand(plan, dark: scene.dark, to: viewer)
             // A view whose tiles are all kept already is ready now
