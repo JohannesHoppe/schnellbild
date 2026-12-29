@@ -478,6 +478,7 @@ struct FullImageView: View {
         case .failure(let reason):
             if sharper { return }
             image = nil   // not the tile's file icon: the file can't be shown
+            drawn = nil   // (the picture before it, gone back to, is another file again)
             failure = reason
             return
         }
@@ -538,7 +539,7 @@ struct FullImageView: View {
     nonisolated static func decode(_ url: URL, pages: PDFPages?, page: Int, maxPixel: Int,
                                    kept: OpenedPicture?) async -> Result<(NSImage, CGSize, CGImage, OpenedPicture?), LoadFailure>? {
         if let pages {
-            guard let rendered = pages.render(page: page, longestSide: maxPixel) else { return .failure(.undecodable) }
+            guard let rendered = pages.render(page: page, longestSide: maxPixel) else { return Task.isCancelled ? nil : .failure(.undecodable) }
             return .success((NSImage(pixels: rendered.0), rendered.1, rendered.0, nil))
         }
         if VectorPicture.isVector(url) {
@@ -737,7 +738,7 @@ struct FullImageView: View {
     /// room for a few more steps, as `wantedSide`).
     private func upscaleSide(in container: CGSize) -> Int? {
         guard upscaling.wanted, let picture, let nativeSize, frame == nil, opened?.url == url,
-              UpscaleRule.applies(vector: VectorPicture.isVector(url), animated: opened?.animated ?? false, alpha: picture.hasAlpha),
+              UpscaleRule.applies(vector: VectorPicture.isVector(url), animated: opened?.animated ?? false, alpha: picture.hasAlpha, hdr: picture.isHDR),
               max(picture.width, picture.height) + 1 >= Int(max(nativeSize.width, nativeSize.height)) else { return nil }
         let zoom = model.zoom > 1.01 ? model.zoom * 1.5 : model.zoom
         let magnification = UpscaleRule.magnification(picture: CGSize(width: picture.width, height: picture.height), view: container,
@@ -1140,7 +1141,7 @@ enum VectorPicture {
     /// (paging shows it fitted, not zoomed), nil when the rule leaves it.
     nonisolated static func upscaleSide(_ decoded: Decoded, url: URL, view: (size: CGSize, scale: CGFloat)) -> Int? {
         let picture = decoded.picture
-        guard UpscaleRule.applies(vector: VectorPicture.isVector(url), animated: decoded.opened?.animated ?? false, alpha: picture.hasAlpha),
+        guard UpscaleRule.applies(vector: VectorPicture.isVector(url), animated: decoded.opened?.animated ?? false, alpha: picture.hasAlpha, hdr: picture.isHDR),
               max(picture.width, picture.height) + 1 >= Int(max(decoded.native.width, decoded.native.height)) else { return nil }
         let magnification = UpscaleRule.magnification(picture: CGSize(width: picture.width, height: picture.height),
                                                       view: view.size, displayScale: view.scale, zoom: 1)

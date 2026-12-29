@@ -483,6 +483,43 @@ final class MediaDataTests: XCTestCase {
         XCTAssertNil(RegularFile.imageSource(fifo))
     }
 
+    /// A picture's facts cost its header, not the whole file (sorting by date
+    /// taken asks every photo of a folder, often on a share), and a source
+    /// goes on reading its own file whatever is opened after it.
+    func testAPicturesFactsDontReadTheWholeFile() throws {
+        func footprint() -> Int {
+            var info = task_vm_info_data_t()
+            var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+            _ = withUnsafeMutablePointer(to: &info) { pointer in
+                pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+            }
+            return Int(info.phys_footprint)
+        }
+        let tree = try TempTree(self)
+        let large = tree.root.appendingPathComponent("large.tiff")
+        try autoreleasepool {
+            let picture = try XCTUnwrap(MediaInfo.bitmap(for: CGSize(width: 8000, height: 8000), longestSide: 8000)?.makeImage())
+            let written = try XCTUnwrap(CGImageDestinationCreateWithURL(large as CFURL, "public.tiff" as CFString, 1, nil))
+            CGImageDestinationAddImage(written, picture, [kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFCompression: 1]] as CFDictionary)
+            XCTAssertTrue(CGImageDestinationFinalize(written))
+        }
+        let size = try XCTUnwrap(try large.resourceValues(forKeys: [.fileSizeKey]).fileSize)
+        XCTAssertGreaterThan(size, 150_000_000)
+        let before = footprint()
+        let source = try XCTUnwrap(RegularFile.imageSource(large))
+        let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        XCTAssertEqual((facts?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue, 8000)
+        XCTAssertLessThan(footprint() - before, 60_000_000, "the file read whole")
+
+        // Several made one after the other get the same descriptor's number
+        let sources = try (1...20).map { side -> CGImageSource in
+            let url = tree.root.appendingPathComponent("\(side).png")
+            try XCTUnwrap(FormatFixtures.written("public.png", picture: FormatFixtures.cgImage(width: side, height: side))).write(to: url)
+            return try XCTUnwrap(RegularFile.imageSource(url))
+        }
+        XCTAssertEqual(sources.map { CGImageSourceCreateImageAtIndex($0, 0, nil)?.width }, Array(1...20))
+    }
+
     /// The thumbnail extension's picture of a download not finished keeps
     /// to the app's limits: an Adam7-interlaced PNG of 16 000 × 16 000
     /// (31 KB of a black bitmap; ImageIO would decode it whole for any

@@ -35,9 +35,10 @@ enum UpscaleRule {
     /// Whether a picture of this kind is upscaled at all: not vector
     /// pictures (SVG, PDF: drawn at any size), animations or pictures with
     /// transparency (the scaler's output is opaque: transparent parts come
-    /// back black).
-    static func applies(vector: Bool, animated: Bool, alpha: Bool) -> Bool {
-        !vector && !animated && !alpha
+    /// back black) or an HDR picture (it comes back in standard range, its
+    /// brightness changed).
+    static func applies(vector: Bool, animated: Bool, alpha: Bool, hdr: Bool) -> Bool {
+        !vector && !animated && !alpha && !hdr
     }
 
     /// The longest side a picture of `width` × `height` pixels is shown at
@@ -232,6 +233,15 @@ final class Upscaling: ObservableObject {
         model = .downloading(Double(configuration.configurationModelPercentageAvailable))
         if status == .downloadRequired {
             let started = Date()
+            // How far it is, while its end is waited for
+            let progress = Task { @MainActor in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    guard !Task.isCancelled else { return }
+                    model = .downloading(Double(configuration.configurationModelPercentageAvailable))
+                }
+            }
+            defer { progress.cancel() }
             let failure: Error? = await withCheckedContinuation { done in
                 configuration.downloadConfigurationModel { error in done.resume(returning: error) }
             }
@@ -511,7 +521,7 @@ actor SuperResolution {
             once.set(done)
             processor.process(parameters: parameters) { _, error in once.resume(error) }
             once.setTimer(Task.detached {
-                try? await Task.sleep(for: Self.tileLimit)
+                try? await Task.sleep(for: Self.tileLimit, clock: .suspending)   // (not the Mac asleep)
                 guard !Task.isCancelled else { return }
                 once.resume(Failure.noAnswer)
             })
@@ -583,6 +593,11 @@ actor SuperResolution {
 }
 
 extension CGImage {
+    /// Brighter than white in its colour space: PQ, HLG or extended range.
+    var isHDR: Bool {
+        colorSpace.map { CGColorSpaceUsesITUR_2100TF($0) || CGColorSpaceUsesExtendedRange($0) } ?? false
+    }
+
     /// Whether its pixels carry an alpha channel (whether or not any is transparent).
     var hasAlpha: Bool {
         switch alphaInfo {

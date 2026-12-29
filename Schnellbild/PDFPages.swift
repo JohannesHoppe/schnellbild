@@ -110,9 +110,11 @@ final class PDFPages: @unchecked Sendable {
 
     /// Page `index` (from 0) drawn with its longest side `longestSide`
     /// pixels on white paper, as viewers show a page; with its size in points.
+    /// Nil too when the task was cancelled before its turn (→ held down: the
+    /// pages passed aren't drawn).
     func render(page index: Int, longestSide: Int) -> (CGImage, CGSize)? {
         lock.lock(); defer { lock.unlock() }
-        guard index >= 0, index < count, let page = document.page(at: index) else { return nil }
+        guard !Task.isCancelled, index >= 0, index < count, let page = document.page(at: index) else { return nil }
         let size = Self.shownSize(page)
         guard let context = MediaInfo.bitmap(for: size, longestSide: longestSide) else { return nil }
         let width = context.width, height = context.height

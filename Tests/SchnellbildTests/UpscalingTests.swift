@@ -56,10 +56,11 @@ final class UpscalingTests: XCTestCase {
     }
 
     func testOnlyStillPicturesWithoutTransparencyAreUpscaled() {
-        XCTAssertTrue(UpscaleRule.applies(vector: false, animated: false, alpha: false))
-        XCTAssertFalse(UpscaleRule.applies(vector: true, animated: false, alpha: false), "SVG and PDF are drawn at any size")
-        XCTAssertFalse(UpscaleRule.applies(vector: false, animated: true, alpha: false), "animations play as they are")
-        XCTAssertFalse(UpscaleRule.applies(vector: false, animated: false, alpha: true), "the scaler's result is opaque")
+        XCTAssertTrue(UpscaleRule.applies(vector: false, animated: false, alpha: false, hdr: false))
+        XCTAssertFalse(UpscaleRule.applies(vector: true, animated: false, alpha: false, hdr: false), "SVG and PDF are drawn at any size")
+        XCTAssertFalse(UpscaleRule.applies(vector: false, animated: true, alpha: false, hdr: false), "animations play as they are")
+        XCTAssertFalse(UpscaleRule.applies(vector: false, animated: false, alpha: false, hdr: true), "HDR would come back darker or brighter")
+        XCTAssertFalse(UpscaleRule.applies(vector: false, animated: false, alpha: true, hdr: false), "the scaler's result is opaque")
         XCTAssertFalse(Self.picture(width: 8, height: 8, alpha: false).hasAlpha)
         XCTAssertTrue(Self.picture(width: 8, height: 8, alpha: true).hasAlpha)
     }
