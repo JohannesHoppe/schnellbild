@@ -323,7 +323,9 @@ struct VideoDetailView: View {
                     failure.set(note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? NSError)
                     failed.set()
                 }
+                var place = 0.0   // where it stood last: a failed item may say 0
                 while !Task.isCancelled, avControl === control {
+                    if item.status == .readyToPlay, !failed.isSet { place = control.playedSeconds ?? place }
                     try? await Task.sleep(for: .milliseconds(500))
                     guard !Task.isCancelled, avControl === control, item.status == .failed || failed.isSet else { continue }
                     // Around the app's own changes (enhance on or off, a
@@ -340,12 +342,14 @@ struct VideoDetailView: View {
                         failed.reset()
                         continue
                     }
-                    let seconds = CMTimeGetSeconds(control.player.currentTime())
+                    let now = CMTimeGetSeconds(control.player.currentTime())
+                    let seconds = now.isFinite && now > 0 ? now : place
+                    let paused = control.pausedByUser
                     takenOver = reason + " at \(seconds)"
                     BrowserModel.testLog("video: AVKit failed, VLC takes over | \(url.lastPathComponent) | \(takenOver)")
                     control.pause()
                     avControl = nil
-                    await playInVLC(from: seconds.isFinite && seconds > 0 ? PlaybackPositions.Place(seconds: seconds, playing: true) : nil)
+                    await playInVLC(from: seconds > 0 || paused ? PlaybackPositions.Place(seconds: seconds, playing: !paused) : nil)
                     break
                 }
                 _ = token

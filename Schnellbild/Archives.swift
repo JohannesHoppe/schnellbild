@@ -376,12 +376,12 @@ struct ArchiveItem: Equatable {
     let path: String
     let isDirectory: Bool
     /// Unpacked; -1 where the archive doesn't say.
-    let size: Int64
+    var size: Int64
     var knownSize: Int? { size >= 0 ? Int(size) : nil }
     let modified: Date?
     let encrypted: Bool
-    /// A RAR hard link or file copy: the entry whose data it has (it has
-    /// none of its own).
+    /// A hard link (RAR, tar) or RAR's file copy: the entry whose data it has
+    /// (it has none of its own).
     var source: String? = nil
     /// Encrypted, and a wrong password fails before any data comes out
     /// (RAR5's password check value): the first bytes prove the password.
@@ -586,15 +586,15 @@ struct LibArchiveReader: ArchiveReader {
         // in any order): read to its end, it still isn't whole
         let partial = volumes.contains { DownloadName.isPartial($0.lastPathComponent) }
         do {
-            return try walk(seekable: seekable, password: password, partial: partial, visit)
+            return try walk(seekable: seekable, password: password, partial: partial, listOnly: listOnly, visit)
         } catch ArchiveError.unreadable(let reason) where seekable {
             // No central directory (still downloading): front to back
-            do { return try walk(seekable: false, password: password, partial: partial, visit) }
+            do { return try walk(seekable: false, password: password, partial: partial, listOnly: listOnly, visit) }
             catch ArchiveError.unreadable { throw ArchiveError.unreadable(reason) }
         }
     }
 
-    private func walk(seekable: Bool, password: String?, partial: Bool, _ visit: (ArchiveItem) -> ArchiveVisit) throws -> Bool {
+    private func walk(seekable: Bool, password: String?, partial: Bool, listOnly: Bool, _ visit: (ArchiveItem) -> ArchiveVisit) throws -> Bool {
         guard let archive = sb_archive_read_new() else { throw ArchiveError.unreadable(String(localized: "out of memory")) }
         defer { sb_archive_read_free(archive) }
         switch format {
@@ -638,9 +638,11 @@ struct LibArchiveReader: ArchiveReader {
                 throw error()
             }
             seen += 1
-            // A symbolic link's data is the path it points to, a hard link
-            // has none of its own: nothing to show
-            if sb_archive_entry_filetype(entry) & mode_t(SB_AE_IFMT) == mode_t(SB_AE_IFLNK) || sb_archive_entry_hardlink(entry) != nil {
+            // A tar's hard link: listed with the entry whose data it has (a
+            // read gets it through that one)
+            let source = sb_archive_entry_hardlink(entry).map { RarReader.clean(Self.legacyName(Data(bytes: $0, count: strlen($0)), encodings: encodings)) }
+            // A symbolic link's data is the path it points to: nothing to show
+            if sb_archive_entry_filetype(entry) & mode_t(SB_AE_IFMT) == mode_t(SB_AE_IFLNK) || source?.isEmpty == true || (source != nil && !listOnly) {
                 if sb_archive_read_data_skip(archive) < SB_ARCHIVE_WARN { return false }
                 continue
             }
@@ -648,9 +650,9 @@ struct LibArchiveReader: ArchiveReader {
             let isDirectory = (sb_archive_entry_filetype(entry) & mode_t(SB_AE_IFMT)) == mode_t(SB_AE_IFDIR) || name.hasSuffix("/")
             let item = ArchiveItem(path: RarReader.clean(name), isDirectory: isDirectory,
                                    // Not stored in the header (a ZIP written with data descriptors, read as a stream)
-                                   size: sb_archive_entry_size_is_set(entry) != 0 ? sb_archive_entry_size(entry) : -1,
+                                   size: source == nil && sb_archive_entry_size_is_set(entry) != 0 ? sb_archive_entry_size(entry) : -1,
                                    modified: { let t = sb_archive_entry_mtime(entry); return t > 0 ? Date(timeIntervalSince1970: TimeInterval(t)) : nil }(),
-                                   encrypted: sb_archive_entry_is_encrypted(entry) != 0)
+                                   encrypted: sb_archive_entry_is_encrypted(entry) != 0, source: source)
             switch visit(item) {
             case .stop:
                 return true
@@ -965,6 +967,8 @@ final class ArchiveStore: @unchecked Sendable {
         /// About what it takes in memory (`ArchiveStore.keptIndexBytes`):
         /// its paths, and `entryBytes` an entry for the rest.
         let bytes: Int
+        /// What all its files unpack to, as far as it says.
+        let unpacked: Int64
         /// An entry in both dictionaries, with the heads of its strings.
         private static let entryBytes = 256
 
@@ -978,7 +982,9 @@ final class ArchiveStore: @unchecked Sendable {
             // 64 KB name would be 1 GB of them)
             var pathBytes = 0
             // Every entry, "__MACOSX/" too: what is listed is `HiddenFiles`'s to say
-            entries: for item in items where !item.path.isEmpty {
+            entries: for var item in items where !item.path.isEmpty {
+                // (a tar's hard link says no size: its data's)
+                if item.size < 0, let source = item.source { item.size = byPath[source]?.size ?? -1 }
                 // Held to the same limits as the entries, the rest is left out
                 if byPath.count >= ArchiveStore.indexLimit || pathBytes > ArchiveStore.indexPathBytes { whole = false; break }
                 if byPath[item.path] == nil { pathBytes += item.path.utf8.count }
@@ -993,6 +999,7 @@ final class ArchiveStore: @unchecked Sendable {
                 }
             }
             self.complete = whole
+            unpacked = byPath.values.reduce(0) { $0.addingReportingOverflow(max(0, $1.source == nil ? $1.size : 0)).partialValue }
             self.byPath = byPath
             bytes = byPath.values.reduce(0) { $0 + $1.path.utf8.count + ($1.source?.utf8.count ?? 0) + Self.entryBytes }
             var children: [String: [ArchiveItem]] = [:]
@@ -1257,6 +1264,7 @@ final class ArchiveStore: @unchecked Sendable {
     }
 
     private func indexOnQueue(_ archive: Archive, url: URL, in nest: Nest?, trying typed: String?, stop: @escaping () -> Bool) throws -> Index {
+        if stop() { throw CancellationError() }
         lock.lock()
         let forgetsBefore = forgets
         lock.unlock()
@@ -1267,7 +1275,7 @@ final class ArchiveStore: @unchecked Sendable {
         var parts: [ArchivePart] = []
         if let nest {
             parts = self.parts(of: url, in: nest)
-            head = try parts.first?.head(count: Self.headSize)
+            head = try parts.first?.head(count: Self.headSize, stop: stop)
         } else {
             // Only a regular file: the readers would wait for ever for the
             // writer of a FIFO named like an archive
@@ -1307,12 +1315,13 @@ final class ArchiveStore: @unchecked Sendable {
                     pathBytes += item.path.utf8.count + (item.source?.utf8.count ?? 0)
                     guard items.count < Self.indexLimit, pathBytes <= Self.indexPathBytes else { capped = true; return .stop }
                     items.append(item)
-                    return .skip
+                    // (gzip: skipping unpacks too, and doesn't ask on the way)
+                    return gzipped && !item.isDirectory && item.source == nil ? .read(sink: { _ in !stop() }, done: { _ in }) : .skip
                 } && !capped
             } catch ArchiveError.needsPassword {
                 continue   // the names are encrypted: the next password
             }
-            if stopped { throw CancellationError() }
+            if stopped || stop() { throw CancellationError() }
             var password = candidate
             // (not hard links or copies: their data is another entry's)
             let protected = items.filter { $0.encrypted && !$0.isDirectory && $0.source == nil }
@@ -1488,6 +1497,9 @@ final class ArchiveStore: @unchecked Sendable {
                 guard await Blocking.run(.userInitiated, { self.isQuickToList(url, in: nest) }) else { throw ArchiveError.tooLarge }
             }
             let index: Index
+            let waits = forTile && nest != nil
+            if waits { await tileTurns.take() }
+            defer { if waits { tileTurns.give() } }
             do {
                 index = try await self.index(of: archive, in: nest)
             } catch ArchiveError.needsPassword where password != nil {
@@ -1500,6 +1512,20 @@ final class ArchiveStore: @unchecked Sendable {
             inner = rest
             depth += 1
         }
+    }
+
+    /// Archives inside archives are unpacked for tiles two at a time: a
+    /// folder's worth at once would hold gigabytes.
+    private let tileTurns = Turns(2)
+
+    /// Whether a walk through many folders (a slideshow, the Atlas) leaves
+    /// this archive out: listing it would unpack more than a tile may
+    /// (`tileLimit`), and showing each picture of it as much again. Opened
+    /// itself it is listed, and from then on part of the walks.
+    func isTooLargeToWalk(_ url: URL) async -> Bool {
+        do { _ = try await place(of: url, forTile: true); return false }
+        catch ArchiveError.tooLarge { return true }
+        catch { return false }
     }
 
     /// The first archive a path inside an archive runs through, and what
@@ -1531,7 +1557,8 @@ final class ArchiveStore: @unchecked Sendable {
     /// Whether an archive's list costs little enough for a tile: known, or
     /// at most `tileLimit` to unpack for it. Waits on the disk.
     private func isQuickToList(_ url: URL, in nest: Nest?) -> Bool {
-        if let nest, nest.item.size >= 0, nest.item.size <= Self.tileLimit { return true }
+        // (a solid outer one unpacks what lies before it too)
+        if let nest, nest.item.size >= 0, (nest.index.solid ? max(nest.index.unpacked, nest.item.size) : nest.item.size) <= Self.tileLimit { return true }
         if nest == nil {
             guard ArchiveName.format(of: url.lastPathComponent) == .tar, let size = FileVersion(url)?.size, size > Self.tileLimit,
                   RegularFile.head(of: url, count: 2).map(Self.isGzip) == true else { return true }

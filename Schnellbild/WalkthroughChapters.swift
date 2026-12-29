@@ -89,7 +89,7 @@ enum WalkthroughChapters {
                             check: .either(.grows(\.videoSeeks), .either(.grows(\.skims), .changes(\.shownItem))), showMe: { $0.window.perform(.fullNext) }),
             WalkthroughStep(text: String(localized: "Turn the volume down or up."),
                             keys: [WalkthroughKey(.pair(.fullUp, .fullDown), label: String(localized: "Volume up / down"))], place: .video,
-                            check: .changes(\.volumeChange), showMe: { $0.window.perform(.fullDown) }),
+                            check: .either(.changes(\.volumeChange), .changes(\.volume)), showMe: { $0.window.perform(.fullDown) }),
             WalkthroughStep(text: String(localized: "Subtitles and the speed have keys of their own, in the slideshow too."),
                             keys: [WalkthroughKey(.action(.subtitles)), WalkthroughKey(.pair(.slower, .faster))]),
         ])

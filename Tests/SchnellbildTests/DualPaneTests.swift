@@ -410,6 +410,10 @@ final class DualPaneTests: XCTestCase {
         w.inFullScreen = false
         w.left.focusSearch()
         XCTAssertTrue(w.left.searchFocused, "with the search bar shown")
+        // Full screen while the field has the keys (the toolbar's button, ⌃⌘F, the green button)
+        w.inFullScreen = true
+        w.pictureAloneChanged(w.pictureAlone)
+        XCTAssertFalse(w.left.searchFocused, "its keys are the picture's again")
     }
 
     /// The Trash takes what F5 / F6 take: one marked item is the one, not

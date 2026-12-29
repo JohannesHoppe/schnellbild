@@ -46,6 +46,8 @@ final class WalkthroughController: ObservableObject {
         let right: PaneKept?
         let miniKeyboard: Bool
         let volume: Double
+        let showSubtitles: Bool
+        let speed: Double
         /// The sample archive's password was saved before (else it goes again).
         let hadPassword: Bool
     }
@@ -85,6 +87,7 @@ final class WalkthroughController: ObservableObject {
         kept = Kept(dual: window.dual, rightActive: window.active !== window.left,
                     left: PaneKept(left), right: window.right.map(PaneKept.init),
                     miniKeyboard: left.showMiniKeyboard, volume: left.volume,
+                    showSubtitles: left.showSubtitles, speed: left.playbackSpeed,
                     hadPassword: ArchiveStore.shared.passwords.all.contains(WalkthroughChapters.Sample.rarPassword))
     }
 
@@ -175,6 +178,7 @@ final class WalkthroughController: ObservableObject {
         kept.left.putBack(left)
         left.showMiniKeyboard = kept.miniKeyboard
         if left.volume != kept.volume { left.setVolume(kept.volume) }
+        left.putBack(showSubtitles: kept.showSubtitles, speed: kept.speed)
         left.undoHistory.forget(inside: root)
         if !kept.hadPassword { ArchiveStore.shared.passwords.forget(WalkthroughChapters.Sample.rarPassword) }
         Self.removeCopy(root)
@@ -397,11 +401,18 @@ final class WalkthroughController: ObservableObject {
         ticks += 1
         guard !preparing else { overlay?.follow(); return }
         let state = Self.state(of: window, root: root)
+        let waited = progress.waiting
         let move = progress.observe(state)
         if move != .none {
             BrowserModel.testLog("walkthrough: done, chapter \(progress.chapter.number) step \(progress.stepIndex + 1)")
             handle(move)
             return
+        }
+        if waited, !progress.waiting {
+            BrowserModel.testLog("walkthrough: done, chapter \(progress.chapter.number) step \(progress.stepIndex + 1), its last")
+            setAstray(false)
+            overlay?.update()
+            overlay?.announce()
         }
         watchPlace(state)
         // Anchors move (a tile scrolled, the bar shown): looked up again twice a second
@@ -443,6 +454,7 @@ final class WalkthroughController: ObservableObject {
             videoSeeks: model.videoSeeks,
             skims: model.skims,
             volumeChange: model.volumeChange,
+            volume: model.volume,
             passwordAsked: model.passwordRequest != nil,
             loading: window.panes.contains(where: \.isLoading))
     }

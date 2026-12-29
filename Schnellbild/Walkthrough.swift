@@ -57,6 +57,8 @@ struct WalkthroughState: Equatable {
     var skims = 0
     /// Changes with every volume key (`BrowserModel.volumeChange`).
     var volumeChange: UUID? = nil
+    /// The volume (the control bar's slider sets it too).
+    var volume: Double = 1
     /// The password sheet asks.
     var passwordAsked = false
     var loading = false
@@ -301,14 +303,17 @@ struct WalkthroughProgress {
         completed = step.check?.already(state) ?? false
     }
 
-    /// The state now: a try step whose action happened goes on by itself.
+    /// The state now: a try step whose action happened goes on by itself. A
+    /// chapter's last one is done with Continue: the next chapter's setup (or
+    /// the end) takes away what the action just brought up.
     mutating func observe(_ state: WalkthroughState) -> Move {
         guard !finished, !needsSetup, waiting || shown, let check = step.check else { return .none }
         steadyFor = check.done(start, state) ? (lastSeen == state ? steadyFor + 1 : 1) : 0
         lastSeen = state
         guard steadyFor > step.steady else { return .none }
         completed = true
-        return advance()
+        shown = false
+        return stepIndex + 1 < chapter.steps.count ? advance() : .none
     }
 
     /// Show me did the step's action: Next goes on, also should the state
@@ -433,6 +438,7 @@ enum WalkthroughFolder {
     /// sample the user renamed, moved away or put in the Trash).
     static func refill(_ target: URL, from source: URL) {
         let manager = FileManager.default
+        try? manager.createDirectory(at: target, withIntermediateDirectories: true)
         guard let walk = manager.enumerator(atPath: source.path) else { return }
         for case let path as String in walk {
             let copy = target.appendingPathComponent(path)

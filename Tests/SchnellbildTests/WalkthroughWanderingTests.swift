@@ -243,9 +243,10 @@ final class WalkthroughWanderingTests: XCTestCase {
                     await settle(controller, stage)
                     XCTAssertFalse(controller.astray, here)
                 }
-                if controller.progress.waiting { try await perform(number, index + 1, on: stage) } else { controller.next() }
+                let wasWaiting = controller.progress.waiting
+                if wasWaiting { try await perform(number, index + 1, on: stage) } else { controller.next() }
                 let deadline = Date().addingTimeInterval(1.5)
-                while Date() < deadline, !isDone(), !controller.astray {
+                while Date() < deadline, !isDone(), !controller.astray, wasWaiting == controller.progress.waiting {
                     controller.tick()
                     try await Task.sleep(for: .milliseconds(10))
                 }

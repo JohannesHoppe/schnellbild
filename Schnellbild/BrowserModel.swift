@@ -1865,7 +1865,7 @@ final class BrowserModel: ObservableObject {
         guard let request = passwordRequest else { return }
         passwordRequest = nil
         guard !password.isEmpty else { passwordRequest = request; return }
-        load(request.location, thenDetail: request.thenDetail, password: password)
+        load(request.location, thenDetail: request.thenDetail, password: password, askedFor: request.archive)
     }
 
     /// The password sheet's "Cancel": back to where the user came from.
@@ -2216,6 +2216,13 @@ final class BrowserModel: ObservableObject {
     /// < / >: a step slower or faster (`PlaybackSpeed.steps`).
     func changeSpeed(by direction: Int) {
         setSpeed(PlaybackSpeed.step(from: playbackSpeed, by: direction))
+    }
+
+    /// The subtitles and the speed as they were before the walkthrough.
+    func putBack(showSubtitles shown: Bool, speed: Double) {
+        adoptShowSubtitles(shown)
+        defaults.set(shown, forKey: Self.subtitlesKey)
+        adoptSpeed(speed)
     }
 
     func setSpeed(_ speed: Double) {
@@ -2574,7 +2581,7 @@ final class BrowserModel: ObservableObject {
         load(Location(folder: url, selected: target), thenDetail: thenDetail)
     }
 
-    private func load(_ location: Location, thenDetail: Bool = false, password: String? = nil,
+    private func load(_ location: Location, thenDetail: Bool = false, password: String? = nil, askedFor asked: String? = nil,
                       keeping kept: (marks: Set<String>, chosen: Bool)? = nil) {
         isLoading = true            // first: keeps the searchText reset below from searching
         loadingLocation = location
@@ -2661,7 +2668,7 @@ final class BrowserModel: ObservableObject {
                 let retried = await FolderAccess.shared.retry(covering: url)
                 guard self.loadGeneration == generation else { return }
                 if retried {
-                    self.load(location, thenDetail: thenDetail, password: password, keeping: kept)
+                    self.load(location, thenDetail: thenDetail, password: password, askedFor: asked, keeping: kept)
                     return
                 }
                 let needsAccess = !FolderAccess.shared.covers(url)
@@ -2687,7 +2694,9 @@ final class BrowserModel: ObservableObject {
                 guard self.loadGeneration == generation else { return }
                 self.showHelp = false
                 self.passwordRequest = PasswordRequest(archive: locked ?? ArchivePath.split(url)?.archive.lastPathComponent ?? url.lastPathComponent,
-                                                       location: location, thenDetail: thenDetail, wrong: password != nil)
+                                                       location: location, thenDetail: thenDetail,
+                                                       // (typed for the outer one, and it opened that: the inner one asks for its own)
+                                                       wrong: password != nil && (asked == nil || locked == nil || asked == locked))
             case .failure(let error):
                 self.loadError = LoadError(archive: ArchivePath.split(url) != nil, reason: error.localizedDescription,
                                            needsAccess: !FolderAccess.shared.covers(url))
@@ -5919,6 +5928,8 @@ final class BrowserModel: ObservableObject {
         archiveDownload?.task.cancel()
         let task = Task { [weak self] in
             var known: Int64??   // none before the first reading
+            // A ".tar.gz" is unpacked for its list: it rests several times as long as the last one took
+            var rests = Date.distantPast
             await DownloadSize.watch(archive, every: .seconds(3)) { now in
                 guard let before = known else { known = now; return true }
                 guard let self else { return false }
@@ -5934,8 +5945,10 @@ final class BrowserModel: ObservableObject {
                     }
                     return false
                 }
-                guard now != before, !self.isLoading, let shown = self.folderURL else { return true }
+                guard now != before, Date() >= rests, !self.isLoading, let shown = self.folderURL else { return true }
                 known = now
+                let began = Date()
+                defer { rests = Date().addingTimeInterval(Date().timeIntervalSince(began) * 5) }
                 if case .success(let listing) = await Self.listing(shown, kept: self.explicitItems), self.folderURL == shown, !self.isLoading {
                     self.merge(listing)
                 }
@@ -6338,8 +6351,9 @@ final class BrowserModel: ObservableObject {
     /// "IMG 2.jpg", "IMG 3.jpg" … for a name taken in `folder`.
     nonisolated static func freeName(for name: String, in folder: URL, isFolder: Bool = false, taken: (URL) -> Bool) -> URL {
         // As the Finder: a folder's number goes after its whole name
-        let stem = isFolder ? name : (name as NSString).deletingPathExtension
-        let ext = isFolder ? "" : (name as NSString).pathExtension
+        // ("Trip 2.tar.gz": an archive by its whole ending)
+        let ext = isFolder ? "" : ArchiveName.ending(of: name)
+        let stem = ext.isEmpty ? name : String(name.dropLast(ext.count + 1))
         for n in 2... {
             let candidate = folder.appendingPathComponent(ext.isEmpty ? "\(stem) \(n)" : "\(stem) \(n).\(ext)")
             if !taken(candidate) { return candidate }
@@ -7207,7 +7221,7 @@ final class BrowserModel: ObservableObject {
     /// So one key pages through images and skims through videos. A PDF in
     /// the full view: its previous / next page; before its first and after
     /// its last page the previous / next item, as at a video's start and end.
-    /// How often ← → or ⇧← ⇧→ jumped through a video (the walkthrough's
+    /// How often ← →, ⇧← ⇧→ or the position slider jumped through a video (the walkthrough's
     /// step waits for it; not published: it reads it a few times a second).
     private(set) var videoSeeks = 0
     /// How often ← → were pressed on a picture or video that was ready for
@@ -7260,6 +7274,13 @@ final class BrowserModel: ObservableObject {
     /// jump a tenth), to find a place exactly. Stays in the video at its
     /// start and end (no paging).
     static let fineVideoJump = 0.01
+
+    /// The control bar's position slider.
+    func seekVideo(toProgress progress: Double) {
+        guard let player = activePlayer else { return }
+        player.seek(toProgress: progress)
+        videoSeeks += 1
+    }
 
     func fineSkim(_ direction: Int) {
         guard shownMediaEntry?.kind == .video, let player = activePlayer,
@@ -7390,6 +7411,10 @@ final class BrowserModel: ObservableObject {
         let folders = sorted.filter { $0.kind == .folder }
         let links = await Blocking.run { Set(folders.filter { isLink($0.url) }.map(\.url)) }
         for sub in folders where !links.contains(sub.url) {
+            if sub.isArchive, await ArchiveStore.shared.isTooLargeToWalk(sub.url) {
+                testLog("walk: \(sub.name) left out, too large to list")
+                continue
+            }
             await walkForSlideshow(sub.url, key: key, ascending: ascending, origin: origin, kept: kept, clock: clock, since: start, found: found)
         }
     }

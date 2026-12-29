@@ -522,7 +522,7 @@ final class VLCPlaybackControl: NSObject, PlaybackControl, VLCMediaPlayerDelegat
             return
         }
         // (a media VLC hasn't opened yet takes no pause: it pauses once open)
-        if !started || awaitingOpen { pauseOnceOpen = true; return }
+        if !started || awaitingOpen || !hasPlayed { pauseOnceOpen = true; return }
         player.pause()
     }
 

@@ -217,9 +217,23 @@ struct MiniKeyboard: View {
     }
 
     var body: some View {
-        // One row; at most 14 keys fit the narrowest window. An action
+        // One row, closer together and then scrolled sideways where the
+        // window is too narrow for the words of its language. An action
         // without a key (Settings → Keyboard) leaves its key out.
-        HStack(spacing: 6) {
+        ViewThatFits(in: .horizontal) {
+            row(spacing: 6)
+            row(spacing: 2)
+            ScrollView(.horizontal) { row(spacing: 6) }
+        }
+        .frame(maxWidth: .infinity)
+        .background(.regularMaterial)
+        .overlay(alignment: .top) { Divider() }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("miniKeyboard")
+    }
+
+    private func row(spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
             ForEach(Self.keys(for: context)) { key in
                 if let cap = key.cap(shortcuts) {
                     MiniKeyButton(key: key, cap: cap)
@@ -228,11 +242,6 @@ struct MiniKeyboard: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(.regularMaterial)
-        .overlay(alignment: .top) { Divider() }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("miniKeyboard")
     }
 }
 

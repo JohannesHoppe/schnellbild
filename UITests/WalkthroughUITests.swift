@@ -25,6 +25,14 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         print("walkthrough: \(text(of: bubbleText))")
     }
 
+    /// A chapter's last try step, done: it stays until Continue.
+    private func continueDone(file: StaticString = #filePath, line: UInt = #line) {
+        eventually("the step done (the bubble says “\(text(of: bubbleText))”)", timeout: 20, file: file, line: line) {
+            text(of: bubbleText).contains("try done")
+        }
+        element("walkthrough.next").firstMatch.click()
+    }
+
     /// A show step: Continue. Never on a try step, which only doing it ends.
     private func continueOn(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(text(of: bubbleText).contains(", show, "),
@@ -89,6 +97,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(1, 6)
         app.typeKey(.escape, modifierFlags: [])
         key("k")
+        continueDone()
 
         // 2 Videos
         waitFor(2, 1)
@@ -114,6 +123,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         waitFor(3, 4)
         app.typeKey(.escape, modifierFlags: [])   // the playlist
         app.typeKey(.escape, modifierFlags: [])   // the show
+        continueDone()
 
         // 4 Viewing
         waitFor(4, 1)
@@ -135,6 +145,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         eventually("the sliders close for the histogram") { !exposure.exists }
         photograph("4-6")
         key("h")
+        continueDone()
 
         // 5 Organizing, in the sample folder's copy
         waitFor(5, 1)
@@ -161,6 +172,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         key("d")
         waitFor(5, 6)
         app.typeKey(.F5, modifierFlags: [])
+        continueDone()
 
         // 6 Archives
         waitFor(6, 1)
@@ -189,6 +201,7 @@ final class WalkthroughUITests: SchnellbildUITestCase {
         key("t")
         waitFor(7, 5)
         app.typeKey(.escape, modifierFlags: [])
+        continueDone()
 
         // 8 Your settings
         waitFor(8, 1)

@@ -224,7 +224,7 @@ Zoom with the keyboard or a trackpad pinch, drag to pan, rotate in steps of 90°
 
 ### Upscale small pictures
 
-A small picture in a large window, or one you zoom into, turns soft when it is only blown up. With **Upscale small pictures** (on unless you turn it off: <kbd>U</kbd>, View → Upscale Small Pictures, or the switch under the sliders), macOS's own super resolution scaler makes it four times larger first, and Schnellbild scales that down to the size on screen. Edges and fine lines stay sharp, and the scaler adds no detail the picture doesn't have. It works on photos and other still pictures up to 1920 pixels a side that are shown larger than their pixels; videos, PDFs, SVGs, animations and pictures with transparency stay as they are.
+A small picture in a large window, or one you zoom into, turns soft when it is only blown up. With **Upscale small pictures** (on unless you turn it off: <kbd>U</kbd>, View → Upscale Small Pictures, or the switch under the sliders), macOS's own super resolution scaler makes it four times larger first, and Schnellbild scales that down to the size on screen. Edges and fine lines stay sharp, and the scaler adds no detail the picture doesn't have. It works on photos and other still pictures up to 1920 pixels a side that are shown larger than their pixels; videos, PDFs, SVGs, animations, HDR pictures and pictures with transparency stay as they are.
 
 The picture shows at once as before, and the upscaled one takes its place a moment later, with "Upscaled" in the badge under it; the pictures before and after it are upscaled ahead while you look. Zoom, rotation, auto enhance and the sliders work on the upscaled picture. Only the view changes, never your files. While it works the scaler takes about a gigabyte of memory, which macOS gets back a few seconds later.
 
@@ -454,6 +454,7 @@ ZIP, RAR, 7z and tar archives (gzipped ones too, and comic books as .cbz, .cbr, 
 
 - **RAR** of every version, also solid archives (the official UnRAR inside); paging through a solid comic doesn't unpack it from the start each time.
 - **Archives inside archives** open too: a ZIP in a ZIP, a RAR in a RAR, or one format in another, up to four inside the first. They are read from the outer archive's unpacked bytes, never written to disk. Up to 128 MB are held in memory; a larger one streams, and jumping back in it unpacks it again.
+- **Very large `.tar.gz` files and inner archives** (over 128 MB) are left out of a slideshow or Atlas over the folder they lie in, as each picture would unpack them again. Open such an archive once and it is part of both.
 - **Split archives** show once, by their first part: `x.part1.rar` …, `x.rar` + `x.r00` …, `x.z01` … + `x.zip`, `x.7z.001` ….
 - **Downloads still in progress** (`x.rar.part`, `x.zip.crdownload`) already show what has arrived, and more as the download goes on; the file the download has only got part of is marked, and a later part that is missing ends the list there.
 - **Passwords:** a protected archive asks for its password once. ZIP and RAR with a password work, also RAR with encrypted file names; encrypted 7z can't be opened.

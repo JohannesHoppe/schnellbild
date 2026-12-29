@@ -129,6 +129,22 @@ final class VLCPlaybackTests: XCTestCase {
         XCTAssertFalse(control.isPlaying)
     }
 
+    /// Space right after the start, while VLC still opens the file, holds too.
+    func testAPauseWhileOpeningHolds() async throws {
+        let url = fixture("tracks.mkv")
+        let control = VLCPlaybackControl(source: .file(url, head: VLCSafety.head(of: url)), subtitles: false, onStateChange: { _, _ in })
+        defer { control.stop() }
+        control.play()
+        control.pause()
+        control.attach(to: NSView())
+        await waitUntil("opened, paused") { state(of: control) == Self.paused }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(state(of: control), Self.paused, "still paused")
+        XCTAssertFalse(control.isPlaying)
+        control.play()
+        await waitUntil("plays on") { state(of: control) == Self.playing && control.isPlaying }
+    }
+
     /// A file renamed while it plays: the media opened again (in software,
     /// from the end) is the file under its new name.
     func testARenamedFileOpensUnderItsNewName() async throws {

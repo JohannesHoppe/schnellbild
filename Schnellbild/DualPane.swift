@@ -25,6 +25,13 @@ final class WindowModel: ObservableObject {
     /// pane: the picture alone, without toolbar and search bar, as in a
     /// slideshow (the grid, the list, the Atlas and the dual pane keep them).
     var pictureAlone: Bool { inFullScreen && !dual && active.mode == .detail && !active.presenting }
+
+    /// The search bar goes with the rest: its field hears nothing of the end
+    /// of its editing then, and the keys would go on into a search nobody sees.
+    func pictureAloneChanged(_ alone: Bool) {
+        if alone { active.searchFocused = false }
+        watchPointer(alone)
+    }
     /// The pane whose full view began full screen (F, the toolbar's
     /// button): that pane leaving the full view (Esc, back to the grid)
     /// ends it too; switching to the other pane doesn't.

@@ -45,38 +45,45 @@ final class ArchivePart: @unchecked Sendable {   // `counted` behind `lock`, the
     }
 
     /// Its size: the outer archive's word, else counted by unpacking it once.
-    func size() throws -> Int64 {
+    /// `stop`: nobody waits for it any more (`CancellationError`).
+    func size(stop: @escaping () -> Bool = { false }) throws -> Int64 {
         if stated >= 0 { return stated }
         if let whole = kept.object(forKey: key) { return Int64(whole.length) }
         lock.lock(); defer { lock.unlock() }
         if let counted { return counted }
-        let size = try onOwnThread { [reader, path, password, solid] in try ArchiveStore.unpackedSize(reader, path: path, password: password, solid: solid) }
+        let size = try onOwnThread { [reader, path, password, solid] in try ArchiveStore.unpackedSize(reader, path: path, password: password, solid: solid, stop: stop) }
         counted = size
         return size
     }
 
     /// Its bytes: from memory, or streamed when there are more than `wholeLimit`.
-    func open() throws -> ArchiveBytes {
-        let size = try size()
-        guard size > Self.wholeLimit else { return Whole(try whole(size)) }
+    func open(stop: @escaping () -> Bool = { false }) throws -> ArchiveBytes {
+        let size = try size(stop: stop)
+        guard size > Self.wholeLimit else { return Whole(try whole(size, stop: stop)) }
         return ArchiveEntryStream(size: size, reader: reader, path: path, password: password, solid: solid,
                                   unreadLimit: 24, readLimit: 24)
     }
 
     /// Its first bytes.
-    func head(count: Int) throws -> Data { try open().read(at: 0, count: count) }
+    func head(count: Int, stop: @escaping () -> Bool = { false }) throws -> Data { try open(stop: stop).read(at: 0, count: count) }
 
-    private func whole(_ size: Int64) throws -> Data {
+    /// All of it, or what comes out before its data is damaged or ends: the
+    /// archive then lists as one cut short does.
+    private func whole(_ size: Int64, stop: @escaping () -> Bool) throws -> Data {
         lock.lock(); defer { lock.unlock() }
         if let found = kept.object(forKey: key) { return found as Data }
         let data = try onOwnThread { [reader, path, password, solid] in
             var data = Data()
             data.reserveCapacity(Int(size))
-            let failure = try reader.readEntry(path, password: password, solid: solid) { bytes in
+            let failure = try reader.readEntry(path, password: password, solid: solid, stop: stop) { bytes in
                 data.append(contentsOf: bytes)
-                return Int64(data.count) <= size
+                return Int64(data.count) <= size && !stop()
             }
-            if let failure { throw failure }
+            if stop() { throw CancellationError() }
+            if let failure {
+                guard !data.isEmpty, failure != .notFound else { throw failure }
+                return data
+            }
             // More or less than the outer archive said
             guard Int64(data.count) == size else { throw ArchiveError.unreadable(String(localized: "damaged data")) }
             return data
@@ -112,6 +119,32 @@ final class ArchivePart: @unchecked Sendable {   // `counted` behind `lock`, the
             let start = data.startIndex + Int(offset)
             return data[start ..< start + min(count, data.endIndex - start)]
         }
+    }
+}
+
+/// So many at a time, the others in line.
+final class Turns: @unchecked Sendable {   // state behind `lock`
+    private let lock = NSLock()
+    private var free: Int
+    private var line: [CheckedContinuation<Void, Never>] = []
+    init(_ count: Int) { free = count }
+
+    func take() async {
+        await withCheckedContinuation { (turn: CheckedContinuation<Void, Never>) in
+            lock.lock()
+            guard free > 0 else { line.append(turn); lock.unlock(); return }
+            free -= 1
+            lock.unlock()
+            turn.resume()
+        }
+    }
+
+    func give() {
+        lock.lock()
+        let next = line.isEmpty ? nil : line.removeFirst()
+        if next == nil { free += 1 }
+        lock.unlock()
+        next?.resume()
     }
 }
 
@@ -171,6 +204,8 @@ final class PartsInput {
         do {
             if opened?.part != part { opened = nil; opened = (part, try parts[part].open()) }
             let data = try opened!.bytes.read(at: position - starts[part], count: Self.block)
+            // Its data ended before the size the archive around it states
+            guard !data.isEmpty else { throw ArchiveError.incomplete }
             data.copyBytes(to: buffer.assumingMemoryBound(to: UInt8.self), count: data.count)
             position += Int64(data.count)
             return data.count

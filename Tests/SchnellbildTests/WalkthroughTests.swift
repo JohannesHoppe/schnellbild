@@ -65,6 +65,22 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertEqual(progress.observe(WalkthroughState(help: true)), .none, "done steps wait for Continue")
     }
 
+    /// A chapter's last step, done: what it brought up stays until Continue.
+    func testAChaptersLastTryStepWaitsForContinue() {
+        var progress = WalkthroughProgress(chapters: [chapter(1, [tryStep("a", .holds { $0.miniKeyboard })]),
+                                                      chapter(2, [tryStep("b", .holds { $0.histogram })])], chapterCount: 2)
+        progress.enter(WalkthroughState())
+        XCTAssertEqual(progress.observe(WalkthroughState(miniKeyboard: true)), .none)
+        XCTAssertTrue(progress.completed)
+        XCTAssertFalse(progress.waiting)
+        XCTAssertEqual(progress.observe(WalkthroughState(miniKeyboard: true)), .none)
+        XCTAssertEqual(progress.next(), .chapter)
+        progress.enter(WalkthroughState())
+        progress.didShow()
+        XCTAssertEqual(progress.observe(WalkthroughState(histogram: true)), .none, "by Show Me as well")
+        XCTAssertEqual(progress.next(), .finished)
+    }
+
     func testBackAndTheChaptersSetups() {
         var progress = WalkthroughProgress(chapters: [chapter(3, [show("a"), show("b")]), chapter(4, [show("c")])], chapterCount: 8)
         progress.enter(WalkthroughState())
@@ -401,6 +417,10 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertEqual(WalkthroughController.state(of: window).sheet, true)
         // The last step by Show Me: the help closed, the mini keyboard on; the end
         controller.showMe()
+        for _ in 0..<3 { controller.tick() }
+        XCTAssertTrue(model.showMiniKeyboard, "there to look at")
+        XCTAssertFalse(controller.progress.finished)
+        controller.next()
         await waitUntil { WalkthroughController.running == nil }
         XCTAssertTrue(controller.progress.finished)
         await waitUntil { model.isAt(home) }
@@ -428,6 +448,11 @@ final class WalkthroughTests: XCTestCase {
         for index in 0..<viewing.steps.count {
             XCTAssertEqual(controller.progress.stepIndex, index)
             if viewing.steps[index].kind == .show { controller.next() } else { controller.showMe() }
+            if index == viewing.steps.count - 1 {
+                controller.tick()
+                XCTAssertTrue(window.left.showHistogram, "the histogram stays until Finish")
+                controller.next()
+            }
             await waitUntil { controller.tick(); return controller.progress.stepIndex != index || controller.progress.finished }
         }
         XCTAssertTrue(controller.progress.finished)
@@ -460,6 +485,71 @@ final class WalkthroughTests: XCTestCase {
         window.left.holdVideoBar = true
         controller.end()
         XCTAssertFalse(window.left.holdVideoBar, "the bar as the mouse has it again")
+    }
+
+    /// The control bar's sliders do what its steps ask for, as the keys do;
+    /// subtitles and speed tried there are as before at the end.
+    func testTheVideoBarsSlidersCountAndSubtitlesAndSpeedGoBack() async throws {
+        let window = makeWindow()
+        let model = window.left
+        let videos = try XCTUnwrap(WalkthroughChapters.all().first { $0.number == 2 })
+        let player = PlayerStandIn()
+        model.activePlayer = player
+        let start = WalkthroughController.state(of: window)
+        model.seekVideo(toProgress: 0.4)
+        XCTAssertEqual(player.progress, 0.4)
+        XCTAssertTrue(try XCTUnwrap(videos.steps[2].check).done(start, WalkthroughController.state(of: window)), "the position slider")
+        model.setVolume(0.3)
+        XCTAssertTrue(try XCTUnwrap(videos.steps[3].check).done(start, WalkthroughController.state(of: window)), "the volume slider")
+
+        let controller = try await begin(4, in: window, base: temporaryFolder())
+        model.adoptShowSubtitles(false)
+        model.adoptSpeed(2)
+        controller.end()
+        XCTAssertTrue(model.showSubtitles)
+        XCTAssertEqual(model.playbackSpeed, 1)
+    }
+
+    private final class PlayerStandIn: PlaybackControl {
+        var isPlaying = false
+        var progress: Double? = 0
+        var hasEnded: Bool { false }
+        var playsWithoutLength: Bool { false }
+        var pausedByUser: Bool { false }
+        var videoSize: CGSize? { nil }
+        var lengthSeconds: Double? { 60 }
+        var playedSeconds: Double? { nil }
+        func play() {}
+        func pause() {}
+        func seek(toProgress progress: Double) { self.progress = progress }
+        func setEnhancement(_ enhancement: Enhancement) {}
+        func setVolume(_ volume: Double) {}
+        func streamFacts() async -> StreamFacts? { nil }
+    }
+
+    /// The sample folder itself gone (renamed): whole again.
+    func testTheSampleFolderIsFilledAgainWhenItIsGone() throws {
+        let base = try temporaryFolder()
+        let source = base.appendingPathComponent("source", isDirectory: true)
+        try FileManager.default.createDirectory(at: source.appendingPathComponent("in"), withIntermediateDirectories: true)
+        try writePictures(["in/a.jpg"], in: source)
+        let copy = base.appendingPathComponent("copy", isDirectory: true)
+        WalkthroughFolder.refill(copy, from: source)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.appendingPathComponent("in/a.jpg").path))
+    }
+
+    /// The mini keyboard in a window too narrow for its row scrolls; in a wide one it doesn't.
+    func testTheMiniKeyboardReachesEveryKeyInANarrowWindow() {
+        let window = makeWindow()
+        func scrolls(_ width: CGFloat) -> Bool {
+            let view = NSHostingView(rootView: MiniKeyboard().environmentObject(window).environmentObject(window.left).frame(width: width))
+            view.frame = NSRect(x: 0, y: 0, width: width, height: 80)
+            view.layoutSubtreeIfNeeded()
+            func has(_ view: NSView) -> Bool { view is NSScrollView || view.subviews.contains(where: has) }
+            return has(view)
+        }
+        XCTAssertTrue(scrolls(250))
+        XCTAssertFalse(scrolls(2000))
     }
 
     /// The sliders stay open for the step that tries them and close for the

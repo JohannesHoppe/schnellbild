@@ -279,6 +279,116 @@ final class NestedArchiveTests: XCTestCase {
         XCTAssertEqual(previews.map { $0.path.replacingOccurrences(of: zip.path + "/", with: "") }, ["in.zip/0.jpg", "in.zip/1.jpg"])
     }
 
+    /// A slideshow's walk leaves an archive out that a tile wouldn't unpack
+    /// either; opened itself, it is walked.
+    func testAWalkLeavesOutWhatIsTooLargeToList() async throws {
+        let tree = try TempTree(self)
+        let folder = tree.root.appendingPathComponent("show", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in ["a.jpg", "b.jpg", "c.jpg"] { try bytes(20_000, seed: UInt64(name.utf8.first!)).write(to: folder.appendingPathComponent(name)) }
+        let gzipped = try pack("x.tar.gz", ["b.jpg"], in: folder)
+        _ = try pack("y.zip", ["c.jpg"], in: folder)
+        for name in ["b.jpg", "c.jpg"] { try FileManager.default.removeItem(at: folder.appendingPathComponent(name)) }
+        func walked() async -> [String] {
+            var found: [String] = []
+            await BrowserModel.walkForSlideshow(folder, key: .name, ascending: true) { batch, _ in found += batch.map(\.name) }
+            return found
+        }
+        ArchiveStore.tileLimit = 10_000
+        let first = await walked()
+        XCTAssertEqual(first, ["a.jpg", "c.jpg"])
+        _ = try await ArchiveStore.shared.listing(in: gzipped)
+        let known = await walked()
+        XCTAssertEqual(known, ["a.jpg", "b.jpg", "c.jpg"])
+    }
+
+    /// In a solid archive (a ".tar.gz") an inner one costs what lies before it too.
+    func testATileDoesntUnpackALargeSolidArchiveForASmallOneInIt() async throws {
+        let tree = try TempTree(self)
+        for name in ["a.jpg", "b.jpg"] { try bytes(name == "a.jpg" ? 60_000 : 1_000, seed: 3).write(to: tree.root.appendingPathComponent(name)) }
+        _ = try pack("in.zip", ["b.jpg"], in: tree.root)
+        let outer = try pack("out.tgz", ["a.jpg", "in.zip"], in: tree.root)
+        _ = try await ArchiveStore.shared.listing(in: outer)
+        ArchiveStore.tileLimit = 10_000
+        let left = await ArchiveStore.shared.isTooLargeToWalk(outer.appendingPathComponent("in.zip"))
+        XCTAssertTrue(left)
+        ArchiveStore.tileLimit = limits.tile
+        let taken = await ArchiveStore.shared.isTooLargeToWalk(outer.appendingPathComponent("in.zip"))
+        XCTAssertFalse(taken)
+    }
+
+    /// Tiles for archives in archives unpack two at a time, and every one
+    /// has its turn, also those given up while they wait.
+    func testTilesTakeTurnsAndNoneWaitsForEver() async throws {
+        let turns = Turns(2)
+        let counts = Locked((now: 0, most: 0))
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<20 {
+                group.addTask {
+                    await turns.take()
+                    counts.withLock { $0.now += 1; $0.most = max($0.most, $0.now) }
+                    try? await Task.sleep(for: .milliseconds(5))
+                    counts.withLock { $0.now -= 1 }
+                    turns.give()
+                }
+            }
+        }
+        XCTAssertEqual(counts.value.now, 0)
+        XCTAssertEqual(counts.value.most, 2)
+
+        let tree = try TempTree(self)
+        for i in 0..<12 {
+            try bytes(5_000, seed: UInt64(i)).write(to: tree.root.appendingPathComponent("p.jpg"))
+            try? FileManager.default.removeItem(at: tree.root.appendingPathComponent("\(i).zip"))
+            _ = try pack("\(i).zip", ["p.jpg"], in: tree.root)
+        }
+        let outer = try pack("out.zip", (0..<12).map { "\($0).zip" }, in: tree.root)
+        let store = ArchiveStore()
+        let given = (0..<12).map { i in Task { try? await store.pictures(below: outer.appendingPathComponent("\(i).zip"), limit: 1) } }
+        given.forEach { $0.cancel() }
+        for task in given { _ = await task.value }
+        for i in 0..<12 {
+            let found = try await store.pictures(below: outer.appendingPathComponent("\(i).zip"), limit: 1)
+            XCTAssertEqual(found.map(\.lastPathComponent), ["p.jpg"], "\(i).zip")
+        }
+    }
+
+    /// An archive in an archive whose data is damaged shows what comes
+    /// before the damage, held in memory as well as streamed.
+    func testADamagedInnerArchiveShowsWhatIsBeforeTheDamage() async throws {
+        for whole in [limits.whole, Int64(10)] {
+            ArchivePart.wholeLimit = whole
+            let tree = try TempTree(self)
+            for i in 0..<3 { try bytes(2_000_000, seed: UInt64(i)).write(to: tree.root.appendingPathComponent("\(i).jpg")) }
+            _ = try pack("in.tar", ["0.jpg", "1.jpg", "2.jpg"], in: tree.root)
+            let outer = try pack("out.tgz", ["in.tar"], in: tree.root)
+            var data = try Data(contentsOf: outer)
+            data.removeLast(data.count / 5)
+            try data.write(to: outer)
+            let listing = try await ArchiveStore.shared.listing(in: outer.appendingPathComponent("in.tar"))
+            XCTAssertTrue(names(listing).starts(with: ["0.jpg", "1.jpg"]), "\(names(listing)), whole up to \(whole)")
+            XCTAssertTrue(listing.incomplete)
+            let first = try await ArchiveStore.shared.data(of: outer.appendingPathComponent("in.tar/0.jpg"))
+            XCTAssertEqual(first, bytes(2_000_000, seed: 0))
+        }
+    }
+
+    /// A file a tar holds twice as a hard link shows under both names.
+    func testATarsHardLinksShow() async throws {
+        let tree = try TempTree(self)
+        let picture = bytes(9_000, seed: 5)
+        try picture.write(to: tree.root.appendingPathComponent("Größe.jpg"))
+        try FileManager.default.linkItem(at: tree.root.appendingPathComponent("Größe.jpg"), to: tree.root.appendingPathComponent("z.jpg"))
+        for name in ["x.tar", "x.tgz"] {
+            let archive = try pack(name, ["Größe.jpg", "z.jpg"], in: tree.root)
+            let listing = try await ArchiveStore.shared.listing(in: archive)
+            XCTAssertEqual(listing.entries.count, 2, name)
+            XCTAssertEqual(listing.entries.map(\.byteSize), [9_000, 9_000], name)
+            let linked = try await ArchiveStore.shared.data(of: archive.appendingPathComponent("z.jpg"))
+            XCTAssertEqual(linked, picture, name)
+        }
+    }
+
     /// A tile that showed nothing of a large ".tar.gz" shows its pictures
     /// once the archive was opened, though the file is the same.
     func testATileAsksAgainOnceItsArchiveWasOpened() async throws {

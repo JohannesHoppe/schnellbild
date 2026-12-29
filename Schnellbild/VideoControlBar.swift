@@ -257,7 +257,7 @@ struct VideoControlBar: View {
                     .toolTip(String(localized: "Time played"))
                 Slider(value: Binding(get: { progress }, set: { value in
                     if positionDragged { scrubbing = value }
-                    model.activePlayer?.seek(toProgress: value)
+                    model.seekVideo(toProgress: value)
                 }), in: 0...1) { editing in
                     positionDragged = editing
                     if !editing { scrubbing = nil }

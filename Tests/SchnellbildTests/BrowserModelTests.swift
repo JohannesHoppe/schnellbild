@@ -609,6 +609,15 @@ final class ScanTests: XCTestCase {
 
 @MainActor
 final class BrowserModelTests: XCTestCase {
+    /// Keep Both numbers a name before its whole ending: "Trip 2.tar.gz" still opens as an archive.
+    func testKeepBothKeepsAnArchivesEnding() {
+        let folder = URL(fileURLWithPath: "/x", isDirectory: true)
+        for (name, expected) in [("Trip.tar.gz", "Trip 2.tar.gz"), ("a.jpg", "a 2.jpg"), ("a.b.jpg", "a.b 2.jpg"), ("README", "README 2"), ("x.gz", "x 2.gz")] {
+            XCTAssertEqual(BrowserModel.freeName(for: name, in: folder, taken: { _ in false }).lastPathComponent, expected)
+        }
+        XCTAssertEqual(BrowserModel.freeName(for: "Trip.tar.gz", in: folder, isFolder: true, taken: { _ in false }).lastPathComponent, "Trip.tar.gz 2")
+    }
+
     func testZoomClampsBetweenFitAndMax() {
         let m = makeModel()
         m.zoomIn()
