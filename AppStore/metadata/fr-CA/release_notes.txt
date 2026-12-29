@@ -4,4 +4,5 @@ Nouveau : l’Atlas. W montre sur la carte les photos et vidéos d’un dossie
 • Les lieux viennent des données GPS des fichiers, des fichiers XMP annexes, des traces GPX et des traces GPS des caméras d’action et des drones
 • Nouveaux formats d’image : Illustrator (AI), EPS, QOI, PCX et d’autres formats RAW d’appareils photo
 • Nouveaux formats vidéo : RealMedia, MXF et les vidéos des caméras 360°
+• Les archives TAR (.tar, .tar.gz) s’ouvrent aussi comme des dossiers, tout comme les archives dans des archives
 • Corrections pour les sous-titres, les vidéos et les archives

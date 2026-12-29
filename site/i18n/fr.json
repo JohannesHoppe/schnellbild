@@ -117,7 +117,7 @@
     },
     {
       "title": "Archives et BD s’ouvrent comme des dossiers",
-      "text": "<p>On vous envoie un ZIP de photos de mariage ? Ouvrez-le et feuilletez. Rien n’est décompressé sur le disque, et les vidéos se lisent directement depuis l’archive.</p><p>{fmt:zip}, {fmt:rar} et {fmt:7z}, bandes dessinées comprises : {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Même en plusieurs parties ; ZIP et RAR aussi protégés par mot de passe. Sur macOS 15, les archives 7z ne s’ouvrent que sans compression LZMA.</p>",
+      "text": "<p>On vous envoie un ZIP de photos de mariage ? Ouvrez-le et feuilletez. Rien n’est décompressé sur le disque, et les vidéos se lisent directement depuis l’archive.</p><p>{fmt:zip}, {fmt:rar} et {fmt:7z}, bandes dessinées comprises : {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Même en plusieurs parties ; ZIP et RAR aussi protégés par mot de passe. TAR (.tar, .tar.gz) s’ouvre aussi, tout comme les archives dans des archives. Sur macOS 15, les archives 7z ne s’ouvrent que sans compression LZMA.</p>",
       "alt": "Des archives affichées comme des dossiers, avec aperçus"
     },
     {
@@ -205,7 +205,7 @@
     "short": "Formats",
     "title": "Tous les formats que Schnellbild affiche",
     "seoTitle": "Formats pris en charge : images, RAW, vidéos, archives | Schnellbild pour Mac",
-    "description": "Tous les formats que la visionneuse gratuite Schnellbild ouvre sur Mac, avec nom complet et extension : JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z et plus.",
+    "description": "Tous les formats que la visionneuse gratuite Schnellbild ouvre sur Mac, avec nom complet et extension : JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z, TAR et plus.",
     "keywords": "formats de fichier Mac, ouvrir HEIC sur Mac, visionneuse RAW Mac, ouvrir CR3, ouvrir NEF, lecteur MKV Mac, lire AVI sur Mac, lire WebM sur Mac, ouvrir PSD sans Photoshop, ouvrir EPS sur Mac, visionneuse JPEG XL, ouvrir AVIF, visionneuse DDS, lecteur CBR CBZ Mac, Schnellbild",
     "lead": "Schnellbild affiche {count} formats avec {extensions} extensions de fichier : images, RAW d’appareil photo, documents, vidéos et archives, qui s’ouvrent comme des dossiers.",
     "jump": "Groupes",

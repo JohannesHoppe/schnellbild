@@ -4,4 +4,5 @@ Nyt: Atlas. W viser fotos og videoer fra en mappe og dens undermapper på kortet
 • Stederne kommer fra filernes GPS-data, XMP-sidefiler, GPX-spor og GPS-sporene fra actionkameraer og droner
 • Nye billedformater: Illustrator (AI), EPS, QOI, PCX og flere RAW-formater fra kameraer
 • Nye videoformater: RealMedia, MXF og videoer fra 360°-kameraer
+• TAR-arkiver (.tar, .tar.gz) åbner også som mapper, og det samme gør arkiver inde i arkiver
 • Rettelser til undertekster, videoer og arkiver

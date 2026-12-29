@@ -117,7 +117,7 @@
     },
     {
       "title": "Arquivos compactados e quadrinhos abrem como pastas",
-      "text": "<p>Alguém mandou um ZIP com as fotos de um casamento? Abra e comece a navegar. Nada é extraído para o disco, e os vídeos tocam direto do arquivo compactado.</p><p>{fmt:zip}, {fmt:rar} e {fmt:7z}, incluindo quadrinhos: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Também divididos em várias partes; ZIP e RAR também com senha. No macOS 15, arquivos 7z só abrem sem compressão LZMA.</p>",
+      "text": "<p>Alguém mandou um ZIP com as fotos de um casamento? Abra e comece a navegar. Nada é extraído para o disco, e os vídeos tocam direto do arquivo compactado.</p><p>{fmt:zip}, {fmt:rar} e {fmt:7z}, incluindo quadrinhos: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Também divididos em várias partes; ZIP e RAR também com senha. TAR (.tar, .tar.gz) também abre, assim como arquivos compactados dentro de outros. No macOS 15, arquivos 7z só abrem sem compressão LZMA.</p>",
       "alt": "Arquivos compactados exibidos como pastas com pré-visualizações"
     },
     {
@@ -205,7 +205,7 @@
     "short": "Formatos",
     "title": "Todos os formatos que o Schnellbild mostra",
     "seoTitle": "Formatos compatíveis: imagens, RAW, vídeos, arquivos | Schnellbild para Mac",
-    "description": "Todos os formatos que o visualizador gratuito Schnellbild abre no Mac, com nome completo e extensão: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z e mais.",
+    "description": "Todos os formatos que o visualizador gratuito Schnellbild abre no Mac, com nome completo e extensão: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z, TAR e mais.",
     "keywords": "formatos de arquivo Mac, abrir HEIC no Mac, visualizador RAW Mac, abrir CR3, abrir NEF, player MKV Mac, reproduzir AVI no Mac, reproduzir WebM no Mac, abrir PSD sem Photoshop, abrir EPS no Mac, visualizador JPEG XL, abrir AVIF, visualizador DDS, leitor CBR CBZ Mac, Schnellbild",
     "lead": "O Schnellbild mostra {count} formatos com {extensions} extensões de arquivo: imagens, RAW de câmera, documentos, vídeos e arquivos compactados, que abrem como pastas.",
     "jump": "Grupos",

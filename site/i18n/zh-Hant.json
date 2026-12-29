@@ -117,7 +117,7 @@
     },
     {
       "title": "壓縮檔像檔案夾一樣打開",
-      "text": "<p>有人傳來一個裝滿婚禮照片的 ZIP？打開就能翻看。不會在磁碟上解壓縮任何內容，影片直接從壓縮檔中播放。</p><p>{fmt:zip}、{fmt:rar} 和 {fmt:7z} 壓縮檔，包括漫畫：{fmt:cbz}、{fmt:cbr}、{fmt:cb7}，分割成多個部分的也可以；ZIP 和 RAR 還支援密碼。在 macOS 15 上，使用 LZMA 壓縮的 7z 無法打開。</p>",
+      "text": "<p>有人傳來一個裝滿婚禮照片的 ZIP？打開就能翻看。不會在磁碟上解壓縮任何內容，影片直接從壓縮檔中播放。</p><p>{fmt:zip}、{fmt:rar} 和 {fmt:7z} 壓縮檔，包括漫畫：{fmt:cbz}、{fmt:cbr}、{fmt:cb7}，分割成多個部分的也可以；ZIP 和 RAR 還支援密碼。TAR（.tar、.tar.gz）也能打開，壓縮檔裡的壓縮檔同樣可以。在 macOS 15 上，使用 LZMA 壓縮的 7z 無法打開。</p>",
       "alt": "顯示為附預覽檔案夾的封存檔"
     },
     {
@@ -205,7 +205,7 @@
     "short": "支援的格式",
     "title": "Schnellbild 顯示的所有格式",
     "seoTitle": "支援的格式：圖片、RAW、影片、壓縮檔 | Mac 版 Schnellbild",
-    "description": "免費的 Mac 看圖軟體 Schnellbild 能打開的所有格式，附完整名稱和副檔名：JPEG、HEIC、AVIF、RAW、PSD、PDF、EPS、MKV、AVI、WebM、ZIP、RAR、7z 等。",
+    "description": "免費的 Mac 看圖軟體 Schnellbild 能打開的所有格式，附完整名稱和副檔名：JPEG、HEIC、AVIF、RAW、PSD、PDF、EPS、MKV、AVI、WebM、ZIP、RAR、7z、TAR 等。",
     "keywords": "檔案格式 Mac, Mac 開啟 HEIC, Mac RAW 檢視器, 開啟 CR3, 開啟 NEF, Mac MKV 播放器, Mac 播放 AVI, Mac 播放 WebM, 不用 Photoshop 開啟 PSD, Mac 開啟 EPS, JPEG XL 檢視器, 開啟 AVIF, DDS 檢視器, CBR CBZ 閱讀器 Mac, Schnellbild",
     "lead": "Schnellbild 能顯示 {count} 種格式、{extensions} 種副檔名：圖片、相機 RAW、文件、影片，以及像資料夾一樣打開的壓縮檔。",
     "jump": "分組",

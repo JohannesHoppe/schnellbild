@@ -21,6 +21,7 @@ DINA FOTON PÅ KARTAN OCH JORDGLOBEN
 
 ARKIV SOM MAPPAR
 • ZIP, RAR och 7z öppnas som mappar, serier (CBZ, CBR) inräknade, även med lösenord och i flera delar
+• Även TAR-arkiv (.tar, .tar.gz) öppnas som mappar, liksom arkiv inuti arkiv
 • Inget packas upp på disken; videor spelas direkt från arkivet
 
 SORTERA MED TVÅ PANELER

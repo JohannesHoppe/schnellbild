@@ -117,7 +117,7 @@
     },
     {
       "title": "Arkistot aukeavat kuin kansiot",
-      "text": "<p>Lähettikö joku sinulle ZIP-tiedoston hääkuvia? Avaa se ja ala selata. Mitään ei pureta levylle, ja videot toistuvat suoraan arkistosta.</p><p>{fmt:zip}, {fmt:rar} ja {fmt:7z}, myös sarjakuvina: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Myös useaan osaan jaetut; ZIP ja RAR myös salasanalla suojattuina. macOS 15:ssä 7z-arkistot avautuvat vain ilman LZMA-pakkausta.</p>",
+      "text": "<p>Lähettikö joku sinulle ZIP-tiedoston hääkuvia? Avaa se ja ala selata. Mitään ei pureta levylle, ja videot toistuvat suoraan arkistosta.</p><p>{fmt:zip}, {fmt:rar} ja {fmt:7z}, myös sarjakuvina: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Myös useaan osaan jaetut; ZIP ja RAR myös salasanalla suojattuina. Myös TAR (.tar, .tar.gz) aukeaa, samoin arkistot arkistojen sisällä. macOS 15:ssä 7z-arkistot avautuvat vain ilman LZMA-pakkausta.</p>",
       "alt": "Arkistot kansioina esikatseluineen"
     },
     {
@@ -205,7 +205,7 @@
     "short": "Formaatit",
     "title": "Kaikki formaatit, jotka Schnellbild näyttää",
     "seoTitle": "Tuetut formaatit: kuvat, RAW, videot, arkistot | Schnellbild Macille",
-    "description": "Kaikki formaatit, jotka ilmainen kuvankatselin Schnellbild avaa Macilla, koko nimellä ja tiedostopäätteellä: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z ja muita.",
+    "description": "Kaikki formaatit, jotka ilmainen kuvankatselin Schnellbild avaa Macilla, koko nimellä ja tiedostopäätteellä: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z, TAR ja muita.",
     "keywords": "tiedostomuodot Mac, avaa HEIC Macilla, RAW-katselin Mac, avaa CR3, avaa NEF, MKV-soitin Mac, toista AVI Macilla, toista WebM Macilla, avaa PSD ilman Photoshopia, avaa EPS Macilla, JPEG XL -katselin, avaa AVIF, DDS-katselin, CBR CBZ -lukija Mac, Schnellbild",
     "lead": "Schnellbild näyttää {count} formaattia ja {extensions} tiedostopäätettä: kuvat, kameran RAW-kuvat, asiakirjat, videot ja arkistot, jotka avautuvat kuin kansiot.",
     "jump": "Ryhmät",

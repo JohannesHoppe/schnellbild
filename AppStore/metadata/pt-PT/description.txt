@@ -21,6 +21,7 @@ AS SUAS FOTOGRAFIAS NO MAPA E NO GLOBO
 
 ARQUIVOS COMO PASTAS
 • ZIP, RAR e 7z abrem como pastas, banda desenhada (CBZ, CBR) incluída, também com palavra-passe e em várias partes
+• Os arquivos TAR (.tar, .tar.gz) também abrem como pastas, tal como arquivos dentro de arquivos
 • Nada é extraído para o disco; os vídeos são reproduzidos diretamente a partir do arquivo
 
 ORGANIZAR COM DOIS PAINÉIS

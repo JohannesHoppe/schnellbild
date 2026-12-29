@@ -4,4 +4,5 @@
 • 地點來自檔案裡的 GPS 資料、XMP 附屬檔、GPX 軌跡，以及運動相機和空拍機的 GPS 軌跡
 • 新增圖片格式：Illustrator (AI)、EPS、QOI、PCX，以及更多相機 RAW 格式
 • 新增影片格式：RealMedia、MXF 和 360° 相機拍攝的影片
+• TAR 壓縮檔（.tar、.tar.gz）也像檔案夾一樣打開，壓縮檔裡的壓縮檔同樣可以
 • 修正了字幕、影片和壓縮檔方面的問題

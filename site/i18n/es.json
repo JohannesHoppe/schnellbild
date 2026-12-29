@@ -117,7 +117,7 @@
     },
     {
       "title": "Archivos comprimidos y cómics se abren como carpetas",
-      "text": "<p>¿Alguien te manda un ZIP con las fotos de una boda? Ábrelo y empieza a pasarlas. No se descomprime nada en el disco, y los vídeos se reproducen directamente desde el archivo.</p><p>{fmt:zip}, {fmt:rar} y {fmt:7z}, también cómics: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. También en varias partes; ZIP y RAR, también con contraseña. En macOS 15, los archivos 7z solo se abren si no usan compresión LZMA.</p>",
+      "text": "<p>¿Alguien te manda un ZIP con las fotos de una boda? Ábrelo y empieza a pasarlas. No se descomprime nada en el disco, y los vídeos se reproducen directamente desde el archivo.</p><p>{fmt:zip}, {fmt:rar} y {fmt:7z}, también cómics: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. También en varias partes; ZIP y RAR, también con contraseña. También se abre TAR (.tar, .tar.gz), igual que los archivos comprimidos dentro de otros. En macOS 15, los archivos 7z solo se abren si no usan compresión LZMA.</p>",
       "alt": "Archivos comprimidos mostrados como carpetas con previsualizaciones"
     },
     {
@@ -205,7 +205,7 @@
     "short": "Formatos",
     "title": "Todos los formatos que muestra Schnellbild",
     "seoTitle": "Formatos compatibles: imágenes, RAW, vídeos, archivos | Schnellbild para Mac",
-    "description": "Todos los formatos que abre el visor gratuito Schnellbild en Mac, con nombre completo y extensión: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z y más.",
+    "description": "Todos los formatos que abre el visor gratuito Schnellbild en Mac, con nombre completo y extensión: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z, TAR y más.",
     "keywords": "formatos de archivo Mac, abrir HEIC en Mac, visor RAW Mac, abrir CR3, abrir NEF, reproductor MKV Mac, reproducir AVI en Mac, reproducir WebM en Mac, abrir PSD sin Photoshop, abrir EPS en Mac, visor JPEG XL, abrir AVIF, visor DDS, lector CBR CBZ Mac, Schnellbild",
     "lead": "Schnellbild muestra {count} formatos con {extensions} extensiones de archivo: imágenes, RAW de cámara, documentos, vídeos y archivos comprimidos, que se abren como carpetas.",
     "jump": "Grupos",

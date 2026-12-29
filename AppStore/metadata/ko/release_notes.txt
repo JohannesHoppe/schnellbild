@@ -4,4 +4,5 @@
 • 장소는 파일의 GPS 데이터, XMP 사이드카, GPX 트랙, 액션캠과 드론의 GPS 기록에서 읽어 옵니다
 • 새 이미지 형식: Illustrator (AI), EPS, QOI, PCX, 그리고 더 많은 카메라 RAW 형식
 • 새 동영상 형식: RealMedia, MXF, 360° 카메라 동영상
+• TAR 파일(.tar, .tar.gz)과 압축 파일 안의 압축 파일도 폴더처럼 열립니다
 • 자막, 동영상, 압축 파일 관련 수정

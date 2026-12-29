@@ -117,7 +117,7 @@
     },
     {
       "title": "Archivi e fumetti si aprono come cartelle",
-      "text": "<p>Qualcuno ti manda uno ZIP con le foto di un matrimonio? Aprilo e inizia a sfogliare. Nulla viene estratto sul disco, e i video si riproducono direttamente dall’archivio.</p><p>{fmt:zip}, {fmt:rar} e {fmt:7z}, anche come fumetti: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Anche divisi in più parti; ZIP e RAR anche protetti da password. Su macOS 15 gli archivi 7z si aprono solo senza compressione LZMA.</p>",
+      "text": "<p>Qualcuno ti manda uno ZIP con le foto di un matrimonio? Aprilo e inizia a sfogliare. Nulla viene estratto sul disco, e i video si riproducono direttamente dall’archivio.</p><p>{fmt:zip}, {fmt:rar} e {fmt:7z}, anche come fumetti: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Anche divisi in più parti; ZIP e RAR anche protetti da password. Si apre anche TAR (.tar, .tar.gz), così come gli archivi dentro altri archivi. Su macOS 15 gli archivi 7z si aprono solo senza compressione LZMA.</p>",
       "alt": "Archivi mostrati come cartelle con anteprime"
     },
     {
@@ -205,7 +205,7 @@
     "short": "Formati",
     "title": "Tutti i formati che Schnellbild mostra",
     "seoTitle": "Formati supportati: immagini, RAW, video, archivi | Schnellbild per Mac",
-    "description": "Tutti i formati che il visualizzatore gratuito Schnellbild apre su Mac, con nome completo ed estensione: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z e altri.",
+    "description": "Tutti i formati che il visualizzatore gratuito Schnellbild apre su Mac, con nome completo ed estensione: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z, TAR e altri.",
     "keywords": "formati file Mac, aprire HEIC su Mac, visualizzatore RAW Mac, aprire CR3, aprire NEF, lettore MKV Mac, riprodurre AVI su Mac, riprodurre WebM su Mac, aprire PSD senza Photoshop, aprire EPS su Mac, visualizzatore JPEG XL, aprire AVIF, visualizzatore DDS, lettore CBR CBZ Mac, Schnellbild",
     "lead": "Schnellbild mostra {count} formati con {extensions} estensioni di file: immagini, RAW della fotocamera, documenti, video e archivi, che si aprono come cartelle.",
     "jump": "Gruppi",

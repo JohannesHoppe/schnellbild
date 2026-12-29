@@ -21,6 +21,7 @@ SUAS FOTOS NO MAPA E NO GLOBO
 
 ARQUIVOS COMPACTADOS COMO PASTAS
 • ZIP, RAR e 7z abrem como pastas, incluindo quadrinhos (CBZ, CBR), também com senha e divididos em partes
+• Arquivos TAR (.tar, .tar.gz) também abrem como pastas, assim como arquivos compactados dentro de outros
 • Nada é extraído para o disco; os vídeos tocam direto do arquivo compactado
 
 ORGANIZE COM DOIS PAINÉIS

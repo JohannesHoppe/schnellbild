@@ -117,7 +117,7 @@
     },
     {
       "title": "Arkiv öppnas som mappar",
-      "text": "<p>Har någon skickat dig en ZIP med bröllopsbilder? Öppna den och börja bläddra. Inget packas upp på disken, och videor spelas direkt från arkivet.</p><p>{fmt:zip}, {fmt:rar} och {fmt:7z}, även som serietidningar: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Även i flera delar; ZIP och RAR även med lösenord. På macOS 15 öppnas 7z-arkiv bara utan LZMA-komprimering.</p>",
+      "text": "<p>Har någon skickat dig en ZIP med bröllopsbilder? Öppna den och börja bläddra. Inget packas upp på disken, och videor spelas direkt från arkivet.</p><p>{fmt:zip}, {fmt:rar} och {fmt:7z}, även som serietidningar: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Även i flera delar; ZIP och RAR även med lösenord. Även TAR (.tar, .tar.gz) öppnas, liksom arkiv inuti arkiv. På macOS 15 öppnas 7z-arkiv bara utan LZMA-komprimering.</p>",
       "alt": "Arkiv som visas som mappar med förhandsvisningar"
     },
     {
@@ -205,7 +205,7 @@
     "short": "Format",
     "title": "Alla format som Schnellbild visar",
     "seoTitle": "Format som stöds: bilder, RAW, videor, arkiv | Schnellbild för Mac",
-    "description": "Alla format som den kostnadsfria bildvisaren Schnellbild öppnar på Mac, med fullständigt namn och filändelse: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z med flera.",
+    "description": "Alla format som den kostnadsfria bildvisaren Schnellbild öppnar på Mac, med fullständigt namn och filändelse: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z, TAR med flera.",
     "keywords": "filformat Mac, öppna HEIC på Mac, RAW-visare Mac, öppna CR3, öppna NEF, MKV-spelare Mac, spela AVI på Mac, spela WebM på Mac, öppna PSD utan Photoshop, öppna EPS på Mac, JPEG XL-visare, öppna AVIF, DDS-visare, CBR CBZ-läsare Mac, Schnellbild",
     "lead": "Schnellbild visar {count} format med {extensions} filändelser: bilder, kamera-RAW, dokument, videor och arkiv, som öppnas som mappar.",
     "jump": "Grupper",

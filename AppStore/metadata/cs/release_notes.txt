@@ -4,4 +4,5 @@ Novinka: Atlas. W ukáže fotky a videa ze složky a jejích podsložek na mapě
 • Místa pocházejí z dat GPS v souborech, z doprovodných souborů XMP, ze záznamů GPX a ze záznamů GPS akčních kamer a dronů
 • Nové formáty obrázků: Illustrator (AI), EPS, QOI, PCX a další formáty RAW z fotoaparátů
 • Nové formáty videa: RealMedia, MXF a videa z 360° kamer
+• Jako složky se otevírají i archivy TAR (.tar, .tar.gz) a archivy uvnitř archivů
 • Opravy u titulků, videí a archivů

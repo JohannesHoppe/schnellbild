@@ -4,4 +4,5 @@ Nieuw: de Atlas. W toont de foto’s en video’s van een map en de submappen op
 • De plaatsen komen uit de gps-gegevens van de bestanden, XMP-sidecars, gpx-tracks en de gps-tracks van actiecamera’s en drones
 • Nieuwe beeldformaten: Illustrator (AI), EPS, QOI, PCX en meer RAW-formaten van camera’s
 • Nieuwe videoformaten: RealMedia, MXF en de video’s van 360°-camera’s
+• Ook TAR-archieven (.tar, .tar.gz) openen als mappen, net als archieven in archieven
 • Verbeteringen bij ondertitels, video’s en archieven

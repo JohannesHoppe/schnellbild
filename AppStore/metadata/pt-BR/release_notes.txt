@@ -4,4 +4,5 @@ Novidade: o Atlas. W mostra no mapa as fotos e os vídeos de uma pasta e das sub
 • Os lugares vêm dos dados de GPS dos arquivos, de arquivos XMP auxiliares, de trilhas GPX e das trilhas de GPS de câmeras de ação e drones
 • Novos formatos de imagem: Illustrator (AI), EPS, QOI, PCX e mais formatos RAW de câmeras
 • Novos formatos de vídeo: RealMedia, MXF e os vídeos de câmeras 360°
+• Arquivos TAR (.tar, .tar.gz) também abrem como pastas, assim como arquivos compactados dentro de outros
 • Correções em legendas, vídeos e arquivos compactados

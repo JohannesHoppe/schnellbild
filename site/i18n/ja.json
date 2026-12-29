@@ -117,7 +117,7 @@
     },
     {
       "title": "ZIPやRARの漫画も、フォルダのように開く",
-      "text": "<p>結婚式の写真がZIPで届いたら、開いてそのままめくるだけ。ディスクには何も展開せず、動画もアーカイブから直接再生します。</p><p>{fmt:zip}、{fmt:rar}、{fmt:7z}に対応し、コミックの{fmt:cbz}、{fmt:cbr}、{fmt:cb7}も開けます。分割されたものも開け、ZIPとRARはパスワード付きにも対応します。macOS 15では、LZMA圧縮の7zは開けません。</p>",
+      "text": "<p>結婚式の写真がZIPで届いたら、開いてそのままめくるだけ。ディスクには何も展開せず、動画もアーカイブから直接再生します。</p><p>{fmt:zip}、{fmt:rar}、{fmt:7z}に対応し、コミックの{fmt:cbz}、{fmt:cbr}、{fmt:cb7}も開けます。分割されたものも開け、ZIPとRARはパスワード付きにも対応します。TAR（.tar、.tar.gz）も、アーカイブの中のアーカイブも開けます。macOS 15では、LZMA圧縮の7zは開けません。</p>",
       "alt": "プレビュー付きのフォルダとして表示されたアーカイブ"
     },
     {
@@ -205,7 +205,7 @@
     "short": "対応フォーマット",
     "title": "Schnellbildが表示できるすべてのフォーマット",
     "seoTitle": "対応フォーマット：画像、RAW、動画、アーカイブ | Mac用Schnellbild",
-    "description": "無料のMac用ビューアSchnellbildが開けるすべてのフォーマットを、正式名称と拡張子で一覧にしました。JPEG、HEIC、AVIF、RAW、PSD、PDF、EPS、MKV、AVI、WebM、ZIP、RAR、7zなど。",
+    "description": "無料のMac用ビューアSchnellbildが開けるすべてのフォーマットを、正式名称と拡張子で一覧にしました。JPEG、HEIC、AVIF、RAW、PSD、PDF、EPS、MKV、AVI、WebM、ZIP、RAR、7z、TARなど。",
     "keywords": "ファイル形式 Mac, HEIC 開く Mac, RAW ビューア Mac, CR3 開く, NEF 開く, MKV 再生 Mac, AVI 再生 Mac, WebM 再生 Mac, PSD 開く Photoshopなし, EPS 開く Mac, JPEG XL ビューア, AVIF 開く, DDS ビューア, CBR CBZ リーダー Mac, Schnellbild",
     "lead": "Schnellbildは{count}種類のフォーマット、{extensions}種類の拡張子を表示します。画像、カメラRAW、書類、動画、そしてフォルダのように開くアーカイブです。",
     "jump": "グループ",

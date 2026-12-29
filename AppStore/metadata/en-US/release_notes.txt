@@ -4,4 +4,5 @@ New: the Atlas. W shows the photos and videos of a folder and its subfolders on 
 • The places come from the files' GPS data, XMP sidecars, GPX tracks and the GPS tracks of action cameras and drones
 • New picture formats: Illustrator (AI), EPS, QOI, PCX and more camera RAW formats
 • New video formats: RealMedia, MXF and the videos of 360° cameras
+• TAR archives (.tar, .tar.gz) open like folders too, and so do archives inside archives
 • Fixes for subtitles, videos and archives

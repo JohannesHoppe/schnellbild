@@ -21,6 +21,7 @@ VOS PHOTOS SUR LA CARTE ET LE GLOBE
 
 LES ARCHIVES COMME DES DOSSIERS
 • ZIP, RAR et 7z s’ouvrent comme des dossiers, bandes dessinées (CBZ, CBR) comprises, même protégés par mot de passe et en plusieurs parties
+• Les archives TAR (.tar, .tar.gz) s’ouvrent aussi comme des dossiers, tout comme les archives dans des archives
 • Rien n’est décompressé sur le disque; les vidéos se lisent directement depuis l’archive
 
 TRIER AVEC DEUX PANNEAUX

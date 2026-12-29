@@ -117,7 +117,7 @@
     },
     {
       "title": "Archive öffnen sich wie Ordner",
-      "text": "<p>Jemand schickt dir ein ZIP mit Hochzeitsfotos? Öffne es und blättere los. Nichts wird auf die Festplatte entpackt, und Videos spielen direkt aus dem Archiv.</p><p>{fmt:zip}, {fmt:rar} und {fmt:7z}, auch als Comics: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Auch in mehreren Teilen; ZIP und RAR auch mit Passwort. Auf macOS 15 öffnen sich 7z-Archive nur ohne LZMA-Kompression.</p>",
+      "text": "<p>Jemand schickt dir ein ZIP mit Hochzeitsfotos? Öffne es und blättere los. Nichts wird auf die Festplatte entpackt, und Videos spielen direkt aus dem Archiv.</p><p>{fmt:zip}, {fmt:rar} und {fmt:7z}, auch als Comics: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Auch in mehreren Teilen; ZIP und RAR auch mit Passwort. Auch TAR (.tar, .tar.gz) öffnet sich so, ebenso Archive in Archiven. Auf macOS 15 öffnen sich 7z-Archive nur ohne LZMA-Kompression.</p>",
       "alt": "Archive als Ordner mit Vorschau"
     },
     {
@@ -205,7 +205,7 @@
     "short": "Formate",
     "title": "Alle Formate, die Schnellbild zeigt",
     "seoTitle": "Unterstützte Formate: Bilder, RAW, Videos, Archive | Schnellbild für Mac",
-    "description": "Alle Formate, die der kostenlose Bildbetrachter Schnellbild auf dem Mac öffnet, mit vollem Namen und Dateiendung: JPEG, HEIC, AVIF, Kamera-RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z und mehr.",
+    "description": "Alle Formate, die der kostenlose Bildbetrachter Schnellbild auf dem Mac öffnet, mit vollem Namen und Dateiendung: JPEG, HEIC, AVIF, Kamera-RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z, TAR und mehr.",
     "keywords": "Dateiformate Mac, HEIC öffnen Mac, RAW-Viewer Mac, CR3 öffnen, NEF öffnen, DNG Viewer, MKV abspielen Mac, AVI abspielen Mac, WebM abspielen Mac, PSD öffnen ohne Photoshop, EPS öffnen Mac, JPEG XL Viewer, AVIF öffnen, DDS Viewer Mac, PCX öffnen, CBR CBZ Reader Mac, Schnellbild",
     "lead": "Schnellbild zeigt {count} Formate mit {extensions} Dateiendungen: Bilder, Kamera-RAW, Dokumente, Videos und Archive, die sich wie Ordner öffnen.",
     "jump": "Gruppen",

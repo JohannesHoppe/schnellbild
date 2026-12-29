@@ -21,6 +21,7 @@ YOUR PHOTOS ON THE MAP AND THE GLOBE
 
 ARCHIVES AS FOLDERS
 • ZIP, RAR and 7z open like folders, comic books (CBZ, CBR) included, also with passwords and in parts
+• TAR archives (.tar, .tar.gz) open like folders too, and so do archives inside archives
 • Nothing is unpacked to disk; videos play straight from the archive
 
 SORT WITH TWO PANES

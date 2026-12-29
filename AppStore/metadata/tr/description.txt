@@ -21,6 +21,7 @@ FOTOĞRAFLARINIZ HARİTADA VE KÜRE ÜZERİNDE
 
 KLASÖR GİBİ ARŞİVLER
 • ZIP, RAR ve 7z klasör gibi açılır, çizgi romanlar (CBZ, CBR) dahil, parolalı ve parçalı olanlar da
+• TAR arşivleri (.tar, .tar.gz) de klasör gibi açılır, arşivlerin içindeki arşivler de
 • Diske hiçbir şey açılmaz; videolar doğrudan arşivden oynar
 
 İKİ BÖLMEYLE AYIKLAYIN

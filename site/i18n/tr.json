@@ -117,7 +117,7 @@
     },
     {
       "title": "Arşivler ve çizgi romanlar klasör gibi açılır",
-      "text": "<p>Biri size düğün fotoğraflarıyla dolu bir ZIP mi gönderdi? Açın ve gezinmeye başlayın. Diske hiçbir şey açılmaz, videolar doğrudan arşivden oynar.</p><p>{fmt:zip}, {fmt:rar} ve {fmt:7z}, çizgi romanlar da dahil: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Çok parçalı olanlar da; ZIP ve RAR parolalı olsa bile. macOS 15’te 7z arşivleri yalnızca LZMA sıkıştırması olmadan açılır.</p>",
+      "text": "<p>Biri size düğün fotoğraflarıyla dolu bir ZIP mi gönderdi? Açın ve gezinmeye başlayın. Diske hiçbir şey açılmaz, videolar doğrudan arşivden oynar.</p><p>{fmt:zip}, {fmt:rar} ve {fmt:7z}, çizgi romanlar da dahil: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Çok parçalı olanlar da; ZIP ve RAR parolalı olsa bile. TAR (.tar, .tar.gz) da açılır, arşivlerin içindeki arşivler de. macOS 15’te 7z arşivleri yalnızca LZMA sıkıştırması olmadan açılır.</p>",
       "alt": "Önizlemeli klasörler olarak gösterilen arşivler"
     },
     {
@@ -205,7 +205,7 @@
     "short": "Formatlar",
     "title": "Schnellbild’in gösterdiği tüm formatlar",
     "seoTitle": "Desteklenen formatlar: görüntüler, RAW, videolar, arşivler | Mac için Schnellbild",
-    "description": "Ücretsiz Mac görüntüleyicisi Schnellbild’in açtığı tüm formatlar, tam adları ve dosya uzantılarıyla: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z ve daha fazlası.",
+    "description": "Ücretsiz Mac görüntüleyicisi Schnellbild’in açtığı tüm formatlar, tam adları ve dosya uzantılarıyla: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z, TAR ve daha fazlası.",
     "keywords": "dosya formatları Mac, Mac’te HEIC açma, RAW görüntüleyici Mac, CR3 açma, NEF açma, MKV oynatıcı Mac, Mac’te AVI oynatma, Mac’te WebM oynatma, Photoshop olmadan PSD açma, Mac’te EPS açma, JPEG XL görüntüleyici, AVIF açma, DDS görüntüleyici, CBR CBZ okuyucu Mac, Schnellbild",
     "lead": "Schnellbild, {extensions} dosya uzantısıyla {count} formatı gösterir: görüntüler, kamera RAW dosyaları, belgeler, videolar ve klasör gibi açılan arşivler.",
     "jump": "Gruplar",

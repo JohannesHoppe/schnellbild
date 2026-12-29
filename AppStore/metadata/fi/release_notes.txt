@@ -4,4 +4,5 @@ Uutta: Kartasto. W näyttää kansion ja sen alikansioiden kuvat ja videot karta
 • Paikat saadaan tiedostojen GPS-tiedoista, XMP-sivutiedostoista, GPX-jäljistä sekä actionkameroiden ja droonien GPS-jäljistä
 • Uudet kuvamuodot: Illustrator (AI), EPS, QOI, PCX ja lisää kameroiden RAW-muotoja
 • Uudet videomuodot: RealMedia, MXF ja 360°-kameroiden videot
+• Myös TAR-arkistot (.tar, .tar.gz) aukeavat kuin kansiot, samoin arkistot arkistojen sisällä
 • Korjauksia tekstityksiin, videoihin ja arkistoihin

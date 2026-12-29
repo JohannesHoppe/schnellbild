@@ -21,6 +21,7 @@ DEINE FOTOS AUF DER KARTE UND DEM GLOBUS
 
 ARCHIVE WIE ORDNER
 • ZIP, RAR und 7z öffnen sich wie Ordner, Comics (CBZ, CBR) eingeschlossen, auch mit Passwort und in mehreren Teilen
+• Auch TAR-Archive (.tar, .tar.gz) öffnen sich wie Ordner, ebenso Archive in Archiven
 • Nichts wird auf die Festplatte entpackt; Videos spielen direkt aus dem Archiv
 
 SORTIEREN MIT ZWEI BEREICHEN

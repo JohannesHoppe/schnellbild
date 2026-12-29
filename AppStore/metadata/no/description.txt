@@ -21,6 +21,7 @@ BILDENE DINE PÅ KARTET OG GLOBUSEN
 
 ARKIVER SOM MAPPER
 • ZIP, RAR og 7z åpnes som mapper, tegneserier (CBZ, CBR) inkludert, også med passord og i flere deler
+• TAR-arkiver (.tar, .tar.gz) åpnes også som mapper, og det samme gjør arkiver inni arkiver
 • Ingenting pakkes ut på disken; videoer spilles rett fra arkivet
 
 SORTER MED TO RUTER

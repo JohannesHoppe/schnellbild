@@ -117,7 +117,7 @@
     },
     {
       "title": "Archiwa otwierają się jak foldery",
-      "text": "<p>Ktoś przysłał ci ZIP ze zdjęciami z wesela? Otwórz go i przeglądaj. Nic nie jest rozpakowywane na dysk, a filmy odtwarzają się prosto z archiwum.</p><p>{fmt:zip}, {fmt:rar} i {fmt:7z}, w tym komiksy: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Także podzielone na części; ZIP i RAR również z hasłem. W macOS 15 archiwa 7z otwierają się tylko bez kompresji LZMA.</p>",
+      "text": "<p>Ktoś przysłał ci ZIP ze zdjęciami z wesela? Otwórz go i przeglądaj. Nic nie jest rozpakowywane na dysk, a filmy odtwarzają się prosto z archiwum.</p><p>{fmt:zip}, {fmt:rar} i {fmt:7z}, w tym komiksy: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. Także podzielone na części; ZIP i RAR również z hasłem. Otwiera się też TAR (.tar, .tar.gz), podobnie jak archiwa w archiwach. W macOS 15 archiwa 7z otwierają się tylko bez kompresji LZMA.</p>",
       "alt": "Archiwa wyświetlane jak foldery z podglądami"
     },
     {
@@ -205,7 +205,7 @@
     "short": "Formaty",
     "title": "Wszystkie formaty, które pokazuje Schnellbild",
     "seoTitle": "Obsługiwane formaty: obrazy, RAW, filmy, archiwa | Schnellbild na Maca",
-    "description": "Wszystkie formaty, które darmowa przeglądarka Schnellbild otwiera na Macu, z pełną nazwą i rozszerzeniem: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z i inne.",
+    "description": "Wszystkie formaty, które darmowa przeglądarka Schnellbild otwiera na Macu, z pełną nazwą i rozszerzeniem: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z, TAR i inne.",
     "keywords": "formaty plików Mac, otwieranie HEIC na Macu, przeglądarka RAW Mac, otwórz CR3, otwórz NEF, odtwarzacz MKV Mac, odtwarzanie AVI na Macu, odtwarzanie WebM na Macu, otwórz PSD bez Photoshopa, otwórz EPS na Macu, przeglądarka JPEG XL, otwórz AVIF, przeglądarka DDS, czytnik CBR CBZ Mac, Schnellbild",
     "lead": "Schnellbild pokazuje {count} formatów z {extensions} rozszerzeniami plików: obrazy, RAW z aparatu, dokumenty, filmy i archiwa, które otwierają się jak foldery.",
     "jump": "Grupy",

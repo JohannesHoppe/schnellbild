@@ -21,6 +21,7 @@ JE FOTO’S OP DE KAART EN DE WERELDBOL
 
 ARCHIEVEN ALS MAPPEN
 • ZIP, RAR en 7z openen als mappen, strips (CBZ, CBR) inbegrepen, ook met wachtwoord en in delen
+• Ook TAR-archieven (.tar, .tar.gz) openen als mappen, net als archieven in archieven
 • Er wordt niets naar de schijf uitgepakt; video’s spelen direct uit het archief
 
 SORTEREN MET TWEE PANELEN

@@ -21,6 +21,7 @@ TUS FOTOS EN EL MAPA Y EN EL GLOBO
 
 ARCHIVOS COMPRIMIDOS COMO CARPETAS
 • ZIP, RAR y 7z se abren como carpetas, cómics (CBZ, CBR) incluidos, también con contraseña y en varias partes
+• Los archivos TAR (.tar, .tar.gz) también se abren como carpetas, igual que los archivos comprimidos dentro de otros
 • No se descomprime nada en el disco; los videos se reproducen directamente desde el archivo
 
 ORDENAR CON DOS PANELES

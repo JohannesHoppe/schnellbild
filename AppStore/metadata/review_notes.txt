@@ -8,7 +8,7 @@ The app and both extensions run in the App Sandbox without network entitlements.
 TO TRY IT
 1. Open the Pictures folder (or any folder with photos): thumbnails appear. Space or a double click shows a picture large, ◀ / ▶ page, Backspace goes back, F1 lists every key.
 2. Videos: MP4 and MOV play through AVFoundation; MKV, AVI, WebM, WMV and FLV play through the embedded VLCKit. ◀ / ▶ jump through a video, ▲ / ▼ change the volume.
-3. Archives: a ZIP, RAR or 7z file is shown as a folder; open it like one. Nothing is unpacked to disk. Password-protected archives ask for the password.
+3. Archives: a ZIP, RAR, 7z or TAR file is shown as a folder; open it like one. Nothing is unpacked to disk. Password-protected archives ask for the password.
 4. D shows two panes side by side; F5 copies, F6 moves the marked items to the other pane.
 Sample files (photos, videos in every supported format, RAR archives; the password of photos-psw.rar and photos-hpsw.rar is "secret"):
 https://github.com/JohannesHoppe/schnellbild/tree/main/UITests/Fixtures

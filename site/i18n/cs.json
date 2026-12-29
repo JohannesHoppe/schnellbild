@@ -117,7 +117,7 @@
     },
     {
       "title": "Archivy se otevírají jako složky",
-      "text": "<p>Poslal vám někdo ZIP se svatebními fotkami? Otevřete ho a listujte. Nic se nerozbaluje na disk a videa se přehrávají přímo z archivu.</p><p>{fmt:zip}, {fmt:rar} a {fmt:7z}, i jako komiksy: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. I rozdělené na více částí; ZIP a RAR i s heslem. V macOS 15 se archivy 7z otevřou jen bez komprese LZMA.</p>",
+      "text": "<p>Poslal vám někdo ZIP se svatebními fotkami? Otevřete ho a listujte. Nic se nerozbaluje na disk a videa se přehrávají přímo z archivu.</p><p>{fmt:zip}, {fmt:rar} a {fmt:7z}, i jako komiksy: {fmt:cbz}, {fmt:cbr}, {fmt:cb7}. I rozdělené na více částí; ZIP a RAR i s heslem. Otevře se i TAR (.tar, .tar.gz), stejně jako archivy uvnitř archivů. V macOS 15 se archivy 7z otevřou jen bez komprese LZMA.</p>",
       "alt": "Archivy zobrazené jako složky s náhledy"
     },
     {
@@ -205,7 +205,7 @@
     "short": "Formáty",
     "title": "Všechny formáty, které Schnellbild zobrazí",
     "seoTitle": "Podporované formáty: obrázky, RAW, videa, archivy | Schnellbild pro Mac",
-    "description": "Všechny formáty, které bezplatný prohlížeč Schnellbild otevře na Macu, s plným názvem a příponou: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z a další.",
+    "description": "Všechny formáty, které bezplatný prohlížeč Schnellbild otevře na Macu, s plným názvem a příponou: JPEG, HEIC, AVIF, RAW, PSD, PDF, EPS, MKV, AVI, WebM, ZIP, RAR, 7z, TAR a další.",
     "keywords": "formáty souborů Mac, otevřít HEIC na Macu, prohlížeč RAW Mac, otevřít CR3, otevřít NEF, přehrávač MKV Mac, přehrát AVI na Macu, přehrát WebM na Macu, otevřít PSD bez Photoshopu, otevřít EPS na Macu, prohlížeč JPEG XL, otevřít AVIF, prohlížeč DDS, čtečka CBR CBZ Mac, Schnellbild",
     "lead": "Schnellbild zobrazí {count} formátů se {extensions} příponami souborů: obrázky, RAW z fotoaparátu, dokumenty, videa a archivy, které se otevírají jako složky.",
     "jump": "Skupiny",

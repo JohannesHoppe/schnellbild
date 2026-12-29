@@ -21,6 +21,7 @@ TWOJE ZDJĘCIA NA MAPIE I NA GLOBUSIE
 
 ARCHIWA JAK FOLDERY
 • ZIP, RAR i 7z otwierają się jak foldery, także komiksy (CBZ, CBR), również z hasłem i podzielone na części
+• Archiwa TAR (.tar, .tar.gz) też otwierają się jak foldery, podobnie jak archiwa w archiwach
 • Nic nie jest rozpakowywane na dysk; filmy odtwarzają się prosto z archiwum
 
 PORZĄDKOWANIE W DWÓCH PANELACH

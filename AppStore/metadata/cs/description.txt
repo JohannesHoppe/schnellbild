@@ -21,6 +21,7 @@ VAŠE FOTKY NA MAPĚ A NA GLÓBU
 
 ARCHIVY JAKO SLOŽKY
 • ZIP, RAR a 7z se otevírají jako složky, včetně komiksů (CBZ, CBR), i s heslem a rozdělené na části
+• Jako složky se otevírají i archivy TAR (.tar, .tar.gz) a archivy uvnitř archivů
 • Nic se nerozbaluje na disk; videa se přehrávají přímo z archivu
 
 TŘÍDĚNÍ VE DVOU PANELECH

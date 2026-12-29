@@ -21,6 +21,7 @@ KUVASI KARTALLA JA MAAPALLOLLA
 
 ARKISTOT KANSIOINA
 • ZIP, RAR ja 7z aukeavat kuin kansiot, sarjakuvat (CBZ, CBR) mukaan lukien, myös salasanalla suojatut ja osiin jaetut
+• Myös TAR-arkistot (.tar, .tar.gz) aukeavat kuin kansiot, samoin arkistot arkistojen sisällä
 • Mitään ei pureta levylle; videot toistuvat suoraan arkistosta
 
 LAJITTELU KAHDELLA PANEELILLA

@@ -21,6 +21,7 @@ LE TUE FOTO SULLA MAPPA E SUL GLOBO
 
 ARCHIVI COME CARTELLE
 • ZIP, RAR e 7z si aprono come cartelle, fumetti (CBZ, CBR) compresi, anche protetti da password e divisi in più parti
+• Anche gli archivi TAR (.tar, .tar.gz) si aprono come cartelle, così come gli archivi dentro altri archivi
 • Nulla viene estratto sul disco; i video si riproducono direttamente dall’archivio
 
 RIORDINA CON DUE PANNELLI

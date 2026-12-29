@@ -4,4 +4,5 @@ Neu: der Atlas. W zeigt die Fotos und Videos eines Ordners und seiner Unterordne
 • Die Orte kommen aus den GPS-Daten der Dateien, aus XMP-Begleitdateien, GPX-Tracks und den GPS-Spuren von Actioncams und Drohnen
 • Neue Bildformate: Illustrator (AI), EPS, QOI, PCX und weitere RAW-Formate von Kameras
 • Neue Videoformate: RealMedia, MXF und die Videos von 360°-Kameras
+• Auch TAR-Archive (.tar, .tar.gz) öffnen sich wie Ordner, ebenso Archive in Archiven
 • Korrekturen bei Untertiteln, Videos und Archiven
