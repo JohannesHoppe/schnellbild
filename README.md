@@ -23,7 +23,7 @@
   <img src="docs/screenshots/sized/grid-light-2144.cabd01c138.webp" width="820" alt="Schnellbild: folders with previews and photo thumbnails">
 </picture></p>
 
-One free app for the pictures and videos in your folders. Open a folder, see thumbnails, look at one picture large, page through with the keyboard. Videos play right there, too, even AVI, MKV and WebM. No library to import into, no waiting: it opens what you point it at and stays quick on big folders and network shares.
+One free app for the pictures and videos in your folders. Open the folder from your last trip and start the slideshow: photos and videos play in one go, even MKV, AVI and WebM. Send what you don't want to the Trash along the way. Or page through at your own pace with the keyboard. No library to import into, no waiting.
 
 ## Why Schnellbild doesn't suck
 
